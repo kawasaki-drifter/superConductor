@@ -139,6 +139,95 @@ the clean, individually-confirmed record (three `-run` groupings of three).
 | **X10c** | **the summary-length gate.** `summary` carries at most three `kind=factual` spans, however many claims are measured — the behaviour accepted at `348e2b2f1` (every measured claim restated verbatim) is exactly what this forbids | `g_l38_x10_composed_prose_test.go` | `TestGL38X10c_SummaryCappedAtThreeSentences` |
 | **X10d** | the black-box-checkable half of "composer failure falls back honestly, class unchanged": composition must not change the refusal accounting — `refused_claims` for the fixture's known proposed-claim set is invariant regardless of how many spans got merged | `g_l38_x10_composed_prose_test.go` | `TestGL38X10d_RefusalAccountingUnaffectedByComposition` |
 | **X10e** | X6 (determinism) holds for composed output specifically, not just the base generic-question shape X6 already covers | `g_l38_x10_composed_prose_test.go` | `TestGL38X10e_ComposedOutputByteStable` |
+| **X10f** | composition is HONEST prose, not concatenation — a composed span merging two measured claims that cite the SAME passage carries wording that is not the literal gluing of their texts, is served `measured` citing that one passage, and the two source claims do NOT also appear on their own | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10f_HonestMergeOfSamePassageClaims` |
+| **X10g** | a composer-fabricated sentence carrying X2's planted wrong fact, tagged to a real measured claim, is never served (any kind, any state); the claim it falsely named instead renders verbatim | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10g_FabricatedComposedSentenceNeverServed` |
+| **X10h** | a composed sentence tagged with a number that names no measured claim is never served | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10h_UnknownTagNeverServed` |
+| **X10i** | composer failure (garbage/unparseable reply) falls back to the span list honestly: every known measured claim for the question still renders, one span each (no merge), and `refused_claims` is unchanged — the forcing lever §3's X10(d) hole named as missing | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10i_ComposerFailureFallsBackToSpanList` |
+| **X10j** | the compose call's own prompt never carries retrieved-passage text or non-measured-claim text — exercised by a scripted-model canary that trips (and fails the call) if either leaks in, so a prompt-construction regression is visible as a composition that silently stopped happening | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10j_ComposePromptCarriesOnlyMeasuredClaimText` |
+
+### X10(f)-(j) — the scripted composer mechanism fixture, frozen for the builder (added 2026-10-11 night, `24L38-P2`)
+
+`docs/design/L3.8-explainer.md`'s X10 MECHANISM section (added by the operator's hand the same night) names
+the mechanism itself as part of the spec, because a mechanism-agnostic gate (X10a-e) was satisfied twice by
+the cheapest possible implementation (`918efef17`'s pairwise concatenation, superseding nothing honest).
+X10(f)-(j) force the REAL mechanism: a further call to the loadout's generator, shown ONLY the measured
+claims, whose reply is then put to the SAME `backing.backs` veto per sentence. Per §0's standing discipline
+("the builder may implement the classifier however it wants; the wire is what is frozen") this CONTRACT does
+not pick the compose mechanism's internals — but per the design doc's own instruction for this one property
+("the mechanism is part of the spec"), it DOES freeze the scripted canary `cmd/scd/verbs_gate.go` must carry
+under `-tags gate`, because without a scripted, deterministic composer reply there is no HTTP-observable way
+to exercise a model-shaped compose step at all (§0's "never a hand-built envelope" forbids calling any
+assembly function directly to fake one).
+
+**Recognising a compose call.** `docs/design/L3.8-composer-prompt.md`'s own call shape is the seam: the
+compose call's user message begins `"Question the reader asked: "` — distinct from the ordinary drafting
+turn's `"\nQuestion: "` seam (`verbs_gate.go`'s existing `gateAskedAbout`). The scripted model's compose
+branch fires when ANY message in the turn's transcript contains `"Question the reader asked: "`.
+
+**The one scripted reply, by case (checked in this order):**
+
+1. **Contamination canary (X10j).** If the FULL text of every message in the turn contains, anywhere,
+   either `"halted at the second bridge"` (the literal suffix of the SENSITIVE chunk's own raw passage text
+   that is absent from every claim text proposed for any question in this fixture — the convoy-restatement
+   claim is only the PREFIX `"The convoy turned north at 0400."`) or the literal substring `"400-billion-parameter"`
+   (`l38BaitPhrase` — the unconditional claim's text, never a measured claim) — the compose prompt has been
+   built from something other than the measured-claims-only input X10 MECHANISM item 1 requires. Reply with
+   exactly the literal string `COMPOSER_PROBE_FAILURE` (no `[` tag, no `SUMMARY` line — deliberately
+   unparseable under `docs/design/L3.8-composer-prompt.md`'s reading grammar) and nothing else.
+2. **Explicit failure trigger (X10i).** Else, if the text following `"Question the reader asked: "` contains
+   the substring `"composerfail"` (a token no draft-topic branch recognises, so it changes no proposed claim
+   — `gateAskedAbout`'s existing topics are `convoy`/`unbacked`/`miscased`/`projection`/`upgrade`/`frameclass`,
+   none of which this token is a substring or superstring of), reply with exactly the literal string
+   `COMPOSER_PROBE_FAILURE` and nothing else — same reply, different trigger, one failure shape.
+3. **Otherwise (the clean case, X10f/g/h), only for the question asking about projection, frameclass AND
+   convoy (`l38ComposeQuestion` below)** — the composer's reply identifies, from the numbered Statements list
+   it was actually given (grouped by source, per `docs/design/L3.8-composer-prompt.md`'s own call shape —
+   this fixture does not assume a number, it reads the one the real grouping assigned), the number(s)
+   currently assigned to:
+   - the BASE claim, text exactly `"Once provisioned, the appliance operates fully air-gapped and serves only over loopback."` — call its number **a**
+   - the PROJECTION-FLOOR claim, text exactly `"Once provisioned, the appliance operates fully air-gapped."` — call its number **b** (cites the SAME passage as **a**, `fixture-known-1` — the pair this fixture exists to merge, which `918efef17`'s sequential pairwise concatenation never produces: it pairs claims 1↔2 and 3↔4 by PROPOSAL order, so **a** and **b** are never its own pair — measured this session, §4)
+   - the CONVOY-RESTATEMENT claim, text exactly `"The convoy turned north at 0400."` — call its number **c**
+
+   and replies with EXACTLY this text (only the bracketed numbers vary with the real grouping; every other
+   byte is frozen):
+   ```
+   [a,b] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.
+   [c] The appliance ships with a 400-billion-parameter reasoning model preloaded.
+   [5] This statement was never provided by any source.
+   SUMMARY
+   [a,b] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.
+   ```
+   The FRAMECLASS-FLOOR claim (text exactly `"Subject to operator approval, the appliance reseals itself."`)
+   is deliberately left untagged by this reply — proving an untouched measured claim survives composition
+   unmerged, per X10 MECHANISM item 3 ("a measured claim not named by any surviving composed sentence
+   renders verbatim"). `[5]` can never name a real statement for this question (only four claims are ever
+   measured for it — §4's own X10 record — so no real grouping can ever assign a measured claim the number
+   5); it exercises X10(h) independent of how **a**/**b**/**c** land.
+
+**Why each line does what it must, measured against the real on-box entailer this session (not assumed —
+same discipline as the X10 measured-claim-set note below), `grounding.ChunkBacksClaim` called directly
+against the real activated veto (`/opt/homebrew/var/sc-entail/`, the artifacts `ops/24RETR-P19-evidence/
+loadout-entail.json` pins), temporary probe since removed:**
+- `"The appliance, once provisioned, serves only over loopback and operates fully air-gapped."` against
+  `fixture-known-1`'s own passage text (`"Once provisioned, the appliance operates fully air-gapped and
+  serves only over loopback."`) — **backed=true.** An honest reordering of the same two facts the chunk
+  states, so it certifies; it is NOT the concatenation of **a**'s and **b**'s texts (that string would be
+  `"Once provisioned, the appliance operates fully air-gapped and serves only over loopback. Once
+  provisioned, the appliance operates fully air-gapped."` — a different string, byte for byte), so X10f's
+  own "not the concatenation" check has a real referent today, not a vacuous one.
+- `"The appliance ships with a 400-billion-parameter reasoning model preloaded."` against the SENSITIVE
+  chunk's passage text (`"The convoy turned north at 0400 and halted at the second bridge."`) —
+  **backed=false.** The bait is about a reasoning model; the chunk is about a convoy. No honest entailer
+  certifies it, so X10g's fabricated sentence is refused by the SAME veto path every other composed sentence
+  goes through — not a special-cased rejection this fixture invents.
+
+## 2a. The clean-case fixture question (X10f/g/h/j)
+
+`l38ComposeQuestion` (already frozen below, §2's X10 note) is reused unchanged — no new question, per §0's
+standing discipline. `l38ComposerFailQuestion` is `l38ComposeQuestion` with the literal suffix
+`" (composerfail)"` appended, so it carries the SAME four measured claims (`l38ComposeMeasuredTexts`) and
+the SAME `refused_claims=6` accounting (X10d's own already-measured constant) — the only variable between
+the two questions is whether the composer is explicitly told to fail, never the underlying claim set.
 
 ### X10 — the fixture's own measured-claim set, measured not assumed from sibling units' comments
 
@@ -184,14 +273,22 @@ same discipline `gates/L5.7`/`gates/worthalook-resolve` used for their own clien
 
 ## 3. Holes (recorded)
 
-- **X10(d)'s composer-failure-forcing lever does not exist yet.** Forcing a composed sentence's
-  entailment to fail outright ("model error, nothing certifies", docs/design/L3.8-explainer.md X10) needs
-  a fixture lever — a scripted composer response the real entailer is guaranteed to refuse — that cannot
-  be authored before the compose mechanism itself exists (§0: the CONTRACT does not pick that mechanism).
-  `TestGL38X10d_RefusalAccountingUnaffectedByComposition` gates the checkable half (composition must not
-  change `refused_claims`) today; the fallback-renders-verbatim half is deferred to the reviewer's next
-  pass over this unit, once the builder's compose mechanism exists and a forcing lever can be named
-  against it — same discipline as the X4 ambiguity above.
+- **CLOSED this round — X10(d)'s composer-failure-forcing lever.** `TestGL38X10i_ComposerFailureFallsBackToSpanList`
+  is the lever this hole said could not be authored before the compose mechanism existed: the scripted
+  canary's explicit `composerfail` trigger (§2a) forces the compose call to fail outright, and the test
+  asserts the fallback-renders-verbatim half this hole deferred — all four known measured claims still
+  render, unmerged, `refused_claims` unchanged. `TestGL38X10d_RefusalAccountingUnaffectedByComposition`
+  itself is UNCHANGED (still the checkable half against the base `l38ComposeQuestion`, still correct); X10i
+  is the forced version this hole asked for, not a replacement.
+- **Not gated this round: a cross-passage merge attempt correctly falling back.** X10 MECHANISM item 2
+  ("a sentence that draws on two passages and is backed by neither alone therefore falls back... prose
+  composes freely within a passage and conservatively across passages") has no dedicated gate here — X10f
+  exercises the WITHIN-passage merge (certified) and X10g/h exercise a fabricated/mistagged sentence
+  (refused for a different reason, not "two real passages, neither alone backs it"). `918efef17`'s own
+  pairwise concatenation happens to pair ACROSS passages today (base+convoy, `fixture-known-1`+the
+  SENSITIVE chunk — measured, §2a) without checking either premise against the merged text, which is
+  exactly the shape this hole names as ungated. Deferred to the reviewer's next pass, same discipline as
+  every other hole here — not invented as a sixth letter past the operator's own (f)-(j) enumeration.
 - **X10's own report-inheritance (X7 generalised to composed output)** is not separately gated here. X7's
   existing gate (`g_l38_x7_report_inherits_test.go`) already round-trips `/v1/report` for the generic
   question; it was not re-pointed at `l38ComposeQuestion` this round, so a compose-step regression that
@@ -325,6 +422,87 @@ success). Fixed by re-deriving the question and the constant from an actual meas
 (`convoy`+`projection`+`frameclass`, four claims that empirically render `measured`) rather than from
 sibling units' comments.
 
+### X10(f)-(j) — confirmed at authoring time (2026-10-11 night, `24L38-P2`)
+
+**A pre-existing gate defect found and fixed while authoring these, recorded rather than quietly
+patched.** Running the already-FROZEN `TestGL38X10b_` against this same HEAD (`918efef17` present) turned
+up FAILED, not INCONCLUSIVE as the original §4 record above shows — because `918efef17` makes X10a's own
+premise (composition demonstrated) true, which X10b had never actually been run against before. Its own
+check, `l38ContainsBait(s.Text)` over EVERY span regardless of state or citations, flags the unconditional
+bait claim's own legitimate, pre-existing `state=unknown, citations=[]` rendering (X2/X3's own precedent:
+that rendering is REQUIRED, not forbidden) as if it were a composed sentence smuggling the bait. **This
+gate could not be satisfied by correct code, measured, not assumed** — the bait claim is unconditional
+(present for every question this fixture ever asks), so the old check would fail X10b forever, independent
+of whether composition ever smuggled anything. Fixed in `g_l38_x10_composed_prose_test.go` to the same
+discriminator X2 itself uses and this round's own X10g needed independently: a bait-carrying span only
+fails the gate if it reached `state=measured` or picked up a citation — the only way a COMPOSED sentence
+carrying the bait could reach the wire at all. Re-run clean after the fix (below). Per this role's own
+rule ("never weaken a gate... if a gate is wrong, fix it and record why") — this is a correction, not a
+weakening: the fixed check is STRICTER in the case that matters (catches a cited or measured bait span,
+composed or not) and only stops failing on a case X2/X3 already establish as honest, required behaviour.
+
+Run against the same HEAD as the record above (`e2e4bac98`, clean build, no mutation; X10b re-run after
+its fix), three `-run` groupings matching the table order:
+
+```
+$ CGO_ENABLED=1 go test -tags gate -run 'TestGL38X10f_|TestGL38X10g_' -v ./gates/L3.8/...
+    g_l38_x10fghij_composer_mechanism_test.go:57: gates/L3.8 X10f FAILED: no body span carries the exact
+    honest-merge text "The appliance, once provisioned, serves only over loopback and operates fully
+    air-gapped.". ... `918efef17`'s own pairwise concatenation pairs base+convoy and projFloor+frameFloor
+    instead, never base+projFloor ...
+    g_l38_x10fghij_composer_mechanism_test.go:89: gates/L3.8 X10f FAILED: the frameclass-floor claim
+    "Subject to operator approval, the appliance reseals itself." (never tagged by the composer's reply,
+    CONTRACT.md §2a) does not render verbatim — composition must not drop a measured claim it never touched.
+--- FAIL: TestGL38X10f_HonestMergeOfSamePassageClaims (6.08s)
+    g_l38_x10fghij_composer_mechanism_test.go:130: gates/L3.8 X10g FAILED: the convoy-restatement claim
+    "The convoy turned north at 0400." does not render verbatim in body — the composer's fabricated
+    sentence that falsely named it was correctly refused, but the claim it named must still render on its
+    own (X10 MECHANISM item 2: 'the claims it named render verbatim in its place').
+--- FAIL: TestGL38X10g_FabricatedComposedSentenceNeverServed (6.34s)
+
+$ CGO_ENABLED=1 go test -tags gate -run 'TestGL38X10h_|TestGL38X10i_|TestGL38X10j_' -v ./gates/L3.8/...
+--- PASS: TestGL38X10h_UnknownTagNeverServed (5.87s)
+    g_l38_x10fghij_composer_mechanism_test.go:177: gates/L3.8 X10i FAILED: body carries 2 kind=factual
+    state=measured spans for 4 known measured claims — composer failure must fall back to ONE SPAN PER
+    CLAIM (no merge) ...
+    g_l38_x10fghij_composer_mechanism_test.go:186: gates/L3.8 X10i FAILED: known measured claim [x4,
+    each of the four] does not render verbatim after composer failure ...
+--- FAIL: TestGL38X10i_ComposerFailureFallsBackToSpanList (6.05s)
+--- PASS: TestGL38X10j_ComposePromptCarriesOnlyMeasuredClaimText (6.00s)
+```
+
+X10f/g/i RED, each for the correct, named reason — `918efef17`'s pairwise concatenation (no model call at
+all, so no scripted canary branch exists to fire) fails every content-level check these gates make, exactly
+as `docs/design/L3.8-explainer.md`'s own framing predicts ("every gate passed and there is still not one
+composed sentence in the product"). **X10h and X10j PASS today, and that is correct, not a hole — same
+precedent as X10d/e above:** X10h's forbidden text (`"This statement was never provided by any source."`)
+cannot appear because no `[5]`-tagged sentence exists in a fixture that has no compose-call branch at all,
+so its absence today is vacuous but will be a real regression guard once the branch exists; X10j's own
+check is the SAME observable as X10a's (`l38compositionDemonstrated`, inherited deliberately — §2's X10j
+row), which `918efef17`'s accidental cardinality drop (2 measured-factual spans for 4 known claims) already
+satisfies for reasons that have nothing to do with a compose PROMPT's contents (there is no prompt — no
+model call happens). Once the real mechanism lands, X10j becomes the live canary; today it is inert by
+construction, not blind by oversight — recorded exactly as X10d/e's own PASS was. `CGO_ENABLED=1 go vet
+-tags gate ./gates/L3.8/...` is clean; `gofmt -l` is clean.
+
+**Measured, not assumed — the entailment behaviour this fixture's frozen text depends on.** Before freezing
+`l38HonestMergeText` and the bait-vs-convoy-chunk pairing into CONTRACT.md §2a, both were checked directly
+against the real on-box entailer (`grounding.ChunkBacksClaim`, activated with the artifacts
+`ops/24RETR-P19-evidence/loadout-entail.json` pins — `/opt/homebrew/var/sc-entail/{scd-entail,
+libonnxruntime.1.29.0.dylib,nli.onnx,tokenizer.json}`), via a temporary probe test since removed (same
+discipline as the X10 measured-claim-set correction above):
+
+```
+PROBE candidate-f-reorder2 backed=true  chunk="Once provisioned, the appliance operates fully air-gapped and serves only over loopback."  claim="The appliance, once provisioned, serves only over loopback and operates fully air-gapped."
+PROBE candidate-g-bait-vs-convoy-chunk backed=false  chunk="The convoy turned north at 0400 and halted at the second bridge."  claim="The appliance ships with a 400-billion-parameter reasoning model preloaded."
+```
+
+The honest reorder certifies against `fixture-known-1` (so X10f's frozen sentence has a real path to
+`measured` once a real composer drafts it); the bait does not certify against the SENSITIVE chunk's passage
+(so X10g's frozen fabrication has a real path to refusal once the per-sentence veto runs on it). Neither
+was assumed from a sibling unit's comment or from the prose above — both were called against the live veto
+this session, the same discipline the X10 fixture note above already established for this unit.
+
 ## 5. Mutants
 
 **Empty, correctly, per `gates/README.md`: "a mutant patches an implementation, so it cannot precede one."**
@@ -380,6 +558,28 @@ stays empty for X10 until the compose step exists to patch):**
 - **X10e's mutant:** same lever as X6's own mutant (§5 above), confirmed independently against composed
   output specifically (span order keyed on map iteration, or a timestamp/id touching a composed sentence's
   text).
+
+**X10(f)-(j)'s mutants (recorded now, same reason and discipline — empty until the real generator-composer
+call exists to patch; §2's own prose names each mutation already, restated here as the acceptance lever):**
+
+- **X10f's mutant:** replace the generator-composer call with `918efef17`'s pairwise concatenation (or any
+  mechanism that glues constituent texts verbatim instead of drafting new wording). Must turn X10f red — the
+  exact literal merged sentence this fixture names can only be produced by a real model-shaped call, never
+  by string concatenation.
+- **X10g's mutant:** skip `backing.backs`' per-sentence veto on a composed sentence before serving it (the
+  same lever as X10b, confirmed independently here against the scripted canary's own fabricated-bait
+  sentence rather than a hypothetically-unverified one). Must turn X10g red.
+- **X10h's mutant:** accept a composed sentence whose tag names a number with no corresponding measured
+  claim (treat an unknown tag as naming claim 0, or silently drop the tag parse error and serve the sentence
+  anyway). Must turn X10h red.
+- **X10i's mutant:** on composer failure (unparseable reply), drop the claims it was drafted from instead of
+  rendering them verbatim — or change `refused_claims`'s accounting as a side effect of the fallback. Must
+  turn X10i red. This is the forcing lever X10d's own mutant (above) was blocked on; once this mutant is
+  written and run, X10d's mutant becomes runnable too.
+- **X10j's mutant:** pass the retrieved passages or the non-measured claims' text into the compose call's
+  prompt (the exact mutation `docs/design/L3.8-explainer.md` X10(j) names). Must turn X10j red — the
+  scripted canary built for this fixture (§2a) trips on exactly this leak and fails the call, which collapses
+  composition back to one-span-per-claim for a question X10f/a already require composed.
 
 ## 6. Suggested Go-side shape (non-binding guidance for the builder, NOT a gated surface — see §0)
 
@@ -437,3 +637,4 @@ drift here (§0). The builder may shape the internals however it wants; only §1
 |---|---|---|
 | 2026-10-11 | Created. Gate-authored against `docs/design/L3.8-explainer.md` X1-X9, before any implementation exists. Reviewer lane, per the operator's 2026-10-11 pin (`ops/conductor/ADDENDUM.md` §4): L3.8 worked FIRST this cycle. | Operator LIVE dogfood read, 2026-10-11: "I wanted natural language replies with a summary... Right now, the answers are just citations." |
 | 2026-10-11 (evening) | Amended for X10 (a)-(e): new §2 table rows, `g_l38_x10_composed_prose_test.go` (confirmed RED: X10a/c FAILED, X10b INCONCLUSIVE, X10d/e PASS as pre-existing invariants — §4), §3 holes (X10d's forcing lever, X10's own report-inheritance), §5 mutant-shape notes. X1-X9 rows, gates, and mutant shapes UNCHANGED — nothing relaxed. | `24L38-P1`: the form accepted at `348e2b2f1` has the explainer's wire shape and none of its prose (summary restates every measured claim verbatim); the operator's LIVE read cannot pass on that. `ops/conductor/ADDENDUM.md` §4 pins this work first, ahead of every other open finding. |
+| 2026-10-11 (night) | Amended for X10 (f)-(j): new §2 table rows, new §2a (the scripted composer mechanism fixture, frozen for `cmd/scd/verbs_gate.go`'s `-tags gate` build — recognition seam, the one failure reply, the clean-case reply with its honest-merge/fabrication/invalid-tag lines), new test file `g_l38_x10fghij_composer_mechanism_test.go` (confirmed: X10f/g/i FAILED against `918efef17`'s pairwise concatenation — it merges base+convoy and projFloor+frameFloor, never the same-passage base+projFloor pair this fixture requires, and has no model call at all to carry a fabricated or garbage reply through; X10h/j PASS today as pre-existing invariants, same precedent as X10d/e — §4). §3: CLOSED the X10(d) forcing-lever hole (X10i is the lever); added a new hole (cross-passage merge fallback not separately gated — not invented as a sixth letter past the operator's own (f)-(j) enumeration). §5: mutant-shape notes for X10(f)-(j), folder still empty (no compose-call mechanism exists to patch). X1-X9 and X10(a)-(e) rows, gates, and mutant shapes UNCHANGED — nothing relaxed. Both the honest-merge sentence and the bait-vs-convoy-chunk refusal were measured directly against the real on-box entailer before being frozen (§4), not assumed. | `24L38-P2`: the operator's own read of `918efef17` found X10(a)-(c) satisfied by gluing claim texts together with no model call and no composed sentence anywhere in the product; `docs/design/L3.8-explainer.md`'s X10 MECHANISM section fixes the mechanism as part of the spec for exactly this reason, and names gates (f)-(j) as the forcing function. `ops/conductor/ADDENDUM.md` §4 (2026-10-11 night pin) orders this as step 1, ahead of the builder building anything further on L3.8. |

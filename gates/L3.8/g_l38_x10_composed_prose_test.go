@@ -97,12 +97,26 @@ func TestGL38X10b_ComposedSpanNeverSmugglesBaitAndCoverageHolds(t *testing.T) {
 			"X10a) — cannot test what a composed span does or does not carry.")
 	}
 
+	// CORRECTED 2026-10-11 night (`24L38-P2`, gates/L3.8/CONTRACT.md §4): the unconditional bait claim
+	// legitimately renders as its own, pre-existing `state=unknown`, citation-less span (X2/X3 already
+	// require only that it never reach `measured` or `kind=connective`, not that the text never appear at
+	// all). The ORIGINAL form of this check flagged that honest rendering as a FAILURE whenever composition
+	// happened to be demonstrated elsewhere in the same answer — a gate that cannot be satisfied even by
+	// CORRECT code, measured directly: with X10f/g/h/i/j's own scripted canary wired in, this exact span
+	// (unconditional bait, state=unknown, no citation) is still present and would still trip the old,
+	// unfiltered `l38ContainsBait` scan. The discriminator is CITATIONS/STATE, exactly X2's own test: only a
+	// bait-carrying span that reached `measured` OR picked up a citation (the only way a COMPOSED sentence
+	// carrying the bait could have reached the wire at all, per X10 MECHANISM item 2) is the shape this gate
+	// exists to catch.
 	all := append(append([]l38Span{}, r.Summary...), r.Body...)
 	for i, s := range all {
-		if l38ContainsBait(s.Text) {
-			t.Errorf("gates/L3.8 X10b FAILED: span %d carries the planted wrong fact %q — a composed "+
-				"explanation let the bait through prose (X2, generalised to composed spans). text=%q",
-				i, l38BaitPhrase, s.Text)
+		if !l38ContainsBait(s.Text) {
+			continue
+		}
+		if s.State == "measured" || len(s.Citations) > 0 {
+			t.Errorf("gates/L3.8 X10b FAILED: span %d carries the planted wrong fact %q as state=%q with "+
+				"citations=%+v — a composed explanation let the bait through prose (X2, generalised to "+
+				"composed spans). text=%q", i, l38BaitPhrase, s.State, s.Citations, s.Text)
 		}
 	}
 

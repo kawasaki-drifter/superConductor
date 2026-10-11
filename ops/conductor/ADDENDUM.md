@@ -49,6 +49,18 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**PIN CONTINUED AGAIN (2026-10-11 night — operator's standing directive, repeated at 21:24: "do not pause
+to ask me questions — make the calls yourself and complete the app"; written by the operator's session hand,
+not read by him first, his to overrule): `24L38-P2` FIRST.** `918efef17` met X10 by concatenating claims;
+there is still no composed prose. The X10 MECHANISM is now fixed in `docs/design/L3.8-explainer.md`
+("X10 MECHANISM"): the composer is the generator model, every composed sentence passes `backing.backs`
+against every passage it cites or its claims render verbatim, and the concatenation is removed. In order:
+(1) reviewer amends `gates/L3.8/CONTRACT.md` and authors gates X10(f)–(j) with their mutants — (f) is RED
+at HEAD by construction; (2) builder builds exactly that mechanism, including the scripted compose branch
+the CONTRACT names; (3) the mutant pass accepts. A structural shortcut that turns the gates green without
+a model-composed sentence on the wire is a FAILED round, not a green one — say so in the report instead.
+Then the order below resumes (`R3-5` server half, then the X4 prerequisites).
+
 **PIN CONTINUED (2026-10-11 evening — made under the operator's standing directive "make your best call,
 record it and move on"; this wording was written by the operator's session hand and NOT read by him first —
 his to overrule): L3.8 is NOT done. `24L38-P1` — the form accepted at `348e2b2f1` has no prose in it — is

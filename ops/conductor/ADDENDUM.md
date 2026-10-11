@@ -27,7 +27,13 @@ Distribution/notarization or anything leaving this box · changes to the frozen 
 relaxation of any docs/00 §3 invariant (full-lineage included) · amendment of the constitution docs
 (00/02/03/04 — mechanically denied to every conductor role; stage a prepared diff under
 `ops/conductor/prepared-diffs/` instead) · physical or live operator acts (deploys, the operator-zero
-drill, field provisioning) · MBOM sign-off, including any model licence verification.
+drill, field provisioning) · MBOM sign-off, including any model licence verification. · changes to the
+loop's own INSTRUCTIONS — any role prompt (`PROMPT-*.md`), any agent definition (`.claude/agents/*`), or
+this addendum: a lane may PROPOSE such a change (a finding row or a prepared diff); only the operator
+applies it. (Added 2026-10-11, `24BUS-P3`. This codifies practice — since the 2026-09-19 delegation only
+the operator has edited these files. Rails CODE — `conduct.sh`, `scripts/hooks/*` — is not instructions
+and stays gated dual-hand work as before; permission grants in `.claude/settings*.json` were already the
+operator's, `D-7`.)
 
 ## 3. Labels, rails, and honesty
 

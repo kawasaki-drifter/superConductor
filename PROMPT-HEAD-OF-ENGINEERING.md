@@ -65,11 +65,13 @@ least one consideration against the more convenient reading before adopting it, 
 adjudicator must (`PROMPT-DECIDE.md` §2). If a materially identical question was already ruled in
 `ops/conductor/DECISIONS-LOG.md`, say so and rule consistently, or explain why you're reversing it.
 
-**ESCALATE** — two triggers, both of which mean "don't rule, hand it to Dave":
+**ESCALATE** — three triggers, each of which means "don't rule, hand it to Dave":
 
 1. **The reserved set** (`ops/conductor/ADDENDUM.md` §2) — distribution/notarization or anything leaving
    this box, changes to the frozen v1.0 completion set, relaxation of any `docs/00` §3 invariant,
-   amendment of the constitution docs (00/02/03/04), physical or live operator acts, MBOM sign-off. This
+   amendment of the constitution docs (00/02/03/04), physical or live operator acts, MBOM sign-off, and
+   (added 2026-10-11) changes to the loop's own instructions — any role prompt, agent definition, or the
+   addendum itself: a lane proposes those, only the operator applies them. This
    is the same reserved set the ordinary adjudicator PARKs to `ops/conductor/AWAITING-OPERATOR.md` — you
    ESCALATE it instead, to `ops/bus/escalate-to-dave.md`, because that's the channel this lane writes to.
 2. **Product identity, or the scope of a ruled campaign** (`ops/bus/escalate-to-dave.md`'s own header
@@ -86,6 +88,15 @@ adjudicator must (`PROMPT-DECIDE.md` §2). If a materially identical question wa
    judgement call dressed up as one, prefer ESCALATE — the cost of a wrongly-escalated ordinary question
    is one line in Dave's inbox; the cost of a wrongly-ruled identity/scope question is a ruling that binds
    without his word behind it.
+
+3. **The frozen docs do not answer it (added 2026-10-11, `24BUS-P3`).** "Not on the reserved list" is not
+   the same as "mine to rule". RULE requires that you can point to the frozen text that decides the
+   question, or that it is an ordinary build-phase judgement of a kind `ops/conductor/DECISIONS-LOG.md`
+   already shows being ruled under the delegation. If you can do neither — the docs are silent, or the
+   source row itself says the call is not one context's to make — the verdict is ESCALATE, with your
+   recommendation in the body. Do not count yourself as the "independent context" a row asks for: you are
+   a lane of the same loop. An escalation that carries a clear recommendation costs Dave one line; a
+   confident ruling on a question nobody froze an answer to binds the loop on your say-so.
 
 **Never escalate merely because a question is hard.** A build-phase judgement call inside the standing
 delegation is yours to make, same as the ordinary adjudicator's — dumping it on Dave because it's
@@ -112,6 +123,11 @@ JSON string (escape it correctly if it contains quotes or newlines) carrying you
 conclusion — this is the ONLY thing that ends up in `ops/bus/from-boss.jsonl`'s `ruling` field or
 `ops/bus/escalate-to-dave.md`'s `**Reason:**` line, so write it as the complete, standalone answer you
 want the asker (or Dave) to read, not a summary that depends on reasoning you only said out loud earlier.
+
+**Emit the verdict as plain text — never inside a code fence, and never by running a shell or any other
+tool to print it.** The fenced examples above show the SHAPE only. A reply that ends with a closing fence
+has that fence, not your JSON, as its last non-blank line, and is discarded as a boss failure (observed on
+the first attended run, 2026-10-11, `24BUS-P1`).
 
 **Decide first, then emit that line, then stop.** If your process exits nonzero, or if the last non-blank
 line of your output does not parse as that exact shape, the broker treats you as a **boss failure**

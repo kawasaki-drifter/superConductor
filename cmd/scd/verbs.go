@@ -573,10 +573,11 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// time, so about half of every measured claim this appliance has ever served reached the wire without
 	// the product's own veto being asked. Handing the ADMITTED chunks' text across is what makes
 	// grounding.ChunkBacksClaim reachable at the join.
+	back := backingOf(admitted)
 	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.askPrompt.Text, toClaims(proposed), known,
 		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
-		backingOf(admitted))
+		back)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -642,7 +643,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// and the ORIGINAL drafted texts (proposed, 1:1 by index — see explain.go's own doc), never a
 	// second grounding pass. infoByID is the SAME ask-time, scale-independent per-citation resolution
 	// toWireClaims already uses (X4, CONTRACT.md §0).
-	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), ans.Claims)
+	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), ans.Claims, back)
 
 	sw.event("result", wireAnswer{
 		Kind:          string(ans.Envelope.Kind),
@@ -704,10 +705,11 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 
 	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
 	// (docs/00 §2), so it is not an addition to the answer path: it is the same argument at the sibling site.
+	back := backingOf(admitted)
 	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.reportPrompt.Text, toClaims(proposed), known,
 		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
-		backingOf(admitted))
+		back)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -758,7 +760,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// L3.8/X7 (gates/L3.8/CONTRACT.md §2): the report verb INHERITS the explainer form — the SAME
 	// AssembleExplanation call streamAnswer uses, over rep.Lines/proposed instead of ans.Claims/proposed.
 	// Not a second, looser classifier (X7's own named mutant risk): one function, one home.
-	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines)
+	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines, back)
 
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),

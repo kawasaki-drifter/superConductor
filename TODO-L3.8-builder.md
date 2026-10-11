@@ -146,3 +146,24 @@ own accepted gate does, and fails on the pre-existing, already-accepted bait-as-
 on anything composition introduced). Not routed around; handed back per this role's standing rule.
 Next unblocked work in this lane: none on L3.8 until the reviewer rules on X10b's own correctness —
 see `REPORT-L3.8.md`'s "Next" for the two readings I see.
+
+## Superseded mid-round by concurrent OPERATOR work — `24L38-P2`
+
+While the above was in flight, the operator's lane landed `f654ea17f`/`4d4d4b5e0`/`0347acff9` on top of
+`918efef17`: `24L38-P2` names `composeMeasured`'s concatenation as meeting X10(a)-(c) mechanically
+without ever producing real composed prose, fixes the X10 MECHANISM in
+`docs/design/L3.8-explainer.md` (a real generator-model composer call over measured claims only, each
+composed sentence re-vetoed by `backing.backs` against every passage it cites, concatenation REMOVED
+rather than kept as the fallback), and pins new gates X10(f)-(j) — (f)'s own mutant shape is "replace
+the composer call with concatenation (`918efef17`'s behaviour) → RED", so my X10a/c implementation is
+explicitly superseded, not merely extended.
+
+**Checked at this round's end: `gates/L3.8/CONTRACT.md` is still at r248 (X10(a)-(e)) — the reviewer has
+not yet authored X10(f)-(j).** Per `ops/conductor/ADDENDUM.md` §4's own order for this ("(1) reviewer
+amends CONTRACT.md and authors gates X10(f)-(j)... (2) builder builds exactly that mechanism... (3) the
+mutant pass accepts") and this prompt's own rule ("a unit you build before its gate exists is a unit
+whose gate learns its shape"), building the generator-composer mechanism now would be building ahead of
+an ungated shape — not done this round. **Blocked on the reviewer's step 1.** Left `composeMeasured`'s
+concatenation in place rather than reverting it speculatively: it is not a builder's call to pre-empt a
+gate amendment that has not landed, and the currently-frozen gates (X10a/c/d/e, X1-X9) it satisfies are
+still the record of what is accepted today. It will need replacing, not extending, once X10(f)-(j) land.

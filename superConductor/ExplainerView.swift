@@ -47,7 +47,10 @@ struct ExplainerView: View {
     // sentences twice helps nobody, so the summary is shown only when it is shorter than, or says
     // something differently from, the explanation. Nothing is hidden: every sentence is still on screen.
     private var summaryRepeatsBody: Bool {
-        let bodyProse = spans.filter(\.isProse)
+        let bodyProse = spans.filter {
+            $0.isProse && !($0.kind == "connective"
+                && $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == Self.attributionBoilerplate)
+        }
         let sumProse = summary.filter(\.isProse)
         guard !sumProse.isEmpty, bodyProse.count <= 3 else { return false }
         let bodyTexts = Set(bodyProse.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) })
@@ -144,10 +147,19 @@ struct ExplainerView: View {
         }
     }
 
+    // The appliance closes every explanation with one fixed connective sentence saying the facts above
+    // come from the cited material (services/agent/explain.go, synthesizeGlueCandidate). The numbered
+    // source list directly below the prose says exactly that, so the sentence is not drawn — this one
+    // exact sentence, matched whole; any other connective span is prose like the rest.
+    private static let attributionBoilerplate =
+        "The measured facts above are drawn directly from the cited corpus material."
+
     // Prose spans, in wire order, each followed by its footnote numbers.
     private func prose(_ list: [Span], _ nums: [String: Int]) -> AttributedString {
         var out = AttributedString()
         for s in list where s.isProse {
+            if s.kind == "connective",
+               s.text.trimmingCharacters(in: .whitespacesAndNewlines) == Self.attributionBoilerplate { continue }
             out += marked(s, nums, color: Theme.text)
             out += AttributedString(" ")
         }

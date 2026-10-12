@@ -38,6 +38,15 @@ and amended `gates/L2.1/CONTRACT.md` for the `code` Kind. This round greens all 
      smallest possible hunk.
 7. **Verify `gates/code`** (`//go:build gate && livegate`, real-binary `just run` harness) green.
 
+## Status at end of round 3 (`REPORT-CODE-b3.md`)
+
+Items 1–7 above are all built and green, including the real `gates/code` LIVE harness (first run
+against a real committed binary — all six `GCODEa`–`GCODEg` pass) and the `24CODE-P1` regression fix
+(`services/codeagent/mirror.go`'s `treeSize`/`copyTree` now skip a symlink entry rather than
+dereferencing it — `G-L39-C2f`/`G-L39-C2g` green). Nothing left in this unit is builder-side work:
+the acceptance mutant pass for C4/C5/C6/C8/C13 and for C2f/C2g is the reviewer's, per
+`REVIEW-CODE-r4.md`'s own next-round order.
+
 ## HOLES carried from REVIEW-CODE-r3.md (not mine to resolve)
 
 - C2's boot-sweep/zeroize reach — still `cmd/scd` wiring, may land here if obviously mine when reached.

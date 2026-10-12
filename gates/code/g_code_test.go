@@ -598,8 +598,8 @@ func TestCode(t *testing.T) {
 		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
 
 		closeOut := postJSON(t, base, "/v1/code/close", token, `{}`)
-		if closeOut.status != 200 {
-			t.Fatalf("G-CODEp FAILED: POST /v1/code/close returned %d, want 200 (body: %s).",
+		if closeOut.status != 204 {
+			t.Fatalf("G-CODEp FAILED: POST /v1/code/close returned %d, want 204 (body: %s).",
 				closeOut.status, closeOut.body)
 		}
 		writePauseResumeSentinel(t, clone)

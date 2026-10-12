@@ -118,6 +118,22 @@ mitigation is concrete and already has a working precedent in this ledger, not a
 6. `TODO-24GROUND-P45-builder.md` and `REPORT-24GROUND-P45-builder.md` stand as the evidentiary record for
    this ruling; neither is deleted.
 
+**Addendum, same date, landed concurrently with this ruling and folded in rather than reopening it.**
+The operator's session hand filed `OPEN-FINDINGS` row `24GROUND-P45-CORRECTION` (`62b0618a3`,
+explicitly "input to D-32") while this ruling was being written — a population-scale measurement (the
+same 92 live spans `24GROUND-P43`/`P45` already used, real entailer, not the three isolated test rows)
+rather than a competing theory. It CONFIRMS this ruling's verdict on every count checked: the adjunct
+guard (`dropsScopeAdjunct`) accounts for eight of the builder's nine false-refusal casualties and the
+frame guard for the ninth — matching bind 1's `head`/`headop` split onto `dropsFrontedAdjunct`/
+`dropsScopeAdjunct` exactly; `G-FPR`'s own scope-restriction control is measured to depend on the
+adjunct guard staying active, so the fix is the guard's PRECISION, not its removal — the identical
+"widen, do not weaken" instruction bind 3/4 already give, now with population-scale grounds rather than
+three hand-picked rows; and it independently confirms bind 1's `foot` fixture correction, measuring that
+folding the generator's typographic hyphen (`U+2011` and similar) recovers one row before any bigram
+question is reached. Nothing here changes a bind or the verdict; it is additional, corroborating
+measurement, recorded so a fresh context does not read the concurrent landing as unaddressed. The row
+itself is marked absorbed into this ruling, below (`delegated`).
+
 **Delegated; reopens at operator word.**
 
 ### D-31 — `gates/grounding-contradiction-wire`'s real-backend arm (`G-CWP-neg`) cannot be measured green without rebuilding and re-installing `cmd/scd-entail` at its pinned path, but the gate hardcodes `ops/24RETR-P19-evidence/loadout-entail.json` — frozen evidence, unwritable by any role in any mode — as the artifact pin, and `gates/grounding-backend-parity` (`G-BKP`, ACCEPTED) and `gates/grounding-frame-precision` (`G-FPR`, ACCEPTED) pin against the SAME file — RULED 2026-10-12 (delegated)

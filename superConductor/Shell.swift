@@ -148,6 +148,9 @@ struct StatusStripView: View {
 
             if let generator = appliance.roster.first(where: { ["reason", "reasoning", "generation"].contains($0.capability) }) {
                 Text(generator.name).font(Theme.mono(11)).foregroundColor(Theme.muted)
+            } else if let generator = appliance.inventory?.generator {
+                // The roster is empty on a cold boot (24ROSTER-P1); the inventory names the same model.
+                Text(generator.name).font(Theme.mono(11)).foregroundColor(Theme.muted)
             }
 
             Spacer()

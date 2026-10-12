@@ -33,6 +33,49 @@ struct RosterRow: Decodable, Identifiable {
     let resident: Bool
 }
 
+// GET /v1/inventory (cmd/scd/inventory.go): the models this appliance uses, with the provenance its loadout
+// records for each, and the versions of the open-source components underneath. Every value arrives with
+// where it came from; a value nothing on the box records arrives EMPTY and is drawn as "not recorded" —
+// the shell never fills one in. An older server has no such route and the shell draws nothing for it.
+struct Inventory: Decodable, Equatable {
+    struct Model: Decodable, Equatable, Identifiable {
+        var id: String { role + "|" + name }
+        let role: String
+        let name: String
+        let runtime: String
+        let tier: String
+        let origin: String
+        let license: String
+        let digest: String
+        let digestSource: String
+        let pinnedBy: String
+        let state: String
+
+        enum CodingKeys: String, CodingKey {
+            case role, name, runtime, tier, origin, license, digest, state
+            case digestSource = "digest_source"
+            case pinnedBy = "pinned_by"
+        }
+    }
+
+    struct Tool: Decodable, Equatable, Identifiable {
+        var id: String { kind + "|" + name }
+        let name: String
+        let version: String
+        let kind: String
+        let source: String
+    }
+
+    let loadout: String
+    let models: [Model]
+    let tools: [Tool]
+
+    // The model that writes the answers, for the status strip.
+    var generator: Model? {
+        models.first { ["reason", "reasoning", "generation"].contains($0.role) }
+    }
+}
+
 // GET /v1/posture (docs/07 §3 rev 2, H-L57-1): three strings the appliance attests about itself. A value
 // it cannot establish is the literal "unknown" — the shell shows that word, never a guess. An older server
 // has no such route; the shell then draws nothing for these (R3-7: what is not wired is not drawn).
@@ -156,6 +199,10 @@ enum ApplianceAPI {
         try await get("/v1/posture", on: run, as: Posture.self)
     }
 
+    static func inventory(on run: RunHandle) async throws -> Inventory {
+        try await get("/v1/inventory", on: run, as: Inventory.self)
+    }
+
     static func roster(on run: RunHandle) async throws -> [RosterRow] {
         try await get("/v1/roster", on: run, as: [RosterRow].self)
     }
@@ -247,6 +294,10 @@ final class ApplianceState: ObservableObject {
     // nil until the appliance serves /v1/posture; nil again the moment it stops answering (never a stale
     // last-good posture shown as current — P2's rule).
     @Published var posture: Posture?
+    // nil until the appliance serves /v1/inventory. Read ONCE per serving address (the server asks the
+    // engine a question to answer it, so it is not polled every three seconds) and again whenever the
+    // System surface is opened; cleared the moment the appliance stops answering.
+    @Published var inventory: Inventory?
     private var pollTask: Task<Void, Never>?
 
     func start() {
@@ -268,8 +319,39 @@ final class ApplianceState: ObservableObject {
         let (gotStatus, gotRoster) = await (s, r)
         status = gotStatus
         await refreshPosture(on: run)
+        if gotStatus == nil {
+            inventory = nil
+            inventoryReadAt = nil
+        } else if inventoryReadAt != run.base.absoluteString {
+            await readInventory(on: run)
+        }
         if let gotRoster { roster = gotRoster }
         reachable = gotStatus != nil
+    }
+
+    private var inventoryReadAt: String?
+    private var inventoryAbsentAt: String?
+
+    // Called by the System surface each time it appears: a fresh read, not the copy from first contact.
+    func reloadInventory() async {
+        guard let run = try? RunHandle.discover() else { inventory = nil; return }
+        await readInventory(on: run)
+    }
+
+    private func readInventory(on run: RunHandle) async {
+        let address = run.base.absoluteString
+        if inventoryAbsentAt == address { return }
+        inventoryReadAt = address
+        do {
+            let got = try await ApplianceAPI.inventory(on: run)
+            if inventory != got { inventory = got }
+        } catch WireError.http(let code, _) where code == 404 {
+            inventoryAbsentAt = address
+            inventory = nil
+        } catch {
+            inventory = nil
+            inventoryReadAt = nil   // any other failure is retried on the next poll
+        }
     }
 
     // A server without /v1/posture answers 404. Asking it again every three seconds would only fill its

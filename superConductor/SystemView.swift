@@ -16,6 +16,17 @@ struct SystemView: View {
     @StateObject private var record = RecordCheckpointModel()
 
     var body: some View {
+        ScrollView {
+            content.padding(20)
+        }
+        .background(Theme.ground)
+        .onAppear {
+            record.load()
+            Task { await appliance.reloadInventory() }
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("System").font(Theme.sans(18, weight: .semibold)).foregroundColor(Theme.text)
 
@@ -35,7 +46,9 @@ struct SystemView: View {
 
             // The roster is empty on today's wire (/v1/roster serves `[]`); the table is drawn only when
             // there is a row to put in it.
-            if ShellFlags.showUnwired || !appliance.roster.isEmpty {
+            if let inventory = appliance.inventory {
+                InventoryView(inventory: inventory)
+            } else if ShellFlags.showUnwired || !appliance.roster.isEmpty {
                 Text("LOADOUT").font(Theme.sans(11, weight: .semibold)).foregroundColor(Theme.dim)
                 loadoutTable
             }
@@ -45,12 +58,8 @@ struct SystemView: View {
 
             Text("This page is read-only. Nothing on it can change the appliance.")
                 .font(Theme.sans(11)).foregroundColor(Theme.dim)
-
-            Spacer()
         }
-        .padding(20)
-        .background(Theme.ground)
-        .onAppear { record.load() }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var integrityPanel: some View {

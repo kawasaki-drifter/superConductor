@@ -1,61 +1,57 @@
-# TODO-L3.9 — builder plan, round 7 (24CODE-P4 fix: `G-L39-C13d`)
+# TODO-L3.9 — builder plan, round 8 (24CODE-P3 item 2: `G-L39-C6f`)
 
-`REVIEW-CODE-r7.md` amended `gates/L3.9/CONTRACT.md` §C13 with `G-L39-C13d`, measured RED against the
-accepted, unmodified code, and recorded `H-code-f` in `gates/code/CONTRACT.md` for the half it does
-not reach. This round greens `G-L39-C13d` and, per r7's own "where this leaves the queue" direction
-("the fix ... is builder work, next round, not foreclosed on how it gets there ... and a
-session-identity re-check in `streamTask` before record/serve"), also adds the `streamTask` half even
-though `gates/code` cannot gate it with its current one-call fixture.
+`REVIEW-CODE-r9.md` reopened `gates/L3.9/CONTRACT.md` §C6, added `ChangeSet.ID(m *Mirror) (string,
+error)` to the frozen signature, and measured `G-L39-C6f` RED (compile-red — `ID` did not exist).
+This round greens it.
 
 ## Done this round
 
-1. **`services/codeagent/mirror.go` — `Mirror` gains generation state (`mu sync.Mutex`, `closed
-   bool`).** `WriteFile`/`Remove` refuse once `closed`; `Close` takes the same lock and sets
-   `closed = true` before emptying `Root()`. Whichever of a racing write or a `Close` actually
-   acquires the lock first decides the end state — a write that wins lands and is then swept by the
-   `Close` that follows it under the same lock; a `Close` that wins is observed by the write that
-   follows, which refuses outright. Either order, nothing written through a pre-`Close` handle
-   survives. Satisfies `G-L39-C13d` (measured — see below) without adding a second constructor or
-   touching `NewMirror`'s cap/copy logic.
-2. **`cmd/scd/code.go`'s `streamTask` re-checks `e.session == session` (the pointer captured under
-   `e.mu` at entry) immediately before the record/serve step.** If the session ended or was replaced
-   while the task was in flight, the result is discarded via an `error` SSE event — never recorded,
-   never served as an ordinary success. This is the `H-code-f` direction named in `gates/code/
-   CONTRACT.md`; it is NOT itself proven by a gate (no lever in `code_gate.go`'s one-call fixture
-   forces the interleaving, same reason `H-code-f` gives), so `H-code-f` stays open in that file —
-   discharging it is the reviewer's call, per this role's §3 ("you cannot declare a unit done"), not
-   mine to close by editing `gates/code/CONTRACT.md`.
+1. **`services/codeagent/changeset.go` — added `func (cs *ChangeSet) ID(m *Mirror) (string, error)`.**
+   Calls `cs.Files(m)` (already always re-reads `m`'s present content, never cached) and hashes each
+   `ChangeFile`'s `Path/Op/BaseDigest/NewDigest/Diff` (with a `\x00` separator per field so no two
+   fields' boundary can collide) in `Files(m)`'s own sort order, sha256, hex. No memoization, no
+   `time.Now`/`math/rand`/`crypto/rand`/counter/pointer input — satisfies CONTRACT §C6's amended
+   Forbidden list and `G-L39-C6f` (measured, below).
+2. **`cmd/scd/code.go`'s `streamTask`** — the `ChangeSetView.ID` assignment now calls `changes.ID(mirror)`
+   instead of the generic `genID()` random-id helper. `genID()` itself is untouched and still used by
+   every other verb's envelope id and by `provision_ingest.go`'s staging filename — this was the one
+   call site `REVIEW-CODE-r9.md` named as stamping `change_set.id` with the wrong kind of id. `ID`'s
+   error (only possible if `Files(m)` itself errors) is surfaced as the same `error` SSE event the
+   adjacent `RegisterTools`/`NewLoop` failures already use, rather than silently falling back to a
+   random id.
 
 ## Measured
 
 ```
 CGO_ENABLED=1 go build ./...                                                          clean
-CGO_ENABLED=1 go test -tags gate -count=1 -run TestGL39C13 -v ./gates/L3.9/...        4/4 PASS (C13d was FAIL before this round's mirror.go change)
-CGO_ENABLED=1 go test -tags gate -count=1 -v ./gates/L3.9/...                         every TestGL39* PASS (29/29)
+gofmt -l services/codeagent/changeset.go cmd/scd/code.go                              clean
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestGL39C6 -v ./gates/L3.9/...         6/6 PASS (C6f was FAIL-to-compile before this round's ID method)
+CGO_ENABLED=1 go test -tags gate -count=1 -v ./gates/L3.9/...                         every TestGL39* PASS (34/34)
 CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.9/... ./gates/L2.1/...           ok
-CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/... -run 'TestCode$' -v   6/6 PASS, unchanged
-sh scripts/citations.sh --check                                                       violations=0
+CGO_ENABLED=1 go test -tags 'gate livegate' -count=1 ./gates/code/... -run 'TestCode$' -v   6/6 PASS, unchanged
+sh scripts/citations.sh --check                                                       violations=0 (cited=402 resolving=397 declared=0)
 sh scripts/lineage.sh --check                                                          violations=0 (files=418, json-bindings=9)
 CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/                     ok
-just tripwire                                                                          deterministic subset GREEN (same SEP-locked UNREACHABLE-THIS-ROUND line r7 already named, unrelated to these files)
+just tripwire                                                                          deterministic subset GREEN, unrelated to these files
 ```
 
 ## Not mine to do this round
 
-- **The mutant pass for `G-L39-C13d`.** Mutants are an acceptance-time, reviewer instrument for GREEN
-  gates (r4/r7's own repeated reasoning) — this gate just went green this round, so grading it is the
-  next reviewer round's work, not mine.
-- **Discharging `H-code-f`** (`gates/code/CONTRACT.md`) — I added the production re-check its own
-  prose names as the eventual fix, but the file itself says discharge needs either a synchronization
-  seam (product code, which would make it gateable) or the reviewer observing the `G-L39-C13d` fix as
-  a measured corollary. Both are the reviewer's call; I have not touched `gates/code/CONTRACT.md`.
-- **`24CODE-P3`** (the five missing `docs/07` rev 3 routes, items (1)–(6)) — still reviewer-first, still
-  untouched, still the other open HIGH per `REVIEW-CODE-r7.md`'s own queue note.
+- **The mutant pass for `G-L39-C6f`.** Mutants are an acceptance-time, reviewer instrument for GREEN
+  gates (`r4`/`r7`/`r9`'s own repeated reasoning) — this gate just went green this round.
+- **`§Holes` item 5** (`gates/L3.9/CONTRACT.md`) — the apply-time "refuse a mismatched id" half of
+  `24CODE-P3` item 2. Needs `POST /v1/code/apply` to exist (item 1) and a session-level id-comparison
+  surface; `gates/code`'s to gate once that route lands, per `r9`'s own text. Not touched here.
+- **`24CODE-P3`'s other six items** — (1) the five missing routes, (3) boot-sweep/zeroize, (4)
+  forbidden-paths reach, (5) `/v1/status` apply reporting, (6) `refs[]`/`checks[].check_id` real
+  values. Still reviewer-first, unchanged.
+- **`H-code-f`** (`gates/code/CONTRACT.md`) — unchanged from `r8`'s review, still OPEN, not this
+  round's to re-litigate.
 
 ## HOLES
 
-- None new. The two already-recorded (`H-code-f` above, and r3's `## HOLES` list in prior rounds of
-  this file, superseded by this round's content) stand as the reviewer's files name them.
+- None new. `§Holes` item 5 above (already the reviewer's own, from `r9`) and `H-code-f` stand as the
+  reviewer's files name them.
 
 ## Verification commands
 

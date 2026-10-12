@@ -121,6 +121,24 @@ func (cs *ChangeSet) Files(m *Mirror) ([]ChangeFile, error) {
 	return out, nil
 }
 
+// ID derives cs's change-set identifier from the CURRENT Files(m) set: sha256, hex-encoded, of
+// each ChangeFile's Path/Op/BaseDigest/NewDigest/Diff, concatenated (with a separator so no two
+// field boundaries can collide) in Files(m)'s own sort order. Recomputed from Files(m) on every
+// call — never cached — so two calls with no intervening change converge on the same string, and
+// two independently constructed ChangeSets over byte-identical content converge on the same
+// string too, because neither depends on anything but Files(m)'s own fields.
+func (cs *ChangeSet) ID(m *Mirror) (string, error) {
+	files, err := cs.Files(m)
+	if err != nil {
+		return "", fmt.Errorf("codeagent: ID: %w", err)
+	}
+	h := sha256.New()
+	for _, f := range files {
+		fmt.Fprintf(h, "%s\x00%s\x00%s\x00%s\x00%s\x00", f.Path, f.Op, f.BaseDigest, f.NewDigest, f.Diff)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
 // workspaceBaseBytes reads rel's ORIGINAL bytes from the workspace root captured at
 // NewChangeSet time, for rendering a diff's "before" side — ChangeSet's own base map stores only
 // digests (the staleness check's currency), so the "before" bytes are read from the workspace

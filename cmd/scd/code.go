@@ -295,7 +295,12 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	}
 
 	if files, ferr := changes.Files(mirror); ferr == nil && len(files) > 0 {
-		result.ChangeSet = &codeagent.ChangeSetView{ID: genID(), Files: files}
+		id, iderr := changes.ID(mirror)
+		if iderr != nil {
+			sw.event("error", map[string]string{"error": "code: deriving change-set id: " + iderr.Error()})
+			return
+		}
+		result.ChangeSet = &codeagent.ChangeSetView{ID: id, Files: files}
 	}
 	result.Checks = checks
 

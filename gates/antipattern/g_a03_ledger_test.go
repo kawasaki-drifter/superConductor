@@ -216,6 +216,25 @@ var a03Ledger = []string{
 	// `services/export`'s real renderer (or whatever assembles an UNKNOWN line's portion mark) lands and
 	// calls it in production.
 	"services/classification/UnknownMark",
+	// ADDED r3 (`surface/export` tree), reviewer, with reason — same shape as the two rows immediately
+	// above, one unit later.
+	//
+	// NewLocalDestination and NewShell: BUILT AHEAD OF THE WIRE THAT CALLS THEM, ON PURPOSE, AND SAYS SO.
+	// `gates/L3.6/CONTRACT.md` §3 and `ops/conductor/ADDENDUM.md` §0 both name `POST /v1/export`'s wiring
+	// as a PREPARED-DIFF item explicitly reserved out of this round — "not this contract's to restate,"
+	// "the loop does not edit `docs/07`." Giving `services/export` a production caller this round would
+	// mean the builder inventing the route's own request/response wire shape unilaterally, which neither
+	// `gates/L3.6` nor the addendum asked for — the CONTRACT only freezes what `Shell.Export` does once
+	// constructed and handed a `Destination`, not who constructs one. Verified independently, not taken
+	// on the builder's word (`REPORT-EXP-b2.md`): `grep -rn
+	// 'export\.NewLocalDestination\|export\.NewShell' --include='*.go' .` outside `_test.go` and
+	// `gates/` finds only each symbol's own definition in `services/export/export.go` — no production
+	// caller anywhere. Both are driven directly by `gates/L3.6`'s own E1/E2/E5/E7 tests
+	// (`g36e1e5_confirm_test.go`, `g36e2_destination_test.go`, `g36e7_record_test.go`), same class as the
+	// `ChunkBacksClaim` row at the top of this list. Discharges when the `POST /v1/export` prepared diff
+	// is applied and a verb handler calls them.
+	"services/export/NewLocalDestination",
+	"services/export/NewShell",
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

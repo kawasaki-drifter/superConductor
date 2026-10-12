@@ -54,3 +54,16 @@ Rollback is the 19:48 backup: `~/ops-backup/superConductor.app.20261011-1948` + 
   (231 s on the installed build earlier today, before any of this). The composer adds about 12 s.
 - The header badge still reads NOT GROUNDED whenever one drafted claim failed, however much grounded.
 - Every explanation still carries one fixed closing sentence on the wire; the shell does not draw it.
+
+## 05:45 — the `24GROUND-P41` fix landed on main; this bundle was deliberately NOT rebuilt on it
+- The builder's fix is `5a80379bd` (committed on its behalf after two of its sessions ended with the work
+  finished and unstaged). It is not yet accepted (mutant pass owed; `24GROUND-P42` residual open).
+- Live read on the development instance, same pairs replayed either side of the fix with the real
+  entailer: 14 of 56 previously-`measured` live claims flip to refused; one of those is the overstated
+  claim the fix exists to stop, thirteen are true claims refused because of headings / footnote markers
+  glued into the source sentence, noun uses of `target` / `future` / `states`, or an omitted
+  non-restrictive phrase. Filed as `24GROUND-P41-LIVE`; evidence in `ops/24GROUND-P41-LIVE-evidence/`.
+- The session hand's call, his to overrule: the bundle above stays on `a97895ed9`. It answers more fully
+  and can still certify a statement whose qualifier was dropped (the known issue above, also true of what
+  is installed now). A bundle on `5a80379bd` would close that and lose roughly a quarter of the grounded
+  content on this corpus, most of it wrongly. Rebuild when the precision half is gated and fixed.

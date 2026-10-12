@@ -7137,3 +7137,70 @@ Whether `24GROUND-P49` is reachable through `/v1/ask` end-to-end was not measure
 `G-PCX`'s own gates, stays at the `ChunkBacksClaim` level (`CONTRACT.md` §5 item 4's own named residual).
 `G-FRA` (gated, builder-greened, not yet accepted) was read only far enough to confirm it is out of this
 pass's scope, per §1's "accepted since last pass" charter -- not falsified.
+
+## 2026-10-12 -- PROVER PASS 209 (out-of-loop falsifier) at HEAD `e8b9522a7` (previous pass: 208 at `b2c3ff858`)
+
+Orientation: two full acceptances since pass 208 to falsify -- `gates/grounding-fronted-redundancy`
+(`G-FRA`, `24GROUND-P48` mechanism (a), accepted `65d26d433`) and `gates/grounding-headop-scope` (`G-HOS`,
+`24GROUND-P49`'s own fix, accepted `ec11bed2f`). Also in the window but out of scope: `gates/grounding-
+coordinated-disjunct` (`G-CLD`, mechanism (b)) and `gates/grounding-frame-clause-boundary` (`G-FCB`,
+mechanism (c) half) -- both gated (`b11e55cda`), `G-FCB` builder-greened (`e8b9522a7`, HEAD) but not yet
+reviewer-accepted, `G-CLD` still an in-progress UNCOMMITTED builder diff in the working tree at the time
+of this pass (read only far enough to confirm its scope and left untouched -- never modified, never
+committed by this pass). One unit's falsification filled the pass; `G-HOS` is carried forward unread.
+
+**New finding, filed as `24GROUND-P50` (HIGH):** `G-FRA`'s own carve-out (`mainClauseRenamesLead`,
+`support.go` ~2878) over-admits. Its CONTRACT states the property as "a fronted segment whose own referent
+the main clause independently renames a second time," but the code never checks that the fronted segment
+(`lead`) is an entity-denoting NP at all -- it checks only the structure on the OTHER side of the comma (a
+short bare NP, closed by a second comma, sharing no vocabulary with `lead`, that the claim repeats). A
+genuinely informative fronted frame with no entity referent -- `"In early trials,"` -- satisfies this
+exactly as well as the unit's own purely-descriptive-appositive fixture. MEASURED
+(`CGO_ENABLED=1 go test -run TestProver209 -v ./api/grounding/`, disposable white-box probe, deleted
+after, `git status --short` clean before/after): `sentence = "In early trials, the XR90, achieved an 85
+percent hit rate."`, `claim = "The XR90 achieved an 85 percent hit rate."` -> `frameGuard=true` (does not
+independently refuse -- `"trial(s)"` is absent from `frameOperators`' TEMPORAL RESTRICTION class),
+`dropsFrontedAdjunct=false` (wrongly claims nothing dropped), `ChunkBacksClaim=true` (ADMITTED, want
+`false` -- a trial-scoped figure generalized to an unscoped one). Reproduced on a second, more naturalistic
+pair keeping a genuine second appositive verbatim. A third construction was tried first and correctly
+stayed refused, but isolated directly to an unrelated guard (the order/bigram check, broken by that
+construction's OWN extra drop) rather than to this mechanism being sound -- recorded as a cleared variant,
+not folded into the finding, the same "confounded by other guards" shape passes 207/208 both logged.
+Controls (claim retains the dropped material, both reproducing pairs) correctly stay admitted. Backend-
+independent (`adjunctGuard` runs before either Entailer backend is consulted, `CONTRACT.md` §3) -- turning
+on the real on-box entailer does not route around this, the identical structural argument `24GROUND-P49`
+already relied on for `G-PCX`'s sibling fix. `CONTRACT.md` §5 residual 2 already names a version of this
+gap in prose ("a fronted segment that is NOT purely descriptive... that happens to share a word with the
+main clause") but frames it as a vocabulary coincidence; measuring it directly found the actual mechanism
+has no vocabulary check on `lead` at all, so the real gap is wider than the residual's own description.
+Full detail: `AUDIT-FINDINGS-2026-10-12-24GROUND-P50.md`.
+
+**Tripwires:** deterministic subset GREEN (`just tripwire`, run to completion, exit 0). `citations.sh
+--check` violations=0 (cited=421 resolving=416). `lineage.sh --check` violations=0 (files=416). `TestG09`
+pass. Standing LIVE-hardware tripwires UNREACHABLE-PER-ROUND, unchanged from every prior pass since 187.
+
+**§4b intent check:** not run this pass (ran at 204; two units accepted since 208, not a whole tier).
+
+**Probe classes run:** (1) orientation against pass 208's recorded HEAD and the commits since, identifying
+`G-FRA` and `G-HOS` as the two accepted units, and confirming `G-CLD`/`G-FCB` (one gated-and-builder-
+greened, one gated-and-still-uncommitted-in-progress) as out of scope without reading past their scope.
+(2) CONTRACT-residual-directed falsification on `G-FRA`, same discipline as 206-208: §5 residual 2 names,
+in prose, a gap it declines to measure; this pass measured whether it is real and reachable rather than
+trusting the prose's own characterization of its shape -- and found the characterization itself narrower
+than the measured mechanism. (3) Direct function-level confirmation (`dropsFrontedAdjunct`, `frameGuard`,
+the raw bigram check, `admitsBlockRelocation`) to isolate which guard admits or refuses, bypassing
+`ChunkBacksClaim`'s own layering. (4) Three independently-worded minimal pairs to separate the real
+finding from a confound -- one construction's correct refusal was traced to an unrelated guard and
+recorded as cleared, not folded into the finding; the other two isolate the mechanism cleanly. (5) Sanity
+controls (claim retains the dropped material) through the identical harness, both reproducing pairs. (6)
+Standing-tripwire re-execution, before and after this pass's own `OPEN-FINDINGS.md` append.
+
+**Not run, gap named:** `G-HOS` (`24GROUND-P49`'s own fix, accepted this same window) was not falsified
+this pass -- carried forward unread, not cleared. No corpus-scale replay of how often a
+`"[temporal/scope-limiting phrase absent from frameOperators], SHORT-NP, VERB..."` shape occurs in the
+real ingested corpus or the generator's actual output -- hand-built minimal pairs only, the same
+discipline the unit's own fixture and `24GROUND-P49` both use. Real-on-box-entailer behaviour for this
+exact pair was not separately run this pass; expected-by-structure (the same backend-independence argument
+`24GROUND-P49` relies on identically), not separately confirmed. Whether `24GROUND-P50` is reachable
+through `/v1/ask` end-to-end was not measured -- this pass, like the unit's own gates, stays at the
+`ChunkBacksClaim` level.

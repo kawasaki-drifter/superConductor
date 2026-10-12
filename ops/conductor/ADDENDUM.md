@@ -49,6 +49,40 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**V1 LINE ACCEPTED (operator word in chat, 2026-10-12 18:14: "accept the v1 line"; written by the operator's
+session hand. He had been given the line with four recommended changes at 18:12 and replied with those four
+words; the session hand reads that as accepting the recommendation as given. The reading is the session
+hand's and his to overrule in one line).** The line itself: `ops/V1-LINE-PROPOSAL-2026-10-12.md`.
+
+- **What v1 is: "v1-dogfood".** The operator's own Mac, public documents. It is NOT a statement that the
+  appliance is fit for anyone else's data or for real mission material: the 28 "blocks a real deployment"
+  rows (bucket B) are the next milestone and stay OPEN at their severity. No role downgrades, closes or
+  re-words a bucket B row because of this pin.
+- **What is in v1:** the grounding over-refusal stream; `L3.7` (thread memory); `24PERF-P1`; `R3-5`;
+  `24WALR-P3`; `24INGEST-P7`; `24DISP-P4` reduced to "a calculation-shaped question fails politely, no 503";
+  and `24INGEST-P2`/`P3`/`P4` ONLY after a re-check shows each still reproduces (they were sorted by
+  reading; `P3` looks partly done).
+- **Out of v1, still OPEN:** `24SELF-P2`, `24RETR-P1` (asking the appliance about itself), and the full fix
+  for `24DISP-P4`.
+- **Pulled forward from bucket B:** pin the guard model (`24MBOM-P2`), and carry name/origin/licence for
+  every model on the loadout (values researched: `ops/24MBOM-P2-model-provenance-2026-10-12.md`). The guard
+  model's licence question in that file is the operator's to pursue, not a role's.
+- **Pulled forward from bucket C:** `24CONF-P37` and `24CONF-P28`, because they cost product time.
+- **How the grounding stream ends — a measured bar, not "no rows left".** The session hand measures after
+  each accepted fix (`ops/24GROUND-P41-LIVE-evidence/`): 13 of 13 true claims admitted and 3 of 3 refusals
+  kept on the original set; `gates/L3.8` X10d/X10i green; at least 41 of the 46 plainly supported claims
+  from the appliance's record admitted and all 8 unsupported ones refused (`P48-record-replay.md`). When the
+  bar is met the stream is done FOR V1 and the builder moves to `L3.7`. The gates stay the reviewer's; this
+  bar does not replace a mutant pass and does not make an over-admission acceptable. A new over-admission
+  finding (the unsafe side, e.g. `24GROUND-P49`) still preempts; a new over-refusal finding found after the
+  bar is met is filed and queued behind `L3.7`, not in front of it.
+- **Work selection under this pin:** among HIGH rows, v1 rows first, in the order of the `L3.7` pin below.
+  The prover and auditor keep filing whatever they find, at its true severity. A HIGH row outside v1 does
+  not preempt a v1 row unless it is an integrity defect on the path the operator is dogfooding (a wrong
+  claim served as measured, a citation that does not resolve, corpus loss).
+- **One hygiene pass (adjudicator or reviewer, once):** re-status the 18 "reads OPEN, looks done" rows of
+  bucket D after checking each row's own closing evidence. Check first; several were sorted by reading only.
+
 **PIN ADDED (operator word in chat, 2026-10-12 14:44: "pin L3.7"; written by the operator's session hand —
 the ORDER below is the session hand's call, his to overrule): `L3.7` — thread memory, "thread, not chat" —
 is the NEXT PRODUCT UNIT.** Spec and gate properties T1–T8: `docs/design/L3.7-thread.md`; unit row `docs/02`

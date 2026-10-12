@@ -1,5 +1,9 @@
 # A v1 line through the open HIGH findings — proposal, 2026-10-12
 
+> **ACCEPTED 2026-10-12 18:14** (operator word in chat: "accept the v1 line"), read by the session hand as
+> accepting it with the four changes recommended at 18:12. The line as pinned, with those changes, is
+> `ops/conductor/ADDENDUM.md` section 4, top pin. Where this file and the pin differ, the pin governs.
+
 Written by the operator's session hand at the operator's question ("How much work do we have left?").
 A proposal, his to overrule. Nothing here changes a ledger row's status.
 

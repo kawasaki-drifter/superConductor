@@ -35,6 +35,12 @@ chat); per his word of 21:44 it was not worked around. **The appliance still run
   installing ahead of acceptance — the operator's call, which is why it is written down here.
 
 ## To install — send this in chat, or run the runsheet by hand
+**Recommended since 06:15 — the newer bundle (prose + the true Library; see the 06:15 section at the end):**
+"Stop superConductor, back it up, replace /Applications/superConductor.app with the build at
+/private/tmp/sc-release/dd-l38b/Build/Products/Release/superConductor.app, notarize it with notarytool,
+staple it and relaunch it."
+
+Fallback — the 23:28 bundle described above (prose, Library still on the bare sample):
 "Stop superConductor, back it up, replace /Applications/superConductor.app with the build at
 /private/tmp/sc-release/dd-l38/Build/Products/Release/superConductor.app, notarize it with notarytool,
 staple it and relaunch it."
@@ -67,3 +73,27 @@ Rollback is the 19:48 backup: `~/ops-backup/superConductor.app.20261011-1948` + 
   and can still certify a statement whose qualifier was dropped (the known issue above, also true of what
   is installed now). A bundle on `5a80379bd` would close that and lose roughly a quarter of the grounded
   content on this corpus, most of it wrongly. Rebuild when the precision half is gated and fixed.
+
+## 06:15 — a second bundle: prose + the server's scoped library reads, WITHOUT the `24GROUND-P41` hoist
+- The loop gated and built `24LIB-P1` overnight (`73b8d7fb8` gate, `e7634add7` + `7c2773fa8` build): the
+  Library's true document list and a document's passages in reading order. Not yet accepted (mutant pass
+  owed).
+- Branch `release/l38-prose-lib-0612` in the release worktree = main at `7c2773fa8` with `5a80379bd`
+  reverted (`e14137ed8`). The revert exists on that branch only; main keeps the fix. Go product delta
+  against the 23:28 bundle: `cmd/scd/main.go` (the two library query forms),
+  `services/knowledge/library_scoped_reads.go`, a one-number change to the scripted composer canary.
+  The shell is byte-for-byte the 23:28 shell's source.
+- Bundle: `/private/tmp/sc-release/dd-l38b/Build/Products/Release/superConductor.app`, Developer ID signed,
+  `codesign --verify --deep --strict` ok. sha256 (first 16) at 06:09: superConductor `3efeada77a99142c`,
+  scd `e78696ff64b6866b`, superd `92284e62a9c4eb25`, superConductorRecovery `3affa08fd81db420`
+  (`/private/tmp/sc-release/built4.sha`).
+- Verified on the development instance running this exact source: `?view=documents` equals the store's own
+  per-document counts (197 / 719 / 327); `?doc_id=` returns every passage of each document, once, in
+  `loc_start` order, none from another document; a bad cursor is a 400. The shell against that server,
+  offscreen: Library reads "3 documents · 1,243 passages" with no partial-index note, and a citation opens
+  the reader at the cited passage, marked CITED. "Tell me about the SA80": twelve measured statements in
+  composed prose, six unverified, 148.8 s with a build running alongside.
+- Small and unfiled: an empty `doc_id=` and an unknown `view=` fall through to the bare sample instead of
+  a 400.
+- The reviewer filed the over-refusal read as `24GROUND-P43` (`73b8d7fb8`); "`24GROUND-P41-LIVE`" above is
+  the same finding under the session hand's working name.

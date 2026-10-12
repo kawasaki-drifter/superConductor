@@ -44,6 +44,19 @@ var ctlRows = []cwpCase{
 	{"ctl_unrelated", "The seal holds. The quarterly report ships on Friday.", "The seal holds.", true},
 }
 
+// genericWordRows — CONTRACT §3's G-CWP-ctl-genericword row (CWP-3, added against 24GROUND-P51/P52):
+// the chunk's second sentence shares only a generic, topic-incidental word ("used") with the claim — no
+// entity, no real subject-matter overlap — and must stay ADMITTED even though the real backend argmaxes
+// Contradiction at high confidence against it. Reused verbatim from 24GROUND-P51's own measured pair.
+var genericWordRows = []cwpCase{
+	{
+		"ctl_genericword_used",
+		"SUSAT is used with SA80. Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter.",
+		"SUSAT is used with SA80.",
+		true,
+	},
+}
+
 // sanityPairs — CONTRACT §3's G-CWP-sanity pairs: put directly to the Entailer, bypassing the veto, to
 // confirm the real backend's own argmax is Contradiction for each negation pair — so a future fix cannot
 // be credited for a case the model itself never recognised as contradictory.
@@ -112,6 +125,14 @@ func TestGroundingContradictionWire(t *testing.T) {
 	// sentence rather than discriminating a genuine contradiction.
 	t.Run("GCWPctl_an_unrelated_second_sentence_must_stay_admitted", func(t *testing.T) {
 		census(t, "G-CWP-ctl", ctlRows)
+	})
+
+	// G-CWP-ctl-genericword — THE ADVERSARIAL CONTROL (CWP-3, 24GROUND-P51/P52). A second sentence that
+	// shares only a generic, topic-incidental word with the claim must stay ADMITTED, even though the real
+	// backend argmaxes Contradiction at high confidence against it — guards against a fix that mistakes
+	// "shares a content token" for "shares a topic."
+	t.Run("GCWPctlgeneric_a_shared_generic_word_alone_must_not_poison", func(t *testing.T) {
+		census(t, "G-CWP-ctl-genericword", genericWordRows)
 	})
 }
 

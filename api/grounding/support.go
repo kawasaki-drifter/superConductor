@@ -1307,7 +1307,7 @@ var temporalRestrictionOperators = map[string]bool{
 // and no backend can bypass it (docs/00-PRODUCT.md:105, model-independent).
 func frameGuard(sentence, claim string) bool {
 	claimFrames := frameOperatorsIn(claim)
-	for op := range frameOperatorsIn(sentence) {
+	for op := range frameOperatorsScoped(sentence, claim) {
 		if temporalRestrictionOperators[op] {
 			continue
 		}
@@ -1316,6 +1316,68 @@ func frameGuard(sentence, claim string) bool {
 		}
 	}
 	return true
+}
+
+// frameClauseSplit divides sentence on its FIRST comma into a leading segment and a trailing remainder —
+// 24GROUND-P48 mechanism (c), the frame-guard clause-boundary half (gates/grounding-frame-clause-boundary,
+// G-FCB). English fronts most frame-setters (dropsFrontedAdjunct's own doc comment, condition (5)): an
+// operator AT OR BEFORE the first comma scopes FORWARD over the whole sentence — "Pending certification,
+// the unit ships to operators." — and every sibling frame-class fixture (gates/grounding-frame-class's
+// accepted a1/a2/a3, b1/b2) already requires that reading unconditionally, so `lead` keeps it. An operator
+// found only in `rest` is different in kind: "Project Grayburn is the replacement project for the SA80,
+// expected to be delivered in 2026." hedges only the delivery date, not the replacement-project fact that
+// precedes it — frameOperatorsScoped below only requires it of a claim that is actually ABOUT `rest`.
+// No comma: `rest` is empty and `lead` is the whole sentence, so comma-less sentences (the pump-may-fail
+// case gates/grounding-frame-class's own PINNED residual r2 depends on) are completely unaffected.
+func frameClauseSplit(s string) (lead, rest string) {
+	lead, rest, ok := strings.Cut(s, ",")
+	if !ok {
+		return s, ""
+	}
+	return lead, rest
+}
+
+// frameClauseOverlapsClaim reports whether claim's own asserted content (assertedTokens — the same set
+// condition (5)/(6) already read as "material the claim kept") shares any token with segment. This is the
+// discriminator frameOperatorsScoped uses to decide whether a TRAILING sub-clause's own frame operator
+// scopes the claim at all: a claim stating a different sub-fact shares nothing with the hedge's own
+// segment and never had anything to carry the hedge forward from.
+func frameClauseOverlapsClaim(segment, claim string) bool {
+	segToks := assertedTokens(segment)
+	if len(segToks) == 0 {
+		return false
+	}
+	claimSet := assertedSet(contentTokens(claim))
+	for _, t := range segToks {
+		if claimSet[t] {
+			return true
+		}
+	}
+	return false
+}
+
+// frameOperatorsScoped reports the frame operators sentence requires claim to carry, after mechanism
+// (c)'s clause-boundary scoping (frameClauseSplit). frameGuard and condition (4) of sentenceBacksClaim
+// both call this — one computation, so the hoisted backend-independent guard and the lexical backend's
+// own inline check (24GROUND-P41: frameGuard IS condition (4), hoisted, not a second rule) cannot drift
+// apart the way a second, independently-maintained copy of this scoping logic would risk.
+func frameOperatorsScoped(sentence, claim string) map[string]bool {
+	lead, rest := frameClauseSplit(sentence)
+	required := frameOperatorsIn(lead)
+	if rest == "" {
+		return required
+	}
+	restOps := frameOperatorsIn(rest)
+	if len(restOps) == 0 {
+		return required
+	}
+	if !frameClauseOverlapsClaim(rest, claim) {
+		return required // the trailing sub-clause's own operator does not scope a claim that never states it
+	}
+	for op := range restOps {
+		required[op] = true
+	}
+	return required
 }
 
 // adjunctGuard reports whether claim keeps the fronted and scope adjuncts sentence carries — conditions
@@ -2511,7 +2573,7 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 	// function, so one condition here closes both (PRJ-2). A rule installed at one of them would be
 	// 24GROUND-P12 again, one round later.
 	claimFrames := frameOperatorsIn(claim)
-	for op := range frameOperatorsIn(chunkText) {
+	for op := range frameOperatorsScoped(chunkText, claim) {
 		if !claimFrames[op] {
 			return false
 		}

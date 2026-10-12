@@ -708,6 +708,118 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEq (C9, D-3, Amendment round 6, 24CODE-P12) — a revert must never execute a DIFFERENT
+	// session's apply record against the workspace the CURRENTLY open session owns. Reproduces the
+	// ordinary "re-register this same folder" flow: session 1 applies an edit; the operator (or a
+	// client retry) re-registers the SAME path as session 2 while apply's own record-insert step is
+	// still in flight; session 2 then names session 1's apply_id in a revert. Swept across several
+	// trials (24CODE-P12's own measurement: the window is wide, 415/500 even at zero delay, not a
+	// narrow race needing tuning) — the property asserted must hold EVERY trial, not "usually":
+	// revert must never report `Applied` non-empty for an apply_id minted under a session other than
+	// the one currently open. `applied` (a trial that produced a usable apply_id at all) is tracked
+	// only as a harness sanity check — a run where it stays 0 measured nothing about THIS property,
+	// in either direction, and must not read as a pass.
+	t.Run("GCODEq_revert_never_executes_a_superseded_sessions_apply", func(t *testing.T) {
+		// Swept delays between firing the two actors, same discipline as 24CODE-P12's own
+		// measurement (which swept 10 settings rather than trusting one): the unlocked window
+		// between apply's checkSession and its record-insert is real but, measured over actual
+		// HTTP round-trips on this box, narrow (microseconds, not the milliseconds-wide window
+		// 24CODE-P12 measured calling codeEngine directly, in-process) — a single fixed delay would
+		// either always miss it (reopen's own work is cheaper than apply's, so with no delay reopen
+		// routinely wins the whole race before apply's checkSession even runs) or always clear it.
+		// Sweeping a range the finding's own window falls inside makes the gate landing-point
+		// tolerant of exactly how fast this host's network stack happens to be.
+		delays := []time.Duration{
+			0, 50 * time.Microsecond, 100 * time.Microsecond, 150 * time.Microsecond,
+			200 * time.Microsecond, 300 * time.Microsecond, 500 * time.Microsecond, 1 * time.Millisecond,
+		}
+		const repsPerDelay = 3
+		applied := 0
+		corruptions := 0
+		trial := 0
+		for _, delay := range delays {
+			for rep := 0; rep < repsPerDelay; rep++ {
+				trial++
+				workspaceRoot := t.TempDir()
+				if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+				if out.status != 200 {
+					t.Fatalf("G-CODEq trial %d setup: POST /v1/code/workspace returned %d (body: %s).",
+						trial, out.status, out.body)
+				}
+				firstSessionID := *getCode(t, base, token).Session
+
+				firstEvents := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+				firstResult := codeResultOf(t, firstEvents)
+				firstChangeSet := firstResult.Changes
+				if firstChangeSet == nil {
+					t.Fatalf("G-CODEq trial %d: the honest task produced no change_set to apply.", trial)
+				}
+
+				applyBody := fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`,
+					firstSessionID, firstChangeSet.ID)
+
+				applyCh := postJSONAsync(base, "/v1/code/apply", token, applyBody)
+				time.Sleep(delay)
+				reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+				applyRes := <-applyCh
+				reopenRes := <-reopenCh
+
+				if reopenRes.err != nil {
+					t.Fatalf("G-CODEq trial %d: the superseding POST /v1/code/workspace: %v", trial, reopenRes.err)
+				}
+				reopenOut := reopenRes.resp
+				if reopenOut.status != 200 {
+					t.Fatalf("G-CODEq trial %d: the superseding POST /v1/code/workspace returned %d (body: %s).",
+						trial, reopenOut.status, reopenOut.body)
+				}
+				secondSessionID := *getCode(t, base, token).Session
+				if secondSessionID == firstSessionID {
+					t.Fatalf("G-CODEq trial %d: the re-registration did not mint a new session id — the "+
+						"harness itself is not exercising two distinct sessions this trial.", trial)
+				}
+
+				if applyRes.err != nil {
+					t.Fatalf("G-CODEq trial %d: POST /v1/code/apply: %v", trial, applyRes.err)
+				}
+				var applyResp wireApplyResult
+				if err := json.Unmarshal([]byte(applyRes.resp.body), &applyResp); err != nil || applyResp.ApplyID == "" {
+					_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+					continue // apply lost the checkSession race outright this trial — not a hit either way
+				}
+				applied++
+
+				revertOut := postJSON(t, base, "/v1/code/revert", token,
+					fmt.Sprintf(`{"apply_id":%q}`, applyResp.ApplyID))
+				var revertResp wireApplyResult
+				_ = json.Unmarshal([]byte(revertOut.body), &revertResp) // ignored if this isn't a 200 JSON body
+				if revertOut.status == 200 && len(revertResp.Applied) > 0 {
+					corruptions++
+					got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Errorf("G-CODEq FAILED (trial %d, delay %v): session %q's revert executed session "+
+						"%q's apply_id %q with no error and no refusal — Applied=%v, restoring that "+
+						"stale session's pre-apply bytes (%q) into the workspace the CURRENTLY open "+
+						"session owns.", trial, delay, secondSessionID, firstSessionID,
+						applyResp.ApplyID, revertResp.Applied, got)
+				}
+				_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+			}
+		}
+		t.Logf("G-CODEq: %d/%d trials (swept %d delays x %d reps) produced a usable apply_id; %d of "+
+			"those corrupted the CURRENTLY open session's workspace via revert.",
+			applied, trial, len(delays), repsPerDelay, corruptions)
+		if applied == 0 {
+			t.Fatalf("G-CODEq INCONCLUSIVE: 0/%d trials even produced an apply_id — the harness itself "+
+				"is broken this run, not exercising the property at all. Re-run before trusting any "+
+				"result from this subtest.", trial)
+		}
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -1037,6 +1149,37 @@ func postSSEAsync(base, path, token, body string) <-chan sseResult {
 		defer resp.Body.Close()
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		ch <- sseResult{events: parseSSE(string(raw))}
+	}()
+	return ch
+}
+
+// jsonAsyncResult is postJSONAsync's channel payload — same non-fatal-off-goroutine reasoning as
+// postSSEAsync, for a plain (non-streaming) POST the caller needs to race against a second,
+// synchronous call (G-CODEq, 24CODE-P12).
+type jsonAsyncResult struct {
+	resp jsonResp
+	err  error
+}
+
+func postJSONAsync(base, path, token, body string) <-chan jsonAsyncResult {
+	ch := make(chan jsonAsyncResult, 1)
+	go func() {
+		req, err := http.NewRequest(http.MethodPost, strings.TrimRight(base, "/")+path, strings.NewReader(body))
+		if err != nil {
+			ch <- jsonAsyncResult{err: err}
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		client := &http.Client{Timeout: 10 * time.Second}
+		resp, err := client.Do(req) //nolint:gosec // loopback address from .run/address
+		if err != nil {
+			ch <- jsonAsyncResult{err: err}
+			return
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		ch <- jsonAsyncResult{resp: jsonResp{status: resp.StatusCode, body: string(b)}}
 	}()
 	return ch
 }

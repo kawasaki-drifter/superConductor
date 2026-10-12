@@ -1,67 +1,62 @@
-# TODO-L3.9 — builder plan, round 11 (land b10's routes; `24CODE-P5` / `G-L39-C6g`)
+# TODO-L3.9 — builder plan, round 13 (`24CODE-P9` deterministic half, `G-L39-C6h`)
 
-`REVIEW-CODE-r13.md` (`bd950ecea`) landed the stuck ledger discharge (`100a173f3`) and named the
-next two builder steps in order. Both done this round.
+`REVIEW-CODE-r14.md` (`234c4b062`) gated `24CODE-P9`'s deterministic half as `G-L39-C6h`
+(`TestGL39C6h_UnrelatedBrokenNotedPathDoesNotRefuseHealthyRequest`, RED against accepted,
+unmodified `changeset.go`). This round greened it. Full writeup: `REPORT-CODE-b13.md`.
 
 ## Done this round
 
-1. **Committed `REPORT-CODE-b10.md`'s staged five-route work unchanged** (`4bd78cebc`):
-   `cmd/scd/code.go`, `cmd/scd/main.go` (`GET /v1/code`, `POST /v1/code/check`, `GET
-   /v1/code/file`, `POST /v1/code/apply`, `POST /v1/code/revert`). No further edits — the
-   `a03Ledger` block that stalled it was discharged in r12/r13, not this round's to touch.
-2. **`services/codeagent/changeset.go` — `G-L39-C6g` (`24CODE-P5`)** (`a79ee8218`): `ApplyRecord`
-   gained an unexported `after map[string][]byte`, populated by `Apply` immediately after each
-   write; `Revert` now verifies every applied path's current bytes against that capture, whole-call,
-   BEFORE touching anything — refuses on any tamper-after-apply instead of silently restoring the
-   pre-apply original over it. `TestGL39C6g_RevertRefusesTamperedApply` green; C6a–f unaffected.
+1. **`services/codeagent/changeset.go` — `G-L39-C6h` (`24CODE-P9` deterministic half)**
+   (`113f73cad`): `Apply` no longer renders the WHOLE noted set via `cs.Files(m)` before its
+   per-path loop. Extracted `Files`'s per-path body into `renderFile`, added `fileFor(m, rel)` to
+   render ONE path in isolation; `Apply` now calls `fileFor` per REQUESTED path, so an unrelated
+   noted path's broken mirror entry (session-teardown race, or `editHandler`'s unsynchronized
+   `Remove`-then-`Note`) can never refuse a call that never named it. `Files(m)`/`ID(m)` keep
+   their prior whole-set-or-error behavior (no gate asks for that to change). A REQUESTED path
+   whose own render fails is refused `Reason:"stale"` — the closest fit in docs/07's closed
+   three-reason vocabulary; see REPORT-CODE-b13.md §2 for why.
 
 ## Measured
 
 ```
 CGO_ENABLED=1 go build ./...                                               clean
-CGO_ENABLED=1 go vet ./services/codeagent/...                              clean
-gofmt -l services/codeagent/changeset.go cmd/scd/code.go cmd/scd/main.go   clean
-CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestGL39C6 ./gates/L3.9/ 7/7 PASS (a-g)
+CGO_ENABLED=1 go vet -tags gate ./gates/L3.9/... ./services/codeagent/... ./cmd/scd/...   clean
+gofmt -l services/codeagent/changeset.go                                  clean
+CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestGL39C6 ./gates/L3.9/   8/8 PASS (a-h)
 sh scripts/citations.sh --check                                           violations=0
 sh scripts/lineage.sh --check                                             violations=0
 CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/        ok
 just tripwire (foreground, to completion)                                 deterministic subset GREEN
 ```
 
-Did NOT run `gates/code`'s LIVE `TestCode` (`-tags 'gate livegate'`) this round — r13's own plan
-(§5) names that the REVIEWER's next-round acceptance step, now that both commits above are at
-`HEAD` for the clone-based harness to actually see. Running it myself here would be pre-empting
-that acceptance, not confirming my own work differently.
-
 ## Not mine to do this round
 
-- **The acceptance mutant pass for the five routes, and a mutant for `G-L39-C6g`.** Reviewer
-  instrument for GREEN gates, per r13 §5 items 3.
+- **The acceptance mutant for `G-L39-C6h`.** Reviewer instrument for a green gate.
+- **`24CODE-P9`'s race-only half** (CONTRACT.md `§Holes` item 6) — `fileFor`'s `confine`+
+  `os.ReadFile` still sit outside `Mirror.mu`/`m.closed`, same as `Files`'s did before this round;
+  narrower reads (per-path, not whole-set) is not the same as locked reads. Not re-checked with a
+  race detector here — reviewer's call whether that is worth doing now.
 - **`24CODE-P3` items (3)–(6)** — boot-sweep/zeroize, forbidden-paths reach, `/v1/status` apply
-  truthfulness, real `refs[]`/`check_id` values. Still fully ungated, reviewer-first (r13 §5 item 4).
-- **`H-code-f`** — reviewed OPEN at r8/r13, not re-litigated.
+  truthfulness, real `refs[]`/`check_id` values. Still fully ungated, reviewer-first.
+- **`H-code-f`, `H-code-g`, `H-code-i`** — unchanged, carried.
+- **`TODO-L5.8.md`'s SwiftUI work** — deferred only because this round had gated L3.9 work
+  (`ops/conductor/ADDENDUM.md` §0's exception). Next round with no gated L3.9 work resumes it.
 
 ## HOLES
 
-- **`cmd/scd/code.go`'s wiring-layer tamper check (`codeApplyRecord.after`, from b10) is now
-  redundant** with `services/codeagent.Revert`'s own fix above. Not wrong, just duplicated. Left
-  alone this round — r13 scoped this step to `changeset.go` only; whoever next touches
-  `cmd/scd/code.go` can decide whether `G-CODEl`'s HTTP-level refusal reason should keep coming
-  from the wiring layer's own comparison or read `Revert`'s returned error instead, with a gate in
-  front of them either way.
-- **`gates/L3.9/CONTRACT.md`'s change-log row for this fix is the reviewer's to write.** This round's
-  commit message + `REPORT-CODE-b11.md` state what changed and why; no `gates/` file touched.
-- Carried, unchanged: `H-code-g`, `H-code-i`; `§Holes` item 5 (apply-time change_set id-mismatch
-  refusal, named `r9`, still deferred, still not named by any CONTRACT as owed this round).
+- Carried, unchanged: the `cmd/scd/code.go` wiring-layer tamper check is still redundant with
+  `services/codeagent.Revert`'s own check (`G-L39-C6g`) — unaffected by this round.
+- New (informational, no gate cares): `Apply`'s per-path `fileFor` does one `confine`+
+  `os.ReadFile` per REQUESTED path instead of one pass over the whole noted set — a wash on I/O,
+  not a regression, noted in case a future performance gate wants it.
 
 ## Verification commands
 
 ```
 CGO_ENABLED=1 go build ./...
-CGO_ENABLED=1 go vet ./services/codeagent/... ./cmd/scd/...
-gofmt -l services/codeagent/changeset.go cmd/scd/code.go cmd/scd/main.go
+CGO_ENABLED=1 go vet -tags gate ./gates/L3.9/... ./services/codeagent/... ./cmd/scd/...
+gofmt -l services/codeagent/changeset.go
 CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.9/...
-CGO_ENABLED=1 go test -tags 'gate livegate' -count=1 ./gates/code/... -run 'TestCode$' -v   # reviewer's, next round
 sh scripts/citations.sh --check
 sh scripts/lineage.sh --check
 CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/

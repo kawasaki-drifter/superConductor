@@ -164,26 +164,60 @@ func (s *Shell) Export(e envelope.Envelope, banner classification.Mark, dest Des
 	}
 	pdfHash := sha256.Sum256(a.PDF)
 	if err := s.record(s.operatorID(), e.ID, pdfHash, a.SidecarHash, dest); err != nil {
+		removeArtifact(artifactPaths(dest, e.ID, a))
 		return Artifact{}, fmt.Errorf("export: record: %w", err)
 	}
 	return a, nil
 }
 
+// artifactPaths names the on-disk paths writeArtifact uses for one envelope's forms (E7b: the single
+// source of truth for both the writer and the rollback below, so they cannot drift apart).
+func artifactPaths(dest Destination, envelopeID string, a Artifact) []string {
+	paths := []string{
+		filepath.Join(dest.path, envelopeID+".pdf"),
+		filepath.Join(dest.path, envelopeID+".sidecar.json"),
+	}
+	if len(a.Markdown) > 0 {
+		paths = append(paths, filepath.Join(dest.path, envelopeID+".md"))
+	}
+	return paths
+}
+
+// removeArtifact best-effort removes already-written forms; a path never written is already absent and
+// os.Remove's error for that case is not actionable here (E7b rollback, see Export/writeArtifact).
+func removeArtifact(paths []string) {
+	for _, p := range paths {
+		os.Remove(p)
+	}
+}
+
 // writeArtifact writes the three forms under dest, named by envelope id. dest.path is treated as a
 // directory (every CONTRACT-named use passes a directory or a mounted-volume stand-in, never a file
 // path) and created if it does not already exist — MkdirAll on an existing directory is a no-op.
+//
+// E7b: a failure partway through must not leave an earlier form on disk with no corresponding record —
+// any form already written in THIS call is rolled back before returning the error.
 func writeArtifact(dest Destination, envelopeID string, a Artifact) error {
 	if err := os.MkdirAll(dest.path, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dest.path, envelopeID+".pdf"), a.PDF, 0o644); err != nil {
+	var written []string
+	pdfPath := filepath.Join(dest.path, envelopeID+".pdf")
+	if err := os.WriteFile(pdfPath, a.PDF, 0o644); err != nil {
+		removeArtifact(written)
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dest.path, envelopeID+".sidecar.json"), a.Sidecar, 0o644); err != nil {
+	written = append(written, pdfPath)
+	sidecarPath := filepath.Join(dest.path, envelopeID+".sidecar.json")
+	if err := os.WriteFile(sidecarPath, a.Sidecar, 0o644); err != nil {
+		removeArtifact(written)
 		return err
 	}
+	written = append(written, sidecarPath)
 	if len(a.Markdown) > 0 {
-		if err := os.WriteFile(filepath.Join(dest.path, envelopeID+".md"), a.Markdown, 0o644); err != nil {
+		mdPath := filepath.Join(dest.path, envelopeID+".md")
+		if err := os.WriteFile(mdPath, a.Markdown, 0o644); err != nil {
+			removeArtifact(written)
 			return err
 		}
 	}

@@ -396,6 +396,50 @@ func TestCode(t *testing.T) {
 		t.Fatal("cannot continue to G-CODEk/G-CODEl: the honest task produced no change_set (see GCODEg above).")
 	}
 
+	// GCODEk_not_in_change_set_refused (Amendment round 10, repairs a rot --apply-live measured at
+	// acceptance, 24CODE-P16's own mutant pass): a file that was NEVER noted is refused
+	// "not-in-change-set" by codeagent.Apply's own cs.fileFor(noted=false) branch, with the
+	// session's CURRENT change-set id (nothing tampered, so it still equals changeSet.ID) — unlike
+	// GCODEk_stale below, this does NOT touch ANY noted path's workspace bytes, so apply()'s G-CODEy
+	// changeSetID check (changes.ID(mirror), which reads every noted file's LIVE workspace bytes via
+	// Files()'s diff rendering) stays MATCHED and this call reaches codeagent.Apply/the
+	// len(rec.Applied)>0 guard/the final Applied-field assembly — the exact code g-codek's and
+	// g-coden-all-refused's own mutants target. MEASURED at acceptance: tampering a NOTED file (as
+	// GCODEk_stale below does) to produce a "stale" refusal ALSO shifts changes.ID(mirror) (the same
+	// live workspace read feeds both), so that call now hits the changeSetID-mismatch branch BEFORE
+	// ever reaching codeagent.Apply — g-codek-applied-reports-requested-not-actual.sh and
+	// g-coden-all-refused-marks-exercised.sh both certified RED through GCODEk_stale alone for every
+	// round through r27, then went VACUOUS the first time r28's full --apply-live sweep actually ran
+	// (r27's own sweep was blocked, never executed) because that call no longer reaches the code
+	// they mutate. This subtest restores their reach via a refusal that never touches a noted path's
+	// bytes at all, so changes.ID(mirror) cannot shift.
+	t.Run("GCODEk_not_in_change_set_refused", func(t *testing.T) {
+		out := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["never-noted.py"]}`, sessionID, changeSet.ID))
+		if out.status != 200 {
+			t.Fatalf("G-CODEk FAILED: POST /v1/code/apply (never-noted path) returned %d, want 200 "+
+				"with a `refused` row inside it (body: %s).", out.status, out.body)
+		}
+		var resp wireApplyResult
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEk FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if len(resp.Applied) != 0 {
+			t.Fatalf("G-CODEk FAILED: \"never-noted.py\" was never part of the change-set, but apply "+
+				"reports it APPLIED anyway: %+v", resp)
+		}
+		found := false
+		for _, ref := range resp.Refused {
+			if ref.Path == "never-noted.py" && ref.Reason == "not-in-change-set" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("G-CODEk FAILED: no refusal names \"never-noted.py\" `not-in-change-set`. "+
+				"Got: %+v", resp.Refused)
+		}
+	})
+
 	tampered := []byte("# tampered by a concurrent edit, not the agent\n")
 	t.Run("GCODEk_stale_apply_refused_and_untouched", func(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), tampered, 0o644); err != nil {

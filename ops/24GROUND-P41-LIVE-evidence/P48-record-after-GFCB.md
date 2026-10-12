@@ -63,3 +63,19 @@ unit contains):
 - The entailer-alone column is the specialist on one unit and one fact. It is evidence that these rows are
   the guards' cost; it is not an argument that the entailer alone is safe (`24GROUND-P41` is why the guards
   exist, and 8 claims on this same record show it).
+
+## Addendum, 19:10 BST: after G-CLD (`ac3148ae1`, mechanism (b), not yet through its mutant pass)
+
+| Measure | After G-FCB | After G-CLD | v1 bar |
+|---|---|---|---|
+| Original set: true claims admitted | 10 of 13 | **11 of 13** | 13 |
+| Original set: correct refusals kept | 3 of 3 | 3 of 3 | 3 |
+| `gates/L3.8` X10d / X10i | red | red (`refused_claims=5, want 3`) | green |
+| Record: plainly supported claims admitted | 7 of 46 | **7 of 46** (same rows) | at least 41 |
+| Record: unsupported claims still refused | 8 of 8 | 8 of 8 | 8 |
+
+The gain on the original set is "SpecterOS Lightweight Day Sights are used with SA80." The two rows left
+there are the `self‑defence` (U+2011) pair. The record set did not move: none of its 39 remaining rows is a
+coordinated-list shape, so G-CLD was never going to reach them. The 18 `frameGuard` and 21 `adjunctGuard`
+rows above are what stands between main and the bar. Output: `replay-main-ac3148ae1.txt`; the record
+replay at `20ce60715` is row-for-row identical to `replay-record-main-a4dd4a116.txt`.

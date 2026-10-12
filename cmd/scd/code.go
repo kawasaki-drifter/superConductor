@@ -86,8 +86,13 @@ type codeEngine struct {
 // codeagent.Revert, so G-CODEl's behavior ("a second concurrent edit after apply is itself refused") is
 // correct end to end regardless of which layer ends up owning the check permanently.
 type codeApplyRecord struct {
-	rec   codeagent.ApplyRecord
-	after map[string][]byte // path -> the exact bytes Apply wrote there (nil == Apply deleted it)
+	rec     codeagent.ApplyRecord
+	after   map[string][]byte // path -> the exact bytes Apply wrote there (nil == Apply deleted it)
+	session string            // the sessionID this apply ran under (24CODE-P12, G-CODEq) — stamped only
+	// at the insert step below, under e.mu, after re-confirming that session is still e.session; never
+	// read back by revert today (revert's own lookup is already scoped by e.applies being replaced
+	// wholesale at openWorkspace/closeSession), but recorded so the record itself names its own
+	// provenance rather than relying solely on the insert-time check having run correctly.
 }
 
 // --- the wire shapes (docs/07 "Code (L3.9/L5.8)") -----------------------------------------------------
@@ -636,16 +641,31 @@ func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, 
 		}
 		applyID = e.newID()
 		e.mu.Lock()
-		if e.applies == nil {
-			e.applies = map[string]codeApplyRecord{}
+		// Re-check the session this apply ran under is still the CURRENT one (24CODE-P12, G-CODEq,
+		// the same H-code-f shape streamTask already uses): `session` was captured under e.mu by
+		// checkSession before this call did any real (unlocked) work — reading the change set,
+		// writing bytes to disk, reading them back. If openWorkspace/closeSession replaced or ended
+		// that session while this call was mid-flight, e.applies has ALREADY been swapped to a new
+		// (or nil'd) map for the session now open — inserting into it here would land a stale
+		// session's apply record in a DIFFERENT session's revert table, exactly the defect
+		// 24CODE-P12 names. Discard instead: the files are already written (that part is not raced),
+		// but this apply becomes permanently unrevertable, which is correct — the session it belongs
+		// to is gone.
+		if e.session == session {
+			if e.applies == nil {
+				e.applies = map[string]codeApplyRecord{}
+			}
+			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
 		}
-		e.applies[applyID] = codeApplyRecord{rec: rec, after: after}
 		e.mu.Unlock()
 
 		if e.reg != nil {
 			// Marks the "apply" capability exercised — only a call that actually wrote at least one
 			// file counts (docs/04 #14: "it executed" is not "it worked"); an all-refused call (zero
-			// Applied, applyID stays "") must not flip it (C12, G-CODEn).
+			// Applied, applyID stays "") must not flip it (C12, G-CODEn). This fires regardless of the
+			// supersede check above: the write to disk happened for real, under the session that was
+			// open at the time; whether the resulting apply_id is later revertable is independent of
+			// whether the capability was exercised.
 			_, _ = e.reg.Invoke(context.Background(), "apply", nil)
 		}
 	}

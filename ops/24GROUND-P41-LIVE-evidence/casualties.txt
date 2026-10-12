@@ -1,0 +1,16 @@
+	p3-sa80.json	The L22A2 variant is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.
+	p3-sa80.json	The SA80 can also have the Laser Light Module Mk3 attached.
+	p3-sa80.json	SUSAT or SpecterOS Lightweight Day Sights are used with the SA80.
+	q-sa80.json	L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+	q-sa80.json	SUSAT is used with SA80.
+	q-sa80.json	SpecterOS Lightweight Day Sights are used with SA80.
+	q-sa80.json	Laser Light Module Mk3 is used with SA80 A3.
+	q-sa80.json	SMASH X4 sighting system is mounted on SA80 A3.
+	q-cm.json	States may employ cyber tools that are unlawful under international law as collective countermeasures.
+	q-sa80b.json	The L22A2 is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.
+	x10-sa80.json	SA80 can also have Laser Light Module Mk3 attached.
+	x10-sa80.json	L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+	x10-sa80.json	Project Grayburn is the replacement project for SA80.
+	x10-sa80.json	Project Grayburn is expected to be delivered in 2026.
+	p41-sa80.json	The L22A2 variant is used primarily by dog handlers.
+	p41-cm.json	A state can freeze assets belonging to perpetrators or the responsible state.

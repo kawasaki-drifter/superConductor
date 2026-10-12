@@ -1,0 +1,61 @@
+package grounding
+
+// SCRATCH — development clone only, never committed. Reads saved live answers and reports, per span,
+// whether 24GROUND-P41's two new deterministic guards leave ANY sentence of ANY cited chunk standing.
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"testing"
+)
+
+func TestZZP41Probe(t *testing.T) {
+	raw, err := os.ReadFile("/private/tmp/sc-dev/p41probe.json")
+	if err != nil {
+		t.Skip(err)
+	}
+	var rows []struct {
+		File, Text, State string
+		Chunks            []string
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		total, pass := 0, 0
+		blockers := map[string]int{}
+		for _, c := range r.Chunks {
+			for _, s := range splitSentences(c) {
+				total++
+				old := numericGuard(s, r.Text) && denialGuard(s, r.Text) && redactionGuard(s, r.Text)
+				if !old {
+					continue
+				}
+				f, a := frameGuard(s, r.Text), adjunctGuard(s, r.Text)
+				if f && a {
+					pass++
+					continue
+				}
+				if !f {
+					cf := frameOperatorsIn(r.Text)
+					for op := range frameOperatorsIn(s) {
+						if !temporalRestrictionOperators[op] && !cf[op] {
+							blockers["frame:"+op]++
+						}
+					}
+				}
+				if !a {
+					blockers["adjunct"]++
+				}
+			}
+		}
+		var bl []string
+		for k, v := range blockers {
+			bl = append(bl, fmt.Sprintf("%s×%d", k, v))
+		}
+		sort.Strings(bl)
+		fmt.Printf("%s | %-10s | sentences %d, pass-new-guards %d | %v | %.110s\n", r.File, r.State, total, pass, bl, r.Text)
+	}
+}

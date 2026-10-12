@@ -1,0 +1,63 @@
+package zzscratch
+
+// SCRATCH — development clone only, never committed. Replays the factual spans of saved LIVE answers
+// against their own cited chunks through the production veto with the REAL entailer installed, so the
+// same (chunk, claim) pairs can be scored on either side of 24GROUND-P41 without the generator's
+// run-to-run drafting variance.
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"testing"
+
+	"superconductor/api/grounding"
+	"superconductor/services/entail"
+)
+
+type pin struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+func TestZZP41Replay(t *testing.T) {
+	raw, err := os.ReadFile("../ops/24RETR-P19-evidence/loadout-entail.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Entail struct {
+			Bin       pin `json:"bin"`
+			ORTLib    pin `json:"ort_lib"`
+			Model     pin `json:"model"`
+			Tokenizer pin `json:"tokenizer"`
+		} `json:"entail"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	p := func(x pin) entail.Pinned { return entail.Pinned{Path: x.Path, SHA256: x.SHA256} }
+	if err := entail.Activate(p(doc.Entail.Bin), p(doc.Entail.ORTLib), p(doc.Entail.Model), p(doc.Entail.Tokenizer)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = os.ReadFile("/private/tmp/sc-dev/p41probe.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		File, Text, State string
+		Chunks            []string
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		backed := false
+		for _, c := range r.Chunks {
+			if grounding.ChunkBacksClaim(c, r.Text) {
+				backed = true
+			}
+		}
+		fmt.Printf("%v\t%s\t%s\t%.150s\n", backed, r.File, r.State, r.Text)
+	}
+}

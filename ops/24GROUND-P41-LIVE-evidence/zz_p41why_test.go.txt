@@ -1,0 +1,62 @@
+package grounding
+
+// SCRATCH — development clone only, never committed. For each replay casualty of 24GROUND-P41, prints the
+// cited-chunk sentence sharing the most content tokens with the claim and what each new guard said of it.
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"testing"
+)
+
+func TestZZP41Why(t *testing.T) {
+	raw, err := os.ReadFile("/private/tmp/sc-dev/p41probe.json")
+	if err != nil {
+		t.Skip(err)
+	}
+	var rows []struct {
+		File, Text, State string
+		Chunks            []string
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := os.ReadFile("/private/tmp/sc-dev/casualties.txt")
+	for _, r := range rows {
+		if !strings.Contains(string(want), "\t"+r.File+"\t"+r.Text+"\n") {
+			continue
+		}
+		ct := map[string]bool{}
+		for _, tok := range contentTokens(r.Text) {
+			ct[tok] = true
+		}
+		best, bestN := "", -1
+		for _, c := range r.Chunks {
+			for _, s := range splitSentences(c) {
+				n := 0
+				for _, tok := range contentTokens(s) {
+					if ct[tok] {
+						n++
+					}
+				}
+				if n > bestN {
+					best, bestN = s, n
+				}
+			}
+		}
+		var missing []string
+		cf := frameOperatorsIn(r.Text)
+		for op := range frameOperatorsIn(best) {
+			if !temporalRestrictionOperators[op] && !cf[op] {
+				missing = append(missing, op)
+			}
+		}
+		sort.Strings(missing)
+		toks := contentTokens(r.Text)
+		fmt.Printf("CLAIM  %s\n  [%s] frameGuard=%v missing=%v frontedAdjunctDropped=%v scopeAdjunctDropped=%v\n  SENT   %.600s\n\n",
+			r.Text, r.File, frameGuard(best, r.Text), missing, dropsFrontedAdjunct(best, toks), dropsScopeAdjunct(best, toks), best)
+	}
+}

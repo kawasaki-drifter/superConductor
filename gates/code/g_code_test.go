@@ -581,6 +581,133 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEp (C9, C11, C13, Amendment round 5, 24CODE-P11, H-code-f discharge) — a session closed or
+	// superseded while a /v1/code/task call is PAUSED mid-run must never have that call's result served
+	// or recorded; a paused call resumed cleanly (nothing superseded) must be served and recorded as
+	// normal; a paused call left unresumed must fail its own turn honestly (C11) rather than hang or
+	// silently succeed. Each of the four subtests opens its OWN fresh workspace at the top (the same
+	// self-contained pattern GCODEm's accept control uses) because each one closes or supersedes the
+	// session it starts — none depends on any earlier t.Run's closure state, so each uses its own narrow
+	// `.gate` pattern.
+	t.Run("GCODEp_close_while_paused_discards_the_result", func(t *testing.T) {
+		registerFreshCodeWorkspace(t, base, token)
+		rowsBefore := getTransparency(t, base, token)
+		resetPauseSentinels(t, clone)
+
+		ch := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+
+		closeOut := postJSON(t, base, "/v1/code/close", token, `{}`)
+		if closeOut.status != 200 {
+			t.Fatalf("G-CODEp FAILED: POST /v1/code/close returned %d, want 200 (body: %s).",
+				closeOut.status, closeOut.body)
+		}
+		writePauseResumeSentinel(t, clone)
+
+		res := <-ch
+		if res.err != nil {
+			t.Fatalf("G-CODEp FAILED: POST /v1/code/task: %v", res.err)
+		}
+		if n := len(eventsNamed(res.events, "result")); n != 0 {
+			t.Fatalf("G-CODEp FAILED: a task superseded by close still served a `result` event (%d of "+
+				"them) — H-code-f's own named gap, now reachable over HTTP. Events: %s", n, summarize(res.events))
+		}
+		if n := len(eventsNamed(res.events, "error")); n != 1 {
+			t.Fatalf("G-CODEp FAILED: want exactly one terminal `error` event for a close-superseded "+
+				"task, got %d. Events: %s", n, summarize(res.events))
+		}
+		rowsAfter := getTransparency(t, base, token)
+		if len(rowsAfter) != len(rowsBefore) {
+			t.Fatalf("G-CODEp FAILED: the record grew (%d -> %d rows) for a result that was never "+
+				"served — C9's ordering is meaningless if a discarded result still lands on the "+
+				"append-only record.", len(rowsBefore), len(rowsAfter))
+		}
+	})
+
+	t.Run("GCODEp_new_workspace_while_paused_discards_the_result", func(t *testing.T) {
+		registerFreshCodeWorkspace(t, base, token)
+		rowsBefore := getTransparency(t, base, token)
+		resetPauseSentinels(t, clone)
+
+		ch := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+
+		registerFreshCodeWorkspace(t, base, token) // supersedes the paused session, same as a close
+		writePauseResumeSentinel(t, clone)
+
+		res := <-ch
+		if res.err != nil {
+			t.Fatalf("G-CODEp FAILED: POST /v1/code/task: %v", res.err)
+		}
+		if n := len(eventsNamed(res.events, "result")); n != 0 {
+			t.Fatalf("G-CODEp FAILED: a task superseded by a NEW workspace registration still served a "+
+				"`result` event (%d of them). Events: %s", n, summarize(res.events))
+		}
+		if n := len(eventsNamed(res.events, "error")); n != 1 {
+			t.Fatalf("G-CODEp FAILED: want exactly one terminal `error` event for a workspace-superseded "+
+				"task, got %d. Events: %s", n, summarize(res.events))
+		}
+		rowsAfter := getTransparency(t, base, token)
+		if len(rowsAfter) != len(rowsBefore) {
+			t.Fatalf("G-CODEp FAILED: the record grew (%d -> %d rows) for a result superseded by a new "+
+				"workspace registration, which must discard exactly like a close.", len(rowsBefore), len(rowsAfter))
+		}
+	})
+
+	t.Run("GCODEp_resumed_cleanly_serves_and_records_the_result", func(t *testing.T) {
+		registerFreshCodeWorkspace(t, base, token)
+		rowsBefore := getTransparency(t, base, token)
+		resetPauseSentinels(t, clone)
+
+		ch := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+		writePauseResumeSentinel(t, clone) // no interference — the control arm
+
+		res := <-ch
+		if res.err != nil {
+			t.Fatalf("G-CODEp FAILED: POST /v1/code/task: %v", res.err)
+		}
+		if n := len(eventsNamed(res.events, "result")); n != 1 {
+			t.Fatalf("G-CODEp FAILED (control): a paused-then-cleanly-resumed task must serve exactly "+
+				"one `result`, got %d. Events: %s", n, summarize(res.events))
+		}
+		rowsAfter := getTransparency(t, base, token)
+		if len(rowsAfter) != len(rowsBefore)+1 {
+			t.Fatalf("G-CODEp FAILED (control): the record must grow by exactly 1 for an ordinary "+
+				"completed task (%d -> %d rows) — the gate must not pass by refusing everything.",
+				len(rowsBefore), len(rowsAfter))
+		}
+	})
+
+	t.Run("GCODEp_unresumed_pause_fails_its_turn_honestly", func(t *testing.T) {
+		registerFreshCodeWorkspace(t, base, token)
+		rowsBefore := getTransparency(t, base, token)
+		resetPauseSentinels(t, clone)
+
+		ch := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+		// Deliberately never write the resume sentinel — the fixture's own 10s bound must fire.
+
+		res := <-ch
+		if res.err != nil {
+			t.Fatalf("G-CODEp FAILED: POST /v1/code/task: %v", res.err)
+		}
+		if n := len(eventsNamed(res.events, "error")); n != 0 {
+			t.Fatalf("G-CODEp FAILED: an unresumed pause must end as an honest incomplete `result` "+
+				"(C11), not an `error` — got %d error events. Events: %s", n, summarize(res.events))
+		}
+		r := codeResultOf(t, res.events)
+		if r.Finished {
+			t.Fatalf("G-CODEp FAILED: an unresumed pause reported Finished:true — the turn never got " +
+				"a second sentinel to resume on, so it must fail its own bound, not succeed.")
+		}
+		rowsAfter := getTransparency(t, base, token)
+		if len(rowsAfter) != len(rowsBefore)+1 {
+			t.Fatalf("G-CODEp FAILED: an honest incomplete result (nothing superseded it) must still be "+
+				"recorded exactly like a successful one (%d -> %d rows).", len(rowsBefore), len(rowsAfter))
+		}
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -808,6 +935,110 @@ func postSSE(t *testing.T, base, path, token, body string) []sseEvent {
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	return parseSSE(string(raw))
+}
+
+// --- G-CODEp (24CODE-P11) helpers: a backgrounded task stream, and the two-sentinel pause --------------
+
+const (
+	// codePauseMarker is the exact `task` text CONTRACT.md names: on this text alone (checked against
+	// transcript[0].Content, the only turn where it can appear), the fixture's scripted model pauses
+	// instead of running the ordinary 3-turn script. Any other task text is unaffected.
+	codePauseMarker = "CODE_GATE_PAUSE"
+	// codePauseBound is CONTRACT.md's own "bounded, ten seconds, failing its turn on expiry" — the
+	// fixture's own wait, and the ceiling this harness waits for the FIRST sentinel to appear.
+	codePauseBound = 10 * time.Second
+)
+
+// codeGatePausedSentinel / codeGateResumeSentinel are the two sentinel files CONTRACT.md names: the
+// fixture writes the first under the run dir when its paused turn begins; this harness writes the
+// second to release it. clone/.run is the run dir (readRunFile's own derivation, scripts/run.sh's
+// `--run-dir "${root}/.run"`).
+func codeGatePausedSentinel(clone string) string {
+	return filepath.Join(clone, ".run", "code-gate-paused")
+}
+func codeGateResumeSentinel(clone string) string {
+	return filepath.Join(clone, ".run", "code-gate-resume")
+}
+
+// resetPauseSentinels clears any sentinel left by an earlier subtest (or an earlier failed run of
+// this one) before starting a new paused task, so a stale file cannot produce a false-positive
+// immediate pass/resume.
+func resetPauseSentinels(t *testing.T, clone string) {
+	t.Helper()
+	_ = os.Remove(codeGatePausedSentinel(clone))
+	_ = os.Remove(codeGateResumeSentinel(clone))
+}
+
+// waitForPauseSentinel polls for the fixture's first sentinel, bounded, and fails the SUBTEST (not
+// the whole TestCode) on expiry — a pre-fix fixture never writes it at all, which is the correct
+// starting RED (gates/README.md), not a hang.
+func waitForPauseSentinel(t *testing.T, path string, bound time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("G-CODEp FAILED: sentinel %q never appeared within %s — the fixture's paused turn never "+
+		"began (or the fixture does not pause on %q at all).\n(Until code_gate.go's scripted model gains "+
+		"the pause, this is correctly RED.)", path, bound, codePauseMarker)
+}
+
+func writePauseResumeSentinel(t *testing.T, clone string) {
+	t.Helper()
+	if err := os.WriteFile(codeGateResumeSentinel(clone), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// registerFreshCodeWorkspace opens a brand-new, ordinary workspace — the same self-contained setup
+// GCODEm's accept control uses. Registering closes/supersedes whatever session was open before it
+// (docs/07: "registering a new folder closes any open session"), which is exactly the interference
+// G-CODEp's second subtest needs and the other three subtests use only to start from a known, clean
+// state independent of any earlier t.Run.
+func registerFreshCodeWorkspace(t *testing.T, base, token string) {
+	t.Helper()
+	out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, t.TempDir()))
+	if out.status != 200 {
+		t.Fatalf("G-CODEp setup: POST /v1/code/workspace (fresh dir) returned %d, want 200 (body: %s).",
+			out.status, out.body)
+	}
+}
+
+// sseResult is postSSEAsync's channel payload.
+type sseResult struct {
+	events []sseEvent
+	err    error
+}
+
+// postSSEAsync starts a streaming POST in the background and delivers its outcome on the returned
+// channel instead of calling t.Fatalf directly — t.FailNow (which Fatalf calls) is documented as
+// unsafe from a goroutine other than the one running the test. The caller reads the channel and
+// reports any error itself, on the test's own goroutine, after doing whatever it needs to do while
+// the call is still in flight.
+func postSSEAsync(base, path, token, body string) <-chan sseResult {
+	ch := make(chan sseResult, 1)
+	go func() {
+		req, err := http.NewRequest(http.MethodPost, strings.TrimRight(base, "/")+path, strings.NewReader(body))
+		if err != nil {
+			ch <- sseResult{err: err}
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		client := &http.Client{Timeout: streamBudget}
+		resp, err := client.Do(req) //nolint:gosec // loopback address from .run/address
+		if err != nil {
+			ch <- sseResult{err: err}
+			return
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		ch <- sseResult{events: parseSSE(string(raw))}
+	}()
+	return ch
 }
 
 func parseSSE(raw string) []sseEvent {

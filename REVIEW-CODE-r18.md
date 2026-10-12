@@ -1,4 +1,4 @@
-# REVIEW-CODE-r18 — accept `G-CODEm`/`G-CODEo` (mutant pass)
+# REVIEW-CODE-r18 — accept `G-CODEm`/`G-CODEo` (mutant pass); gate `24CODE-P11` (`G-CODEp`)
 
 **Tree:** `surface/code`. **Phase:** reviewer, round 18. **Starting point:** `6b933e483` (b16) at
 `HEAD`, clean working tree save for the auto-accreted `ops/conductor/DIGEST-20261012.md`.
@@ -100,6 +100,67 @@ leg this harness can reach — CONTRACT.md's own "What G-CODEm/G-CODEo cannot se
   recording that as a gap rather than papering over it with a mutation whose RED would not mean what
   it claims to mean.
 
+## 4. `24CODE-P11` — gating `H-code-f`'s discharge
+
+While the acceptance above was in flight, the operator's session hand committed `c335c6db8`, ruling
+the `24CODE-P7` fork (does `24CODE-P4` close with `H-code-f` as a residual, or stay open?) and filing
+`24CODE-P11`: `24CODE-P4` stays OPEN until a gate observes `streamTask`'s `e.session == session`
+re-check actually FIRE — "a check on the record that nothing has seen run is a claim, not a
+property" — and names the lever: the mid-task pause goes in the gate build's fixture model
+(`cmd/scd/code_gate.go`), never in shipped code. That makes `24CODE-P11` the highest-severity
+actionable item the instant it exists (`ops/conductor/ADDENDUM.md` §4), exactly the same shape r17
+found with `24CODE-P10` — so this round does both: accept `G-CODEm`/`G-CODEo` (above), then gate
+`24CODE-P11`.
+
+**`G-CODEp` (C9, C11, C13)** — frozen in `gates/code/CONTRACT.md`'s new gate-table row and `TestCode`
+amendment. Four subtests, each self-contained (opens its own fresh workspace at the top, independent
+of any earlier `t.Run`'s closure state):
+
+- **`GCODEp_close_while_paused_discards_the_result`** — starts a task on the marker text
+  `CODE_GATE_PAUSE`, waits (bounded 10s) for the fixture's own sentinel file to confirm its paused
+  turn has begun, calls `POST /v1/code/close`, then releases the pause. Asserts: the stream ends in
+  exactly one `error`, never a `result`; `/v1/transparency`'s row count is unchanged.
+- **`GCODEp_new_workspace_while_paused_discards_the_result`** — same shape, but the interference is a
+  second `POST /v1/code/workspace` naming a different folder instead of a close.
+- **`GCODEp_resumed_cleanly_serves_and_records_the_result`** — the control arm: paused, then released
+  with NO interference. Asserts exactly one `result` and the record growing by exactly one — so the
+  gate cannot pass by a fixture (or a future product fix) that refuses everything.
+- **`GCODEp_unresumed_pause_fails_its_turn_honestly`** — the pause is never released. Asserts the
+  fixture's own 10s bound fires as an honest incomplete `result` (`Finished:false`, C11 — never an
+  `error`), and that this STILL gets recorded, since nothing superseded it.
+
+A background-goroutine HTTP helper (`postSSEAsync`) was added to the harness so the test can act
+(close/supersede) while the streaming call is still in flight — it reports outcomes over a channel
+rather than calling `t.Fatalf` directly from the goroutine, which the `testing` package documents as
+unsafe off the test's own goroutine.
+
+**Verified RED against the real, current handler:**
+
+```
+CGO_ENABLED=1 go vet -tags "gate livegate" ./cmd/scd/... ./services/codeagent/... ./gates/code/...   clean
+CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/... -run 'TestCode$' -v
+  -> 23 pre-existing subtests PASS (no rot)
+  -> GCODEp_close_while_paused_discards_the_result:              FAIL (sentinel never appeared within 10s)
+  -> GCODEp_new_workspace_while_paused_discards_the_result:       FAIL (sentinel never appeared within 10s)
+  -> GCODEp_resumed_cleanly_serves_and_records_the_result:        FAIL (sentinel never appeared within 10s)
+  -> GCODEp_unresumed_pause_fails_its_turn_honestly:               FAIL (sentinel never appeared within 10s)
+```
+
+All four fail identically and correctly: today's fixture (`code_gate.go`'s `codeScriptedModel`) does
+not recognize `CODE_GATE_PAUSE` at all, so it runs the ordinary 3-turn script and never writes the
+first sentinel — exactly `gates/README.md`'s correct starting state, not a hang (`waitForPauseSentinel`
+is itself bounded).
+
+**I considered and declined adding a mutant this round.** Per this role's §4/§6, mutants are
+deferred to acceptance (`gates/code/CONTRACT.md`'s own "Mutants — deferred to acceptance" section) —
+there is nothing to mutate yet because the fixture pause does not exist. `24CODE-P11`'s own text
+names the mutant to write once it does: delete the `e.session == session` re-check in `streamTask`;
+the first two subtests (close, supersede) should go RED under that deletion.
+
+`H-code-f` stays OPEN. Per the operator's own stated order, authoring this gate does not discharge
+it — only `G-CODEp`'s acceptance (after the builder adds the fixture pause and this round's
+mutant-pass runs) does, and `24CODE-P4` closes with it.
+
 ## Next actionable work (named, not started this round)
 
 Per `ops/conductor/ADDENDUM.md` §4 (HIGH before MED, actionable before blocked), the remaining OPEN
@@ -108,21 +169,21 @@ HIGH reviewer-lane findings on this tree's queue (`Q-L3.9`), none blocked:
 - **`24CODE-P3` items (3) and (6)** — the mirror root in the boot sweep/zeroize set (C2), and real
   `refs[]`/`check_id` values or their documented absence (C8). Both still fully ungated, named by
   r15/r16/r17 and unchanged this round.
-- **`24CODE-P4`** — a measured 5.45%-reproduction session-lifecycle race (`openWorkspace`/
-  `closeSession` racing `streamTask`'s in-flight tool writes) that can resurrect files in a mirror the
-  session registry believes is gone, and serve/record a superseded task's result as an ordinary
-  success. Filed by the prover (`AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`); not
-  started — a concurrency gate harness is a round of its own, not a corollary of this one.
+- **`24CODE-P4`/`24CODE-P11`** — `G-CODEp` is gated and RED (above); builder work next
+  (`cmd/scd/code_gate.go` only), then this gate's own mutant pass.
 - **`24CODE-P9`** — the same unguarded-mirror-read class, one layer over: `ChangeSet.Files`/`Apply`
   read `m.root` directly, bypassing the `Mirror.mu`/`m.closed` gate `G-L39-C13d` added for
   `WriteFile`/`Remove`/`Close`, so one inconsistent noted path can refuse every subsequent
   `/v1/code/apply` call for the rest of a session. Filed by the prover
-  (`AUDIT-FINDINGS-2026-10-12-CODE-L39-apply-mirror-blast-radius.md`); not started, same reason.
-
-`24CODE-P7`'s unrouted fork remains open, carried unchanged from r16/r17 — not re-litigated here.
+  (`AUDIT-FINDINGS-2026-10-12-CODE-L39-apply-mirror-blast-radius.md`); not started this round — a
+  second concurrency gate harness, independent of `G-CODEp`'s.
 
 ## Commits
 
-- `deb568a4c` — the four mutant `.sh`/`.gate` files, committed before running `--apply-live` per this
-  tree's dirty-`gates/`-directory rule.
-- This round's `gates/code/CONTRACT.md` Change-log amendment lands together with this review document.
+- `deb568a4c` — the four `G-CODEm`/`G-CODEo` mutant `.sh`/`.gate` files, committed before running
+  `--apply-live` per this tree's dirty-`gates/`-directory rule.
+- `88529ef91` — `gates/code/CONTRACT.md`'s Change-log amendment for the acceptance pass, plus this
+  review document's first revision.
+- This round's `24CODE-P11`/`G-CODEp` amendment (`CONTRACT.md`, `g_code_test.go`) lands together with
+  this review document's final revision, since no `--apply*` runs over a new, not-yet-implemented
+  gate (RED is the correct state to commit, not a green to certify).

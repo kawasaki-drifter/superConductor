@@ -834,7 +834,23 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 // Contradiction at 0.2% against an unrelated claim), not a real signal that the chunk denies the claim, and
 // must not poison a sentence elsewhere in the same chunk that entails it at 95%+. Inert under the lexical
 // stub, which never returns Contradiction.
+//
+// CWP-3 (24GROUND-P51, D-35): a topical/entity-overlap precondition, checked BEFORE the Entailer is
+// consulted, mirroring entityGuard/claimContentFloor's own posture for the admission side. The real
+// cross-encoder NLI model is poorly calibrated between Neutral and Contradiction on topically-unrelated
+// premise/hypothesis pairs — it argmaxes Contradiction at 0.9+ confidence for sentences that share no
+// subject matter at all (measured: "The seal holds."/"The quarterly report ships on Friday." at 0.91) — so
+// a bare label+threshold check poisons chunks the sentence never actually denies. sharesTopicalContent is
+// deliberately NEITHER of the two naive mechanisms CWP-3 names as insufficient: not bare entity identity
+// (G-CWP-neg's "seal"/"valve B" pairs share no capitalized entity and must still poison), and not bare
+// content-token identity (G-CWP-ctl-genericword's ACOG/SUSAT pair shares only the generic verb "used" and
+// must NOT poison).
 func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {
+	if !sharesTopicalContent(sentence, claim) {
+		return false // no genuine topical/entity overlap: a high-confidence Contradiction here is the
+		// model's own Neutral/Contradiction miscalibration on an unrelated pair, not evidence the sentence
+		// denies the claim (CWP-3) — fails closed on the REFUSAL side, same as an Entailer error already does.
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, sentence, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
@@ -3840,4 +3856,61 @@ var structuralStopwords = map[string]bool{
 	"that": true, "this": true, "these": true, "those": true, "which": true, "into": true, "than": true,
 	"then": true, "them": true, "their": true, "has": true, "have": true, "had": true, "does": true,
 	"do": true, "did": true, "under": true, "they": true, "something": true,
+}
+
+// sharesTopicalContent reports whether sentence and claim share at least one content token that is not a
+// genericVerb — sentenceContradicts's CWP-3 precondition (24GROUND-P51, D-35). A shared ordinary content
+// token (an object, a system name, a lowercase common noun like "seal" or "valve") is genuine topical
+// overlap; a shared genericVerb alone is not, because a genericVerb is common across sentences about
+// completely unrelated subjects precisely because it carries no subject-matter information of its own.
+func sharesTopicalContent(sentence, claim string) bool {
+	claimTopical := topicalTokenSet(claim)
+	for _, tok := range contentTokens(sentence) {
+		if genericVerbs[tok] {
+			continue
+		}
+		if claimTopical[tok] {
+			return true
+		}
+	}
+	return false
+}
+
+// topicalTokenSet is contentTokens' output as a set, minus genericVerbs — not a second tokeniser
+// (24GROUND-P19's own rule): one side of sharesTopicalContent's membership test, built the same way as
+// the other.
+func topicalTokenSet(s string) map[string]bool {
+	out := make(map[string]bool)
+	for _, tok := range contentTokens(s) {
+		if !genericVerbs[tok] {
+			out[tok] = true
+		}
+	}
+	return out
+}
+
+// genericVerbs are light, topic-incidental verbs — common actions/relations that appear across sentences
+// about completely unrelated subject matter and so, on their own, are not evidence of shared topicality.
+// CWP-3's own adversarial control (G-CWP-ctl-genericword) is "used": the ACOG sentence and the SUSAT claim
+// share nothing else, and the real entailer still argmaxes Contradiction at 0.999 against the pairing on
+// that shared verb alone. This is a CLASS, not a one-word patch for that control (CONTRACT.md §4 residual
+// 5 names the risk of the latter directly): any light verb that denotes a common action without carrying
+// subject-matter content belongs here on the same argument "used" does. NOT a closed survey of every such
+// verb in English — a fix is free to widen this list the same way frameOperators/structuralStopwords above
+// are widened, by a fresh measured case, not by guessing ahead of one.
+var genericVerbs = map[string]bool{
+	"used": true, "use": true, "uses": true, "using": true,
+	"make": true, "makes": true, "made": true, "making": true,
+	"give": true, "gives": true, "gave": true, "given": true, "giving": true,
+	"take": true, "takes": true, "took": true, "taken": true, "taking": true,
+	"put": true, "puts": true, "putting": true,
+	"get": true, "gets": true, "got": true, "getting": true,
+	"come": true, "comes": true, "came": true, "coming": true,
+	"go": true, "goes": true, "went": true, "going": true,
+	"show": true, "shows": true, "showed": true, "shown": true, "showing": true,
+	"provide": true, "provides": true, "provided": true, "providing": true,
+	"based": true, "related": true, "associated": true, "involved": true,
+	"known": true, "called": true, "named": true, "found": true,
+	"include": true, "includes": true, "included": true, "including": true,
+	"contain": true, "contains": true, "contained": true, "containing": true,
 }

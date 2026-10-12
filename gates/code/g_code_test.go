@@ -572,6 +572,55 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEy (C6, D-3, Amendment round 9, 24CODE-P3 item 2) — the change-set id binds the bytes: an
+	// apply naming an id that is NOT the session's current change-set is refused, not silently applied
+	// against whatever change-set happens to be live. Run here (a.py is back to originalContent after
+	// GCODEl's own revert just above, and the session's ChangeSet still holds the same noted edit, so
+	// changeSet.ID is still the REAL current id to mismatch against) rather than earlier, so a defect
+	// reproducing here (an unintended real write) cannot perturb GCODEn's own never-fired precondition
+	// check, which already ran and passed above.
+	t.Run("GCODEy_apply_refuses_a_mismatched_change_set_id", func(t *testing.T) {
+		wrongID := strings.Repeat("0", len(changeSet.ID))
+		if wrongID == changeSet.ID {
+			// Vanishingly unlikely (a real SHA-256 hex digest is not all zeros) but checked, not
+			// assumed — same discipline as every other "don't assume, verify" rule in this file.
+			wrongID = strings.Repeat("f", len(changeSet.ID))
+		}
+		out := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, wrongID))
+		// Restore a.py to its pristine pre-apply bytes regardless of outcome, so GCODEw's own fresh
+		// apply/revert cycle right after this one starts from the same known state whether or not this
+		// gate's own defect reproduces against the current handler.
+		defer func() {
+			if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}()
+		if out.status == 200 {
+			var resp wireApplyResult
+			if err := json.Unmarshal([]byte(out.body), &resp); err == nil {
+				for _, p := range resp.Applied {
+					if p == "a.py" {
+						t.Fatalf("G-CODEy FAILED: POST /v1/code/apply with change_set=%q (NOT the "+
+							"session's actual current change-set %q) applied a.py anyway (body: %s) — C6 "+
+							"says the change-set id binds the bytes; a mismatched id must be refused, "+
+							"never silently applied against whatever change-set happens to be live.\n"+
+							"(Until apply validates change_set against the session's own ChangeSet.ID, "+
+							"this is correctly RED.)", wrongID, changeSet.ID, out.body)
+					}
+				}
+			}
+		}
+		got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(originalContent) {
+			t.Fatalf("G-CODEy FAILED: a.py's bytes changed during a REFUSED (mismatched-change_set) "+
+				"apply — want the pristine pre-apply bytes untouched. got: %q", got)
+		}
+	})
+
 	// G-CODEw (C9, D-3, Amendment round 9, 24CODE-P16 ruling 2, H-code-g discharge) — apply and
 	// revert each append ONE computation envelope to the record BEFORE answering (docs/07, amended
 	// by the commit carrying `24CODE-P16`): `{act, session, apply_id, change_set, files[],

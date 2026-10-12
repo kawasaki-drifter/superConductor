@@ -3,7 +3,7 @@
 Filed 2026-10-12 by the operator's session hand, at his word. He asked which other items could be built in
 parallel with the code surface; the hand recommended classification marking then export as the most
 separable unbuilt unit and offered the brief; he answered "Yes, let's do it." (15:00 BST). The scope below
-is the hand's proposal, his to overrule. **The loop in this tree has NOT been started.**
+is the hand's proposal, his to overrule. **The loop was started at 15:03 BST on his word in chat ("start the export loop").**
 
 ## What exists
 
@@ -13,7 +13,7 @@ is the hand's proposal, his to overrule. **The loop in this tree has NOT been st
 | Branch | `surface/export`, cut from `main` at `088bd2bcd` |
 | Builds | L2.7 Classification at ingest (C1–C5) → L3.6 Export (E1–E9). Spec: `docs/design/L2.7-L3.6-classification-export.md`. Queue entries: `BUILD-QUEUE.md` Q-L2.7, Q-L3.6 |
 | Scope rules for the lanes | `ops/conductor/ADDENDUM.md` §0 |
-| Driver | none running. When started: its own tmux session, its own lock (`ops/conductor/.driver.lock`), its own logs and digest, the same lanes and rails |
+| Driver | its own conductor: tmux session `conductor-export` (started 2026-10-12 15:03, `conduct-loop.sh --batch 8 --max-batches 6`), its own lock (`ops/conductor/.driver.lock`), its own logs and digest, the same lanes and rails |
 | Exam clean point | set to the main clone's recorded value (`0ace39af6b64…`), in `.git/worktrees/superConductor-export/exam-clean-point`, as for `-code` and `-release` |
 
 ## Why this unit, and why it can run beside the other two

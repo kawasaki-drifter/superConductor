@@ -647,6 +647,17 @@ past `maxTurns` under any call pattern; a `Sessions` whose one-per-root map is k
 root string (the C1 case-folding/symlink argument, applied here too — two spellings of one real folder must
 not look like two workspaces).
 
+**Amended 2026-10-12, reason recorded (`24CODE-P4`, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`):**
+also forbidden — a `Mirror`/`Session` pair with no closed or generation state at all, such that a `WriteFile`
+(or any other mirror-mutating call) made through a `*Mirror` pointer obtained BEFORE `Close` still succeeds
+and recreates content AFTER `Close` has run. "An ended session has no mirror and cannot be resumed" must
+hold for a caller already holding the pointer — which is exactly `cmd/scd/code.go`'s `streamTask` shape: it
+captures `session.Mirror()` under `e.mu`, releases the lock, then drives the rest of the call (every tool
+call, the record, the served result) against that captured pointer with nothing re-checking the session is
+still current. This is the read-after-end direction; it is distinct from, and not covered by, the
+already-gated "`Close` itself leaves the mirror's directory non-empty" clause above, which only constrains
+`Close`'s own immediate postcondition, not what a pointer taken out beforehand can still do afterward.
+
 **The gate (G-L39-C13, `//go:build gate`):**
 
 - **G-L39-C13a** — a second `Open` on the SAME root (including a different-case spelling of it, on a
@@ -657,6 +668,16 @@ not look like two workspaces).
   `Close`, succeeds.
 - **G-L39-C13c** — `AppendTurn` called `maxTurns+5` times leaves `Turns()` at exactly `maxTurns`, holding
   the `maxTurns` MOST RECENT entries (the oldest 5 are gone, not the newest).
+- **G-L39-C13d (added this amendment, `24CODE-P4`)** — a `Mirror` handle captured BEFORE `Close` must not
+  be able to write a file that is still observable under the mirror's root AFTER `Close`. No concurrency is
+  needed to witness this: the defect is that nothing checks closed/generation state at all, so a purely
+  sequential write-after-close through the same handle already succeeds — the production race only decides
+  whether `streamTask`'s in-flight call gets handed a stale handle, not whether the write lands once it has
+  one. **Measured RED against the accepted, unmodified code** (`mirror.go`/`session.go`, unchanged since
+  `REVIEW-CODE-r6.md`): `TestGL39C13d_WriteAfterCloseMustNotResurrect` fails with the written file present
+  under the mirror root after `Close`. No mutant written this round — mutants are an acceptance-time
+  instrument for GREEN gates (`REVIEW-CODE-r4.md`'s same reasoning for G-L39-C2f/g); this gate is RED today,
+  so there is no fix yet to grade.
 
 ---
 
@@ -688,3 +709,4 @@ table, not the table's absence, is the honest state of a freshly-frozen contract
 |---|---|---|
 | 2026-10-11 | **r3: added C4 (tools), C5 (untrusted content), C6 (change-set/apply), C8 (kind/class, amends `gates/L2.1`), C13 (session bound).** Not a reopening of C1/C2/C3/C7's frozen sections (unmoved) — a scheduled continuation per the r1 CONTRACT's own header, now that C4 exists for C3's bait to couple to. §Holes item 1 discharged (G-L39-C4e/C5c); items for C9–C12 moved to `gates/code/CONTRACT.md`, a new unit, same reasoning `gates/L1.2`/`gates/compute` already split on. | `BUILD-QUEUE.md` Q-L3.9's own stated order; `docs/design/L3.9-L5.8-code-surface.md` "Units and order," step 2. |
 | 2026-10-12 | **r4: reopened §C2's Forbidden list — the ONE amendment this prompt's §4 permits, "when the acceptance itself exposed a hole in the protocol."** Added `G-L39-C2f`/`G-L39-C2g`, the construction-time (read-escape-INTO-the-mirror) symlink direction `G-L39-C2e`'s write-escape-OUT-of-the-mirror gate cannot reach. Measured RED against the accepted `353ac8344` code before this amendment landed (confirms the regression is real, not hypothetical): a workspace symlink to an outside canary is dereferenced by `copyTree` and materializes verbatim inside the mirror as a plain file; a workspace symlink to a 10,000-byte outside file passes a 100-byte cap because `treeSize`'s `Lstat`-based sum measures the symlink, not the target `copyTree` actually reads. C1/C2a–e/C3/C7's already-accepted sections are unmoved. | `24CODE-P1` (prover, `AUDIT-FINDINGS-2026-10-12-CODE-L3.9-C2.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule (work the highest-severity actionable finding first). |
+| 2026-10-12 | **r7: reopened §C13's Forbidden list, same licence as r4.** Added `G-L39-C13d` — a `Mirror` handle captured before `Close` must not resurrect content through that handle after `Close`. Measured RED against the accepted, unmodified `mirror.go`/`session.go` before this amendment landed: `TestGL39C13d_WriteAfterCloseMustNotResurrect` fails, the write lands. No mutant written (RED gate, nothing to grade yet, same reasoning r4 recorded for G-L39-C2f/g). C1–C12's already-accepted sections, and C13a–c, are unmoved. The HTTP-wiring half of the same finding (the superseded task's terminal result still being served/recorded, `gates/code`'s C9) is recorded as a new Hole (`H-code-f`) in `gates/code/CONTRACT.md`, not gated here — see that file. | `24CODE-P4` (prover pass 1, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule. |

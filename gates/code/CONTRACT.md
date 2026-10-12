@@ -163,6 +163,25 @@ acceptance, against the now-existing handler, at minimum:
   `statusAfter["code"]=="exercised"`, which is exactly what the subtest's fixed assertion already wants, so
   it reads as a pass for the wrong reason. Catching this half for real needs a MID-STREAM `/v1/status` poll
   while the SSE call is still open — a harness change bigger than a mutant, named here rather than faked.
+- **H-code-f — `streamTask` never re-checks the session it captured is still `e.session` before recording
+  or serving the terminal result, so a superseded task's result can still be RECORDED (C9) and served as an
+  ordinary success (24CODE-P4, prover pass 1,
+  `AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`).** `gates/L3.9/CONTRACT.md`'s own amendment
+  this round (`G-L39-C13d`) gates the mechanism at the package level (a `Mirror` handle must not resurrect
+  content after its session's `Close`) — once the builder fixes that, a tool call against a superseded
+  session will itself start failing, which changes this verb's *result* (an error/incomplete turn instead
+  of a quiet success) but does not, by itself, stop `streamTask` from recording and serving THAT changed
+  result for a session `e.session` no longer points to. Exercising this gate's own failing arm needs
+  `openWorkspace`/`closeSession` to run WHILE a `/v1/code/task` call is genuinely mid-flight — this gate's
+  fixture composition (`cmd/scd/code_gate.go`'s one-call-only harness, same as `H-code-d`/`H-code-e`) gives
+  no lever to force that interleaving deterministically without a synchronization seam inside
+  `cmd/scd/code.go` itself (a mid-stream pause point `streamTask` would wait on), which is product code this
+  role does not write. Two small-sample LIVE attempts this pass (the prover's, not this gate's —
+  zero-delay and SSE-first-byte-synchronized, 25 trials each) found 0/25 and 0/25, consistent with the
+  window being real but too narrow to hit over a real HTTP round-trip without that seam. Left ungated here,
+  same discipline as `H-code-d`/`H-code-e`; discharges once a future round adds a genuine mid-task pause
+  seam (builder work) this gate can then drive, or once `G-L39-C13d`'s fix is observed to also close this
+  half as a measured corollary rather than an assumed one.
 
 ## Change log
 
@@ -171,3 +190,4 @@ acceptance, against the now-existing handler, at minimum:
 | Date | Change | Reason |
 |---|---|---|
 | 2026-10-12 | `g_code_test.go`'s `GCODEg_tools_actually_ran` amended: added a `change_set`/`ChangeSet.Note` check alongside the existing event-shape check. | Acceptance mutant pass (REVIEW-CODE-r6.md) measured the gate as written to be VACUOUS against its own named defect — `mutants/g-codeg-canned-tools.sh` (fabricate matching `tool` events via `emit` without ever driving the real registry) applied clean and the gate STAYED GREEN, because nothing independent of the event's own self-reported fields was checked. `ChangeSet.Note` is internal to the real `edit` handler and unreachable from a canned event, so it is the one witness that survives. Re-verified RED after the amendment. Per `gates/README.md` + this role's §4: "adding a gate at acceptance is legitimate only when the acceptance itself exposed a hole in the protocol" — measured, not assumed. |
+| 2026-10-12 | Recorded `H-code-f` (no gate added here — see `gates/L3.9/CONTRACT.md`'s `G-L39-C13d` for the mechanism this unit's own record-corruption consequence inherits). | `24CODE-P4` (prover pass 1) — a HIGH, reviewer-lane, actionable OPEN finding whose mechanism lives in `services/codeagent` (gated) but whose HTTP-wiring consequence lives here and has no executable subtest this unit's fixture harness can drive without a product-code synchronization seam. |

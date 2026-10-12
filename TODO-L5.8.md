@@ -78,13 +78,13 @@ type, the colour census, "what is not wired is not drawn"), and the existing she
 
 ## Checklist (tick as built; say NOT built in the report otherwise)
 
-- [ ] CodeClient: 8 routes + SSE + types
-- [ ] S1 rail entry, drawn only when serving
-- [ ] S2 workspace bar + picker + OUTSIDE THE SEAL
-- [ ] S3 task field + live stage/tool events
-- [ ] S4 class badge + result + ref chips
-- [ ] S5 change-set panel: diff, select, apply, discard, revert, per-row outcome
-- [ ] S6 checks panel + check buttons from the served list
-- [ ] file pane
-- [ ] S7 no terminal / S8 shell rules (tokens, Plex, mono, targets, contrast, one window)
-- [ ] `xcodebuild` Release with `-derivedDataPath "$PWD/build/dd"`: BUILD SUCCEEDED
+- [x] CodeClient: 8 routes + SSE + types (`REPORT-CODE-b14.md`)
+- [x] S1 rail entry, drawn only when serving
+- [x] S2 workspace bar + picker + OUTSIDE THE SEAL
+- [x] S3 task field + live stage/tool events
+- [x] S4 class badge + result + ref chips
+- [x] S5 change-set panel: diff, select, apply, discard, revert, per-row outcome
+- [x] S6 checks panel + check buttons from the served list
+- [x] file pane
+- [x] S7 no terminal / S8 shell rules (tokens, Plex, mono, one window) — targets/contrast NOT verified, see REPORT-CODE-b14.md HOLES
+- [x] `xcodebuild` Release with `-derivedDataPath "$PWD/build/dd"`: BUILD SUCCEEDED

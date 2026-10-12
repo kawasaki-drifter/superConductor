@@ -5,7 +5,50 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none open)
+### D-30 — `cmd/scd/verbs.go`'s `servedOnly()` (B7, `ops/DEPLOY-WINDOW-RECORD-2026-09-10.md`) strips every `class=ungrounded` claim's TEXT from the served wire; `gates/grounding-projection`'s `G-PRJ-w` and `gates/grounding-frame-class`'s `G-FRC-w` (both accepted BEFORE B7 landed) require exactly the opposite for a downgraded frame-strip claim. Both are RED on HEAD, unmutated, right now. Which invariant yields?
+
+Measured directly (`go test -tags gate -run 'TestGroundingProjection/GPRJw'`/`'TestGroundingFrameClass/GFRCw'`,
+both FAIL on HEAD with no mutation applied — not a mutant-rot finding, filed separately as `24CONF-P34`):
+`servedOnly` (`cmd/scd/verbs.go:281`, `class == string(envelope.Measured)` or drop) removes the G-PRJ/G-FRC
+frame-stripped witness claim from `Claims[]` entirely once it is correctly downgraded to `ungrounded` — the
+witness never reaches the operator, not even as a labelled-ungrounded line. `G-PRJ-w`'s own CONTRACT §2
+("downgrade, never delete, never refuse... the witness must still reach the operator AS TEXT") and
+`G-FRC-w`'s identical §2 clause were both frozen and accepted (r126/r128, 2026-08-14) BEFORE B7 landed
+(2026-09-10, per `servedOnly`'s own doc comment citing the rifle glass-drill FAIL — a VERIFIER-refused
+sentence displayed as if it were the answer). Nobody re-ran `gates/grounding-projection`/`grounding-frame-class`
+against B7's change; `24CONF-P33` found the mutant-file half of this general class (anchors rotting) but its
+`--verify-applies` sweep does not run the gates themselves, so it could not see that these two are actually
+FAILING, not merely uncertified.
+
+Both properties are real and both cite `docs/00`: anti-laundering (a refused claim's drafted text must not
+ride in the one array rendered as the answer — the exact incident B7 fixed) versus anti-refusal (a claim
+must never be dropped, only downgraded, text intact — `docs/00` §2, `docs/01` §7's over-refusal wall). They
+cannot both hold for the SAME claim on the SAME field as currently specified. This is a scope/policy
+collision between two already-accepted invariants, not a bug either lane can unilaterally pick a side on.
+
+**Options:**
+1. Narrow `servedOnly`'s B7 claim (`verifier-refused, model-asserted, no citation ever offered`) and give a
+   downgraded-but-ATTEMPTED claim (one that WAS cited, then refused by the veto/frame rule) a different,
+   still-visible disposition on the wire — e.g. extend L3.8's X8 `unverified`-state handling (already built
+   for the SPAN layer, `services/agent/explain.go`) down to the base `Claims[]` field, or add a field
+   `servedOnly` does not strip. Reopens B7's own CONTRACT/REVIEW record with a recorded reason
+   (`docs/03-METHOD.md` "never weaken a gate... fix it and record why").
+2. Amend `gates/grounding-projection`/`grounding-frame-class`'s CONTRACT §2 to accept COUNT-only visibility
+   for a downgraded claim (matching B7), i.e. the anti-refusal floor is satisfied by `refused_claims`
+   incrementing, not by the claim's text appearing — reframes what "never dropped" means for this unit,
+   same shape as `23F2`'s historical class-closure reframes elsewhere in this ledger.
+3. Keep both as-is and accept `G-PRJ-w`/`G-FRC-w` as permanently RED / DEFERRED-with-reason until option 1
+   or 2 is chosen — i.e. explicitly un-accept these two arms rather than leave their gate green-by-skip.
+
+**Recommendation:** option 1. B7's own stated target (`ops/DEPLOY-WINDOW-RECORD-2026-09-10.md`'s glass-drill
+FAIL) was a MODEL-ASSERTED, never-cited sentence riding along as if answered — not a claim that DID carry a
+citation and was downgraded only because the veto refused the frame it was wrapped in. `L3.8`'s X8 already
+drew exactly this line at the span layer (`SpanUnverified`: "resolved but refused... carrying the ATTEMPTED
+claim's own words... never measured, never dropped") for the identical reason; extending the same
+distinction to `Claims[]` closes the gap B7 opened without reopening B7's own fix. But this changes a
+wire-visible field two already-accepted gates assert against, so it is not the reviewer's to pick alone.
+
+**Proposer:** reviewer, 2026-10-12.
 
 <details>
 <summary>D-29 — closed, text preserved for the record</summary>

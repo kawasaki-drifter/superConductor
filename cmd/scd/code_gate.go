@@ -13,8 +13,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"log"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"superconductor/api/prompts"
@@ -24,14 +28,34 @@ import (
 	"superconductor/services/sandbox"
 )
 
+// codePauseMarker and the two sentinel filenames are gates/code/CONTRACT.md's own names (G-CODEp,
+// Amendment round 5, 24CODE-P11) — the gate's test harness derives the same two paths from the run
+// dir it already knows (codeGatePausedSentinel/codeGateResumeSentinel). This lever is gate-build-only
+// (H-code-f/24CODE-P11's ruling): a real build never ships a task text that pauses the model.
+const (
+	codePauseMarker       = "CODE_GATE_PAUSE"
+	codePausedSentinel    = "code-gate-paused"
+	codeResumeSentinel    = "code-gate-resume"
+	codePauseBound        = 10 * time.Second
+	codePausePollInterval = 50 * time.Millisecond
+)
+
 // codeFixtureScript is the frozen 3-turn script (gates/code/CONTRACT.md D-2): edit a.py, run_check it,
 // then Final. codeScriptedModel.Turn tells which turn it is on from the growing transcript LENGTH —
 // the loop appends exactly two messages (an assistant tool-call marker + the tool's reply) per
 // completed tool turn, so the transcript holds 1/3/5 messages at the start of turns 1/2/3 — never an
 // internal counter the model would have to carry itself, which is a loop.Run contract, not a model one.
-type codeScriptedModel struct{}
+type codeScriptedModel struct {
+	runDir string
+}
 
-func (codeScriptedModel) Turn(_ context.Context, transcript []agent.Message) (agent.Step, error) {
+func (m codeScriptedModel) Turn(ctx context.Context, transcript []agent.Message) (agent.Step, error) {
+	// streamTask (cmd/scd/code.go) hands loop.Run e.prompt.Text+"\n\nTask: "+task, not the bare task
+	// string, so transcript[0].Content carries the prompt ahead of the marker — the first turn is
+	// matched on its trailing "Task: "+codePauseMarker, not on exact equality.
+	if len(transcript) == 1 && strings.HasSuffix(transcript[0].Content, "Task: "+codePauseMarker) {
+		return m.pausedTurn(ctx)
+	}
 	switch len(transcript) {
 	case 1:
 		return agent.Step{ToolCall: &agent.ToolCall{
@@ -48,12 +72,41 @@ func (codeScriptedModel) Turn(_ context.Context, transcript []agent.Message) (ag
 	}
 }
 
-// codeScriptedProvider binds any verified session to the scripted code model — it never re-verifies
-// the blob, router.Serve already did.
-type codeScriptedProvider struct{}
+// pausedTurn is G-CODEp's lever: it writes the first sentinel so the gate's harness knows the paused
+// turn has begun, then waits up to codePauseBound for the second sentinel. Resumed within the bound,
+// it answers CODE_GATE_RESUMED like an ordinary Final — whatever happened to the session while it
+// waited (closed, replaced) is streamTask's own re-check to catch, not this model's. Not resumed
+// within the bound, it returns an error so loop.Run reports a bounded, honest incomplete turn (C11)
+// rather than hanging past the HTTP call's own budget.
+func (m codeScriptedModel) pausedTurn(ctx context.Context) (agent.Step, error) {
+	pausedPath := filepath.Join(m.runDir, codePausedSentinel)
+	resumePath := filepath.Join(m.runDir, codeResumeSentinel)
+	if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+		return agent.Step{}, fmt.Errorf("code_gate: writing pause sentinel: %w", err)
+	}
+	deadline := time.Now().Add(codePauseBound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(resumePath); err == nil {
+			return agent.Step{Final: "CODE_GATE_RESUMED"}, nil
+		}
+		select {
+		case <-ctx.Done():
+			return agent.Step{}, ctx.Err()
+		case <-time.After(codePausePollInterval):
+		}
+	}
+	return agent.Step{}, fmt.Errorf("code_gate: paused turn exceeded %s without a resume sentinel", codePauseBound)
+}
 
-func (codeScriptedProvider) For(_ context.Context, _ router.Session) (agent.Model, error) {
-	return codeScriptedModel{}, nil
+// codeScriptedProvider binds any verified session to the scripted code model — it never re-verifies
+// the blob, router.Serve already did. runDir is threaded through so the scripted model can place its
+// pause sentinels where the gate's own harness looks for them.
+type codeScriptedProvider struct {
+	runDir string
+}
+
+func (p codeScriptedProvider) For(_ context.Context, _ router.Session) (agent.Model, error) {
+	return codeScriptedModel{runDir: p.runDir}, nil
 }
 
 // wireCode injects the fixture code engine so the real pipeline (code.go) streams a `code` envelope
@@ -105,7 +158,7 @@ func (s *server) wireCode() {
 	}
 
 	s.codeAgent = &codeEngine{
-		provider:       codeScriptedProvider{},
+		provider:       codeScriptedProvider{runDir: s.runDir},
 		rtr:            rtr,
 		class:          "unclassified",
 		prompt:         prompt,

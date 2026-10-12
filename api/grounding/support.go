@@ -2664,6 +2664,27 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 		return false
 	}
 
+	// G-FRA (24GROUND-P48 mechanism (a), D-34): the fronted segment can be a purely descriptive,
+	// non-restrictive appositive NP whose own referent the MAIN CLAUSE independently renames a second
+	// time, by a different surface form, before the main clause's own verb — "A shortened carbine
+	// variant, the L22A2, is used primarily by ...". Unlike G-PCX-head above (one entity's name
+	// continuing past the comma into ITS OWN parenthetical acronym, inside the SAME segment), this is
+	// TWO spans of the sentence — the fronted NP and the main clause's own subject — that happen to name
+	// the same thing; the fronted NP is droppable only because the main clause's own text already carries
+	// the referent forward. A claim that drops the fronted segment's vocabulary entirely but states the
+	// main clause's fact using THAT renaming has lost nothing the fronted segment alone supplied.
+	//
+	// Scoped to exactly the shape measured (CONTRACT.md §5 residual 2): the renaming must be a SHORT
+	// bare NP sitting between the fronted segment's own comma and a SECOND comma that closes it before
+	// the main clause proper begins, it must not itself be a continuation of the fronted segment's own
+	// name (no shared vocabulary with lead — that is G-PCX-head's shape, not this one), and the claim
+	// must use that renaming. No pronoun, no multi-clause fronted segment, no form of renaming other
+	// than "a second NP immediately re-naming the subject" is read here — those are explicitly out of
+	// scope (CONTRACT.md §5 item 2) and would be over-claiming past what this fixture measures.
+	if mainClauseRenamesLead(sentence[i+1:], lead, claimSet) {
+		return false
+	}
+
 	hasValueFlag := false
 	for w := range valueFlagWords {
 		if claimSet[w] {
@@ -2705,6 +2726,74 @@ func leadNamesOwnAcronym(afterComma string, claimSet map[string]bool) bool {
 	}
 	return false
 }
+
+// mainClauseRenamesLead reports whether `afterComma` (the sentence text immediately following the fronted
+// segment's own comma) opens with a SHORT bare NP that renames the fronted segment's referent a second
+// time — bounded by a SECOND comma that closes it before the main clause proper begins — and whether the
+// claim states the sentence's fact using that renaming. `lead` is the fronted segment's own asserted
+// tokens (already computed by the caller), used only to confirm the renaming span is NOT a continuation of
+// the fronted segment's own vocabulary — that shape is leadNamesOwnAcronym's, not this one.
+//
+// "A shortened carbine variant, the L22A2, is used primarily by ..." — afterComma is " the L22A2, is used
+// primarily by ...", the renaming span is "the L22A2", and a claim stating "L22A2 is used primarily by
+// ..." or "The L22A2 is used primarily by ..." has used that renaming, so the fronted NP's own vocabulary
+// is not the only route the referent survives by.
+//
+// BOUNDED NARROW, ON PURPOSE (CONTRACT.md §5 residual 2). The renaming span must: close with a second
+// comma (no second comma, no renaming span — a fronted segment followed directly by a verb is read as
+// before, by the existing "none of it survived" test below); contain no clause coordinator (a coordinator
+// means the span is not one bare NP, it is already into a list or a second clause); be short enough to be
+// an appositive and not a clause in its own right (capped at maxRenamingSpanWords); and share NO asserted
+// token with `lead` (a span continuing the fronted segment's OWN name is leadNamesOwnAcronym's shape, and
+// conflating the two would widen past what either row of this fixture measures). A renaming span meeting
+// all four is read as evidence the main clause itself re-names the referent; whether the CLAIM used that
+// renaming is then answered the same way the rest of this function answers survival — by asserted-token
+// membership, not substring or position.
+func mainClauseRenamesLead(afterComma string, lead []string, claimSet map[string]bool) bool {
+	j := strings.Index(afterComma, ",")
+	if j <= 0 {
+		return false // no second comma, or one with nothing before it: no renaming span to read
+	}
+	between := afterComma[:j]
+	renaming := assertedTokens(between)
+	if len(renaming) == 0 || len(renaming) > maxRenamingSpanWords {
+		return false // empty, or too long to be a bare renaming NP rather than a clause of its own
+	}
+	leadSet := make(map[string]bool, len(lead))
+	for _, t := range lead {
+		leadSet[t] = true
+	}
+	sawContent := false
+	for _, raw := range strings.Fields(between) {
+		clean := strings.Trim(raw, ".,;:!?")
+		if clean == "" {
+			continue
+		}
+		if clauseCoordinators[strings.ToLower(clean)] {
+			return false // the span is a list/clause boundary, not one bare renaming NP
+		}
+		if tok, ok := contentTokenOf(raw); ok && !isLoneLetter(tok) {
+			sawContent = true
+			if leadSet[tok] {
+				return false // shares the fronted segment's OWN vocabulary: leadNamesOwnAcronym's shape
+			}
+		}
+	}
+	if !sawContent {
+		return false
+	}
+	for _, t := range renaming {
+		if !claimSet[t] {
+			return false // the claim did not use this renaming either: nothing established the referent
+		}
+	}
+	return true
+}
+
+// maxRenamingSpanWords bounds mainClauseRenamesLead's renaming span to a bare appositive NP's length
+// ("the L22A2" is two) rather than a clause's. Measured against this unit's own fixture only (CONTRACT.md
+// §5 residual 2); not derived from a corpus census, so it is named here rather than left as a bare literal.
+const maxRenamingSpanWords = 4
 
 // frontedLeadIsBaselineCondition reports whether `lead` (the sentence text before the first comma) opens
 // with a scope-adjunct head immediately followed by a baselineConditionMarkers word — dropsScopeAdjunct's

@@ -34,24 +34,28 @@ anchor='	for _, t := range renaming {
 	return true
 }'
 
-n="$(grep -c 'if !claimSet\[t\] {' "${s}")"
-if [ "${n}" -ne 1 ]; then
-    echo "gfra-widen-no-usage-check: expected exactly one claimSet usage-check in ${s}; found ${n}." >&2
-    echo "        The fix has been reshaped — re-author this mutant." >&2
-    exit 1
-fi
-
 replacement='	// MUTANT gfra-widen-no-usage-check: claim-usage requirement removed, carve-out now unconditional.
 	return true
 }'
 
+# 24CONF-P38: the precondition anchors on the SAME full multi-line block the replacement step below
+# matches against, not a bare single-line idiom count (`if !claimSet[t] {` is common Go shape, and
+# G-CLD's secondDisjunctByFullName — accepted into this same file the same day — introduced a second,
+# textually-identical line inside an unrelated function; a one-line count tripped a false "reshaped"
+# abort though this mutant's actual, unique, multi-line anchor was untouched). Checking count-of-the-
+# full-anchor here is exactly what python3's own replace step already verifies — one check, not two that
+# can drift.
 python3 - "${s}" "${anchor}" "${replacement}" <<'PYEOF'
 import sys
 path, anchor, replacement = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(path) as f:
     text = f.read()
-if text.count(anchor) != 1:
-    sys.stderr.write("gfra-widen-no-usage-check: anchor not found exactly once in " + path + "\n")
+n = text.count(anchor)
+if n != 1:
+    sys.stderr.write(
+        "gfra-widen-no-usage-check: expected the claimSet usage-check block exactly once in " + path +
+        "; found " + str(n) + ".\n        The fix has been reshaped — re-author this mutant.\n"
+    )
     sys.exit(1)
 text = text.replace(anchor, replacement, 1)
 with open(path, "w") as f:

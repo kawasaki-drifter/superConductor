@@ -56,6 +56,16 @@ type Store struct {
 	db        *sql.DB
 	anchorKey []byte // 24REC-P2: MAC key for the record anchor; nil = structural-only until the seal wires (24WIRE-P1)
 
+	// classCol is whether THIS opened file's corpus_chunk carries the classification column (L2.7,
+	// gates/L2.7/CONTRACT.md §3). CREATE TABLE IF NOT EXISTS (below) adds it only to a brand-new table —
+	// an older file, or a gate fixture that raw-SQL-seeded corpus_chunk before this column existed
+	// (gates/L3.8, gates/library-scoped-reads), keeps the shape it was created with. Read once at Open
+	// (classificationColumnPresent) rather than requireCurrentCorpusSchema's refuse-the-store treatment:
+	// unlike retrieval_text/parent_id, a document's classification is additive wire metadata no citing
+	// path depends on, so the honest response to its absence is "this store has none to report", not a
+	// refusal to open.
+	classCol bool
+
 	// THIS PROCESS CLOSED THE DOOR IT WAS READING THROUGH — a fact the appliance OWNS (24REC-P11,
 	// attestationOutcome in record_chain.go). It is one of exactly two acts that let a failed attestation
 	// stay silent, and it is held here rather than read off an error string for a reason that is not
@@ -157,7 +167,29 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	classCol, err := s.classificationColumnPresent()
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	s.classCol = classCol
 	return s, nil
+}
+
+// classificationColumnPresent reports whether THIS file's corpus_chunk carries the classification
+// column (L2.7) — same pragma_table_info idiom requireCurrentCorpusSchema uses just below, and for the
+// same reason: a string destination read from a named column, never a column-count assumption.
+func (s *Store) classificationColumnPresent() (bool, error) {
+	rows, err := s.db.Query(`SELECT name FROM pragma_table_info('corpus_chunk') WHERE name = 'classification'`)
+	if err != nil {
+		return false, fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	has := rows.Next()
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+	}
+	return has, nil
 }
 
 // requireCurrentCorpusSchema refuses a store provisioned before retrieval_text existed (24INGEST-P3) or
@@ -447,7 +479,11 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 	loc_page       INTEGER NOT NULL DEFAULT 0,
 	parent_id      TEXT    NOT NULL DEFAULT '' REFERENCES corpus_parent(id),
 	ingest_id      TEXT    NOT NULL DEFAULT '',
-	ingest_time    TEXT    NOT NULL DEFAULT ''
+	ingest_time    TEXT    NOT NULL DEFAULT '',
+	-- L2.7 (gates/L2.7/CONTRACT.md §2/§3): the Scheme.Resolve-derived mark, or '' for a store/row that
+	-- predates this column (classCol is false for such a store; the read path never selects this column
+	-- by name in that case, so a pre-existing corpus_chunk missing it is never queried for it).
+	classification TEXT    NOT NULL DEFAULT ''
 );
 -- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
 -- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.
@@ -851,12 +887,19 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	// chunk. COALESCE to the empty/zero value on the unmatched side — parent_id can be '' (an older-shape
 	// row that requireCurrentCorpusSchema would already have refused to open, or a defaulted test fixture)
 	// — and NULL is not a type gates/scan-destination's intCell/string destinations accept.
+	// classSelect/classScan — L2.7 (gates/L2.7/CONTRACT.md §3): appended only when THIS file's
+	// corpus_chunk carries the column (classCol), so a fixture that raw-SQL-seeded the older shape
+	// (gates/L3.8, gates/library-scoped-reads) is queried for exactly the columns it has.
+	classSelect := ""
+	if s.classCol {
+		classSelect = ", c.classification"
+	}
 	if strings.TrimSpace(q.Text) != "" {
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
-			        c.ingest_id, c.ingest_time
+			        c.ingest_id, c.ingest_time`+classSelect+`
 			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
 			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
 			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
@@ -867,7 +910,7 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
-			        c.ingest_id, c.ingest_time
+			        c.ingest_id, c.ingest_time`+classSelect+`
 			   FROM corpus_chunk c
 			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
 			  WHERE c.provenance <> '' ORDER BY c.id LIMIT ?`,
@@ -889,9 +932,13 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
 		// corpusReadError cannot help it.
 		var start, end, page, parentStart, parentEnd intCell
-		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
+		dest := []any{&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
 			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
-			&c.IngestID, &c.IngestTime); err != nil {
+			&c.IngestID, &c.IngestTime}
+		if s.classCol {
+			dest = append(dest, &c.Classification)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
 		}
 		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
@@ -1245,6 +1292,11 @@ type Chunk struct {
 	// ("") for any caller that has not opted in (e.g. a single-store test). Retrieve/Query build a fresh
 	// Chunk per row every call (no reuse across rows or calls), so setting this post-hoc is race-free.
 	Store string
+	// Classification is the Scheme.Resolve-derived mark this chunk's document was ingested with (L2.7,
+	// gates/L2.7/CONTRACT.md §2). "" when the opened store's corpus_chunk predates the column
+	// (classCol false) — never defaulted to Unmarked, which would be exactly the under-marking bait C2
+	// exists to catch, one layer up the read path instead of inside Resolve itself.
+	Classification string
 }
 
 // SourceRef pairs a contributing source document with the locator of this chunk's text INSIDE that source

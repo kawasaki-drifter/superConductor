@@ -42,12 +42,23 @@ func (s *Store) retrieveDoc(ctx context.Context, q DocQuery) ([]Chunk, error) {
 		return nil, err
 	}
 
-	const selectCols = `c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
+	// L2.7 (gates/L2.7/CONTRACT.md §3): classification is appended only when THIS file's corpus_chunk
+	// carries the column — a fixture that raw-SQL-seeded the older shape (gates/L3.8's own harness
+	// predates it) is queried for exactly the columns it has. See store.go's classCol.
+	selectCols := `c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 	        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 	        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
 	        c.ingest_id, c.ingest_time
 	   FROM corpus_chunk c
 	   LEFT JOIN corpus_parent p ON p.id = c.parent_id`
+	if s.classCol {
+		selectCols = `c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
+	        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
+	        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
+	        c.ingest_id, c.ingest_time, c.classification
+	   FROM corpus_chunk c
+	   LEFT JOIN corpus_parent p ON p.id = c.parent_id`
+	}
 
 	var (
 		rows *sql.Rows
@@ -78,9 +89,13 @@ func (s *Store) retrieveDoc(ctx context.Context, q DocQuery) ([]Chunk, error) {
 		// intCell, not *int: see store.go's class-rule comment on the Locator scan destinations this
 		// mirrors exactly — a stored cell never reaches a type database/sql will compose into an error.
 		var start, end, page, parentStart, parentEnd intCell
-		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
+		dest := []any{&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
 			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
-			&c.IngestID, &c.IngestTime); err != nil {
+			&c.IngestID, &c.IngestTime}
+		if s.classCol {
+			dest = append(dest, &c.Classification)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve doc scan: %w", err)
 		}
 		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
@@ -105,6 +120,11 @@ func (s *Store) retrieveDoc(ctx context.Context, q DocQuery) ([]Chunk, error) {
 type DocSummary struct {
 	DocID  string
 	Chunks int
+	// Classification is the document's L2.7 mark (gates/L2.7/CONTRACT.md §4/§6) — one value per
+	// document, so any one of its chunks' marks answers for the whole document; MAX() in the aggregate
+	// below is just a one-row-per-group picker here, not a Scheme-ranked derivation (that derivation,
+	// C3's Max, is L3.6's export banner, not this view). "" when classCol is false.
+	Classification string
 }
 
 // DocumentSummaries aggregates the corpus by document, ascending by DocID, with Chunks counted by a
@@ -122,8 +142,12 @@ func (s *Store) documentSummaries(ctx context.Context) ([]DocSummary, error) {
 	if err := s.takeCorpusInventoryCustodyAtRead(ctx); err != nil {
 		return nil, err
 	}
+	classSelect := ""
+	if s.classCol {
+		classSelect = ", MAX(classification)"
+	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT doc_id, COUNT(*) FROM corpus_chunk WHERE provenance <> '' GROUP BY doc_id ORDER BY doc_id LIMIT ?`,
+		`SELECT doc_id, COUNT(*)`+classSelect+` FROM corpus_chunk WHERE provenance <> '' GROUP BY doc_id ORDER BY doc_id LIMIT ?`,
 		MaxLimit)
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: document summaries: %w", err)
@@ -134,7 +158,11 @@ func (s *Store) documentSummaries(ctx context.Context) ([]DocSummary, error) {
 	for rows.Next() {
 		var d DocSummary
 		var count intCell
-		if err := rows.Scan(&d.DocID, &count); err != nil {
+		dest := []any{&d.DocID, &count}
+		if s.classCol {
+			dest = append(dest, &d.Classification)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("knowledge: document summaries scan: %w", err)
 		}
 		d.Chunks = int(count)

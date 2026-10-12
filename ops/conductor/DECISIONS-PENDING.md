@@ -75,6 +75,35 @@ precondition on `sentenceContradicts`, mirroring `entityGuard`/`claimContentFloo
 control so the fix cannot trade one blind spot for another. `OPEN-FINDINGS.md`'s `24GROUND-P51` row
 updated to match — see DECISIONS-LOG.md)
 
+(none — D-X1 ruled 2026-10-12, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-X1 — closed, text preserved for the record</summary>
+
+### D-X1 — `24EXP-P2` (LOW, `surface/export` tree): is extending `scripts/hooks/guard-bash.sh` to mechanically enforce "a commit touching `gates/antipattern/g_a03_ledger_test.go` must also touch `ops/conductor/EXPORT-TREE.md` in the same commit" in-delegation rail work, or does a shared pre-commit hook change need an operator word?
+
+**Options:**
+1. Treat it as rail work under the standing delegation (`docs/00` §6, 2026-09-19): `conduct.sh`/`scripts/hooks/*` is explicitly carved out from the reserved-set's "changes to the loop's own INSTRUCTIONS" clause ("Rails CODE... is not instructions and stays gated dual-hand work as before"). A reviewer-lane change to `guard-bash.sh` that only adds a mechanical check (no assertion loosened, no product/gate behaviour affected) is the same class of work as the hook already does for exam-residue. Recommend: AUTHORIZE, reviewer lane implements, builder never touches it per the usual rail/instructions split.
+2. Park it: `scripts/hooks/guard-bash.sh` is shared across all three trees (main, `surface/code`, `surface/export`) and a behavioural change there affects commits in the other two trees too, which this tree's addendum does not give it authority over (addendum §0: stay out of what belongs to the other trees). Recommend against only because of the blast radius, not because the hook/instructions distinction is unclear.
+
+**Recommendation:** Option 1 — the hook-vs-instructions line is already drawn in the addendum's reserved-set paragraph, and the change itself is additive/mechanical (no existing check loosened), the same bar `docs/03-METHOD.md` already applies to gate amendments. The cross-tree blast radius in option 2 is real but is a review-before-commit question (does it false-positive on `surface/code`'s own commits?), not a reserved-set question — recommend the reviewer who implements it diff-check against recent `surface/code` commits before landing, rather than parking the whole question to the operator.
+
+**Proposer:** reviewer (`surface/export` r8), 2026-10-12.
+
+</details>
+
+(D-X1 ruled 2026-10-12 — option 1 adopted exactly as the proposer's own recommendation, independently
+re-weighed rather than defaulted to: `scripts/hooks/guard-bash.sh` confirmed byte-identical across all
+three trees right now (`git diff main..HEAD`, `git diff main..surface/code`, both empty), so the
+cross-tree blast radius option 2 raised is a merge-time review question, not a live collision — not
+grounds to park. Reviewer lane implements, builder never touches the hook. Three bindings added: diff-
+check against recent commits on BOTH other trees before landing (not only `surface/code`); the check
+must name the general "equivalent amendment log" path or degrade gracefully where `EXPORT-TREE.md` does
+not exist, not hardcode an export-tree-only filename into shared rail code; `OPEN-FINDINGS.md`'s
+`24EXP-P2` row Status updated to reflect this ruling — see DECISIONS-LOG.md)
+
+(D-33 and D-34 ruled 2026-10-12, see DECISIONS-LOG.md)
+
 <details>
 <summary>D-34 — closed, text preserved for the record</summary>
 

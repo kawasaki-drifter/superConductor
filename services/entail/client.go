@@ -125,7 +125,8 @@ func (c *Client) killLocked() {
 	}
 }
 
-// Entails relays one (premise, hypothesis) to the helper and returns its label + entailment probability.
+// Entails relays one (premise, hypothesis) to the helper and returns its label + that label's own softmax
+// probability (24GROUND-P44: NOT always the entailment-class probability — the winning label's).
 // It respawns a dead helper first (self-healing), enforces ctx as a deadline (an unresponsive helper is
 // killed), and fails CLOSED on every transport error so the veto refuses. Requests are serialised — the
 // classifier is millisecond-fast, so a single helper suffices.

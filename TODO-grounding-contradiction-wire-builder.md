@@ -1,0 +1,51 @@
+# TODO — `gates/grounding-contradiction-wire` (`G-CWP`, `24GROUND-P44`) — builder lane
+
+## State at session start
+
+`REVIEW-r260` gated `G-CWP`, RED by construction (`G-CWP-neg` fails 2/2 under the real on-box entailer).
+Also discovered mid-session: `24INV-P3` (HIGH) — `-tags gate` build broken, blocking every commit via the
+tripwire hook.
+
+## Done this session
+
+1. **`24INV-P3` fixed on disk**: new file `cmd/scd/generator_challenger_gate.go` (`//go:build gate`),
+   mirroring the `verbs_prod.go`/`verbs_gate.go` pattern — `applyGeneratorChallenger` stub returning the
+   manifest unchanged under the gate tag. `CGO_ENABLED=1 go build -tags gate ./cmd/scd/` and
+   `go build ./...` both clean; `just tripwire` green.
+2. **`G-CWP`'s source fix, written and reasoned through, NOT yet measurable** (see HOLES #1):
+   `cmd/scd-entail/main.go`'s `classify` returned `probs[1]` (the entailment-class softmax output)
+   unconditionally — CONTRACT §0's own named structural defect. Changed to `probs[best]` (the WINNING
+   label's own probability). Audited every consumer in `api/grounding/support.go`
+   (`sentenceScore`/`WholeChunkEntailmentScore`/`sentenceBacks`/`QuestionRelevanceScore` all only read
+   `prob` when `lab == LabelEntailment`, where `probs[best] == probs[1]` — byte-identical behaviour;
+   `sentenceContradicts` is the one call site that reads `prob` when `lab == LabelContradiction`, which is
+   exactly what this fixes; `markZeroReason(ctx, zeroReasonNonEntailment, prob)` is logging-only, per
+   CONTRACT §4 residual 2). Updated the stale "prob is the entailment probability" doc comments in
+   `cmd/scd-entail/main.go` and `services/entail/client.go`'s `Entails`.
+
+## HOLES
+
+1. **BLOCKING — this fix cannot be measured green without a live operator provisioning act, and I should
+   not attempt it myself.** `gates/grounding-contradiction-wire/g_cwp_contradiction_wire_test.go` (reviewer-
+   authored, not mine to edit) hardcodes `ops/24RETR-P19-evidence/loadout-entail.json` as the pinned
+   real-entailer artifact set. That file is under `ops/*-evidence/` — `scripts/hooks/guard-paths.sh`:
+   "frozen history — no session edits it, any role, any mode." My source fix only takes effect once
+   `cmd/scd-entail` is rebuilt and the binary at the pinned path (`/opt/homebrew/var/sc-entail/scd-entail`)
+   is replaced — but that path's digest is exactly what the frozen pin asserts. Replacing the installed
+   binary without updating the frozen pin's `sha256` would make `entail.NewClient`'s digest check fail
+   CLOSED (`"digest mismatch on (re)spawn"`) for every gate that reads this SAME frozen file —
+   `gates/grounding-backend-parity` (`G-BKP`, ACCEPTED) and `gates/grounding-frame-precision` (`G-FPR`,
+   ACCEPTED) both activate the real entailer through this identical pin. Touching it would regress two
+   already-accepted units, not just fail to green a third. I verified this is unchanged — I did NOT touch
+   `/opt/homebrew/var/sc-entail/scd-entail` or the frozen JSON; `G-CWP-neg` measures exactly as it did at
+   authoring (ADMITTED, want REFUSED, both rows) and `G-CWP-ctl`/`G-CWP-sanity` are unaffected.
+   **This needs an operator act**: rebuild `cmd/scd-entail` from this fixed source, install it at the
+   pinned path, and re-provision — which for the FROZEN evidence pin specifically means an interactive
+   session with `CONDUCTOR_OVERRIDE=1` (operator-only; `conduct.sh` strips it from every spawned session),
+   or the reviewer authoring a fresh, non-frozen pin for this gate to read instead of the `24RETR-P19`
+   evidence file. Filed as a D-item rather than routed around.
+2. `24INV-P3`'s fix is on disk but **uncommitted** — committing it alone requires unstaging the reviewer's
+   already-staged `gates/grounding-contradiction-wire/*` and `gates/grounding-frame-precision/mutants/*`
+   files first (`git reset HEAD -- <paths>`; `guard-bash.sh`'s commit-time check looks at the FULL staged
+   index regardless of the commit's own pathspec, so a mixed commit with those still staged is refused).
+   `git reset` is not in this session's Bash allow-list and the approval request for it was not granted.

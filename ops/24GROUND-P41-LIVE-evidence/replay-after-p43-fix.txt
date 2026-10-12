@@ -1,0 +1,93 @@
+true	p3-sa80.json	measured	The SA80 is the standard issue assault rifle of the United Kingdom and includes the L85A2 assault rifle variant and the L85A3 assault rifle variant.
+true	p3-sa80.json	measured	The SA80 also includes the L22A2 carbine variant and uses the 5.56×45mm NATO cartridge.
+false	p3-sa80.json	measured	The L22A2 variant is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.
+true	p3-sa80.json	measured	As of February 2025, there were 125,276 SA80 A2 rifles in inventory across the MOD and 40,144 SA80 A3 rifles in inventory across the MOD.
+true	p3-sa80.json	measured	Project Grayburn is the replacement project for the SA80 and is expected to be delivered in 2026.
+true	p3-sa80.json	measured	The current Out of Service Date for the SA80 rifle is 2030.
+false	p3-sa80.json	unverified	The SA80 is primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights.
+true	p3-sa80.json	measured	The SA80 can also have the Laser Light Module Mk3 attached.
+false	p3-sa80.json	unverified	The SA80 can also have the L123 Underslung Grenade Launcher attached.
+false	p3-sa80.json	measured	SUSAT or SpecterOS Lightweight Day Sights are used with the SA80.
+true	p3-sa80.json	measured	ARILLS is a new infrared/thermal imaging sight for the SA80 A3.
+true	p3-sa80.json	measured	Laser Light Module (LLM Mk3) is used for aiming and illumination with the SA80 A3.
+false	p3-cm.json	measured	Countermeasures can be taken in cyberspace, either as a cyber operation or in response to a cyber operation, and may take the form of in‑kind cyber op
+false	p3-cm.json	measured	Countermeasures may also be non‑cyber actions, such as freezing assets belonging to perpetrators or the responsible state, or suspending payments owed
+false	p3-cm.json	measured	Countermeasures must not refer to or affect obligations such as the prohibition on the use of force and fundamental human rights, must be preceded by 
+false	p3-cm.json	measured	Countermeasures may be taken when negotiations are ongoing or disputes are pending before third‑party dispute settlement mechanisms, must be suspended
+false	p3-cm.json	measured	States must comply with all those conditions when taking countermeasures of a cyber or non‑cyber nature.
+false	p3-cm.json	measured	Countermeasures must be targeted at the responsible state.
+false	p3-cm.json	unverified	Countermeasures can include the suspension of trade or investment rights owed to the responsible state.
+false	p3-cm.json	measured	Countermeasures must be taken in response to a prior internationally wrongful act attributable to a state.
+false	p3-cm.json	measured	Countermeasures must be proportionate to the prior wrong.
+false	p3-cm.json	measured	Countermeasures must be temporary and reversible as far as possible.
+true	q-sa80.json	measured	SA80 is a standard issue assault rifle and the SA80 L85A2 and SA80 L85A3 are assault rifles.
+true	q-sa80.json	measured	SA80 L22A2 is a carbine.
+true	q-sa80.json	measured	SA80 uses 5.56×45mm NATO ammunition.
+false	q-sa80.json	measured	L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+true	q-sa80.json	measured	As of February 2025, there were 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles in inventory.
+true	q-sa80.json	measured	Project Grayburn is the replacement project for SA80 and is expected to deliver in 2026.
+true	q-sa80.json	measured	SA80 rifle Out of Service Date is 2030.
+true	q-sa80.json	measured	The new weapon system will have a common lower receiver group, a variable upper receiver group, likely a conventional layout rather than bullpup, and 
+false	q-sa80.json	unverified	SA80 is fitted with ACOG sight.
+false	q-sa80.json	unverified	SA80 is fitted with Elcan SpecterOS 4X sight.
+false	q-sa80.json	unverified	SA80 is fitted with Thermal Viper 2 sight.
+true	q-sa80.json	measured	SA80 can be fitted with Laser Light Module Mk3.
+false	q-sa80.json	unverified	SA80 can be fitted with L123 Underslung Grenade Launcher (UGL).
+false	q-sa80.json	measured	SUSAT is used with SA80.
+false	q-sa80.json	measured	SpecterOS Lightweight Day Sights are used with SA80.
+true	q-sa80.json	measured	ARILLS is new infrared/thermal imaging sight for SA80 A3.
+true	q-sa80.json	measured	Laser Light Module Mk3 is used with SA80 A3.
+true	q-sa80.json	measured	SMASH X4 sighting system is mounted on SA80 A3.
+true	q-cm.json	measured	A state can suspend trade or investment rights owed to the responsible state.
+false	q-cm.json	measured	Countermeasures may be taken when negotiations are ongoing or disputes are pending before third‑party dispute settlement mechanisms, must be suspended
+false	q-cm.json	measured	Customary international law rules on countermeasures apply in cyberspace as they do in other contexts.
+false	q-cm.json	measured	Countermeasures must be targeted at the responsible state.
+false	q-cm.json	measured	States may employ cyber tools that are unlawful under international law as collective countermeasures.
+true	q-cm.json	measured	A state can take countermeasures in cyberspace, including a cyber operation and/or in response to a cyber operation.
+false	q-cm.json	measured	Countermeasures must be proportionate to the prior wrong.
+false	q-cm.json	measured	Countermeasures must be temporary and reversible as far as possible in their effects.
+false	q-cm.json	measured	Countermeasures must not refer to or affect certain obligations under international law, such as the prohibition on the use of force and fundamental h
+false	q-cm.json	measured	Countermeasures must always be preceded by a prior demand.
+false	q-cm.json	measured	Injured states must usually notify the responsible state and offer to negotiate before taking countermeasures.
+true	q-sa80b.json	measured	The SA80 is the standard issue assault rifle of the United Kingdom, chambered for 5.56×45mm NATO, and includes variants L85A2 and L85A3.
+false	q-sa80b.json	measured	The L22A2 is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.
+true	q-sa80b.json	measured	As of February 2025, there were 125,276 SA80 A2 rifles in inventory.
+true	q-sa80b.json	measured	As of February 2025, there were 40,144 SA80 A3 rifles in inventory.
+true	q-sa80b.json	measured	The SA80 can be fitted with SUSAT sights, Laser Light Module Mk3, and ARILLS infrared/thermal imaging sight.
+true	q-sa80b.json	measured	Project Grayburn is the replacement project for the SA80 and is expected to be delivered in 2026.
+true	q-sa80b.json	measured	The current Out of Service Date for the SA80 rifle is 2030.
+true	q-sa80b.json	measured	The SA80 is known as the SA80.
+false	q-sa80b.json	unverified	The SA80 includes a shortened carbine variant L22A2.
+false	q-sa80b.json	unverified	The SA80 can be fitted with ACOG sights.
+false	q-sa80b.json	unverified	The SA80 can be fitted with Elcan SpecterOS 4X sights.
+false	q-sa80b.json	unverified	The SA80 can be fitted with Thermal Viper 2 sights.
+false	q-sa80b.json	unverified	The SA80 can be fitted with L123 Underslung Grenade Launcher.
+true	x10-sa80.json	measured	SA80 is a standard issue assault rifle known as the SA80.
+true	x10-sa80.json	measured	SA80 uses 5.56×45mm NATO cartridge.
+false	x10-sa80.json	unverified	SA80 is primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights.
+true	x10-sa80.json	measured	SA80 can also have Laser Light Module Mk3 attached.
+false	x10-sa80.json	unverified	SA80 can also have L123 Underslung Grenade Launcher attached.
+true	x10-sa80.json	measured	The L22A2 is a shortened carbine variant of SA80.
+false	x10-sa80.json	measured	L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+true	x10-sa80.json	measured	As of February 2025, there were 125,276 SA80 A2 rifles in inventory.
+true	x10-sa80.json	measured	As of February 2025, there were 40,144 SA80 A3 rifles in inventory.
+false	x10-sa80.json	measured	Project Grayburn is the replacement project for SA80.
+false	x10-sa80.json	measured	Project Grayburn is expected to be delivered in 2026.
+true	x10-sa80.json	measured	The current Out of Service Date for SA80 rifle is 2030.
+true	p41-sa80.json	measured	The SA80 is a standard issue assault rifle that includes the L85A2 variant.
+true	p41-sa80.json	measured	The SA80 L85A2 and L85A3 are assault rifles, while the SA80 L22A2 is a carbine.
+true	p41-sa80.json	measured	The SA80 uses 5.56×45mm NATO ammunition.
+true	p41-sa80.json	measured	The L22A2 variant is used primarily by vehicle and helicopter crews for self-defence.
+true	p41-sa80.json	measured	As of February 2025, there were 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles in inventory across the MOD.
+true	p41-sa80.json	measured	The SA80 is from the United Kingdom.
+true	p41-sa80.json	measured	The SA80 is known as the SA80.
+true	p41-sa80.json	measured	The SA80 includes the L85A3 variant.
+true	p41-sa80.json	measured	The SA80 includes the L22A2 variant.
+false	p41-sa80.json	unverified	The SA80 is primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights.
+false	p41-sa80.json	unverified	The SA80 can also have a Laser Light Module Mk3 attached.
+false	p41-sa80.json	unverified	The SA80 can also have an L123 Underslung Grenade Launcher attached.
+false	p41-sa80.json	unverified	The L22A2 variant is used primarily by dog handlers.
+true	p41-cm.json	measured	A state can take in‑kind cyber operations to disable computers or servers used to launch a cyber operation, suspend payments owed to the responsible s
+true	p41-cm.json	measured	A state can take countermeasures in cyberspace, either as a cyber operation or in response to a cyber operation.
+false	p41-cm.json	unverified	A state can freeze assets belonging to perpetrators or the responsible state.
+ok  	superconductor/zzscratch	12.273s

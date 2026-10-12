@@ -79,3 +79,30 @@ there are the `self‑defence` (U+2011) pair. The record set did not move: none 
 coordinated-list shape, so G-CLD was never going to reach them. The 18 `frameGuard` and 21 `adjunctGuard`
 rows above are what stands between main and the bar. Output: `replay-main-ac3148ae1.txt`; the record
 replay at `20ce60715` is row-for-row identical to `replay-record-main-a4dd4a116.txt`.
+
+## Addendum, 21:30 BST: after FRA-3 (`658cfa58f`, the `24GROUND-P50` over-admission fix), and why `gates/L3.8` is red
+
+Scores are unchanged by FRA-3: 11 of 13 and 3 of 3 on the original set; 7 of 46 supported admitted and 8 of 8
+unsupported refused on the record; main still admits nothing the installed build refuses.
+
+**`gates/L3.8` X10d/X10i (`refused_claims=5, want 3`) — the two extra refusals, read against their premises.**
+`24GROUND-P47` left this owed. The gate's seven "known-measured" claims (`l38ComposeMeasuredTexts`) were
+run one by one against their own fixture passages through `grounding.ChunkBacksClaim` with the real entailer
+at `ed3b7cc32` (`l38-fixture-probe.json`, output `l38-fixture-why-ed3b7cc32.txt`). Five are admitted. The
+two refused are:
+
+| Claim the gate expects `measured` | Its fixture passage | Refused by |
+|---|---|---|
+| "The appliance operates fully air-gapped." | "Once provisioned, the appliance operates fully air-gapped and serves only over loopback." | `frameGuard` |
+| "The appliance reseals itself." | "Subject to operator approval, the appliance reseals itself." | `frameGuard` |
+
+Both are a claim that drops the passage's condition. That is the shape `24GROUND-P41` exists to refuse, and
+the gate's own comments mark both rows "NEW under the real entailer, 24GROUND-P41" — they entered the
+known-measured list (r251) because the real entailer admitted them while the hole was open. So on this
+reading the product is right and the gate's constants are stale: with the hole closed the honest figures
+for this fixture are five measured and five refused. `gates/L3.8` cannot go green by a product change
+without re-opening `24GROUND-P41`.
+
+This is input for the reviewer, whose gate it is: re-measure `l38ComposeMeasuredTexts` and `wantRefused`
+at HEAD under the real backend. It also changes what the v1 bar's "`gates/L3.8` green" means in practice:
+that condition waits on a gate correction, not on a further grounding fix.

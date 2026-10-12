@@ -6,7 +6,13 @@
 # exactly the defect G-CLD-second is filed against.
 #
 # Verified against CODE, never comments: the anchor is the exact if-block the builder's fix added
-# (ac3148ae1 -- api/grounding/support.go).
+# (ac3148ae1 -- api/grounding/support.go). REPAIRED this round (24GROUND-P52/CLD-3): the CLD-3 companion
+# fix (ddb6c40b7) prepended `leadDenotesEntity(sentence[:i]) && ` to this same line, so the anchor now
+# matches the WHOLE condition including that precondition -- this mutant still deletes the entire
+# mechanism (b) carve-out (both the original call and CLD-3's precondition on it), which is the correct
+# effect for item 1 (G-CLD-second must go RED again). The narrower deletion -- CLD-3's precondition only,
+# leaving the bare secondDisjunctByFullName call -- is a separate mutant, item 4
+# (gcld-revert-cld3-precondition.sh).
 #
 # PREDICTED EFFECT: G-CLD-second goes RED (refused again, as CONTRACT §1/§3 measured at HEAD before the
 # fix). G-CLD-ctl-first/G-CLD-ctl-either stay green: neither claim's content depends on mechanism (b) —
@@ -35,7 +41,11 @@ anchor = (
     "\t// apply, since the claim names the OTHER list member) has not dropped `lead` either: `lead` is never a\n"
     "\t// fronted adjunct here, it is the FIRST coordinated item's own name, and whether a claim about a\n"
     "\t// DIFFERENT item repeats it has no bearing on whether anything was dropped.\n"
-    "\tif secondDisjunctByFullName(sentence[i+1:], claimSet) {\n"
+    "\t// CLD-3 (24GROUND-P52): secondDisjunctByFullName presupposes `lead` denotes the first coordinated\n"
+    "\t// entity's own name, the same precondition FRA-3 already established for mainClauseRenamesLead below.\n"
+    "\t// Without it, a genuine fronted adjunct (\"In early trials,\") is mistaken for that entity's name, and a\n"
+    "\t// claim naming only the second coordinated member wrongly keeps admitting regardless of the frame.\n"
+    "\tif leadDenotesEntity(sentence[:i]) && secondDisjunctByFullName(sentence[i+1:], claimSet) {\n"
     "\t\treturn false\n"
     "\t}\n"
 )
@@ -58,7 +68,7 @@ if ! grep -q 'MUTANT gcld-revert-fix: mechanism (b) carve-out deleted' "${s}"; t
     echo "gcld-revert-fix: mutation did not apply." >&2
     exit 1
 fi
-if grep -q 'if secondDisjunctByFullName(sentence\[i+1:\], claimSet) {' "${s}"; then
+if grep -q 'if leadDenotesEntity(sentence\[:i\]) && secondDisjunctByFullName(sentence\[i+1:\], claimSet) {' "${s}"; then
     echo "gcld-revert-fix: the original call site survived." >&2
     exit 1
 fi

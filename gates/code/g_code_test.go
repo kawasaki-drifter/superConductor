@@ -222,6 +222,51 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEx (C9, Amendment round 9, 24CODE-P16 ruling 3) — C9's full list, checked in once: the
+	// record holds not only the change-set/checks/refs G-CODEu already covers, but the OPERATOR'S OWN
+	// task text and each tool call (name, target path, argument digest, outcome). "Argument digest" is
+	// the SAME content-digest convention refs[]/checks[] already use (readRefFromMirror's own SHA-256
+	// of the bytes a call actually touched), not a hash of the JSON args — one digest meaning
+	// project-wide, named here so a future reader does not invent a second one. Checked against the
+	// already-captured main task's own record row: it made exactly two tool calls, edit a.py then
+	// run_check python.run on a.py (both touching a.py's POST-edit content, so both want the same
+	// digest here).
+	t.Run("GCODEx_task_text_and_tool_calls_are_recorded", func(t *testing.T) {
+		rows := getTransparency(t, base, token)
+		var recorded wireRecordedCodeResult
+		found := false
+		for _, r := range rows {
+			if r.Kind != "code" || !strings.Contains(string(r.Body), finalMarker) {
+				continue
+			}
+			if err := json.Unmarshal(r.Body, &recorded); err == nil {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("G-CODEx FAILED: no `code`-kind record row for this task's own result decodes at all.")
+		}
+		const wantTask = "gate code probe"
+		if recorded.Task != wantTask {
+			t.Fatalf("G-CODEx FAILED: the recorded row's task text is %q, want the operator's own "+
+				"request %q — C9 names the task text as part of what is recorded, not only the model's "+
+				"own reply.", recorded.Task, wantTask)
+		}
+		editSum := sha256.Sum256([]byte(editedContent))
+		wantDigest := hex.EncodeToString(editSum[:])
+		if !hasToolCall(recorded.ToolCalls, "edit", "a.py", wantDigest, "ok") {
+			t.Fatalf("G-CODEx FAILED: the recorded row's tool_calls do not name the edit call "+
+				"{name:\"edit\",path:\"a.py\",digest:%q,outcome:\"ok\"} — C9 names each tool call by "+
+				"name, target path, argument digest and outcome, not only the ones (read, run_check) "+
+				"G-CODEu already covers via refs/checks. Got: %+v", wantDigest, recorded.ToolCalls)
+		}
+		if !hasToolCall(recorded.ToolCalls, "run_check", "a.py", wantDigest, "ok") {
+			t.Fatalf("G-CODEx FAILED: the recorded row's tool_calls do not name the run_check call "+
+				"{name:\"run_check\",path:\"a.py\",digest:%q,outcome:\"ok\"}. Got: %+v",
+				wantDigest, recorded.ToolCalls)
+		}
+	})
+
 	// G-CODEn (C12, Amendment 2026-10-12 round 2) — `apply` is registered as its OWN capability,
 	// distinct from `code`, present and never-fired before any /v1/code/apply call. docs/design C12:
 	// "apply is its own capability with its own state." An ABSENT name is a sharper breach than a
@@ -524,6 +569,90 @@ func TestCode(t *testing.T) {
 		if string(got) != string(originalContent) {
 			t.Fatalf("G-CODEl FAILED: a.py's bytes after revert are %q, want the exact pre-apply bytes %q.",
 				got, originalContent)
+		}
+	})
+
+	// G-CODEw (C9, D-3, Amendment round 9, 24CODE-P16 ruling 2, H-code-g discharge) — apply and
+	// revert each append ONE computation envelope to the record BEFORE answering (docs/07, amended
+	// by the commit carrying `24CODE-P16`): `{act, session, apply_id, change_set, files[],
+	// refused[]}`, each file `{path, before_digest, after_digest}`; an apply links the Code envelope
+	// whose change-set it applied (the SAME `change_set` id GCODEk's own apply call names); a revert
+	// links its apply (the SAME `apply_id`). A FRESH apply/revert pair is driven here rather than
+	// reusing GCODEk/GCODEl's own (already-reverted, already-consumed) apply_id — a.py is back to its
+	// pre-apply bytes after GCODEl's own revert just above, and the session's ChangeSet still holds
+	// the same noted edit, so re-applying the SAME change_set.ID mints a fresh, self-contained
+	// apply/revert pair this subtest owns end to end.
+	t.Run("GCODEw_apply_and_revert_are_recorded_before_served", func(t *testing.T) {
+		if applyID == "" {
+			t.Skip("G-CODEw precondition not met: no earlier apply produced a change to re-apply.")
+		}
+		beforeApplySum := sha256.Sum256(originalContent)
+		wantBeforeApply := hex.EncodeToString(beforeApplySum[:])
+		afterApplySum := sha256.Sum256([]byte(editedContent))
+		wantAfterApply := hex.EncodeToString(afterApplySum[:])
+
+		applyOut := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSet.ID))
+		if applyOut.status != 200 {
+			t.Fatalf("G-CODEw setup: POST /v1/code/apply returned %d (body: %s).", applyOut.status, applyOut.body)
+		}
+		var applyResp wireApplyResult
+		if err := json.Unmarshal([]byte(applyOut.body), &applyResp); err != nil || applyResp.ApplyID == "" {
+			t.Fatalf("G-CODEw setup: apply did not mint a usable apply_id (body: %s).", applyOut.body)
+		}
+		newApplyID := applyResp.ApplyID
+
+		applyRow, ok := findApplyRecordRow(t, base, token, "apply", newApplyID)
+		if !ok {
+			t.Fatalf("G-CODEw FAILED: no computation record row with act=\"apply\" apply_id=%q exists "+
+				"in /v1/transparency after POST /v1/code/apply returned 200 — C9 names an apply as one "+
+				"appended envelope, recorded before it is served.\n(Until apply appends a record row at "+
+				"all, this is correctly RED.)", newApplyID)
+		}
+		if applyRow.Session != sessionID {
+			t.Fatalf("G-CODEw FAILED: the apply record's session=%q, want the session that ran it %q.",
+				applyRow.Session, sessionID)
+		}
+		if applyRow.ChangeSet != changeSet.ID {
+			t.Fatalf("G-CODEw FAILED: the apply record's change_set=%q, want the Code envelope's own "+
+				"change-set id %q it applied — this is the LINK C9/24CODE-P16 ruling 2 names.",
+				applyRow.ChangeSet, changeSet.ID)
+		}
+		if !hasRecordedFile(applyRow.Files, "a.py", &wantBeforeApply, &wantAfterApply) {
+			t.Fatalf("G-CODEw FAILED: the apply record's files do not name a.py with "+
+				"before_digest=%q after_digest=%q (the pre-/post-apply bytes' own SHA-256). Got: %+v",
+				wantBeforeApply, wantAfterApply, applyRow.Files)
+		}
+
+		revertOut := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, newApplyID))
+		if revertOut.status != 200 {
+			t.Fatalf("G-CODEw setup: POST /v1/code/revert returned %d (body: %s).", revertOut.status, revertOut.body)
+		}
+
+		revertRow, ok := findApplyRecordRow(t, base, token, "revert", newApplyID)
+		if !ok {
+			t.Fatalf("G-CODEw FAILED: no computation record row with act=\"revert\" apply_id=%q exists "+
+				"in /v1/transparency after POST /v1/code/revert returned 200 — the same C9 requirement, "+
+				"for revert.\n(Until revert appends a record row at all, this is correctly RED.)", newApplyID)
+		}
+		if revertRow.ApplyID != newApplyID {
+			t.Fatalf("G-CODEw FAILED: the revert record's apply_id=%q, want the apply it reverted %q — "+
+				"this is the LINK C9/24CODE-P16 ruling 2 names (\"a revert links its apply\").",
+				revertRow.ApplyID, newApplyID)
+		}
+		if !hasRecordedFile(revertRow.Files, "a.py", &wantAfterApply, &wantBeforeApply) {
+			t.Fatalf("G-CODEw FAILED: the revert record's files do not name a.py with "+
+				"before_digest=%q (the applied bytes) after_digest=%q (the restored pre-apply bytes). "+
+				"Got: %+v", wantAfterApply, wantBeforeApply, revertRow.Files)
+		}
+
+		got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(originalContent) {
+			t.Fatalf("G-CODEw FAILED: a.py's bytes after the revert this subtest drove are %q, want the "+
+				"exact pre-apply bytes %q.", got, originalContent)
 		}
 	})
 
@@ -870,7 +999,7 @@ func TestCode(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		applyID, appliedBytes := applyOneEditAndGetApplyID(t, base, token, folderA)
+		applyID, _ := applyOneEditAndGetApplyID(t, base, token, folderA)
 
 		armReadPause(t, clone)
 		revertCh := postJSONAsync(base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, applyID))
@@ -882,42 +1011,29 @@ func TestCode(t *testing.T) {
 		}
 		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
 
+		// TIGHTENED (24CODE-P16 ruling 1): the operator ruled the branch below — "supersession answers,
+		// revert then refuses" — "no longer a pass." apply and revert must hold one lock from their
+		// session check to their last effect, the same lock openWorkspace/closeSession also take, so
+		// NO window exists for a reopen to observe at all. Only one branch is now correct: the reopen
+		// must NOT complete while the revert sits paused mid-flight — it must wait for the revert to
+		// finish first. A reopen that answers inside the bound is now ITSELF the defect, not a second
+		// valid branch to assert against.
 		select {
 		case reopenRes := <-reopenCh:
-			// Branch (a): the reopen answered WHILE the revert was still paused — session A was
-			// superseded mid-flight. Resuming the revert must make it REFUSE, never silently succeed.
-			if reopenRes.err != nil {
-				t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace: %v", reopenRes.err)
-			}
-			if reopenRes.resp.status != 200 {
-				t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace returned %d (body: %s).",
-					reopenRes.resp.status, reopenRes.resp.body)
-			}
+			// No longer a pass: a correct build holds the lock across the paused read, so this
+			// channel must not fire before the bound below. Resume so the stray revert goroutine does
+			// not leak past this subtest, then fail on the reopen having completed at all.
 			writeReadResumeSentinel(t, clone)
-			revertRes := <-revertCh
-			if revertRes.err != nil {
-				t.Fatalf("G-CODEt FAILED: POST /v1/code/revert: %v", revertRes.err)
-			}
-			var revertResp wireApplyResult
-			_ = json.Unmarshal([]byte(revertRes.resp.body), &revertResp)
-			if revertRes.resp.status == 200 && len(revertResp.Applied) > 0 {
-				t.Fatalf("G-CODEt FAILED: session A was superseded by a different folder WHILE revert was "+
-					"paused mid-flight, and the revert still reported success (Applied=%v) once resumed — "+
-					"it must refuse once the session it ran under is gone, not write silently. Response: %s",
-					revertResp.Applied, revertRes.resp.body)
-			}
-			got, err := os.ReadFile(filepath.Join(folderA, "a.py"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got) != string(appliedBytes) {
-				t.Fatalf("G-CODEt FAILED: a refused revert must leave folder A untouched (still the "+
-					"APPLIED bytes) — got %q, want the applied bytes %q.", got, appliedBytes)
-			}
+			<-revertCh
+			t.Fatalf("G-CODEt FAILED (24CODE-P16 ruling 1): the superseding POST /v1/code/workspace "+
+				"completed (status %d) while session A's revert was still paused mid-flight. apply and "+
+				"revert must hold one lock from their session check through their last effect — the same "+
+				"lock openWorkspace/closeSession take — so a workspace call does not complete until an "+
+				"in-flight revert is done. This reopen raced ahead instead of waiting.", reopenRes.resp.status)
 		case <-time.After(3 * time.Second):
-			// Branch (b): the reopen did NOT answer within the bound — the fix makes a supersession
-			// wait for the in-flight revert instead. Resuming the revert must let it complete
-			// normally, and the reopen must then itself complete.
+			// The only correct branch: the reopen did NOT answer within the bound — supersession waited
+			// for the in-flight revert. Resuming the revert must let it complete normally, and the
+			// reopen must then itself complete.
 			writeReadResumeSentinel(t, clone)
 			revertRes := <-revertCh
 			if revertRes.err != nil {
@@ -949,6 +1065,115 @@ func TestCode(t *testing.T) {
 			case <-time.After(15 * time.Second):
 				t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace never completed even " +
 					"after the revert it was waiting on finished.")
+			}
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	// G-CODEv (C9, D-3, D-4, Amendment round 9, 24CODE-P16 ruling 1) — the same lock-spans-the-whole-
+	// act property G-CODEt enforces for revert, symmetric for apply: D-4's read-pause lever already
+	// wraps apply's own capture-after-write read (cmd/scd/code.go's `e.readWorkspaceFile(target)` call
+	// inside `apply`, the SAME field G-CODEt's lever pauses in `revert` — a different call site, not a
+	// different mechanism), so a `POST /v1/code/apply` paused there is reachable with no new lever. A
+	// `POST /v1/code/workspace` racing ahead of a paused apply is the identical defect ruling 1 names:
+	// apply and revert must hold one lock from their session check through their last effect, so a
+	// reopen must wait for an in-flight apply exactly as it must wait for an in-flight revert.
+	t.Run("GCODEv_apply_never_races_a_concurrent_workspace_reopen", func(t *testing.T) {
+		resetReadPauseSentinels(t, clone)
+		t.Cleanup(func() { resetReadPauseSentinels(t, clone) })
+
+		// Control first: a paused apply, resumed with no competing actor at all, must behave exactly
+		// like an ordinary unpaused apply — proves the lever itself does not perturb the honest path
+		// before the race branch below is trusted to mean anything.
+		controlRoot := t.TempDir()
+		if err := os.WriteFile(filepath.Join(controlRoot, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		controlSession, controlChangeSet := setupCodeChangeSet(t, base, token, controlRoot)
+		armReadPause(t, clone)
+		controlCh := postJSONAsync(base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, controlSession, controlChangeSet))
+		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
+		writeReadResumeSentinel(t, clone)
+		controlRes := <-controlCh
+		if controlRes.err != nil {
+			t.Fatalf("G-CODEv FAILED (control): POST /v1/code/apply: %v", controlRes.err)
+		}
+		var controlResp wireApplyResult
+		if controlRes.resp.status != 200 || json.Unmarshal([]byte(controlRes.resp.body), &controlResp) != nil ||
+			controlResp.ApplyID == "" {
+			t.Fatalf("G-CODEv FAILED (control): an uncontested paused-then-resumed apply must still "+
+				"succeed ordinarily — status %d, body %s.", controlRes.resp.status, controlRes.resp.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+
+		// The race: session A applies a real edit, PAUSED at its own capture-after-write read, raced
+		// against a DIFFERENT folder B superseding session A while the apply waits mid-flight.
+		resetReadPauseSentinels(t, clone)
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sessionA, changeSetA := setupCodeChangeSet(t, base, token, folderA)
+
+		armReadPause(t, clone)
+		applyCh := postJSONAsync(base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionA, changeSetA))
+		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
+
+		folderB := t.TempDir()
+		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+
+		select {
+		case reopenRes := <-reopenCh:
+			// No longer a pass (24CODE-P16 ruling 1): a correct build holds the lock across the
+			// paused capture read, so this channel must not fire before the bound below. Resume so
+			// the stray apply goroutine does not leak past this subtest, then fail on the reopen
+			// having completed at all.
+			writeReadResumeSentinel(t, clone)
+			<-applyCh
+			t.Fatalf("G-CODEv FAILED (24CODE-P16 ruling 1): the superseding POST /v1/code/workspace "+
+				"completed (status %d) while session A's apply was still paused mid-flight, capturing "+
+				"the bytes it had just written. apply and revert must hold one lock from their session "+
+				"check through their last effect — the same lock openWorkspace/closeSession take — so "+
+				"a workspace call does not complete until an in-flight apply is done. This reopen "+
+				"raced ahead instead of waiting.", reopenRes.resp.status)
+		case <-time.After(3 * time.Second):
+			// The only correct branch: the reopen did NOT answer within the bound — supersession
+			// waited for the in-flight apply. Resuming the apply must let it complete and answer with
+			// a usable apply_id, the file holding the diffed bytes, before the reopen itself proceeds.
+			writeReadResumeSentinel(t, clone)
+			applyRes := <-applyCh
+			if applyRes.err != nil {
+				t.Fatalf("G-CODEv FAILED: POST /v1/code/apply: %v", applyRes.err)
+			}
+			var applyResp wireApplyResult
+			if applyRes.resp.status != 200 || json.Unmarshal([]byte(applyRes.resp.body), &applyResp) != nil ||
+				applyResp.ApplyID == "" || len(applyResp.Applied) == 0 {
+				t.Fatalf("G-CODEv FAILED: a supersession that waited for the in-flight apply must let "+
+					"that apply complete normally with a usable apply_id — status %d, body %s.",
+					applyRes.resp.status, applyRes.resp.body)
+			}
+			got, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != editedContent {
+				t.Fatalf("G-CODEv FAILED: the apply that completed must have written the diffed bytes "+
+					"— got %q, want %q.", got, editedContent)
+			}
+			select {
+			case reopenRes := <-reopenCh:
+				if reopenRes.err != nil {
+					t.Fatalf("G-CODEv FAILED: the superseding POST /v1/code/workspace: %v", reopenRes.err)
+				}
+				if reopenRes.resp.status != 200 {
+					t.Fatalf("G-CODEv FAILED: the superseding POST /v1/code/workspace, having waited "+
+						"for the apply, returned %d (body: %s), want 200.", reopenRes.resp.status, reopenRes.resp.body)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatalf("G-CODEv FAILED: the superseding POST /v1/code/workspace never completed even " +
+					"after the apply it was waiting on finished.")
 			}
 		}
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
@@ -1010,6 +1235,26 @@ func TestCode(t *testing.T) {
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
+// setupCodeChangeSet registers workspaceRoot as a fresh session and drives the ordinary fixture task
+// (edit a.py + run_check), returning the session id and the resulting change-set id WITHOUT applying
+// it — the common first half applyOneEditAndGetApplyID also builds, factored out separately (not
+// reused by it) so G-CODEv can fire its own `/v1/code/apply` call ASYNCHRONOUSLY, through D-4's
+// read-pause lever, rather than synchronously as that helper's embedded apply call does.
+func setupCodeChangeSet(t *testing.T, base, token, workspaceRoot string) (sessionID, changeSetID string) {
+	t.Helper()
+	out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+	if out.status != 200 {
+		t.Fatalf("G-CODEv setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+	}
+	sessionID = *getCode(t, base, token).Session
+	events := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+	result := codeResultOf(t, events)
+	if result.Changes == nil {
+		t.Fatal("G-CODEv setup: the fixture task produced no change_set to apply.")
+	}
+	return sessionID, result.Changes.ID
+}
+
 // applyOneEditAndGetApplyID registers workspaceRoot as a fresh session, drives the ordinary fixture
 // task (edit a.py + run_check), applies the resulting change-set, and returns the apply_id plus the
 // bytes actually written to disk — the shared setup G-CODEt's control and race scenarios both need.
@@ -1053,6 +1298,35 @@ type wireCodeResult struct {
 	Checks   []wireCheckSummary `json:"checks"`
 	Finished bool               `json:"finished"`
 	Reason   string             `json:"reason"`
+}
+
+// wireRecordedCodeResult decodes a `code`-kind RECORD row's body for G-CODEx (C9's full list,
+// 24CODE-P16 ruling 3) — the two fields C9 names that no gate before this amendment checks: `task`
+// (the operator's own request text, never served back on the SSE wire today, so wireCodeResult above
+// has no field for it) and `tool_calls[]` (name, target path, argument digest, outcome for EVERY
+// completed tool call — a superset of what refs[]/checks[] already cover for `read`/`run_check`).
+type wireRecordedCodeResult struct {
+	Task      string         `json:"task"`
+	ToolCalls []wireToolCall `json:"tool_calls"`
+}
+
+type wireToolCall struct {
+	Name    string `json:"name"`
+	Path    string `json:"path"`
+	Digest  string `json:"digest"`
+	Outcome string `json:"outcome"`
+}
+
+// hasToolCall reports whether calls names one EXACT match — name, path, digest and outcome all
+// equal — never a partial match on fewer fields, the same discipline hasRecordedFile applies to
+// apply/revert's own file rows (G-CODEw).
+func hasToolCall(calls []wireToolCall, name, path, digest, outcome string) bool {
+	for _, c := range calls {
+		if c.Name == name && c.Path == path && c.Digest == digest && c.Outcome == outcome {
+			return true
+		}
+	}
+	return false
 }
 
 // wireRef/wireCheckSummary — decoded independently of codeagent.Ref/CheckSummary on purpose (this
@@ -1100,6 +1374,26 @@ type wireChangeFile struct {
 type wireRecordRow struct {
 	Kind string `json:"kind"`
 	Body []byte `json:"body"`
+}
+
+// wireApplyRecordBody is an apply/revert record row's body (docs/07, amended by the commit carrying
+// `24CODE-P16`, `H-code-g`): `kind:"computation"`, `class:"computed"`, decoded independently of any
+// product type on purpose (this gate asserts the WIRE shape named in docs/, same discipline
+// wireChangeSet/wireRecordRow already apply). `Act` disambiguates this row from a `/v1/code/check`
+// row, which also carries `kind:"computation"`/`class:"computed"` but no `act` field at all.
+type wireApplyRecordBody struct {
+	Act       string                 `json:"act"`
+	Session   string                 `json:"session"`
+	ApplyID   string                 `json:"apply_id"`
+	ChangeSet string                 `json:"change_set"`
+	Files     []wireApplyRecordFile  `json:"files"`
+	Refused   []wireApplyRefusal     `json:"refused"`
+}
+
+type wireApplyRecordFile struct {
+	Path         string  `json:"path"`
+	BeforeDigest *string `json:"before_digest"`
+	AfterDigest  *string `json:"after_digest"`
 }
 
 // --- wire shapes for the five routes (Amendment 2026-10-12, gates/code/CONTRACT.md) -------------------
@@ -1265,6 +1559,47 @@ func getTransparency(t *testing.T, base, token string) []wireRecordRow {
 	var rows []wireRecordRow
 	_ = json.Unmarshal([]byte(r.body), &rows)
 	return rows
+}
+
+// findApplyRecordRow scans /v1/transparency for a computation row whose body decodes to
+// wireApplyRecordBody with the given act ("apply" or "revert") and apply_id (G-CODEw, H-code-g). A
+// row that doesn't decode as this shape (e.g. a /v1/code/check row, also kind:"computation" but with
+// no `act` field) is skipped rather than erroring — distinguishing shapes is this helper's whole job.
+func findApplyRecordRow(t *testing.T, base, token, act, applyID string) (wireApplyRecordBody, bool) {
+	t.Helper()
+	for _, r := range getTransparency(t, base, token) {
+		if r.Kind != "computation" {
+			continue
+		}
+		var body wireApplyRecordBody
+		if err := json.Unmarshal(r.Body, &body); err != nil {
+			continue
+		}
+		if body.Act == act && body.ApplyID == applyID {
+			return body, true
+		}
+	}
+	return wireApplyRecordBody{}, false
+}
+
+// hasRecordedFile reports whether files names path with EXACTLY the given before/after digests
+// (G-CODEw) — both nil-safe, since docs/07 allows either side to be null when the file does not
+// exist on that side of the act.
+func hasRecordedFile(files []wireApplyRecordFile, path string, wantBefore, wantAfter *string) bool {
+	for _, f := range files {
+		if f.Path != path {
+			continue
+		}
+		return digestPtrEqual(f.BeforeDigest, wantBefore) && digestPtrEqual(f.AfterDigest, wantAfter)
+	}
+	return false
+}
+
+func digestPtrEqual(got, want *string) bool {
+	if got == nil || want == nil {
+		return got == want
+	}
+	return *got == *want
 }
 
 func postSSE(t *testing.T, base, path, token, body string) []sseEvent {

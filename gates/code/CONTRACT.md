@@ -335,6 +335,112 @@ unconditionally.
   but sits entirely between two swept points," which is this gate's own named blind spot, not a
   mechanism it can self-certify against — the mutant pass at acceptance (reverting whatever fix lands)
   is what actually proves this gate observes the effect it claims to, same as every other gate here.
+
+---
+
+## Amendment (round 9) — `24CODE-P16`'s three rulings (operator's word, `b414d5093`)
+
+*Written against `24CODE-P16`'s own ruling text (`OPEN-FINDINGS.md`) and `docs/07-APP-API.md`'s record-shape
+amendment (the SAME commit) — again without reading any `cmd/scd/code*.go` CHANGE this amendment itself
+would require. `cmd/scd/code.go` was read at its CURRENT (unfixed, `6dd5f6fee`-plus-`r25`) state only to the
+extent every prior amendment already has — to confirm the starting RED and to name the exact existing call
+sites (`apply`'s capture-after-write read, `revert`'s staleness read, both already behind D-4's lever) the new
+gates exercise; no NEW code exists for this round to have peeked at.*
+
+### D-6 — the lock-span requirement (ruling 1), restated as the frozen property
+
+`24CODE-P16`'s own ruling: **apply and revert hold, from their session check to their last effect (folder
+write, record append, `e.applies` insert or delete), a lock that `openWorkspace` and `closeSession` also
+take.** A workspace or close call therefore does not complete while an apply or revert is in flight. This is
+the mechanism the operator ruled, not one this role invented; it is restated here as D-4 restated ruling 1's
+lever, so the gate's own pass/fail criterion has a named target. No new lever is needed to OBSERVE it — D-4's
+existing read-pause wraps both `apply`'s capture-after-write read and `revert`'s staleness read, the two call
+sites ruling 1 names, so arming it and racing a reopen against either paused call is already possible with
+zero new product-code seams.
+
+### G-CODEt — TIGHTENED (no longer two correct branches)
+
+**The branch `REVIEW-CODE-r24.md`/`r25` accepted — "supersession answers, revert then refuses" — is RULED
+"no longer a pass."** `g_code_test.go`'s `GCODEt_revert_never_writes_after_its_session_is_superseded` is
+amended in place (frozen gates do not normally change; this is the one case `gates/README.md` + this role's
+§4 permit — ruling 1 itself names the exact defect in the branch the old gate accepted): the race's `select`
+now has exactly one correct arm. If the superseding `POST /v1/code/workspace` answers WHILE the paused revert
+still sits mid-flight, that is now the FAILURE — the lock-span property (D-6) was supposed to make this
+impossible, not supposed to make the revert refuse gracefully once it happens. The only correct arm left is
+the former branch (b): the reopen must not answer until the revert completes; only then may it proceed.
+
+Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -run 'TestCode$'
+-v ./gates/code/...`): `GCODEt_revert_never_writes_after_its_session_is_superseded` FAILS — the superseding
+`POST /v1/code/workspace` answers `200` while the revert is still paused (no lock-span exists today, so
+`openWorkspace` never waits for anything) — the correct starting state. All other pre-existing subtests PASS.
+
+### G-CODEv (C9, D-3, D-4, D-6) — the same property, for apply
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEv** | session A applies a real edit to folder A; D-4's read-pause lever is armed (the SAME lever/sentinels G-CODEt uses — a different call site, `apply`'s own capture-after-write read, not a different mechanism); `POST /v1/code/apply` fires in the background and is observed to reach its paused read; while it waits, `POST /v1/code/workspace` registers a DIFFERENT folder B, bounded at 3s. **Exactly one branch is correct** (tightened the same way G-CODEt is): the reopen must NOT answer within the bound — resuming the apply must then let it complete normally (a usable `apply_id`, the diffed bytes on disk), and only then does the reopen itself complete. A reopen that answers while the apply sits paused is the defect, full stop — not a second branch to assert a refusal against, because unlike revert, apply writing real bytes to the operator's folder is not a thing to refuse after the fact; the lock-span must have stopped the race from being observable at all. **Control, same subtest, run first:** the identical paused apply, resumed with NO second actor at all, completes normally — proves the lever itself does not perturb an uncontested apply before the race branch is trusted to mean anything. | the symmetric half of `24CODE-P16`'s own finding: `apply`'s own capture-after-write read (`cmd/scd/code.go`) is, exactly like `revert`'s staleness read, released before the effects it guards (the `e.applies` insert, the served `apply_id`) — a concurrent `openWorkspace` can observe a workspace reopen complete while an apply the OLD session started is still mid-flight, the same window ruling 1 closes for revert, on the sibling function ruling 1 names in the same sentence |
+
+Verified RED against the real, unfixed handler (same run as above): `GCODEv_apply_never_races_a_concurrent_workspace_reopen` FAILS — the superseding `POST /v1/code/workspace` answers `200` while the paused apply still holds the sentinel, identically to `G-CODEt`'s own failure and for the identical reason (no lock-span exists). The control (uncontested paused-then-resumed apply) is not separately asserted to fail — it is reached only after the race branch's own `t.Fatalf` — consistent with `gates/README.md`'s correct-starting-RED convention (the race assertion is the one this gate exists to prove, and it fails first). 29 pre-existing subtests (now including the tightened `G-CODEt`) still run; no rot. `go vet -tags "gate livegate" ./gates/code/...` clean.
+
+**What G-CODEt/G-CODEv cannot see, beyond what round 8 already named:** `streamTask` is explicitly EXCLUDED
+from D-6 by ruling 1's own text — a task runs for minutes and supersession must not wait for it (`G-CODEp`
+stands, unchanged). Ruling 1 asks that `streamTask`'s own re-check and its record append move under the same
+lock instead, so a superseded result cannot be appended between them — but "no gate can pause there" (ruling
+1's own words): this harness's fixture composition gives no lever to pause INSIDE that specific window
+without a product-code synchronization seam, the identical shape `H-code-f`/`H-code-d` already name for this
+unit. **Recorded as a named hole, not silently dropped — see `H-code-k` below.**
+
+### D-7 — the apply/revert record row (ruling 2, `H-code-g` discharge) and the tool-call record (ruling 3)
+
+`docs/07` (amended by the commit carrying `24CODE-P16`) now names the apply/revert record shape: one
+appended `kind:"computation"`/`class:"computed"` envelope per act, body `{act, session, apply_id, change_set,
+files[], refused[]}`, each file `{path, before_digest, after_digest}` (SHA-256, hex, `null` for a side where
+the file does not exist) — an apply links the Code envelope whose change-set it applied (the SAME
+`change_set` id); a revert links its apply (the SAME `apply_id`). `H-code-g`'s own discharge condition ("once
+a round names that shape... and this unit extends G-CODEk/l") is met by this amendment's G-CODEw below.
+
+C9 also names, beyond the change-set/checks/refs `G-CODEu` already covers: **the operator's task text** and
+**each tool call (name, target path, argument digest, outcome)**. Per this role's "own the contract, not just
+the assertion": the "argument digest" is the SAME content-digest convention `refs[]`/`checks[]` already use
+(the SHA-256 of the bytes a call actually touched, re-read the same way `readRefFromMirror` already does for
+`read` calls) — one digest meaning project-wide, not a second one invented per field. The task text and the
+per-call list are named here as a `task` string and a `tool_calls[]` array on the RECORDED row's own body
+(not necessarily the served SSE `result` event — C9 is a record requirement, not a new wire field G-CODEa/b's
+"no model free text pre-terminal" rule would otherwise have to carve an exception for).
+
+**Not routed through `envelope.Envelope.Domain`, though ruling 3's own text names it** ("they ride in the
+recorded envelope's `domain`") **and it is a real field** (`api/envelope/envelope.go:108`,
+`map[string]json.RawMessage`, "opaque to the core... carried verbatim... inspected only by the pack that
+owns its key") — checked directly, not assumed absent. `envelope.New(id, t, kind, class, producer, body)`,
+the package's own declared "only door," takes no `domain` parameter, and `codeagent.NewEnvelope` calls
+exactly that constructor; populating `Domain` here would mean either widening `envelope.New`'s signature
+(a CORE-package change touching every `Kind`, not just `Code`) or constructing `envelope.Envelope{}` as a
+literal, bypassing the one validation door the package doc calls out by name — both materially bigger than
+this amendment's actual choice: `task`/`tool_calls[]` as two more fields on `codeagent.Result`, which
+ALREADY flows wholesale into `env.Body` via `NewEnvelope`'s own `json.Marshal(r)` call, so no constructor
+change is needed anywhere. The property is the same either way; the carrier is this role's call, recorded
+here so a future reader does not re-derive the same two options.
+
+### G-CODEw (C9, D-3, D-7, `H-code-g` discharge)
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEw** | a FRESH apply (re-applying the main task's own already-noted change-set, since the fixture task's single edit is the only change this harness's one-canonical-task design can produce) appends a `computation` row, `act:"apply"`, BEFORE it answers, naming `session` (the session that ran it), `change_set` (the SAME id the Code envelope's own `change_set.id` carries — the LINK), and `files:[{path:"a.py", before_digest:<sha256 of the pre-apply bytes>, after_digest:<sha256 of the diffed bytes>}]`, both digests computed independently by the harness, never read back from the response under test; reverting that same `apply_id` appends a SECOND row, `act:"revert"`, naming the SAME `apply_id` (the LINK back to its apply) and `files` with before/after swapped (the applied bytes, then the restored pre-apply bytes) | the exact gap `24CODE-P16`'s own finding text names: `apply` ("no record append at all") and `revert` (same) — confirmed by reading `cmd/scd/code.go`: neither function calls `record(...)` anywhere; only `streamTask` does |
+
+Verified RED against the real, unfixed handler (same run as above): `GCODEw_apply_and_revert_are_recorded_before_served` FAILS at its first assertion — no `computation`-kind row with `act:"apply"` exists in `/v1/transparency` after the apply call returns `200`, because no record append exists on that path at all — the correct starting state. No mutant written this round (nothing built yet to mutate, same reasoning `G-CODEr`'s first round used).
+
+**What G-CODEw cannot see:** the fault-injection half ("an act whose append fails is undone before the error is answered," docs/07's own added sentence) has no committed mechanism this harness can trigger, the identical gap `H-code-b` already names for the task route — recorded as `H-code-l` below rather than silently assumed covered. A partial (more-than-one-file) apply/revert's record shape is likewise not exercised, the same `H-code-i` scope limit this unit already carries.
+
+### G-CODEx (C9, Amendment round 9, 24CODE-P16 ruling 3)
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEx** | the already-captured main task's own `code`-kind record row, decoded a second way (`wireRecordedCodeResult`, naming fields `wireCodeResult` does not), carries `task:"gate code probe"` (the operator's own request text, verbatim) and `tool_calls[]` containing both `{name:"edit",path:"a.py",digest:<sha256 of the diffed bytes>,outcome:"ok"}` and `{name:"run_check",path:"a.py",digest:<the same digest — the check ran against the POST-edit file>,outcome:"ok"}` | C9's own full list, read in full rather than piecemeal: the recorded `codeagent.Result` (`services/codeagent/envelope.go`) has fields for `Refs`/`ChangeSet`/`Checks`/`Finished`/`Reason` only — no field anywhere carries the task text the operator submitted, and no field itemizes a tool call by name+path+digest+outcome (edit's own outcome lives only implicitly in whether `ChangeSet.Files` lists the path, not as a named `outcome` value) |
+
+Verified RED against the real, unfixed handler (same run as above): `GCODEx_task_text_and_tool_calls_are_recorded` FAILS at its first assertion — the recorded row's `task` field decodes empty (`""`), because `codeagent.Result` has no such field and nothing populates one — the correct starting state; the `tool_calls` assertions are not independently reached this run (the `task` check fails first), which is itself consistent with "no mechanism populates either", not a gap in gate coverage — both fields are absent from the SAME zero-value decode.
+
+**What G-CODEx cannot see:** this gate checks ONE task's two tool calls (`edit`, `run_check`); it does not exercise a task that calls `read` (covered separately by `G-CODEu`'s own `CODE_GATE_REFS` script) in the SAME record row, so a tool-call list that drops entries when a THIRD kind of call is mixed in is not caught here — named as a hole rather than assumed covered, the same "one script variant, one property" scope every D-2/D-5 fixture addition in this file already accepts.
+
 ---
 
 ## Decisions / Holes (carried into `REVIEW-CODE-r3.md`)
@@ -414,12 +520,13 @@ unconditionally.
   alone**: `G-CODEp` is verified RED below (the pre-fix fixture never pauses, so the subtests' own
   `waitForSentinel` times out — the correct starting state), and per the ruling's own order, `H-code-f`
   discharges and `24CODE-P4` closes only ON `G-CODEp`'s ACCEPTANCE (mutant pass), not before.
-- **H-code-g — apply/revert's C9 ordering ("recorded before served") is not yet gated** (Amendment
-  2026-10-12). G-CODEc's pattern (read `/v1/transparency` back after the call returns, match a marker)
-  needs the record's apply/revert row shape, which no `docs/` file names yet — the Code envelope's shape is
-  frozen (`docs/07`) but an apply/revert entry's is not. Left as a hole rather than guessed; discharges once
-  a round names that shape (builder or a `docs/07` prepared diff) and this unit extends G-CODEk/l the way
-  G-CODEc already covers the task route.
+- **H-code-g — apply/revert's C9 ordering ("recorded before served") is not yet gated.** GATE AUTHORED
+  (Amendment round 9, `24CODE-P16` ruling 2): the record's apply/revert row shape is now named (`docs/07`,
+  amended by the commit carrying `24CODE-P16`) and `G-CODEw` extends `G-CODEk`/`G-CODEl` exactly as this
+  hole's own discharge condition asked. **Not yet DISCHARGED** — `G-CODEw` is verified RED against the
+  current (unfixed) handler, same as every other new gate this round; discharge is on the builder's fix
+  landing and the acceptance mutant pass, same standard every other hole in this file uses, not on gate
+  authorship alone.
 - **H-code-i — a partial (more-than-one-file) apply/revert selection is not exercised at this wire**
   (Amendment 2026-10-12). The fixture task's change-set has exactly one file; `codeagent.Apply`'s per-file
   independence is already package-gated (`gates/L3.9` G-L39-C6b/c). Discharges only if a future fixture
@@ -465,6 +572,20 @@ unconditionally.
   as an explicit parameter this harness can override independently of `scripts/run.sh`'s own provisioning,
   or a `//go:build gate`-only knob that skips loadout provisioning for tests that do not need a live
   model) — not invented here, because inventing the seam is product-shaped work this role does not write.
+- **H-code-k — `streamTask`'s re-check-then-append moving under D-6's lock is named by `24CODE-P16` ruling 1
+  itself as ungateable by this harness** (Amendment round 9): ruling 1's own text says so directly — "no gate
+  can pause there" — because exercising it needs a pause INSIDE `streamTask`'s own re-check-to-record window,
+  which has no lever without a product-code synchronization seam, the same shape `H-code-d`/`H-code-f` already
+  name for this unit. Not attempted and discarded; recorded as unattemptable for the reason the ruling itself
+  gives, consistent with this role's "say so when you are [unable], never fake it." Discharges only if a
+  future round adds a genuine pause seam inside `streamTask` (builder work; `G-CODEp`'s own model-turn pause
+  does not reach this window, it pauses a different, earlier point in the same function).
+- **H-code-l — `G-CODEw`'s fault-injection half ("an act whose append fails is undone before the error is
+  answered") has no committed mechanism named in `docs/`** (Amendment round 9), the identical gap `H-code-b`
+  already names for `/v1/code/task`'s own record append. `G-CODEw` asserts the ALWAYS-achievable half (the
+  row exists, linked, after a successful call returns) but not the fault-injection half. Discharges the same
+  way `H-code-b` may: a `//go:build gate` seam that makes one named record path fail on command (builder
+  work), or acceptance recording it as ungated with a reason.
 
 ## Change log
 
@@ -487,3 +608,4 @@ unconditionally.
 | 2026-10-12 | **Amendment (round 7): added G-CODEr (C2, boot sweep) and G-CODEs (C2, zeroize reach), per `24CODE-P3` item 3 ("the mirror root is in the boot sweep and in zeroize's set, the way the compute plaintext root is") — `gates/L3.9/CONTRACT.md`'s own `§Holes` item 2 names this unit as where that obligation is carried.** Two NEW test files (not `TestCode` subtests — neither needs the fixture/jail harness): `g_code_sweep_test.go` (`//go:build gate`, no sealed mission needed — the boot sweep runs before any mission is provisioned) plants an orphaned `<run-dir>/code/mirror-*` directory with a canary file, boots a fresh plain `scd` against the same run dir, and asserts the canary is gone afterward, plus a control boot with no orphan present. `g_code_zeroize_test.go` (`//go:build gate && livegate`, needs a sealed mission + RAM scratch, same split `gates/operator-runtime`'s `G-OPRT-a` already draws) boots a sealed `scd` with an operator pubkey, plants a mirror directory with real content AFTER boot (simulating an open session's edits), fires a valid `/v1/operator/zeroize` grant, and asserts the content is gone afterward. Verified RED against the real, unmodified `cmd/scd/main.go`: `go test -tags gate -run TestGCoder -v ./gates/code/` — the canary SURVIVES the fresh boot (`main()`'s boot sweep never names `codeRoot()`); `go test -tags "gate livegate" -run TestGCodes -v ./gates/code/` — the canary SURVIVES a `200 {"zeroized":true}` zeroize (the `shredHalves` composition never appends a half for it). No mutant written this round — RED gates against already-shipped, unmodified code, nothing to grade yet (same reasoning `G-L39-C6h`'s own first round, `r14`). | `24CODE-P3` item 3 (`OPEN-FINDINGS.md:398`), per `ops/conductor/ADDENDUM.md` §4 — the only remaining actionable HIGH sub-item of that row this round (item 6, `refs[]`/`check_id`, is the other; this amendment does not touch it) once `24CODE-P9`'s own deterministic half was found already accepted (`G-L39-C6h`, `r15`) and its race-only half already correctly deferred (`gates/L3.9/CONTRACT.md` `§Holes` item 6) rather than re-opened with no new reproduction. |
 | 2026-10-12 | **Amendment (round 8): added G-CODEt (C9, D-3) and G-CODEu (C8), per the operator's ruling `24CODE-P15` on BOTH of `REVIEW-CODE-r23.md`'s "Next actionable work" items (`24CODE-P14`'s two named options, and `24CODE-P3` item 6's D-item framing).** G-CODEt freezes a new `codeEngine` field (D-4), `readWorkspaceFile func(string) ([]byte, error)` — `apply`'s capture-after-write read and `revert`'s staleness read go through it instead of `os.ReadFile` directly — plus the gate-build pause lever that wraps it (sentinel files `code-gate-read-arm`/`-paused`/`-resume` under the run dir, bounded 10s), the same discipline `G-CODEp` established for pausing the model's own turn, extended to pausing one specific file read instead. One new `TestCode` subtest exercises three scenarios in sequence: a paused-then-resumed control with no competing actor; the "reopen answers first" branch (session superseded, revert must refuse); the "reopen waits" branch (supersession waits for the in-flight revert, which then completes normally and the reopen follows). G-CODEu adds D-5 (a fourth fixture script variant, `CODE_GATE_REFS`: read `a.py`, `run_check` `python.syntax`, Final `CODE_GATE_REFS_DONE`) and one new subtest asserting its result's `refs`/`checks[0].check_id` against the bytes/id actually used, with the already-captured main task's result (no `read`, `python.run`) as the empty-refs/different-check_id control. Both subtests extend `wireCodeResult` with the previously-undecoded `refs`/`checks` fields (new `wireRef`/`wireCheckSummary` types). Verified RED against the real, unfixed handler: `CGO_ENABLED=1 go test -tags "gate livegate" -run 'TestCode$' -v` — `GCODEt_revert_never_writes_after_its_session_is_superseded` FAILS at its own control step (the `code-gate-read-paused` sentinel never appears within the 10s bound — `readWorkspaceFile` does not exist yet, so the lever never fires, so this gate cannot even reach its race branches); `GCODEu_refs_and_check_id_carry_real_values` FAILS at its first assertion ("a task that read exactly one file must produce exactly one ref, got 0: []") — the fixture does not yet recognize `CODE_GATE_REFS` AND `result.Refs` is never populated by any path regardless. All 29 pre-existing subtests still PASS (including `G-CODEq`'s own sweep this run: 20/24 trials usable, 0 corruptions), no rot. `go vet -tags "gate livegate" ./gates/code/...` clean. | `24CODE-P15` (HIGH, `OPEN-FINDINGS.md`) — the operator's own ruling on both of `r23`'s named next-actionable items, with the standing order: "reviewer gates `G-CODEt` and the item-6 gate RED, builder builds both, mutant pass. Then `24CODE-P14` and `24CODE-P3` item 6 close." |
 | 2026-10-12 | **Acceptance mutant pass for G-CODEt/G-CODEu (round 9/r25), after `b22` landed D-4's `readWorkspaceFile` seam + `revert`'s session recheck, and D-5's `readRefFromMirror`/`wrapCodeToolsForCheckID` (`6dd5f6fee`).** Three mutants added: `g-codet-revert-never-rechecks.sh` (hardcodes `revert`'s own post-staleness-read `superseded` recheck to `false`, reproducing `24CODE-P14`'s exact defect on `revert`'s write path — distinct from `g-codep`'s equivalent mutant on `streamTask`'s own recheck); `g-codeu-wrong-digest.sh` (stamps a canned all-zero digest instead of the SHA-256 of the bytes `readRefFromMirror` just re-read); `g-codeu-empty-check-id.sh` (parses `run_check`'s `check_id` arg in `wrapCodeToolsForCheckID` and discards it instead of storing it into `lastCheckID`) — the latter two are independent regressions on `G-CODEu`'s two fields, since `readRefFromMirror` and `wrapCodeToolsForCheckID` are unrelated code paths and either can regress without the other. **Also repaired a ROT found by `--verify-applies` before this round's sweep**: `g-codep-no-supersede-recheck.sh`'s anchor (the 3-line `e.mu.Lock(); superseded := e.session != session; e.mu.Unlock()` block) matched `streamTask`'s recheck uniquely when it was authored, but `b22`'s `revert` fix (D-4) landed a textually-identical 3-line block — the anchor now matched twice and `python3`'s own `count(anchor) != 1` guard correctly refused to apply blind. Widened to include `streamTask`'s distinguishing `sw.event(...)` follow-on line (one comparison, not a loosened check); re-verified ROT-free. `sh scripts/mutants.sh --apply-live gates/code` (full-unit sweep, foreground): all 24 recorded mutants (21 pre-existing + these 3) made their gate RED, GREEN before each mutation — no rot anywhere, including the just-repaired `g-codep`. `G-CODEt` and `G-CODEu` are DONE; `24CODE-P14` and `24CODE-P3` item 6 close (`OPEN-FINDINGS.md`). **Also discharged this round, per `24CODE-P15` ruling 1's own bound sub-item:** re-measured whether `24CODE-P9`'s race half is now gateable with D-4's lever in hand — it is NOT: D-4 wraps `codeEngine`'s own reads of the WORKSPACE path (`cmd/scd/code.go`), not `codeagent.Apply`/`Files`/`renderFile`'s internal MIRROR-path reads (`services/codeagent/changeset.go`, a different, frozen package); an equivalent lever there would extend `gates/L3.9`, which this tree's `BUILD-QUEUE.md` `Q-L3.9` entry authorizes extending only for `gates/L2.1`/`gates/wire` this cycle. Recorded on `24CODE-P9`'s own row, not invented here. | `24CODE-P15`'s acceptance — `b22`'s fix made `G-CODEt`/`G-CODEu` green; this round's mutant pass, plus the `g-codep` rot repair it surfaced, is what makes that green mean something (this role's §3/§6, and the standing rot-check discipline: "run the tree-wide rot check EVERY round"). |
+| 2026-10-12 | **Amendment (round 9): `24CODE-P16`'s three rulings.** Ruling 1 — TIGHTENED `G-CODEt` in place (the "supersession answers, revert refuses" branch the operator ruled "no longer a pass" is removed; only "supersession waits" remains correct) and added `G-CODEv` (the same lock-span property, for `apply`, reusing D-4's existing lever on `apply`'s own capture-after-write read — no new lever needed). Ruling 2 — added `G-CODEw` (`H-code-g` discharge): apply and revert each append one linked `computation` record row, per `docs/07`'s now-named shape (same commit as `24CODE-P16`). Ruling 3 — added `G-CODEx`: the recorded row also carries the operator's own task text and each tool call (name, path, digest, outcome), C9's full list read in once rather than piecemeal. Recorded two new holes: `H-code-k` (`streamTask`'s own re-check-to-append window stays unobservable by this harness, per ruling 1's own words — "no gate can pause there"), `H-code-l` (`G-CODEw`'s fault-injection half, the same gap `H-code-b` already names for the task route). Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -run 'TestCode$' -v ./gates/code/...`): `GCODEt_revert_never_writes_after_its_session_is_superseded` and `GCODEv_apply_never_races_a_concurrent_workspace_reopen` both FAIL identically (the superseding `POST /v1/code/workspace` answers `200` while the paused act sits mid-flight — no lock-span exists today); `GCODEw_apply_and_revert_are_recorded_before_served` FAILS (no `computation` row with `act:"apply"` exists — neither `apply` nor `revert` calls `record(...)` at all today); `GCODEx_task_text_and_tool_calls_are_recorded` FAILS (the recorded row's `task` field decodes empty — `codeagent.Result` has no such field). All 25 pre-existing subtests PASS, no rot. `go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round (nothing built yet to mutate against the tightened/new properties — the pre-existing `g-codet-revert-never-rechecks.sh` mutant stays as historical acceptance evidence for the SUPERSEDED branch `r25` accepted; it is not re-certified against the tightened gate this round, and a fresh mutant — "release the lock before the write," `24CODE-P16`'s own suggested shape — is acceptance-round work once D-6's lock lands). | `24CODE-P16` (HIGH, `OPEN-FINDINGS.md`) — the operator's own ruling, filed `b414d5093`, naming the standing order explicitly: "reviewer gates RED, builder builds, mutant pass." |

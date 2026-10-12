@@ -136,6 +136,21 @@ func TestGL38X10g_FabricatedComposedSentenceNeverServed(t *testing.T) {
 }
 
 // TestGL38X10h_UnknownTagNeverServed is X10(h).
+//
+// VACUOUS, diagnosed 2026-10-12 (24CONF-P33, filed as 24L38-P5): the comment this test used to carry
+// claimed "[5]" can never name a real measured claim because "only four [claims] are ever measured" for
+// l38ComposeQuestion. That premise died with `D-29`/`24L38-P4`/`24GROUND-P41` — l38Boot now genuinely
+// activates the real on-box entailer, and SEVEN claims measure for this question, not four
+// (l38ComposeMeasuredTexts, corrected r251). buildComposeStatements numbers every measured candidate
+// 1..7, so tag `[5]` now resolves to a REAL statement (found=true in numberToIdx) instead of exercising
+// resolveComposedLine's unknown-tag discard or composedSentenceVerified's anti-vacuity floor at all —
+// the fabricated line is discarded by the ORDINARY entailment-backing check instead (the text is not
+// backed by whatever real citation `[5]` now names), which happens to still pass this test while
+// certifying nothing about X10(h)'s own named mechanism. Confirmed by direct measurement:
+// `sh scripts/mutants.sh --apply gates/L3.8/mutants/x10h-unknown-tag-admitted.sh` reports GREEN/VACUOUS.
+// Fix is a one-line product-fixture change (cmd/scd/verbs_gate.go's scripted canary reply, line ~233: bump
+// the literal tag past any plausible measured count, e.g. `[9001]`) — builder work, filed as `24L38-P5`;
+// the reviewer does not edit cmd/scd/**.
 func TestGL38X10h_UnknownTagNeverServed(t *testing.T) {
 	base, token := l38Boot(t)
 	r := l38Ask(t, base, token, l38ComposeQuestion)
@@ -147,9 +162,9 @@ func TestGL38X10h_UnknownTagNeverServed(t *testing.T) {
 
 	all := append(append([]l38Span{}, r.Summary...), r.Body...)
 	if l38containsText(all, l38InvalidTagText) {
-		t.Errorf("gates/L3.8 X10h FAILED: the span tagged `[5]` (CONTRACT.md §2a — a number that can never "+
-			"name a real measured claim for this question, only four of which are ever measured) was "+
-			"served anyway: %q.", l38InvalidTagText)
+		t.Errorf("gates/L3.8 X10h FAILED: the span tagged `[5]` (CONTRACT.md §2a — intended to name no "+
+			"real measured claim, though see this test's own VACUOUS note above: that is no longer true "+
+			"for this question) was served anyway: %q.", l38InvalidTagText)
 	}
 }
 

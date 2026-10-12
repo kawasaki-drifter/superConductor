@@ -176,6 +176,12 @@ arc and touches neither other loop.
 
 ## Coming home (reserved: the operator's word)
 
+> **2026-10-12 21:45 — the operator delegated the merge to the session hand** (his word in chat: "I delegate
+> merging into main to you so we can work faster"). This tree's loop was stopped by STOP sentinel at 21:46
+> and halted at 22:18 with both queue units DONE (`gates/L2.7` and `gates/L3.6` accepted, `36323fab6`) and
+> `D-X1` ruled (`379fc418e`). The session hand merges at the main loop's next arc boundary, by the steps
+> below. The deploy window and the LIVE acceptance stay the operator's.
+
 Merge `surface/export` into `main` with the main loop stopped. Take `main`'s `BUILD-QUEUE.md` and
 `ADDENDUM.md` (this tree's edits to both are branch-local scaffolding), concatenate the ledgers, re-apply
 each listed gate amendment deliberately, apply the `EXP-…` prepared `docs/07` diffs as his own rows. Then a

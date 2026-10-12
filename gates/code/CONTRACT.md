@@ -150,16 +150,19 @@ acceptance, against the now-existing handler, at minimum:
   adds a genuine failure injection seam to the fixture composition (builder work) that this gate can then
   drive.
 - **H-code-e — G-CODEf's "marked DURING dispatch, not after Finished:true" half is unobservable by this
-  gate's own harness, measured empirically (`mutants/g-codef-early-mark.sh`, REVIEW-CODE-r6.md).** The
-  subtest only samples `/v1/status` before and after the WHOLE task call; for the honest completing script,
-  marking exercised early and marking it correctly after `Finished:true` produce the IDENTICAL end state, so
-  a before/after snapshot cannot tell them apart. The divergence only becomes visible if the run ALSO fails
-  to finish (forcing `Finished:false` in the correctly-coded path) — but forcing that requires the same
+  gate's own harness, measured empirically (REVIEW-CODE-r6.md) via a probe mutant (moved the capability
+  `Invoke` call from the post-loop `Finished`-gated site into `emit` itself) applied through
+  `scripts/mutants.sh --apply`, then DISCARDED rather than kept in `mutants/` — it stayed GREEN
+  (`go test` verdict, not assumed), and a mutant that does not certify would corrupt `--apply-all`'s
+  pass/fail verdict for the whole unit if left in the certifying set. The subtest only samples
+  `/v1/status` before and after the WHOLE task call; for the honest completing script, marking exercised
+  early and marking it correctly after `Finished:true` produce the IDENTICAL end state, so a before/after
+  snapshot cannot tell them apart. The divergence only becomes visible if the run ALSO fails to finish
+  (forcing `Finished:false` in the correctly-coded path) — but forcing that requires the same
   `codeMaxSteps` shrink G-CODEe's mutant uses, and under that shrink the premature-mark mutant produces
-  `statusAfter["code"]=="exercised"`, which is exactly what the subtest's fixed assertion already wants,
-  so it reads as a pass for the wrong reason (confirmed by running it: GREEN). Catching this half for real
-  needs a MID-STREAM `/v1/status` poll while the SSE call is still open — a harness change bigger than a
-  mutant, named here rather than faked.
+  `statusAfter["code"]=="exercised"`, which is exactly what the subtest's fixed assertion already wants, so
+  it reads as a pass for the wrong reason. Catching this half for real needs a MID-STREAM `/v1/status` poll
+  while the SSE call is still open — a harness change bigger than a mutant, named here rather than faked.
 
 ## Change log
 

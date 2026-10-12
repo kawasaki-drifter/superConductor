@@ -105,3 +105,8 @@ Rollback is the 19:48 backup: `~/ops-backup/superConductor.app.20261011-1948` + 
   independent); the finding itself stays open on `24GROUND-P42` and `24GROUND-P43`, both ungated. Nothing
   here changes the call to leave the hoist out of the bundle.
 - Both bundles and their shas are unchanged.
+
+## 07:49 — INSTALLED
+The operator sent the recommended sentence at 07:47; the `dd-l38b` bundle is on the appliance, notarized
+and stapled. Nothing in this file is pending any more. Record:
+`ops/DEPLOY-WINDOW-RECORD-2026-10-12-l38-prose-library.md`.

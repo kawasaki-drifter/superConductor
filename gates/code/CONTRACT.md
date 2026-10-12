@@ -116,6 +116,96 @@ acceptance, against the now-existing handler, at minimum:
 
 ---
 
+---
+
+## Amendment 2026-10-12 — the five routes `24CODE-P3` item 1 names
+
+*Written against `docs/07-APP-API.md` "Code (L3.9 / L5.8)" (rev 3) and `docs/design/L3.9-L5.8-code-surface.md`
+C1, C6, C7, C9, C12 — again WITHOUT reading any `cmd/scd/code*.go` beyond what G-CODEa–g already reads
+(unchanged by this amendment). Confirmed still unmounted: `grep -n '/v1/code' cmd/scd/main.go` shows exactly
+`/v1/code/workspace`, `/v1/code/task`, `/v1/code/close` — `GET /v1/code`, `POST /v1/code/check`,
+`GET /v1/code/file`, `POST /v1/code/apply`, `POST /v1/code/revert` have no route, so every gate below starts
+RED by a 404 (or an unparseable-as-JSON body), the correct starting state.*
+
+This is `24CODE-P3` item 1 (`OPEN-FINDINGS.md:398`): "an L3.9 that cannot apply a change is not the unit
+`docs/02` L3.9 describes." `services/codeagent.Apply`/`Revert`/`RunCheck` are already built and gated at the
+PACKAGE level (`gates/L3.9` C6a–f, C7) — this amendment gates the WIRING that reaches them, the same split
+G-CODEa–g already draws for `/v1/code/task`.
+
+### D-3 — session identity is a new frozen requirement, not optional plumbing
+
+`docs/07` gives `GET /v1/code`'s `session` as "`null` or the open session id" and requires `session` on the
+`/v1/code/check`, `GET /v1/code/file`, `/v1/code/apply` and (`apply_id`, not `session`) `/v1/code/revert`
+request bodies — but `services/codeagent.Session` (`gates/L3.9`, frozen) carries no id field at all; nothing
+in the accepted package or in `cmd/scd/code.go`'s `codeEngine` mints one today (`wireCodeResult.Session` is
+hard-coded `""` in the existing accepted handler). Per this role's "you own the contract, not just the
+assertion": **the engine mints an opaque id (the existing `e.newID()` seam, already `genID()`-shaped hex) at
+`openWorkspace` time, holds it alongside `e.session`, and every one of the five routes below refuses a
+request whose `session` (or, for revert, whose `apply_id`) does not name the CURRENTLY open one** — a `422`
+with a plain-words reason, the same idiom `handleCodeWorkspace`/`handleCodeTask` already use for "no
+workspace registered." This is additive to the already-accepted wire shape, not a change to it, and it gives
+the session-race family (`H-code-f`, `G-L39-C13d`) one more independent backstop at the HTTP layer: a stale
+client request naming a superseded session is refused by IDENTITY, not just raced against `e.mu`.
+`apply_id` is minted the same way, at a successful apply, and is `Revert`'s only lookup key — the engine
+holds completed `codeagent.ApplyRecord`s keyed by it (in-memory, cleared on session close, same lifetime as
+the session itself; `docs/07` does not ask it to survive a close, and C13 — "an ended session cannot be
+resumed" — says it must not).
+
+### The frozen wire shapes (restated from `docs/07`, not new scope)
+
+```
+GET  /v1/code                                           -> 200 {serving, model, workspace, session}
+POST /v1/code/check   {session, check_id, target?}      -> 200 {id,time,kind:"computation",class:"computed",
+                                                                 producer, check_id, outcome, body}
+GET  /v1/code/file     ?session&path&side&from?&count?  -> 200 {path, side, digest, from, lines[]}
+POST /v1/code/apply    {session, change_set, files[]}   -> 200 {apply_id, applied[], refused[]}
+POST /v1/code/revert   {apply_id}                       -> 200 {apply_id, applied[], refused[]}
+```
+
+`refused[]` is `{path, reason}` with `reason` ∈ `stale`·`outside-root`·`not-in-change-set` (`docs/07`),
+matching `codeagent.ApplyRefusal` verbatim (`gates/L3.9` C6, frozen) — the HTTP layer's job is to carry that
+struct onto the wire unchanged, not to invent a second reason set.
+
+### The gates (all `//go:build gate && livegate`, extending the existing `TestCode` harness)
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEh (C12, S1)** | `GET /v1/code` reports `workspace:null, session:null` before any workspace is registered, and a non-null `workspace` plus a non-empty `session` immediately after `POST /v1/code/workspace` succeeds | S1's rail-entry decision ("drawn only when `GET /v1/code` reports serving") made against a status read that lies about workspace/session state — the shell would draw the wrong affordance from day one |
+| **G-CODEi (C7)** | an operator-direct `python.run` check against the mirror returns `outcome:"passed"` through the SAME real jail `run_check` (the tool) already proved contained; an off-enum `check_id` (`"bash.run"`) is refused, never reaching the jail | the allow-list bypass C7 already gates for the tool-driven path, now reachable a SECOND way (direct operator act) that a route gated only on the tool path would miss entirely |
+| **G-CODEj (C1, C2)** | the file pane's `side=mirror` read shows the agent's edit; the SAME path's `side=workspace` read does NOT — the operator's folder stays byte-identical until apply, now asserted at THIS wire, not just inferred from C2's package-level digest-tree gate; a traversal path (`../../etc/passwd`) is refused | a file pane that reads through to the real folder (or that cannot tell mirror from workspace) would leak a pre-apply draft exactly the way C10 forbids it on the task stream — same laundering, a second door |
+| **G-CODEk (C6, C9)** | a workspace file changed on disk since the mirror was taken is refused `stale` and left byte-identical to the tamperer's own bytes (never half-applied, never clobbered); once the digest matches again, apply writes the EXACT diffed bytes and returns the file in `applied[]` with a non-empty `apply_id` | the exact defect `24CODE-P3` names: an apply with no staleness check, or one that applies anyway over a conflicting edit — "no gate observes it" was the hole, not a licence |
+| **G-CODEl (C6)** | revert, given a live `apply_id`, restores the EXACT pre-apply bytes while the session is open; a SECOND concurrent edit after apply (before revert) is refused the same way apply's own staleness is, leaving the tamperer's bytes untouched, and revert then succeeds once the file matches what apply itself wrote | an undo that re-derives "what was there before" from the mirror (which may have moved on) rather than from the apply's own captured pre-apply bytes — `services/codeagent.Revert`'s own doc comment names this as the bug its design avoids; nothing before this gate observed the HTTP door to it |
+
+**Both halves, per `gates/README.md`:** G-CODEi/j/k/l each carry an accept arm (the operator-direct check
+passes; the mirror-side file pane shows the edit; the matching-digest apply/revert succeeds) AND a refuse
+arm (the off-enum check; the workspace-side file pane withholding the edit; the stale apply/revert) — a gate
+with only one arm would pass vacuously over a handler that does nothing, or over one that applies/reverts
+unconditionally.
+
+### What these five gates CANNOT see
+
+- **A partial multi-file apply/revert** (`docs/07`'s `files[]` naming more than one path) — the fixture task's
+  change-set has exactly one file (`a.py`); the existing one-canonical-task harness has no second edited
+  file to select a subset from. `codeagent.Apply`'s per-file independence is already gated at the package
+  level (`gates/L3.9` G-L39-C6b/c); this amendment does not re-prove it at the wire, named as a hole below
+  rather than silently assumed.
+- **`Revert`'s per-file granularity on a wire shape that implies one** — `docs/07`'s `revert` response reuses
+  apply's `{applied[], refused[]}` shape, but `services/codeagent.Revert(ws, rec) (error)` is ALL-OR-NOTHING
+  by its own frozen signature (`gates/L3.9` CONTRACT, unmoved): it verifies every `rec.Applied` path before
+  touching any of them, and refuses the whole call — never a per-file subset — if one no longer matches. This
+  amendment's G-CODEl gates exactly that shape (a whole-record accept, a whole-record refuse), not a
+  per-file partial, because the package it wires gives the HTTP layer no partial to report. Named here so a
+  future reader does not mistake the wire's plural `refused[]` for a partial-revert promise this package
+  does not make.
+- **C9's "recorded before served" ordering for apply/revert specifically** — G-CODEc already gates this
+  ordering for `/v1/code/task`'s terminal result; this amendment asserts apply/revert's WIRE EFFECT (files
+  written/refused on disk) but not yet that the record holds a linked apply/revert entry read back after
+  the call returns, because the record's apply/revert row SHAPE is not named anywhere in `docs/` (unlike the
+  Code envelope, which `/v1/transparency` already carries). Recorded as `H-code-g` below, same discipline as
+  `H-code-b`'s treatment of the task route.
+
+---
+
 ## Decisions / Holes (carried into `REVIEW-CODE-r3.md`)
 
 - **D-1 (inherited)** — the `SCD_BUILD_TAGS=gate` boot seam (`gates/verbs-substance` D-1, reused verbatim by
@@ -182,6 +272,16 @@ acceptance, against the now-existing handler, at minimum:
   same discipline as `H-code-d`/`H-code-e`; discharges once a future round adds a genuine mid-task pause
   seam (builder work) this gate can then drive, or once `G-L39-C13d`'s fix is observed to also close this
   half as a measured corollary rather than an assumed one.
+- **H-code-g — apply/revert's C9 ordering ("recorded before served") is not yet gated** (Amendment
+  2026-10-12). G-CODEc's pattern (read `/v1/transparency` back after the call returns, match a marker)
+  needs the record's apply/revert row shape, which no `docs/` file names yet — the Code envelope's shape is
+  frozen (`docs/07`) but an apply/revert entry's is not. Left as a hole rather than guessed; discharges once
+  a round names that shape (builder or a `docs/07` prepared diff) and this unit extends G-CODEk/l the way
+  G-CODEc already covers the task route.
+- **H-code-i — a partial (more-than-one-file) apply/revert selection is not exercised at this wire**
+  (Amendment 2026-10-12). The fixture task's change-set has exactly one file; `codeagent.Apply`'s per-file
+  independence is already package-gated (`gates/L3.9` G-L39-C6b/c). Discharges only if a future fixture
+  script edits a second file, which is more harness than this amendment's scope.
 
 ## Change log
 
@@ -192,3 +292,4 @@ acceptance, against the now-existing handler, at minimum:
 | 2026-10-12 | `g_code_test.go`'s `GCODEg_tools_actually_ran` amended: added a `change_set`/`ChangeSet.Note` check alongside the existing event-shape check. | Acceptance mutant pass (REVIEW-CODE-r6.md) measured the gate as written to be VACUOUS against its own named defect — `mutants/g-codeg-canned-tools.sh` (fabricate matching `tool` events via `emit` without ever driving the real registry) applied clean and the gate STAYED GREEN, because nothing independent of the event's own self-reported fields was checked. `ChangeSet.Note` is internal to the real `edit` handler and unreachable from a canned event, so it is the one witness that survives. Re-verified RED after the amendment. Per `gates/README.md` + this role's §4: "adding a gate at acceptance is legitimate only when the acceptance itself exposed a hole in the protocol" — measured, not assumed. |
 | 2026-10-12 | Recorded `H-code-f` (no gate added here — see `gates/L3.9/CONTRACT.md`'s `G-L39-C13d` for the mechanism this unit's own record-corruption consequence inherits). | `24CODE-P4` (prover pass 1) — a HIGH, reviewer-lane, actionable OPEN finding whose mechanism lives in `services/codeagent` (gated) but whose HTTP-wiring consequence lives here and has no executable subtest this unit's fixture harness can drive without a product-code synchronization seam. |
 | 2026-10-12 | `H-code-f` reviewed, left OPEN (not discharged). `REPORT-CODE-b6.md` added the fix its own prose names: `streamTask` (`cmd/scd/code.go`) now re-checks `e.session == session` under `e.mu` immediately before record/serve and discards (an `error` SSE event, no record call) on mismatch. This is a deliberate, explicit check, not an emergent side-effect of `G-L39-C13d`'s mirror-level fix — so the CONTRACT's "closed as a measured corollary" branch does not apply; nothing OBSERVED this check firing, only read. The other branch (a mid-task pause seam) is still absent. A white-box test constructing `codeEngine` directly and driving `streamTask` with a scripted `agent.Model` that calls `closeSession()` mid-`Turn` would reproduce the interleaving deterministically without a product seam — but it would have to live in `cmd/scd` (package `main`, where `codeEngine`'s fields are unexported) rather than under `gates/`, and `gates/README.md` is explicit: "Do not create a second place for tests to live." Declined for that reason, not for lack of a mechanism. `H-code-f` stays OPEN, same two discharge conditions, until either the builder adds the pause seam or a future round finds a way to drive this from inside `gates/`. | `REVIEW-CODE-r8.md` — acceptance round for `G-L39-C13d`; checked whether the now-landed fix also closed this hole. It does not, by this role's own evidentiary standard ("never say a thing is done because it looks done"). |
+| 2026-10-12 | **Amendment: added G-CODEh (`GET /v1/code`), G-CODEi (`POST /v1/code/check`), G-CODEj (`GET /v1/code/file`), G-CODEk (`POST /v1/code/apply`), G-CODEl (`POST /v1/code/revert`), each a real-binary subtest extending the existing `TestCode` harness; froze the session/`apply_id` identity requirement (D-3) the accepted wire shape names but no package or handler mints yet; recorded `H-code-g`/`H-code-i`.** Verified RED (below) — every new subtest fails against the unmounted routes, by 404/connection-refused or (where the route happens to 404 with a non-JSON body) a decode failure, exactly `gates/README.md`'s correct starting state. No implementation read beyond what G-CODEa–g already read. | `24CODE-P3` item 1 (`OPEN-FINDINGS.md:398`) — the only actionable HIGH this round per `ops/conductor/ADDENDUM.md` §4 (item 2's derivation half closed at r10; `H-code-f` stays reviewer-reviewed-OPEN, not re-litigated); `REPORT-CODE-b9.md`'s own stated next step. |

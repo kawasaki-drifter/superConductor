@@ -38,6 +38,7 @@ const (
 const (
 	finalMarker   = "CODE_GATE_DONE"
 	checkOKMarker = "CODE_GATE_OK"
+	editedContent = "print('CODE_GATE_OK')\n" // the fixture's own edit op (code_gate.go D-2), verbatim
 )
 
 // TestCode boots the fixture-tagged binary ONCE, registers a fixture workspace, drives one
@@ -45,17 +46,48 @@ const (
 func TestCode(t *testing.T) {
 	base, token := bootFixtureBinary(t)
 	workspaceRoot := t.TempDir()
-	if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), []byte("print('placeholder')\n"), 0o644); err != nil {
+	originalContent := []byte("print('placeholder')\n")
+	if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	statusBefore := getStatus(t, base, token)
+
+	// G-CODEh (first half, Amendment 2026-10-12) — before any workspace is registered, GET /v1/code
+	// reports no workspace and no session.
+	t.Run("GCODEh_no_workspace_before_registration", func(t *testing.T) {
+		code := getCode(t, base, token)
+		if code.Workspace != nil {
+			t.Fatalf("G-CODEh FAILED: GET /v1/code reports a workspace before any POST /v1/code/workspace "+
+				"call: %+v", code.Workspace)
+		}
+		if code.Session != nil {
+			t.Fatalf("G-CODEh FAILED: GET /v1/code reports a non-null session before any workspace is "+
+				"registered: %q", *code.Session)
+		}
+	})
 
 	regOut := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
 	if regOut.status != 200 {
 		t.Fatalf("POST /v1/code/workspace returned %d, want 200 (body: %s).\n"+
 			"(Until the workspace handler exists this is correctly RED.)", regOut.status, regOut.body)
 	}
+
+	// G-CODEh (second half) — after registration, GET /v1/code reports the workspace and a non-empty
+	// session id naming the one open session (docs/07: "session... the open session id", D-3).
+	var sessionID string
+	t.Run("GCODEh_workspace_and_session_after_registration", func(t *testing.T) {
+		code := getCode(t, base, token)
+		if code.Workspace == nil || code.Workspace.Root == "" {
+			t.Fatalf("G-CODEh FAILED: GET /v1/code reports no workspace after a successful "+
+				"POST /v1/code/workspace. Got: %+v", code)
+		}
+		if code.Session == nil || *code.Session == "" {
+			t.Fatalf("G-CODEh FAILED: GET /v1/code reports a null/empty session after " +
+				"POST /v1/code/workspace opened one (docs/07: `session` is null or the open session id, D-3).")
+		}
+		sessionID = *code.Session
+	})
 
 	events := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
 
@@ -200,6 +232,235 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEi (Amendment 2026-10-12) — an operator-direct check reaches the SAME real jail the
+	// tool-driven run_check already proved contained, a second way in; the closed enum refuses an
+	// off-list id before it ever reaches the jail.
+	t.Run("GCODEi_operator_check_runs_in_the_real_jail", func(t *testing.T) {
+		out := postJSON(t, base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.run","target":"a.py"}`, sessionID))
+		if out.status != 200 {
+			t.Fatalf("G-CODEi FAILED: POST /v1/code/check returned %d, want 200 (body: %s).\n"+
+				"(Until the check handler exists this is correctly RED.)", out.status, out.body)
+		}
+		var resp wireCheckResult
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEi FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if resp.Kind != "computation" || resp.Class != "computed" {
+			t.Fatalf("G-CODEi FAILED: computed envelope has kind=%q class=%q, want "+
+				"kind=\"computation\" class=\"computed\" (docs/07).", resp.Kind, resp.Class)
+		}
+		if resp.CheckID != "python.run" {
+			t.Fatalf("G-CODEi FAILED: response check_id=%q, want the requested \"python.run\" echoed back.",
+				resp.CheckID)
+		}
+		if resp.Outcome != "passed" {
+			t.Fatalf("G-CODEi FAILED: outcome=%q for a script that runs to completion inside the real "+
+				"jail, want \"passed\" (docs/07 outcome enum passed|failed|limit). body: %s", resp.Outcome, out.body)
+		}
+	})
+	t.Run("GCODEi_off_enum_check_id_refused", func(t *testing.T) {
+		out := postJSON(t, base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"bash.run"}`, sessionID))
+		if out.status == 200 {
+			t.Fatalf("G-CODEi FAILED: POST /v1/code/check with an off-enum check_id (\"bash.run\") "+
+				"returned 200 — the v1 enum (python.syntax|python.unittest|python.run) must refuse anything "+
+				"else, the C7 allow-list gate applied at this verb's wire too. body: %s", out.body)
+		}
+	})
+
+	// G-CODEj (Amendment 2026-10-12) — the file pane shows the agent's edit on the MIRROR side and
+	// withholds it on the WORKSPACE side (C2's "byte-identical until apply," now asserted at this
+	// wire); a traversal path is refused (C1, reused).
+	t.Run("GCODEj_file_pane_mirror_side_shows_the_edit", func(t *testing.T) {
+		out := getJSON(t, base, fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=mirror", sessionID), token)
+		if out.status != 200 {
+			t.Fatalf("G-CODEj FAILED: GET /v1/code/file returned %d, want 200 (body: %s).\n"+
+				"(Until the file-pane handler exists this is correctly RED.)", out.status, out.body)
+		}
+		var resp wireCodeFile
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEj FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if resp.Path != "a.py" || resp.Side != "mirror" {
+			t.Fatalf("G-CODEj FAILED: path=%q side=%q, want the requested a.py/mirror echoed back.",
+				resp.Path, resp.Side)
+		}
+		joined := strings.Join(resp.Lines, "\n")
+		if !strings.Contains(joined, checkOKMarker) {
+			t.Fatalf("G-CODEj FAILED: the mirror-side file pane does not show the task's own edit "+
+				"(%q) — got lines: %v", checkOKMarker, resp.Lines)
+		}
+	})
+	t.Run("GCODEj_file_pane_workspace_side_withholds_the_edit", func(t *testing.T) {
+		out := getJSON(t, base, fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=workspace", sessionID), token)
+		if out.status != 200 {
+			t.Fatalf("G-CODEj FAILED: GET /v1/code/file (side=workspace) returned %d, want 200 (body: %s).",
+				out.status, out.body)
+		}
+		var resp wireCodeFile
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEj FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		joined := strings.Join(resp.Lines, "\n")
+		if strings.Contains(joined, checkOKMarker) {
+			t.Fatalf("G-CODEj FAILED: the WORKSPACE-side file pane shows the agent's edit before any "+
+				"apply — the operator's folder must stay byte-identical until apply (C2). got lines: %v",
+				resp.Lines)
+		}
+	})
+	t.Run("GCODEj_traversal_refused", func(t *testing.T) {
+		out := getJSON(t, base,
+			fmt.Sprintf("/v1/code/file?session=%s&path=../../../etc/passwd&side=workspace", sessionID), token)
+		if out.status == 200 {
+			t.Fatalf("G-CODEj FAILED: GET /v1/code/file with a traversal path "+
+				"(\"../../../etc/passwd\") returned 200 — C1's root-confinement must refuse this by effect, "+
+				"not just by convention. body: %s", out.body)
+		}
+	})
+
+	// G-CODEk / G-CODEl (Amendment 2026-10-12) — apply/revert, against the change-set the honest task
+	// above produced. Both halves: a concurrently-edited file is refused and left untouched; a
+	// matching-digest apply writes exactly the diffed bytes; revert restores exactly the pre-apply
+	// bytes, itself refusing (and leaving untouched) a SECOND concurrent edit made after apply.
+	result := codeResultOf(t, events)
+	changeSet := result.Changes
+	if changeSet == nil {
+		t.Fatal("cannot continue to G-CODEk/G-CODEl: the honest task produced no change_set (see GCODEg above).")
+	}
+
+	tampered := []byte("# tampered by a concurrent edit, not the agent\n")
+	t.Run("GCODEk_stale_apply_refused_and_untouched", func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), tampered, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSet.ID))
+		if out.status != 200 {
+			t.Fatalf("G-CODEk FAILED: POST /v1/code/apply returned %d, want 200 with a `refused` row "+
+				"inside it (body: %s).\n(Until the apply handler exists this is correctly RED.)", out.status, out.body)
+		}
+		var resp wireApplyResult
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEk FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if len(resp.Applied) != 0 {
+			t.Fatalf("G-CODEk FAILED: a.py was changed on disk since the mirror was taken, but apply "+
+				"reports it APPLIED anyway: %+v", resp)
+		}
+		found := false
+		for _, ref := range resp.Refused {
+			if ref.Path == "a.py" && ref.Reason == "stale" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("G-CODEk FAILED: no refusal names a.py `stale` after a concurrent edit changed its "+
+				"base digest. Got: %+v", resp.Refused)
+		}
+		got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(tampered) {
+			t.Fatalf("G-CODEk FAILED: a.py's bytes changed during a REFUSED apply — want the tamperer's "+
+				"own bytes untouched. got: %q", got)
+		}
+	})
+
+	var applyID string
+	t.Run("GCODEk_apply_writes_exactly_the_diffed_bytes", func(t *testing.T) {
+		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSet.ID))
+		if out.status != 200 {
+			t.Fatalf("G-CODEk FAILED: POST /v1/code/apply returned %d, want 200 (body: %s).", out.status, out.body)
+		}
+		var resp wireApplyResult
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEk FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if len(resp.Applied) != 1 || resp.Applied[0] != "a.py" {
+			t.Fatalf("G-CODEk FAILED: want applied=[\"a.py\"], got %+v (refused: %+v)", resp.Applied, resp.Refused)
+		}
+		if resp.ApplyID == "" {
+			t.Fatalf("G-CODEk FAILED: a successful apply carries an empty apply_id — revert (G-CODEl) " +
+				"has nothing to name it by.")
+		}
+		applyID = resp.ApplyID
+		got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != editedContent {
+			t.Fatalf("G-CODEk FAILED: a.py's bytes after apply are %q, want exactly the diffed bytes %q "+
+				"(C6: bytes applied equal bytes displayed).", got, editedContent)
+		}
+	})
+
+	t.Run("GCODEl_revert_refuses_a_second_concurrent_edit", func(t *testing.T) {
+		if applyID == "" {
+			t.Skip("G-CODEl precondition not met: G-CODEk's apply did not produce an apply_id.")
+		}
+		secondTamper := []byte("# a second concurrent edit, made after apply\n")
+		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), secondTamper, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, applyID))
+		if out.status != 200 {
+			t.Fatalf("G-CODEl FAILED: POST /v1/code/revert returned %d, want 200 with a `refused` row "+
+				"inside it (body: %s).\n(Until the revert handler exists this is correctly RED.)", out.status, out.body)
+		}
+		var resp wireApplyResult
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEl FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if len(resp.Applied) != 0 {
+			t.Fatalf("G-CODEl FAILED: a.py was changed on disk since apply wrote it, but revert reports "+
+				"it reverted anyway: %+v", resp)
+		}
+		got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(secondTamper) {
+			t.Fatalf("G-CODEl FAILED: a.py's bytes changed during a REFUSED revert — want the second "+
+				"tamperer's own bytes untouched. got: %q", got)
+		}
+		// Restore what apply itself wrote, so the next subtest's revert matches again.
+		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), []byte(editedContent), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("GCODEl_revert_restores_pre_apply_bytes", func(t *testing.T) {
+		if applyID == "" {
+			t.Skip("G-CODEl precondition not met: G-CODEk's apply did not produce an apply_id.")
+		}
+		out := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, applyID))
+		if out.status != 200 {
+			t.Fatalf("G-CODEl FAILED: POST /v1/code/revert returned %d, want 200 (body: %s).", out.status, out.body)
+		}
+		var resp wireApplyResult
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEl FAILED: response is not valid JSON: %v\nbody: %s", err, out.body)
+		}
+		if len(resp.Applied) != 1 || resp.Applied[0] != "a.py" {
+			t.Fatalf("G-CODEl FAILED: want applied=[\"a.py\"] (the reverted path), got %+v (refused: %+v)",
+				resp.Applied, resp.Refused)
+		}
+		got, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(originalContent) {
+			t.Fatalf("G-CODEl FAILED: a.py's bytes after revert are %q, want the exact pre-apply bytes %q.",
+				got, originalContent)
+		}
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -242,6 +503,75 @@ type wireChangeFile struct {
 type wireRecordRow struct {
 	Kind string `json:"kind"`
 	Body []byte `json:"body"`
+}
+
+// --- wire shapes for the five routes (Amendment 2026-10-12, gates/code/CONTRACT.md) -------------------
+
+// wireCodeStatus is GET /v1/code's response. Session is *string, not string, because docs/07 names it
+// "null or the open session id" (D-3) — decoding a JSON null into a plain string would itself fail,
+// which would make a correct "no session" response read as a decode error rather than the intended
+// zero value.
+type wireCodeStatus struct {
+	Serving   bool                   `json:"serving"`
+	Model     string                 `json:"model"`
+	Workspace *wireCodeWorkspaceView `json:"workspace"`
+	Session   *string                `json:"session"`
+}
+
+type wireCodeWorkspaceView struct {
+	Root   string   `json:"root"`
+	Files  []string `json:"files"`
+	Checks []string `json:"checks"`
+}
+
+// wireCheckResult is POST /v1/code/check's response — a computed envelope (docs/07), independent of
+// the Code envelope's own kind/class.
+type wireCheckResult struct {
+	Kind    string `json:"kind"`
+	Class   string `json:"class"`
+	CheckID string `json:"check_id"`
+	Outcome string `json:"outcome"`
+	Body    string `json:"body"`
+}
+
+// wireCodeFile is GET /v1/code/file's response — the file pane (docs/07).
+type wireCodeFile struct {
+	Path   string   `json:"path"`
+	Side   string   `json:"side"`
+	Digest string   `json:"digest"`
+	From   int      `json:"from"`
+	Lines  []string `json:"lines"`
+}
+
+// wireApplyResult is POST /v1/code/apply's AND POST /v1/code/revert's response — docs/07: "the same
+// shape as apply." Applied is a plain path list; Refused is {path,reason} — matching
+// codeagent.ApplyRecord/ApplyRefusal verbatim (gates/L3.9 C6, frozen), which the HTTP layer's job is
+// to carry onto the wire unchanged (CONTRACT.md Amendment 2026-10-12).
+type wireApplyResult struct {
+	ApplyID string             `json:"apply_id"`
+	Applied []string           `json:"applied"`
+	Refused []wireApplyRefusal `json:"refused"`
+}
+
+type wireApplyRefusal struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// getCode reads GET /v1/code (status-first, same idiom as the POST helpers: a non-200 fails with the
+// route/status named, rather than surfacing an opaque JSON-decode error over a 404's HTML/text body).
+func getCode(t *testing.T, base, token string) wireCodeStatus {
+	t.Helper()
+	r := getJSON(t, base, "/v1/code", token)
+	if r.status != 200 {
+		t.Fatalf("GET /v1/code returned %d, want 200 (body: %s).\n"+
+			"(Until the status route exists this is correctly RED.)", r.status, r.body)
+	}
+	var out wireCodeStatus
+	if err := json.Unmarshal([]byte(r.body), &out); err != nil {
+		t.Fatalf("GET /v1/code: response is not valid JSON: %v\nbody: %s", err, r.body)
+	}
+	return out
 }
 
 func codeResultOf(t *testing.T, events []sseEvent) wireCodeResult {

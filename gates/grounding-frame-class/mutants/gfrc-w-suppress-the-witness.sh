@@ -23,12 +23,19 @@
 #
 # THE VETO IS LEFT ENTIRELY INTACT and asserted after the mutation, so the RED attributes to the DISPOSITION
 # and not to the frame rule.
+#
+# ⭐ RE-AUTHORED 2026-10-12 (24CONF-P33): same rot as `gprj-w`'s (`gates/grounding-projection`) — the
+# emission struct literal gained `GroundedChildOnly`/`UnverifiedCitations` fields (24GROUND-P12) after
+# this mutant's exact-line anchor was authored. Re-anchored on the current full line. (Separately,
+# `24CONF-P34`/`D-30` found this unit's OWN gate, `G-FRC-w`, is RED on HEAD today even before any mutant
+# runs — `servedOnly`'s B7 change strips the downgraded witness from the wire entirely. That is a gate
+# failure, not a mutant-rot one, and is routed to adjudication rather than fixed here.)
 set -eu
 a=services/agent/answer.go
 s=api/grounding/support.go
 
 ndown="$(grep -c '		if class == envelope.Measured && len(kept) == 0 {' "${a}")"
-nemit="$(grep -c '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class}' "${a}")"
+nemit="$(grep -c '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}' "${a}")"
 nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
 nphrase="$(grep -c '"subject to": true' "${s}")"
 if [ "${ndown}" -ne 1 ] || [ "${nemit}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${nphrase}" -ne 1 ]; then
@@ -40,18 +47,18 @@ if [ "${ndown}" -ne 1 ] || [ "${nemit}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${n
 fi
 
 perl -0pi -e 's/\t\tif class == envelope\.Measured && len\(kept\) == 0 \{\n\t\t\tclass = envelope\.Ungrounded\n\t\t\}\n/\t\ttext := c.Text\n\t\tif class == envelope.Measured && len(kept) == 0 {\n\t\t\tclass = envelope.Ungrounded\n\t\t\ttext = "UNKNOWN"\n\t\t}\n/' "${a}"
-perl -pi -e 's/\t\temitted\[i\] = grounding\.Claim\{Text: c\.Text, Citations: kept, Class: class\}/\t\temitted[i] = grounding.Claim{Text: text, Citations: kept, Class: class}/' "${a}"
+perl -pi -e 's/\t\temitted\[i\] = grounding\.Claim\{Text: c\.Text, Citations: kept, Class: class, GroundedChildOnly: len\(kept\) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved\}/\t\temitted[i] = grounding.Claim{Text: text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 \&\& groundedChildOnly, UnverifiedCitations: refusedResolved}/' "${a}"
 
 if ! grep -q 'text = "UNKNOWN"' "${a}"; then
     echo "gfrc-w-suppress-the-witness: the suppression is not in place — mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q 'emitted\[i\] = grounding.Claim{Text: text, Citations: kept, Class: class}' "${a}"; then
+if ! grep -q 'emitted\[i\] = grounding.Claim{Text: text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}' "${a}"; then
     echo "gfrc-w-suppress-the-witness: the emission still carries the model's own text — mutation did not" >&2
     echo "        apply, so nothing is suppressed." >&2
     exit 1
 fi
-if grep -q '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class}' "${a}"; then
+if grep -q '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}' "${a}"; then
     echo "gfrc-w-suppress-the-witness: the original emission survived alongside the mutated one —" >&2
     echo "        re-author this mutant." >&2
     exit 1

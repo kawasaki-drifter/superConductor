@@ -906,9 +906,16 @@ func applianceForbiddenPaths(runDir, loadoutPath, storeRoot, appRoot string) []s
 // applianceAppRoot answers the app-bundle path NewWorkspace's forbidden set names (C1, 24CODE-P10a):
 // the nearest ancestor of the running executable whose name ends ".app" (self_knowledge.go's own
 // two-bundles-deep nesting), or — when there is no such ancestor, a bare dev/fixture binary — the
-// directory that holds the executable itself, docs/07 rev 4's named fallback leg. "" if the
-// executable's own path cannot be read.
-func applianceAppRoot() string {
+// directory that holds the executable itself, docs/07 rev 4's named fallback leg.
+//
+// runDir is the SAME run directory applianceForbiddenPaths already forbids in its own right: a
+// fixture binary built by `scripts/run.sh` lives AT `<runDir>/scd` (built to `.run.bin.scd`, then
+// moved under `.run/`), so "the directory holding the executable" collapses onto the run dir itself
+// — already covered by that separate entry, not what "app root" is for. When the executable's own
+// directory IS runDir, the fallback steps one level further out, to the project directory the run
+// dir sits in, which is genuinely a distinct path from the run dir. "" if the executable's own path
+// cannot be read.
+func applianceAppRoot(runDir string) string {
 	exe, err := os.Executable()
 	if err != nil {
 		return ""
@@ -918,6 +925,9 @@ func applianceAppRoot() string {
 		if strings.HasSuffix(d, ".app") {
 			return d
 		}
+	}
+	if runDir != "" && filepath.Clean(dir) == filepath.Clean(runDir) {
+		return filepath.Dir(dir)
 	}
 	return dir
 }

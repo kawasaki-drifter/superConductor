@@ -79,7 +79,7 @@ func (s *server) wireCode() {
 		maxSteps:       codeMaxSteps,
 		maxMirrorBytes: codeMaxMirrorBytes,
 		maxTurns:       codeMaxTurns,
-		forbidden:      applianceForbiddenPaths(s.runDir, loadoutPath, storeRoot, applianceAppRoot()),
+		forbidden:      applianceForbiddenPaths(s.runDir, loadoutPath, storeRoot, applianceAppRoot(s.runDir)),
 		runDir:         s.runDir,
 		reg:            s.reg,
 		sessions:       codeagent.NewSessions(),

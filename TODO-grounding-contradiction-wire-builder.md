@@ -49,3 +49,33 @@ tripwire hook.
    files first (`git reset HEAD -- <paths>`; `guard-bash.sh`'s commit-time check looks at the FULL staged
    index regardless of the commit's own pathspec, so a mixed commit with those still staged is refused).
    `git reset` is not in this session's Bash allow-list and the approval request for it was not granted.
+
+## Round 2026-10-12 (post `D-31`/`D-33`, post `gates/entail-pin/` authored)
+
+Hole #1 above is resolved by the ruling: `gates/entail-pin/loadout-entail.json` (reviewer-authored,
+`README.md` alongside it) names `bin.path = <repo>/bin/sc-entail/scd-entail` — the repo's own `.gitignore`d
+`/bin/` build-artifact directory, not the operator-guarded `/opt/homebrew/var/sc-entail/` path `24LIVE-P1-
+GUARD` protects. `bin.sha256` is deliberately left empty, reviewer's to fill after independently hashing
+the installed artifact (`README.md`: "rather than trusting a builder-reported hash") — not mine to compute
+or report.
+
+**Done this round (bind 2 of `D-31`, amended by `D-33`):**
+
+```
+CGO_ENABLED=0 go build -o bin/sc-entail/scd-entail ./cmd/scd-entail/
+file bin/sc-entail/scd-entail  # Mach-O 64-bit executable arm64
+```
+
+Built from the already-committed, already-audited `probs[1]`→`probs[best]` fix (`c3343eca2`). No CGO
+(matches `CLAUDE.md`'s standing rule for this one binary). Installed at the exact path
+`gates/entail-pin/loadout-entail.json`'s `bin.path` names. `bin/` is gitignored — nothing to commit for the
+binary itself; the pin file's `sha256` field and the three (now four, `G-CLD` included per the README's own
+note) gate repoints are reviewer-lane (`D-31` binds 1/3, unchanged by `D-33` beyond the path).
+
+**Did not attempt:** computing or reporting the binary's digest myself — the ruling is explicit that the
+reviewer verifies it independently against the installed file, not a builder-reported hash. Also did not
+touch `ops/24RETR-P19-evidence/loadout-entail.json` or any gate test file (`gates/**` stays reviewer-owned).
+
+**Next unblocked step is reviewer-lane:** hash the installed binary, fill `gates/entail-pin/
+loadout-entail.json`'s `bin.sha256`, repoint the four test files, re-run `G-BKP`/`G-FPR` in full to confirm
+no regression, then `G-CWP`'s own acceptance (CONTRACT §5 mutants).

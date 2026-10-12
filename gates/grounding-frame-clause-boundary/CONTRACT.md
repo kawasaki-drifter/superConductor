@@ -119,7 +119,8 @@ entailment-recognition gap outside `frameGuard` entirely).
 |---|---|---|
 | `G-FCB-first-fact` | **The finding.** A claim stating only the FIRST of the sentence's two comma-joined sub-facts, correctly omitting the hedge ("expected") that qualifies only the SECOND. | RED — refused |
 | `G-FCB-ctl-second-fact` | **Regression control: the SECOND sub-fact, correctly carrying the hedge, must stay admitted.** Already correctly admitted — guards against a fix that disables the operator check broadly enough to stop mattering for the fact it is supposed to still guard. | green (must stay green) |
-| `G-FCB-ctl-overclaim` | **Control: the SAME claim as the finding, but overclaiming the SECOND sub-fact too** (`"Project Grayburn will be delivered in 2026."`, dropping "expected" from the fact it DOES scope) **must stay refused.** The row that rules out "disable frameGuard's operator requirement for this sentence" as the fix — it must still catch a genuine overclaim on the hedged sub-fact. | green (refused, correctly, today) |
+| `G-FCB-ctl-overclaim` | **Control: the SAME claim as the finding, but overclaiming the SECOND sub-fact too** (`"Project Grayburn will be delivered in 2026."`, dropping "expected" from the fact it DOES scope) **must stay refused.** Named at authoring to rule out "disable frameGuard's operator requirement for this sentence" as the fix — **MEASURED AT ACCEPTANCE (change-log #2) to certify nothing for that purpose**: it is independently refused by condition (1) COVERAGE alone (`"will"` has no match anywhere in the chunk), so it stays refused under the owed widening mutant (§6 item 2) whether or not that mutant actually applies. Kept as a regression control (CONTRACT §2's disposition still requires it refused); superseded for §6 item 2's certification by the row below. | green (refused, correctly, today — for a reason independent of this unit) |
+| `G-FCB-ctl-overclaim-isolated` | **Control, added at acceptance (change-log #2): the SAME overclaim, reworded so every token the claim carries is already present in the chunk** (`"Project Grayburn is delivered in 2026."` — conditions (1) coverage and (3) order/block-relocation both pass on this wording, MEASURED). **Must stay refused** — only this unit's own clause-boundary scoping stands between it and a wrong admission, so this is the row that actually certifies §6 item 2's owed mutant. | green (refused, correctly, today) |
 | `G-FCB-ctl-unrelated` | **Control (sanity floor): an adjacent, unrelated sentence in the same chunk, with no frame operator at all, must stay admitted on its own terms.** Confirms the premise's other sentence is not collaterally affected by whatever this unit's fix touches. | green (must stay green) |
 
 **MEASURED AT AUTHORING** (`CGO_ENABLED=1 go test -tags gate -run TestGroundingFrameClauseBoundary -v
@@ -165,6 +166,15 @@ unit's own controls already use):**
 ctl_overclaim : claim = "Project Grayburn will be delivered in 2026."
                 why   = drops "expected" from the delivery sub-fact itself (not the replacement-project
                         sub-fact the admit row states) — a genuine overclaim the guard must still catch.
+                        MEASURED AT ACCEPTANCE: refused by condition (1) COVERAGE alone (claim token
+                        "will" matches nothing in the chunk) — this row certifies nothing about the
+                        clause-boundary scoping itself; kept as a regression control only.
+ctl_overclaim_isolated : claim = "Project Grayburn is delivered in 2026."
+                why   = added at acceptance (change-log #2). The same overclaim as ctl_overclaim, worded
+                        so every claim token already appears in the chunk (coverage passes) and the
+                        claim is the chunk's own token sequence with one contiguous block excised
+                        (admitsBlockRelocation, order passes) — isolating this unit's own mechanism as
+                        the ONLY thing that can refuse it.
 ctl_unrelated : claim = "The current Out of Service Date for the SA80 rifle is 2030."
                 why   = the chunk's OTHER sentence, no frame operator present either side; a trivial
                         admit floor, included so a fix narrow enough to touch only the Grayburn sentence
@@ -207,8 +217,12 @@ No mutant is owed at authoring: `G-FCB-first-fact` is already RED against the re
 1. **A mutant that deletes whichever fix the builder adds** — `G-FCB-first-fact` must go RED again
    (green-before), while every control row stays green.
 2. **A mutant that widens the fix to drop `frameGuard`'s operator check for the whole sentence rather than
-   scoping it per sub-clause** — `G-FCB-ctl-overclaim` must go RED under this mutant while
-   `G-FCB-first-fact`/`G-FCB-ctl-second-fact`/`G-FCB-ctl-unrelated` stay green.
+   scoping it per sub-clause** — `G-FCB-ctl-overclaim-isolated` must go RED under this mutant while
+   `G-FCB-first-fact`/`G-FCB-ctl-second-fact`/`G-FCB-ctl-overclaim`/`G-FCB-ctl-unrelated` stay green.
+   **`G-FCB-ctl-overclaim` (the row named here at authoring) does NOT certify this mutant — MEASURED at
+   acceptance: it is refused by condition (1) COVERAGE independently of the clause-boundary mechanism,
+   so it stays green under this mutant whether or not the mutant actually applies. `ctl-overclaim-isolated`
+   (change-log #2) is the row that does.**
 3. **Every sibling unit that calls `frameGuard`/`frameOperatorsIn` re-run in FULL, unmutated, confirmed to
    STAY green** against the re-scoped function — the same shared-function regression check `D-31`/`D-32`
    both already use for `dropsFrontedAdjunct`/`leadNamesOwnAcronym`, applied here to `frameGuard`'s own
@@ -221,3 +235,4 @@ No mutant is owed at authoring: `G-FCB-first-fact` is already RED against the re
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-10-12 | Unit created. `FCB-1`/`FCB-2` frozen; one admit arm (`G-FCB-first-fact`, the finding) and three control arms (one regression, one overclaim, one sanity floor); fixture reused verbatim from `ops/24GROUND-P41-LIVE-evidence/p43-candidate-rows.json` rows 12/13; two mutants predicted for acceptance, plus a named list of sibling frame-guard units owed a regression re-run. | `OPEN-FINDINGS` **`24GROUND-P48`** (HIGH), the frame-guard clause-boundary half of mechanism (c) — named but ungated by `G-FRA`'s and `G-CLD`'s own scope notes. |
+| 2 | 2026-10-12 | **At acceptance.** MEASURED (reviewer, before writing the owed widening mutant): `G-FCB-ctl-overclaim` is refused by condition (1) COVERAGE alone (`"will"`, its claim's only distinguishing token, matches nothing in the chunk) — independent of this unit's own clause-boundary mechanism, confirmed by applying the widening mutation directly and observing the row stay refused regardless. The CONTRACT's own named control for §6 item 2 is therefore UNREALIZABLE as a certification of that mutant (the same shape `G-FRA`'s own change-log #2 and `24GROUND-P49`'s prover pass both already found elsewhere in this arc) — surfaced, not patched over. Added `G-FCB-ctl-overclaim-isolated` (claim reworded so every token already appears in the chunk and the claim is a contiguous-block excision of it, both MEASURED to pass conditions (1) and (3) independently of frameGuard): this row IS flipped to wrongly-admitted by the widening mutation, confirmed directly before authoring the mutant script. `G-FCB-ctl-overclaim` is kept as a regression control under CONTRACT §2's disposition (a genuine overclaim must still be refused, by whatever mechanism); it no longer certifies §6 item 2. | Reviewer's own acceptance-pass measurement, same discipline as `G-FRA`'s change-log #2 — a CONTRACT's owed mutant can target a row backstopped by an unrelated guard, and the only fix is a row that isolates the mechanism, not a weaker mutant. |

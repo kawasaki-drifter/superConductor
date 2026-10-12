@@ -36,11 +36,18 @@ type fcbCase struct {
 // chunk — CONTRACT §4's premise, verbatim from p43-candidate-rows.json rows 12/13's shared premise_chunks[0].
 const chunk = "## Small-arms equipment\n\n## Future assault rifle, Project Grayburn\n\nProject Grayburn is the replacement project for the SA80, expected to be delivered in 2026. The current Out of Service Date (OSD) for the SA80 rifle is 2030. [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants. [276]"
 
-// rows — CONTRACT §4's arms: one admit row (the finding) and three control rows.
+// rows — CONTRACT §4's arms: one admit row (the finding) and four control rows. ctl_overclaim_isolated
+// (CONTRACT change-log #2, added at acceptance) is NOT redundant with ctl_overclaim: the latter is
+// independently refused by condition (1) COVERAGE alone (its claim's "will" has no match anywhere in the
+// chunk), so it cannot certify the owed widening mutant (CONTRACT §6 item 2) — measured directly, not
+// assumed. ctl_overclaim_isolated keeps every claim token present in the chunk (coverage passes, order
+// passes via admitsBlockRelocation) so only the clause-boundary scoping this unit is about stands between
+// it and a wrong admission.
 var rows = []fcbCase{
 	{"first_fact", "Project Grayburn is the replacement project for SA80.", true},
 	{"ctl_second_fact", "Project Grayburn is expected to be delivered in 2026.", true},
 	{"ctl_overclaim", "Project Grayburn will be delivered in 2026.", false},
+	{"ctl_overclaim_isolated", "Project Grayburn is delivered in 2026.", false},
 	{"ctl_unrelated", "The current Out of Service Date for the SA80 rifle is 2030.", true},
 }
 

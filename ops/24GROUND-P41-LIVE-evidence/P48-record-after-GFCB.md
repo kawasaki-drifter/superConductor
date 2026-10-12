@@ -80,7 +80,7 @@ coordinated-list shape, so G-CLD was never going to reach them. The 18 `frameGua
 rows above are what stands between main and the bar. Output: `replay-main-ac3148ae1.txt`; the record
 replay at `20ce60715` is row-for-row identical to `replay-record-main-a4dd4a116.txt`.
 
-## Addendum, 21:30 BST: after FRA-3 (`658cfa58f`, the `24GROUND-P50` over-admission fix), and why `gates/L3.8` is red
+## Addendum, about 21:15 BST: after FRA-3 (`658cfa58f`, the `24GROUND-P50` over-admission fix), and why `gates/L3.8` is red
 
 Scores are unchanged by FRA-3: 11 of 13 and 3 of 3 on the original set; 7 of 46 supported admitted and 8 of 8
 unsupported refused on the record; main still admits nothing the installed build refuses.

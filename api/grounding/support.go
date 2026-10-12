@@ -2726,6 +2726,17 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 		return false
 	}
 
+	// G-CLD (24GROUND-P48 mechanism (b)): the comma can ALSO fall inside entity1's own name while a
+	// SECOND coordinated entity follows it — "Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS
+	// Lightweight Day Sights (LDS) - for use with the SA80." A claim stating that SECOND entity by its
+	// own full designation (no acronym substitution at all — leadNamesOwnAcronym's shape, above, does not
+	// apply, since the claim names the OTHER list member) has not dropped `lead` either: `lead` is never a
+	// fronted adjunct here, it is the FIRST coordinated item's own name, and whether a claim about a
+	// DIFFERENT item repeats it has no bearing on whether anything was dropped.
+	if secondDisjunctByFullName(sentence[i+1:], claimSet) {
+		return false
+	}
+
 	// G-FRA (24GROUND-P48 mechanism (a), D-34): the fronted segment can be a purely descriptive,
 	// non-restrictive appositive NP whose own referent the MAIN CLAUSE independently renames a second
 	// time, by a different surface form, before the main clause's own verb — "A shortened carbine
@@ -2784,6 +2795,59 @@ func leadNamesOwnAcronym(afterComma string, claimSet map[string]bool) bool {
 		if strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")") {
 			acronym := strings.ToLower(strings.Trim(clean, "()"))
 			return acronym != "" && claimSet[acronym]
+		}
+	}
+	return false
+}
+
+// secondDisjunctByFullName reports whether `afterComma` continues entity1's own name (the same acronym-
+// bounded span leadNamesOwnAcronym reads) into a clause coordinator introducing a SECOND coordinated
+// entity, itself closed by its own parenthesised acronym — e.g. "Trilux (SUSAT) or SpecterOS Lightweight
+// Day Sights (LDS) ..." — and whether `claim` states that second entity by its own FULL designation (no
+// acronym substitution; that is leadNamesOwnAcronym's own shape, checked separately, above). 24GROUND-P48
+// mechanism (b): `lead` (the text before the comma) is never a fronted adjunct in this shape — it is the
+// FIRST coordinated item's own name — so a claim correctly naming the list's OTHER member has dropped
+// nothing, whichever member the sentence happens to state first or how many commas that member's own
+// name needs.
+//
+// BOUNDED TO THE EXACT SHAPE MEASURED (CONTRACT.md §5 residual 1/2): exactly one coordinator separates
+// entity1 from entity2, and entity2's own name is closed by its own acronym, the same convention
+// leadNamesOwnAcronym already requires of entity1. A list of three or more members, or a second entity
+// named with no acronym at all, is unmeasured and not read here — widening either would be a guess, not
+// a measurement.
+func secondDisjunctByFullName(afterComma string, claimSet map[string]bool) bool {
+	fields := strings.Fields(afterComma)
+	closedEntity1 := false
+	start := -1
+	for idx, raw := range fields {
+		clean := strings.Trim(raw, ".,;:!?")
+		if clean == "" {
+			continue
+		}
+		lower := strings.ToLower(clean)
+		switch {
+		case !closedEntity1:
+			if clauseCoordinators[lower] {
+				return false // a coordinator reached before entity1's own acronym closed its name
+			}
+			if strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")") {
+				closedEntity1 = true
+			}
+		case start < 0:
+			if clauseCoordinators[lower] {
+				start = idx + 1 // entity2's own span begins right after the coordinator
+			}
+		case strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")"):
+			span := assertedTokens(strings.Join(fields[start:idx], " "))
+			if len(span) == 0 {
+				return false
+			}
+			for _, t := range span {
+				if !claimSet[t] {
+					return false // claim did not state entity2's full name, only part of it
+				}
+			}
+			return true
 		}
 	}
 	return false

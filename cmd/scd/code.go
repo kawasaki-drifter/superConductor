@@ -773,8 +773,7 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*a
 // apply_id that makes revert possible, plus capturing the bytes actually written (see codeApplyRecord)
 // so revert can enforce the staleness rule its own package does not yet implement.
 func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, files []string, record recordFunc) (wireApplyResult, error) {
-	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
-	defer e.actMu.Unlock()
+	e.actMu.Lock() // MUTANT g-codev-apply-releases-lock-before-write: D-6's lock-span is cut short.
 
 	session, ws, ok := e.checkSession(reqSession)
 	if !ok {
@@ -827,6 +826,8 @@ func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, 
 		before[path] = data
 		beforeExisted[path] = existed
 	}
+
+	e.actMu.Unlock() // MUTANT g-codev-apply-releases-lock-before-write: unlocked before the last effect.
 
 	rec, err := codeagent.Apply(ws, changes, mirror, files)
 	if err != nil {

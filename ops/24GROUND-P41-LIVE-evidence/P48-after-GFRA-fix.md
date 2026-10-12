@@ -22,3 +22,7 @@ Gates at the same commit: `grounding-backend-parity`, `grounding-frame-precision
 over-admits a condition-drop) is not exercised by these 92 spans.
 
 No new ledger row: this is progress on `24GROUND-P48`, not a new gap.
+
+At main `ec11bed2f` (after the `24GROUND-P49` fix `2025d3857` and its acceptance, 16:15): unchanged — 9 of 13
+(11 with typography folded), 3 of 3 refusals, `gates/L3.8` X10d / X10i still FAIL. Bounding the carve-out cost
+none of the admitted claims.

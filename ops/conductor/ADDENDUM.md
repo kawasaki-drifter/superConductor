@@ -69,6 +69,13 @@ route the composer back through `Turn` and does not remove `ComposeText`. For `D
 for the adjudicator to weigh, not a ruling: activating the real entailer in the L3.8 harness is the option
 that tests what ships — the lexical veto is not what the appliance runs.
 
+**KEEP THE BUILDER FED (added 2026-10-12 01:35, same hand, same directive).** Arc 5's builder had nothing to
+build (`3bbd471b7`): seven pinned items, every one waiting for a gate. Until the queue below is gated, a reviewer
+round that finishes its first unit's gate goes on to the NEXT unit's gate in the same session rather than
+stopping at one — in the pinned order, each still CONTRACT-first with its recorded red — so the builder always
+has at least one gated unit ahead of it. Acceptance (mutant pass) of what the builder has greened still comes
+first in a round; breadth never replaces it.
+
 **`24GROUND-P41` GOES AHEAD OF THE LIBRARY READS (added 2026-10-12 00:55, same hand, same directive).** The
 reviewer found the frame / adjunct guards inert under the real entailer — the appliance's normal mode. That is
 the immutable invariant, it is live on the installed build, and composed prose (which rewords) leans on it

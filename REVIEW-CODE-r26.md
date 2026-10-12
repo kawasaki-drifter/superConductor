@@ -1,4 +1,4 @@
-# REVIEW-CODE-r26 — `24CODE-P16`'s three rulings, gated (Amendment round 9)
+# REVIEW-CODE-r26 — `24CODE-P16`'s three rulings, plus `24CODE-P3` item 2, gated (Amendment round 9)
 
 **Tree:** `surface/code`. **Phase:** reviewer, round 26. **Starting point:** `78fad0768` (b23, "no new
 work") at `HEAD`.
@@ -8,11 +8,13 @@ work") at `HEAD`.
 D (builder mid-round, nothing for it to build) does not apply here: `b23` found `24CODE-P16`'s three
 rulings fully ungated — "None of the three gates exist yet" — which is squarely **§4, GATE THE NEXT
 UNIT** (an amendment to an already-gated unit, same discipline every prior `gates/code` amendment in
-this file has used). `24CODE-P3` item 2 (change-set id binding, C6) stays reviewer-first per `b23`'s
-own report but is NOT started this round — `24CODE-P16` is the HIGH, operator-ruled, actionable item;
-item 2 still needs its own D-item framing before it is gateable, and starting a second multi-gate
-amendment in the same round risks the kind of half-finished sprawl this role's §6 warns against. Named
-as next-actionable work (§6 below), not silently dropped.
+this file has used). `24CODE-P3` item 2 (change-set id binding, C6) is also taken up in the same round:
+`b23`'s report said it "needs a `D-item` framing that does not exist yet," but on inspection the
+property it names is already fully specified — `docs/design` C6 and the finding's own text both state
+it unambiguously ("an apply naming an id that is not the session's current change-set is refused") —
+so no actual adjudication was outstanding, only a gate nobody had written yet. Gated directly rather
+than routed through `ops/conductor/DECISIONS-PENDING.md`, since that channel is for genuine scope
+readings or trades with no frozen answer, not a stand-in for "nobody got to it."
 
 ## 2. What I did
 
@@ -30,8 +32,8 @@ Confirmed directly against the code (not assumed from the ruling's own prose):
 - `apply` never calls `record(...)` anywhere, and neither does `revert` — ruling 2's "no record append
   at all" is literal, not a simplification.
 - `handleCodeApply` decodes `req.ChangeSet` off the wire and then never passes it to
-  `codeEngine.apply(req.Session, req.Files)` — unrelated to this round's three rulings, but the exact
-  shape `24CODE-P3` item 2 names; left for its own round per §1 above.
+  `codeEngine.apply(req.Session, req.Files)` — unrelated to `24CODE-P16`'s three rulings, but the
+  exact shape `24CODE-P3` item 2 names, and gated in the same round (§1 above, `G-CODEy` below).
 - `codeagent.Result` (`services/codeagent/envelope.go`) has no field for the operator's task text and
   no per-tool-call record (name/path/digest/outcome) — ruling 3's gap, confirmed by reading the struct,
   not inferred from the served wire shape alone.
@@ -55,6 +57,14 @@ Confirmed directly against the code (not assumed from the ruling's own prose):
   operator's task text (`"gate code probe"`, verbatim) and each tool call (`edit`, `run_check`) by
   name/path/digest/outcome, using the SAME content-digest convention `refs[]`/`checks[]` already
   establish (named explicitly, so a future reader does not invent a second one).
+- **G-CODEy** (`24CODE-P3` item 2, a separate item, same round) — an apply naming a change-set id
+  that is NOT the session's actual current one must not apply the named file. Positioned to run AFTER
+  `GCODEl`'s own revert, not before `GCODEk`'s first apply, specifically so a reproduction here (today,
+  an unintended REAL write, since the current handler ignores the field) cannot perturb `GCODEn`'s
+  own already-accepted `never-fired`-before-any-real-apply precondition check — caught by running the
+  full suite after a first draft placed it earlier and broke that check (§7 below). The file is
+  force-restored on exit regardless of this gate's own pass/fail, so `G-CODEw`'s own fresh
+  apply/revert cycle right after it starts from the same known state either way.
 
 **Verified RED against the real, unfixed handler**, foreground, to completion:
 
@@ -65,7 +75,8 @@ CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestCode$' -v ./gates
   GCODEv_apply_never_races_a_concurrent_workspace_reopen        FAIL (same shape, apply's own call site)
   GCODEw_apply_and_revert_are_recorded_before_served            FAIL (no computation row at all — correct RED)
   GCODEx_task_text_and_tool_calls_are_recorded                  FAIL (task field decodes empty — correct RED)
-  25/25 pre-existing subtests                                   PASS — no rot
+  GCODEy_apply_refuses_a_mismatched_change_set_id               FAIL (applied a.py anyway — correct RED)
+  26/26 pre-existing subtests                                   PASS — no rot
 ```
 
 No mutants written this round — nothing is built yet to mutate against the tightened/new properties,
@@ -127,10 +138,12 @@ unrelated unit (`L2.3`), unrelated tree-scope, not a regression from this round'
 
 ## 5. `OPEN-FINDINGS.md`
 
-Appended only (this tree's own row, per `ops/conductor/ADDENDUM.md` §0's naming/scope rule): `24CODE-P16`'s
-Status cell updated from bare `OPEN` to "gates authored... Builder work next: the shared lock (D-6) and
-the apply/revert record append" — the row stays OPEN (nothing is built yet), recording what this round
-did rather than leaving the cell as it was before any work started.
+Appended only (this tree's own rows, per `ops/conductor/ADDENDUM.md` §0's naming/scope rule):
+- `24CODE-P16`'s Status cell updated from bare `OPEN` to "gates authored... Builder work next: the
+  shared lock (D-6) and the apply/revert record append" — the row stays OPEN (nothing is built yet).
+- `24CODE-P3`'s Status cell updated to record item 2's gate (`G-CODEy`) and to note that items 3–6 are
+  each separately closed per their own citing rows and item 1 is the only sub-item still fully open
+  (carried forward as `24CODE-P16`'s own continuation) — the row itself stays OPEN.
 
 ## 6. The builder was right about
 
@@ -148,17 +161,29 @@ deletes that id from `e.applies` on a successful revert — a second revert nami
 fail with "no open apply named", which would have made `G-CODEw` RED for the WRONG reason (a stale id)
 rather than the reason it exists to prove (no record append exists). Caught before running the test,
 by re-reading `revert`'s own `delete(e.applies, applyID)` line; rewritten to drive a FRESH apply/revert
-pair (re-applying the same still-live `change_set.ID`) that this subtest owns end to end. Also found,
-on the first `go vet`-equivalent read, that `ruling 3`'s own cited field name (`domain`) does not exist
-in any struct this unit touches (§3 above) — recorded rather than silently substituted.
+pair (re-applying the same still-live `change_set.ID`) that this subtest owns end to end.
+
+First draft of `G-CODEy` was placed BEFORE `GCODEk`'s own first apply (reusing `workspaceRoot`/
+`sessionID`/`changeSet` while `a.py` still held its pristine bytes). Running the full suite surfaced a
+real regression I introduced: against the current (unfixed) handler, `G-CODEy`'s own mismatched-id
+apply call SUCCEEDS (it applies `a.py` anyway, which is exactly the defect it exists to prove) — and a
+real successful apply legitimately marks the `apply` capability exercised, so `GCODEn_apply_not_
+exercised_by_an_all_refused_call`'s own already-accepted precondition ("never-fired before this point")
+broke, FAILING a gate that had nothing to do with this round's work. Caught by re-running the full
+`TestCode` suite (not by reasoning about it in advance) and fixed by moving `G-CODEy` to run AFTER
+`GCODEl`'s revert, where the capability transition has already been asserted, plus a `defer` that
+force-restores `a.py`'s pristine bytes regardless of outcome so `G-CODEw`'s own fresh cycle right
+after it is unaffected either way. Also initially misread `ruling 3`'s own cited field name (`domain`)
+as nonexistent before finding it IS a real field (§3 above) — corrected before finalizing, not after.
 
 ## 8. Next actionable work (named, not started this round)
 
 - **Builder**: wire D-6 (the shared lock spanning session-check to last-effect for `apply`/`revert`,
-  with `openWorkspace`/`closeSession` blocking on it) and the apply/revert record append (D-7's shape)
-  to green `G-CODEt`/`G-CODEv`/`G-CODEw`/`G-CODEx`. `TODO-L5.8.md` stays the fallback per this tree's
-  addendum §0 if no gated L3.9 work is available in a given round — it is not; this amendment supplies
-  gated work.
-- **Reviewer**: once the builder's fix lands, the acceptance mutant pass for all four gates
-  (`g-codet`'s existing mutant needs re-authoring against the tightened property, not reuse); then
-  `24CODE-P3` item 2 (change-set id binding, C6) is the next ungated HIGH sub-item on that row.
+  with `openWorkspace`/`closeSession` blocking on it), the apply/revert record append (D-7's shape),
+  and the change-set id check (`G-CODEy`) to green all five new/tightened gates. `TODO-L5.8.md` stays
+  the fallback per this tree's addendum §0 if no gated L3.9 work is available in a given round — it is
+  not; this amendment supplies gated work.
+- **Reviewer**: once the builder's fix lands, the acceptance mutant pass for all five gates
+  (`g-codet`'s existing mutant needs re-authoring against the tightened property, not reuse). After
+  that, `24CODE-P3`'s own row has only item 1 (apply/revert end-to-end, now carried by `24CODE-P16`)
+  left fully open.

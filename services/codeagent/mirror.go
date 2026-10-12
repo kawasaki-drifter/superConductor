@@ -3,12 +3,18 @@ package codeagent
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
 )
+
+// ErrOverCap is NewMirror's refusal when the workspace exceeds maxBytes — the third of POST
+// /v1/code/workspace's three closed refusal codes (docs/07 rev 4, 24CODE-P10a); the other two,
+// appliance-path and not-a-directory, are Workspace's own sentinels in workspace.go.
+var ErrOverCap = errors.New("codeagent: workspace exceeds the mirror byte cap")
 
 // Mirror is a per-session, appliance-owned copy of a Workspace. It takes its base directory from the
 // CALLER — exactly sandbox.WithWorkBase's shape, for the same reason: the caller (cmd/scd, a later
@@ -53,7 +59,7 @@ func NewMirror(ws Workspace, base string, maxBytes int64) (*Mirror, error) {
 		return nil, fmt.Errorf("codeagent: NewMirror: measuring workspace size: %w", err)
 	}
 	if total > maxBytes {
-		return nil, fmt.Errorf("codeagent: workspace is %d bytes, exceeds the %d byte cap — refusing, nothing created under %q", total, maxBytes, base)
+		return nil, fmt.Errorf("%w: workspace is %d bytes, exceeds the %d byte cap — refusing, nothing created under %q", ErrOverCap, total, maxBytes, base)
 	}
 
 	if err := copyTree(ws.Root(), base); err != nil {

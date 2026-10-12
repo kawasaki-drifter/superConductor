@@ -1,9 +1,20 @@
 package codeagent
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+)
+
+// ErrAppliancePath and ErrNotADirectory are NewWorkspace's two non-cap refusal sentinels (C1,
+// 24CODE-P10a). cmd/scd checks these with errors.Is — through openWorkspace's own wrapping — to
+// answer POST /v1/code/workspace's 422 with the CLOSED refusal code docs/07 rev 4 names, rather than
+// parsing prose. (The third code, over-cap, is NewMirror's own sentinel in mirror.go — a different
+// package-level check, run after this one.)
+var (
+	ErrAppliancePath = errors.New("codeagent: workspace root is, or lies under, a forbidden appliance path")
+	ErrNotADirectory = errors.New("codeagent: workspace root does not exist or is not a directory")
 )
 
 // Workspace is the operator's chosen folder, registered by absolute path. Nothing in this package
@@ -24,10 +35,10 @@ type Workspace struct {
 func NewWorkspace(root string, forbidden []string) (Workspace, error) {
 	fi, err := os.Stat(root)
 	if err != nil {
-		return Workspace{}, fmt.Errorf("codeagent: workspace root %q: %w", root, err)
+		return Workspace{}, fmt.Errorf("%w: %q: %w", ErrNotADirectory, root, err)
 	}
 	if !fi.IsDir() {
-		return Workspace{}, fmt.Errorf("codeagent: workspace root %q is not a directory", root)
+		return Workspace{}, fmt.Errorf("%w: %q is not a directory", ErrNotADirectory, root)
 	}
 	real, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -38,7 +49,7 @@ func NewWorkspace(root string, forbidden []string) (Workspace, error) {
 			continue
 		}
 		if withinByIdentity(real, f) {
-			return Workspace{}, fmt.Errorf("codeagent: workspace root %q is, or lies under, a forbidden appliance path", root)
+			return Workspace{}, fmt.Errorf("%w: %q", ErrAppliancePath, root)
 		}
 	}
 	return Workspace{root: real}, nil

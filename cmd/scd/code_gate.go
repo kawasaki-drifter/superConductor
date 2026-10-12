@@ -94,6 +94,16 @@ func (s *server) wireCode() {
 		log.Fatalf("scd: code sandbox: %v", err)
 	}
 
+	// G-CODEm (24CODE-P10a) posts the REAL model store root at this gate's own derivation
+	// (inference.ResolveStoreRoot()) — the forbidden set under gate must name the same path, the
+	// same way the production composition does, or the gate would be asserting a fixture's own
+	// wiring rather than the appliance's.
+	storeRoot, err := applianceStoreRoot()
+	if err != nil {
+		log.Printf("scd: code: model store root unresolved (%v) — forbidden set omits it", err)
+		storeRoot = ""
+	}
+
 	s.codeAgent = &codeEngine{
 		provider:       codeScriptedProvider{},
 		rtr:            rtr,
@@ -104,7 +114,7 @@ func (s *server) wireCode() {
 		maxSteps:       codeMaxSteps,
 		maxMirrorBytes: codeMaxMirrorBytes,
 		maxTurns:       codeMaxTurns,
-		forbidden:      applianceForbiddenPaths(s.runDir, ""),
+		forbidden:      applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot()),
 		runDir:         s.runDir,
 		reg:            s.reg,
 		sessions:       codeagent.NewSessions(),

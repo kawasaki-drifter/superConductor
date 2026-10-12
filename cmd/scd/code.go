@@ -23,6 +23,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -326,10 +327,39 @@ func (s *server) handleCodeWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.codeAgent.openWorkspace(req.Path)
 	if err != nil {
-		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
+		writeCodeWorkspaceRefusal(w, err)
 		return
 	}
 	writeJSON(w, resp)
+}
+
+// wireWorkspaceRefusal is POST /v1/code/workspace's 422 body (docs/07 rev 4, 24CODE-P10a):
+// {error, refusal}, refusal a CLOSED code — appliance-path · not-a-directory · over-cap — so a gate
+// or the surface can tell the three refusals apart mechanically, never by parsing `error`'s prose.
+// Distinct from wireApplyRefusal's {path, reason}: apply/revert's refusal is per-FILE, this one is
+// for the single path the whole workspace call named.
+type wireWorkspaceRefusal struct {
+	Error   string `json:"error"`
+	Refusal string `json:"refusal"`
+}
+
+// writeCodeWorkspaceRefusal answers a workspace registration error with its closed refusal code.
+// codeagent.NewWorkspace/NewMirror wrap ErrAppliancePath/ErrNotADirectory/ErrOverCap with %w
+// specifically so errors.Is sees through openWorkspace's own "registering the workspace: %w" /
+// "opening the session: %w" wraps.
+func writeCodeWorkspaceRefusal(w http.ResponseWriter, err error) {
+	refusal := ""
+	switch {
+	case errors.Is(err, codeagent.ErrAppliancePath):
+		refusal = "appliance-path"
+	case errors.Is(err, codeagent.ErrNotADirectory):
+		refusal = "not-a-directory"
+	case errors.Is(err, codeagent.ErrOverCap):
+		refusal = "over-cap"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusUnprocessableEntity)
+	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: "code: " + err.Error(), Refusal: refusal})
 }
 
 func (s *server) handleCodeTask(w http.ResponseWriter, r *http.Request) {
@@ -712,6 +742,7 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	e.mu.Lock()
 	session := e.session
 	ws := e.ws
+	sessionID := e.sessionID
 	e.mu.Unlock()
 	if session == nil {
 		http.Error(w, "code: no workspace is registered — POST /v1/code/workspace first", http.StatusUnprocessableEntity)
@@ -817,7 +848,7 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	sw.codeStage(stageResult)
 	sw.event("result", wireCodeResult{
 		ID: env.ID, Time: env.Time, Kind: string(env.Kind), Class: string(env.Class),
-		Producer: wireProducer(env.Producer), Session: "", Body: result.Text, Refs: result.Refs,
+		Producer: wireProducer(env.Producer), Session: sessionID, Body: result.Text, Refs: result.Refs,
 		Changes: result.ChangeSet, Checks: result.Checks, Finished: result.Finished, Reason: result.Reason,
 	})
 }
@@ -852,19 +883,43 @@ const (
 )
 
 // applianceForbiddenPaths is the caller-supplied forbidden set NewWorkspace's registration refuses
-// (C1): the run dir (status ledger, session mirrors), the provisioned loadout path, and the operator's
-// own appliance config directory. This list is a provisional first cut, named here rather than hidden
-// — the CONTRACT names the run dir/store/loadout/app-bundle/~/.superconductor as the caller's to know;
-// the store path and app bundle path are not reachable from this wiring seam today (see REPORT's HOLES).
-func applianceForbiddenPaths(runDir, loadoutPath string) []string {
+// (C1, 24CODE-P10a): the run dir (status ledger, session mirrors), the provisioned loadout path, the
+// model store root, the app root, and the operator's own appliance config directory — every name the
+// CONTRACT gives this caller to know.
+func applianceForbiddenPaths(runDir, loadoutPath, storeRoot, appRoot string) []string {
 	forbidden := []string{runDir}
 	if loadoutPath != "" {
 		forbidden = append(forbidden, loadoutPath)
+	}
+	if storeRoot != "" {
+		forbidden = append(forbidden, storeRoot)
+	}
+	if appRoot != "" {
+		forbidden = append(forbidden, appRoot)
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		forbidden = append(forbidden, filepath.Join(home, ".superconductor"))
 	}
 	return forbidden
+}
+
+// applianceAppRoot answers the app-bundle path NewWorkspace's forbidden set names (C1, 24CODE-P10a):
+// the nearest ancestor of the running executable whose name ends ".app" (self_knowledge.go's own
+// two-bundles-deep nesting), or — when there is no such ancestor, a bare dev/fixture binary — the
+// directory that holds the executable itself, docs/07 rev 4's named fallback leg. "" if the
+// executable's own path cannot be read.
+func applianceAppRoot() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	dir := filepath.Dir(exe)
+	for d, prev := dir, ""; d != prev; prev, d = d, filepath.Dir(d) {
+		if strings.HasSuffix(d, ".app") {
+			return d
+		}
+	}
+	return dir
 }
 
 // registerCodeCapability registers the "code" and "apply" capabilities' own trivial,

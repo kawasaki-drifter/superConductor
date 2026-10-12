@@ -6889,3 +6889,54 @@ confirms" and "what the full package would show," `24CONF-P33`'s own named shape
 not forgotten). `24GROUND-P41` (diagnosed, not yet built — nothing accepted there yet to falsify). A
 repo-wide rot sweep beyond the three units this window's own findings already named (reviewer/auditor-owned
 periodic act, not a per-pass obligation).
+
+## 2026-10-12 -- PROVER PASS 205 (out-of-loop falsifier) at HEAD `8210ffc86` (previous pass: 204 at `06c99ea84`)
+
+Orientation: 6 commits since pass 204 (D-30 ruling, r253/r254/r255), dominated by `24GROUND-P41`'s
+own build-out: r254 authored `gates/grounding-backend-parity` (G-BKP), CONTRACT-first, reproducing the
+finding as a committed gate (G-BKP-real RED, 11/26 rows); r255 found the working tree already carrying
+an uncommitted builder fix (the frame/adjunct-guard hoist CONTRACT.md remedy (a) describes) and verified
+it mechanically but explicitly did NOT accept it -- not committed, mutant pass owed. No unit has gone
+through an acceptance (mutant pass) since pass 204; this pass's falsification target is therefore the
+uncommitted draft itself, which is exactly the READ-vs-RUN gap this role exists for: a builder REPORT
+(`REPORT-24GROUND-P41-builder.md`, itself uncommitted) claims "26/26, no regressions" and lists two named
+HOLES.
+
+**New finding, filed as `24GROUND-P42`:** the draft fix's own necessary carve-out -- excluding the
+TEMPORAL RESTRICTION operator class (`when`/`while`/`until`/`before`/`after`/`during`/etc.) from the new
+backend-independent `frameGuard`, to avoid redding the accepted `G-DNW` `ctl-unrelated-marker` row --
+reopens `24GROUND-P41`'s own defect, under the real backend, for exactly that class used restrictively.
+**MEASURED, not argued:** a disposable in-repo scratch test package (this session's sandbox again refuses
+`/tmp`, same standing condition every pass since 187; created under the repo root, run via
+`CGO_ENABLED=1 go test -tags gate`, then `rm -rf`'d, `git status --short` clean before/after) put four
+freshly constructed (chunk, claim) pairs to `grounding.ChunkBacksClaim` under both backends. 3 of 4 split
+exactly the way `24GROUND-P41`'s own fixture pairs did: lexical refuses, real admits (`services/
+entail.Activate`, the same `D-29` pins `G-BKP-real` itself uses). Why `G-BKP-real` will not catch this
+once gated: its fixture is reused VERBATIM from `gates/grounding-frame-class`/`gates/grounding-
+projection` by design, and none of those eleven rows uses a temporal-restriction word -- the gate's own
+26/26 green is a proxy for BKP-1 over the rows two OTHER units happened to author, not over the class
+this fix names as excluded. Cleared, not disputed: the exclusion itself is genuinely required by `G-
+DNW`'s accepted `ctl-unrelated-marker` row (confirmed by reading, not re-run). Not surfaced anywhere
+load-bearing -- only in a code comment inside the uncommitted diff, not in `CONTRACT.md` §5, not in the
+builder's own HOLES section. Full detail: `AUDIT-FINDINGS-2026-10-12-24GROUND-P42.md`. Routed as a
+residual on `24GROUND-P41`'s own acceptance, not a competing fresh HIGH.
+
+**Tripwires:** deterministic subset GREEN, identical standing exceptions to every prior pass since 187
+(`seal-fails-closed EPHEMERAL twins` UNREACHABLE-THIS-ROUND, screen locked; eight LIVE-hardware
+tripwires UNREACHABLE-PER-ROUND). `citations.sh --check` violations=0 (cited=407 resolving=402).
+`lineage.sh --check` violations=0 (files=409). `TestG09` pass. No regression found.
+
+**§4b intent check:** not run this pass (ran at 204, no whole-tier landing since).
+
+**Probe classes run:** (1) orientation against the last recorded pass/HEAD and the commits since.
+(2) direct execution of an uncommitted working-tree diff's claims via a disposable scratch package, torn
+down after. (3) construction of fresh (chunk, claim) pairs from the PROPERTY (BKP-1) rather than the
+reused fixture, targeting specifically the one class the draft fix's own comment names as excluded -- the
+fixture/property seam, the same shape `24CONF-P35`/`24CONF-P33` already found one level up this same
+window. (4) cross-check against `G-DNW`'s accepted fixture by reading, to confirm the exclusion's own
+justification. (5) standing-tripwire re-execution. (6) integrity scripts.
+
+**Not run, gap named:** conditions (1)-(3) (coverage/polarity/order) backend-split question -- the
+builder's own HOLE 2 already names this unmeasured, and this pass's probe budget went to the temporal
+class instead. Whether a narrative-sequencing reading exists in any OTHER frame class (symmetric gap) was
+spot-checked by reading only, not measured.

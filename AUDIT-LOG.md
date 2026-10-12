@@ -6940,3 +6940,73 @@ justification. (5) standing-tripwire re-execution. (6) integrity scripts.
 builder's own HOLE 2 already names this unmeasured, and this pass's probe budget went to the temporal
 class instead. Whether a narrative-sequencing reading exists in any OTHER frame class (symmetric gap) was
 spot-checked by reading only, not measured.
+
+## 2026-10-12 -- PROVER PASS 206 (out-of-loop falsifier) at HEAD `3d2a9a295` (previous pass: 205 at `8210ffc86`)
+
+Orientation: 16 commits since pass 205, two full acceptances (mutant pass certified) to falsify:
+`24GROUND-P41`/`G-BKP` (r258, the frame/adjunct backend-independence hoist) and `24LIB-P1`/`G-LSR`
+(r257, the scoped `/v1/library` reads). Also one auditor pass (`0d22e1c1c`) in the window, independent of
+this role.
+
+**New finding, filed as `24GROUND-P44` (HIGH):** `G-BKP`'s own `CONTRACT.md` §5(4) names, but does not
+measure, a residual: "this unit does not certify `gates/grounding-support`'s contradiction axis under the
+real backend." Falsifying that residual directly (the same instrument `G-BKP-real` itself used -- the
+real on-box NLI specialist, `D-29`'s pins, a disposable scratch package, torn down after) found the axis
+is not merely unmeasured, it is **structurally dead**: `api/grounding/support.go`'s `sentenceContradicts`
+poisons a chunk iff `lab == LabelContradiction && prob >= threshold`, but `cmd/scd-entail/main.go` always
+returns the ENTAILMENT class's own softmax probability as `prob`, regardless of which label wins the
+argmax (its own top doc comment: `"prob" is the entailment probability`) -- so `prob >= 0.5` simultaneous
+with `lab == Contradiction` requires two of three softmax outputs to each exceed 0.5, impossible except an
+exact float tie. MEASURED, not just derived: four textbook contradiction pairs put directly to the real
+`entail.Client` all argmax correctly to Contradiction and all score `prob` between 0.0001 and 0.0007 (four
+orders of magnitude under threshold); seven two-sentence `ChunkBacksClaim` chunks built to invite exactly
+this poisoning (including same-subject direct negation) all ADMITTED under the real backend, none
+poisoned. Root cause traced, then cross-checked against the gate that is supposed to certify this
+property: `gates/grounding-veto-decision` (`G-DEC`, ACCEPTED, mutant-certified) exercises the
+"CONTRADICTION GUARD" arm and its one mutant through a hand-built stub returning
+`LabelContradiction, 1, nil` -- the exact (label, prob) pairing the real wire contract can never produce.
+Textbook `docs/06-AUDIT.md` §0 shape: the gate's author and the mutant's author are the same reviewer, so
+neither ever asked whether the real backend can supply the input the formula needs -- the mutant tests
+the formula, not the effect. Orthogonal to `G-BKP`'s own `BKP-1`/`BKP-2`; does not reopen that acceptance.
+Full detail: `AUDIT-FINDINGS-2026-10-12-24GROUND-P44.md`.
+
+**Also examined, cleared (not filed):** `gates/library-scoped-reads` (`G-LSR`)'s implementation
+(`services/knowledge/library_scoped_reads.go`, `cmd/scd/main.go:1267-1410`). The scoped reads use bounded
+SQL (`WHERE doc_id = ?` / `COUNT(*) ... GROUP BY doc_id`), not a filter over the capped `Retrieve` sample
+-- the two predicted/certified mutants (`glsr-a-filter-after-cap`, `glsr-b-count-the-sample`) match the
+actual risk. One mechanism noted but NOT measured this pass, read-only: `ingestion/ingest.py:633` sets
+`doc_id = os.path.basename(path)`, so a mission corpus containing a file with the SAME basename as one of
+the appliance's own self-knowledge source docs would make `handleLibraryDocScoped`'s mission+appliance
+merge (lines 1314-1331) return up to `2*MaxLimit` rows for one `doc_id=` call, exceeding LSR-1's own
+"at most MaxLimit rows per call" guarantee -- CONTRACT §5(2) already names the self-knowledge store as
+untested by either arm; this adds the mechanism (basename collision) but does not demonstrate an actual
+observed break, so it is recorded as a sharpened residual, not a fresh finding.
+
+**Tripwires:** deterministic subset GREEN (`just tripwire`, run to completion in the foreground/background
+per protocol, all named lines printed their observed counts). `citations.sh --check` violations=0
+(cited=409 resolving=404). `lineage.sh --check` violations=0 (files=411). `TestG09` pass. Standing
+LIVE-hardware tripwires UNREACHABLE-PER-ROUND, unchanged from every prior pass since 187.
+
+**§4b intent check:** not run this pass (ran at 204; no whole-tier landing since -- two units accepted,
+not a tier).
+
+**Probe classes run:** (1) orientation against the last recorded pass/HEAD and the commits since.
+(2) direct-execution falsification of an ACCEPTED unit's own named-but-unmeasured residual, via a
+disposable scratch package hitting the real entailer -- the same instrument the unit itself used, applied
+one level further (the seam between a unit's narrow certified claim and an adjacent, textually-adjacent
+property it explicitly declined to certify). (3) root-cause read of the out-of-process helper's wire
+contract once the empirical probabilities looked too uniform to be calibration noise -- a mathematical
+argument (softmax sums to 1), not merely an empirical trend, confirming the deadness is structural and
+permanent, not a tuning gap. (4) cross-check against the ACCEPTED gate supposed to certify the property,
+to name why it reads green (the stub's impossible (label,prob) pairing). (5) read-only mechanism check of
+the OTHER newly-accepted unit (`G-LSR`) against its own two certified mutants, confirming they target the
+actual risk; one adjacent mechanism (doc_id basename collision across stores) noted but not measured, per
+§4 the gap is named rather than silently left for the next pass to rediscover. (6) standing-tripwire
+re-execution. (7) integrity scripts, before and after this pass's own `OPEN-FINDINGS.md` append.
+
+**Not run, gap named:** the doc_id basename-collision scenario above was not built out to an actual
+seeded-corpus measurement (would need a `D-28`-shaped dual-store seed, out of this pass's probe budget
+given the primary finding already found); `G-BKP`'s own residual 1 (served-wire half) and residual 2
+(conditions (1)-(3) isolation) remain exactly as unmeasured as `G-BKP`'s own CONTRACT leaves them --
+this pass's budget went to residual 4 (the contradiction axis) instead, which is both the pass's
+and the current builder/reviewer round's.

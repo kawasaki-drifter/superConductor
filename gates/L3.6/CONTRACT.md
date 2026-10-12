@@ -1,4 +1,4 @@
-# `gates/L3.6` — Export: the frozen contract (SIGNATURES ONLY — see §8 "What this round did not do")
+# `gates/L3.6` — Export: the frozen contract (see §8 for acceptance status)
 
 *Written by the reviewer against `docs/design/L2.7-L3.6-classification-export.md` and `docs/02-DELIVERABLES.md`
 L3.6, **without reading any implementation** — `services/export` does not exist. Tree scope:
@@ -133,7 +133,10 @@ other change to `core/auth`.
 
 ## §5 Mutants
 
-Empty (`services/export` does not exist). Recorded for acceptance, visible from the signatures alone:
+Recorded at authoring time (r2), visible from the signatures alone; all three now written for real
+against committed product code and run via `sh scripts/mutants.sh --apply-all gates/L3.6` (§8 — r5 landed
+`g-l36-e1-confirm-bypassed` plus four more against `export.go` not named here at authoring time; r6 landed
+the two below against `render.go`, see `gates/L3.6/mutants/`):
 
 - **`g-l36-e1-confirm-bypassed`** — `Export` ignores `c.Held` (runs on a valid grant alone, no completed
   hold). Every E1 case must redden.
@@ -177,6 +180,10 @@ not exist — the correct starting state, `gates/README.md`), authored without r
   and the amendment this file already names (its own header) is to re-point the SAME checker at the real
   renderer at acceptance, recorded then, not a weakening now.
 
+  **AMENDED REVIEW-EXP-r6 (§8):** also runs `l36RenderFuncContractViolations` against
+  `export.NewDefaultRenderFunc(superconductor.ExportFontTTF())` — `TestG36E3E4E6E9_RealRendererSatisfiesTheContract`
+  — once the builder's real renderer existed. This is the file's own predicted amendment, cashed in.
+
 **`H-L36-operator-id-derivation` (new hole):** `RecordFunc`'s `operatorID` parameter has no frozen
 derivation from `NewShell`'s `operatorPub []byte` — CONTRACT.md §2 gives `Shell` the public key, not a
 separate identity string. `g36e7_record_test.go` gates only that `operatorID` is non-empty and stable
@@ -189,3 +196,4 @@ acceptance.
 |---|---|---|
 | 2026-10-12 | Authored executable E1–E9 gates (REVIEW-EXP-r2) | §7's own "opening task of the NEXT reviewer round"; see §7 above for what each file covers and what remains owed (the real mutant pass against a concrete renderer, H-L36-home). Also fixed `gates/antipattern`'s a03 ledger (`services/classification.NewScheme`/`UnknownMark`, landed round 1, builder hand-back `REPORT-EXP-b1.md`) — recorded in `REVIEW-EXP-r2.md`, not here (a different gate's ledger). |
 | 2026-10-12 | **PARTIAL acceptance (REVIEW-EXP-r5).** Real mutants written and RED against committed `services/export/export.go` for E1 (held + envelope-binding), E2, E5, E7 — `sh scripts/mutants.sh --apply-all gates/L3.6` passes for those five mutants. **E3/E4/E6/E9 are NOT accepted**: `services/export` has zero concrete `RenderFunc` anywhere (`Shell` only takes one injected); §7's own named mutants (`g-l36-e4-max-to-min`, `g-l36-e3-unknown-dropped`) remain demonstrated only against this file's reference renderer, not product code, because there is no product renderer to point them at. This is an acceptance-reading call, not a relaxed gate: `docs/02` L3.6 explicitly requires appliance-rendered PDF/A output, so a Shell with no renderer has not delivered the unit. Recorded also in `ops/conductor/EXPORT-TREE.md` ("Known gaps for the merge") for the eventual merge. Unit is NOT DONE; next builder step is a concrete in-bundle `RenderFunc` (addendum's font/no-subprocess constraints), then the reviewer amends `g36e3469_renderfunc_contract_test.go` to exercise it and writes the two named mutants for real. |
+| 2026-10-12 | **The amendment this file's own §7 predicted (REVIEW-EXP-r6).** The builder delivered a concrete, in-bundle, deterministic `RenderFunc` (`services/export/render.go`'s `NewDefaultRenderFunc`, `REPORT-EXP-b4.md`). `g36e3469_renderfunc_contract_test.go` is amended: a new `TestG36E3E4E6E9_RealRendererSatisfiesTheContract` runs the SAME `l36RenderFuncContractViolations` checker (unchanged) against `export.NewDefaultRenderFunc(superconductor.ExportFontTTF())` instead of only the reference renderer — the recorded amendment, not a new gate. §5's two outstanding named mutants, `g-l36-e4-max-to-min` and `g-l36-e3-unknown-dropped`, are now written for real against `services/export/render.go` (`gates/L3.6/mutants/`) and targeted at this new test. `sh scripts/mutants.sh --apply-all gates/L3.6` run in full (7 mutants: the five already-accepted E1/E2/E5/E7 plus these two) — see `REVIEW-EXP-r6.md` for the verbatim result. Also cleared the a03-ledger block this delivery had re-triggered: `services/classification/UnknownMark` discharged (its predicted production caller, `render.go`'s `buildSidecar`, now exists); `services/export/NewDefaultRenderFunc` and the root package's `ExportFontTTF` added as two NEW zero-production-caller rows, same `24HOME-P1` "ahead of its consumer" shape as `NewLocalDestination`/`NewShell` — `POST /v1/export`'s prepared diff is still the only thing that would call either. If the mutant pass is clean, **this unit is DONE**: every E1–E9 property is gated and mutant-certified against committed product code (E8 is a census, needing no mutant by its own §4 note). |

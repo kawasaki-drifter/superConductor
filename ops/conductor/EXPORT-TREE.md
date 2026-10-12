@@ -94,6 +94,18 @@ arc and touches neither other loop.
   landing (`grep` for every caller; only the two definitions and `gates/L3.6`'s own test files). Committed
   `798e0c388`. (Missing from this log until 2026-10-12's reviewer round 4 noticed the gap — recorded now
   so the merge can re-apply it; no gate assertion was ever loosened, only the log entry was late.)
+- **2026-10-12, reviewer (`REVIEW-EXP-r6.md`), `gates/antipattern/g_a03_ledger_test.go`, in THIS commit**
+  (the exact same-commit discipline `24EXP-P2` — filed by this tree's auditor the same day — flags as
+  missed once before). Removed `services/classification/UnknownMark`: DISCHARGED, it acquired its
+  named-in-advance production caller, `services/export/render.go`'s `buildSidecar` (builder round 4,
+  `REPORT-EXP-b4.md`). Added two new rows, same `24HOME-P1` "ahead of its consumer" shape as the
+  `NewLocalDestination`/`NewShell` pair above: `services/export/NewDefaultRenderFunc` and
+  `./ExportFontTTF` (the module-root `ExportFontTTF`), both landing in the same round-4 delivery, both
+  still callerless because `POST /v1/export`'s wiring (the only place that would construct a `Shell` with
+  a real `render` func) is the addendum's own prepared-diff item. Verified independently: `grep -rn
+  'classification\.UnknownMark\|export\.NewDefaultRenderFunc\|superconductor\.ExportFontTTF'
+  --include='*.go' .` outside `_test.go` finds exactly the one `UnknownMark` call site (`render.go:87`)
+  and no caller anywhere for the other two.
 
 ## Known gaps for the merge
 
@@ -128,6 +140,24 @@ arc and touches neither other loop.
   dependency, per the addendum) satisfying CONTRACT.md §4's E3/E4/E6/E9; then the reviewer amends
   `g36e3469_renderfunc_contract_test.go` to also exercise it and writes `g-l36-e4-max-to-min` /
   `g-l36-e3-unknown-dropped` (CONTRACT.md §5) against the real code.
+
+  **UPDATE 2026-10-12, reviewer round 6 (`REVIEW-EXP-r6.md`):** the builder delivered that renderer
+  (`services/export/render.go`'s `NewDefaultRenderFunc`, round 4, `REPORT-EXP-b4.md`) and this round
+  cashed in the amendment named above — see `REVIEW-EXP-r6.md` for the full verdict and verbatim mutant
+  result, and `gates/L3.6/CONTRACT.md` §8 for the gate-level record. **One process limitation found and
+  worked around this round, not yet closed as a finding:** `scripts/mutants.sh`'s apply/restore is
+  git-diff-based, and `services/export/render.go` was still UNTRACKED (blocked on this same round's a03
+  fix, `REPORT-EXP-b4.md` §3) when the two new mutants were authored — running `--apply-all` against them
+  while untracked is UNSAFE (confirmed directly: the runner's own self-mutation guard fired on an
+  unrelated dirty `gates/` file, and its git-based restore left the untracked `render.go` sitting mutated
+  on disk afterward, silently, until caught and hand-restored from the exact content read during
+  authoring). Verified each new mutant by hand instead (apply, confirm `go test` reds, restore
+  byte-for-byte, confirm green) rather than risk corrupting the builder's uncommitted work a second time.
+  **Recorded here for the merge, not filed as its own `24EXP-P<n>` this round** — once the builder commits
+  `render.go` (now unblocked), a follow-up round should re-run `sh scripts/mutants.sh --apply-all
+  gates/L3.6` in full against tracked code to get the canonical, tool-verified result on record, and
+  should consider whether `scripts/mutants.sh` itself needs to refuse (rather than silently mis-restore)
+  when its target is untracked — that second half is main-tree tooling, not this tree's to fix.
 
 ## Coming home (reserved: the operator's word)
 

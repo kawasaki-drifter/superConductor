@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"testing"
 
+	"superconductor"
 	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 	"superconductor/services/classification"
@@ -202,6 +203,34 @@ func TestG36E3E4E6E9_ReferenceRenderSatisfiesTheContract(t *testing.T) {
 	if v := l36RenderFuncContractViolations(t, l36ReferenceRender); len(v) > 0 {
 		t.Fatalf("G-L36 FAILED: the reference RenderFunc itself violates its own contract (a bug in the "+
 			"gate's fixture, not the product): %v", v)
+	}
+}
+
+// l36RealRenderFunc builds the real RenderFunc the builder owes (REVIEW-EXP-r5.md "what's next" item 1,
+// delivered REPORT-EXP-b4.md): export.NewDefaultRenderFunc over the same embedded font the appliance
+// bundles. This is the AMENDMENT this file's own header predicted ("At ACCEPTANCE... this file is
+// AMENDED to ALSO call l36RenderFuncContractViolations against it") — not a new gate, a recorded one.
+func l36RealRenderFunc(t *testing.T) export.RenderFunc {
+	t.Helper()
+	fontTTF, err := superconductor.ExportFontTTF()
+	if err != nil {
+		t.Fatalf("l36RealRenderFunc: superconductor.ExportFontTTF: %v", err)
+	}
+	render, err := export.NewDefaultRenderFunc(fontTTF)
+	if err != nil {
+		t.Fatalf("l36RealRenderFunc: export.NewDefaultRenderFunc: %v", err)
+	}
+	return render
+}
+
+// TestG36E3E4E6E9_RealRendererSatisfiesTheContract is the real mutant pass's target for E3
+// (g-l36-e3-unknown-dropped) and E4 (g-l36-e4-max-to-min), and incidentally also exercises E6/E9 against
+// product code (no CONTRACT.md §5 mutant is named for those against the real renderer; this test still
+// observes a regression in either if one is introduced). This is the FIRST point this gate directory
+// runs `l36RenderFuncContractViolations` against anything other than its own reference implementation.
+func TestG36E3E4E6E9_RealRendererSatisfiesTheContract(t *testing.T) {
+	if v := l36RenderFuncContractViolations(t, l36RealRenderFunc(t)); len(v) > 0 {
+		t.Fatalf("G-L36 FAILED: export.NewDefaultRenderFunc violates CONTRACT.md §4's RenderFunc clause: %v", v)
 	}
 }
 

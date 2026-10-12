@@ -185,14 +185,13 @@ var a03Ledger = []string{
 	"api/grounding/PremisesCertified",
 
 	// ADDED 2026-10-12, reviewer (surface/export tree, REVIEW-EXP-r2), with reason — the deliberate act
-	// this frozen list requires. Both rows below are `services/classification`, built this tree's round 1
+	// this frozen list requires. This row is `services/classification`, built this tree's round 1
 	// (`REVIEW-EXP-r1.md`) against `gates/L2.7/CONTRACT.md` §2's frozen signatures, and reported by the
-	// builder (`REPORT-EXP-b1.md`) as a hand-back exactly because landing them would have moved this
+	// builder (`REPORT-EXP-b1.md`) as a hand-back exactly because landing it would have moved this
 	// ledger without a recorded reason. Verified independently, not taken on the builder's word: `grep -rn
-	// 'NewScheme\|UnknownMark' --include='*.go' .` outside `_test.go` finds only each symbol's own
-	// definition — no production caller anywhere — and the only callers at all are the `gates/L2.7` test
-	// files themselves (`g27c1_resolve_nonempty_test.go`, `g27c3_derivation_test.go`,
-	// `g27c4_closedvocab_test.go`).
+	// 'NewScheme' --include='*.go' .` outside `_test.go` finds only the symbol's own definition — no
+	// production caller anywhere — and the only callers at all are the `gates/L2.7` test files themselves
+	// (`g27c1_resolve_nonempty_test.go`, `g27c3_derivation_test.go`, `g27c4_closedvocab_test.go`).
 	//
 	// NewScheme: BUILT AHEAD OF ITS PROVISIONING CONSUMER, ON PURPOSE, AND SAYS SO.
 	// `gates/L2.7/CONTRACT.md` §1/§3 explicitly flags the bridge from a real document's machine-readable
@@ -202,22 +201,19 @@ var a03Ledger = []string{
 	// deferred, which is the worse failure. Same `24HOME-P1` shape as the `PremisesCertified` row above,
 	// one unit over. Discharges when the ingestion/provisioning bridge lands and calls it.
 	"services/classification/NewScheme",
-	// UnknownMark: BUILT AHEAD OF ITS OWN CONSUMER UNIT, L3.6 (export), WHICH DOES NOT EXIST YET.
-	// `gates/L2.7/CONTRACT.md` §2 names it explicitly as "L3.6's own export-banner derivation", frozen
-	// this round only because `gates/L3.6/CONTRACT.md`'s `E4` needed it a round early (`REVIEW-EXP-r1.md`:
-	// "`Max`/`UnknownMark` are C3's derivation, frozen now because `gates/L3.6`'s `E4` needs them this
-	// same round"). Wiring a production caller now would mean building `services/export` ahead of its own
-	// gate — the exact inversion this project's method forbids. It stays EXPORTED because
-	// `gates/L2.7/g27c3_derivation_test.go` drives it directly (`G-L27-c3`'s own "UnknownMark must be the
-	// identity on the banner" case), same class as the `ChunkBacksClaim` row above. `gates/L3.6`'s own
-	// E3/E4/E9 tests this same round (`g36e3469_renderfunc_contract_test.go`) do NOT call it — they
-	// exercise the banner/UNKNOWN-survival properties directly against a reference RenderFunc, since
-	// `services/export` does not exist for a real one to call it from yet. Discharges when
-	// `services/export`'s real renderer (or whatever assembles an UNKNOWN line's portion mark) lands and
-	// calls it in production.
-	"services/classification/UnknownMark",
-	// ADDED r3 (`surface/export` tree), reviewer, with reason — same shape as the two rows immediately
-	// above, one unit later.
+	// DISCHARGED 2026-10-12 (reviewer, surface/export tree, REVIEW-EXP-r6): "services/classification/
+	// UnknownMark" is REMOVED from this ledger. It acquired its named-in-advance production caller —
+	// `services/export/render.go`'s `buildSidecar`, written by the builder this tree's round 4
+	// (`REPORT-EXP-b4.md`) as part of the concrete `RenderFunc` the L3.6 contract owed. Measured, not
+	// taken on the builder's word: `grep -rn 'classification\.UnknownMark' --include='*.go' .` outside
+	// `_test.go` finds exactly one call site, `services/export/render.go:87`. This is the exact discharge
+	// the row's own comment predicted when it was added at r2 ("Discharges when `services/export`'s real
+	// renderer... lands and calls it in production") — not a new governance decision, the ledger's own
+	// design closing the question it opened. `render.go` is not yet committed (REPORT-EXP-b4.md §3: its
+	// commit was mechanically blocked by THIS test, which this edit now clears) — the census here reads
+	// the actual working tree, same as `walkGo`/`a03DeadSet` always have, not `git log`.
+	// ADDED r3 (`surface/export` tree), reviewer, with reason — same shape as the row immediately above,
+	// one unit later.
 	//
 	// NewLocalDestination and NewShell: BUILT AHEAD OF THE WIRE THAT CALLS THEM, ON PURPOSE, AND SAYS SO.
 	// `gates/L3.6/CONTRACT.md` §3 and `ops/conductor/ADDENDUM.md` §0 both name `POST /v1/export`'s wiring
@@ -235,6 +231,24 @@ var a03Ledger = []string{
 	// is applied and a verb handler calls them.
 	"services/export/NewLocalDestination",
 	"services/export/NewShell",
+
+	// ADDED 2026-10-12, reviewer (surface/export tree, REVIEW-EXP-r6), with reason — the deliberate act
+	// this frozen list requires. Both rows landed together, this tree's round 4 (`REPORT-EXP-b4.md`):
+	// the concrete, in-bundle `RenderFunc` `gates/L3.6/CONTRACT.md` §7/§8 already predicted as "the
+	// builder's next step". Measured, not taken on the builder's word: `grep -rn
+	// 'export\.NewDefaultRenderFunc\|superconductor\.ExportFontTTF' --include='*.go' .` outside
+	// `_test.go` finds only each symbol's own definition (`services/export/render.go:344`,
+	// `embedded_fonts.go:23`) — no production caller anywhere. Same shape as the `NewLocalDestination`/
+	// `NewShell` rows immediately above: `POST /v1/export`'s wiring (the only place that would construct
+	// a `Shell` with a real `render` func, and so the only place that would need the font bytes to build
+	// one) is the addendum's own PREPARED-DIFF item, explicitly reserved out of this tree's build loop.
+	// Both are driven directly by `gates/L3.6`'s own E3/E4/E6/E9 tests
+	// (`g36e3469_renderfunc_contract_test.go`'s `TestG36E3E4E6E9_RealRendererSatisfiesTheContract`, this
+	// same round), same class as the `ChunkBacksClaim` row at the top of this list. NewDefaultRenderFunc
+	// discharges when the prepared diff lands and a verb handler constructs a `Shell` with it;
+	// ExportFontTTF discharges the same moment (its only intended caller is that same construction site).
+	"services/export/NewDefaultRenderFunc",
+	"./ExportFontTTF",
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

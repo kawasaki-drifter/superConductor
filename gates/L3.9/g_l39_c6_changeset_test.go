@@ -391,3 +391,37 @@ func TestGL39C6g_RevertRefusesTamperedApply(t *testing.T) {
 			untamperedPath, untamperedBefore, afterUntampered)
 	}
 }
+
+// G-L39-C6h (added this amendment, 24CODE-P9) — a noted path's own broken mirror entry must not
+// refuse an Apply call that never requested it. "created.py" is noted (OpCreate) but its mirror
+// file is removed directly from m.Root(), bypassing Mirror.Remove — standing in for the
+// session-teardown race 24CODE-P4 named, or editHandler's own unsynchronized Remove-then-Note
+// door — either way leaving ChangeSet still noting a path the mirror can no longer read. The
+// request below never names "created.py" at all.
+func TestGL39C6h_UnrelatedBrokenNotedPathDoesNotRefuseHealthyRequest(t *testing.T) {
+	ws, m, cs, _ := changeSetFixture(t)
+
+	if err := os.Remove(filepath.Join(m.Root(), "created.py")); err != nil {
+		t.Fatalf("setup: removing created.py's mirror entry directly: %v", err)
+	}
+
+	rec, err := codeagent.Apply(ws, cs, m, []string{"modify.py"})
+	if err != nil {
+		t.Fatalf("G-L39-C6h FAILED: Apply(files:[\"modify.py\"]) returned an error (%v) solely because "+
+			"an UNREQUESTED noted path (\"created.py\") has a broken mirror entry — Apply's own doc "+
+			"comment promises per-file independence (\"checked BEFORE anything is written, and "+
+			"independently per file, so one stale file does not block the rest\"); a request that never "+
+			"named the broken path must not be refused by it. rec=%+v", err, rec)
+	}
+	found := false
+	for _, p := range rec.Applied {
+		if p == "modify.py" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("G-L39-C6h FAILED: modify.py was not applied (Applied=%v Refused=%v) despite being "+
+			"healthy, requested, and entirely unrelated to created.py's broken mirror entry.",
+			rec.Applied, rec.Refused)
+	}
+}

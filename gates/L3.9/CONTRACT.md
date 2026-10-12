@@ -558,6 +558,33 @@ memoized from the first call and never recomputed (stale relative to a later `No
   confirmed by reading `Revert`'s current body (`os.Stat`-only, no content comparison) and by direct
   execution, not inferred.
 
+**Amended 2026-10-12, reason recorded (`24CODE-P9`, a prover finding against this ALREADY-ACCEPTED
+section):** also forbidden — an `Apply` whose per-file independence (already promised above: "checked
+BEFORE anything is written, and independently per file, so one stale file does not block the rest") is
+undermined by validating the mirror content of the ENTIRE noted set up front, before the per-path loop
+runs: a `Files(m)`-equivalent read that errors on an UNREQUESTED noted path's own broken mirror entry
+must not refuse a call that never named that path. The measured defect this closes:
+`Apply(ws, cs, m, []string{"healthy.txt"})` returns a non-nil error and a zero-value `ApplyRecord` — no
+`Applied`, no `Refused` for `"healthy.txt"` at all, not even a chance to be judged stale or not — solely
+because a DIFFERENT, unrequested noted path's mirror entry is gone or unreadable. This is exactly the
+end-state `24CODE-P4`'s own session-teardown race leaves (a `Mirror` handle used after a concurrent
+`Close`/`Remove`), and it is ALSO reachable with no race at all through `editHandler`'s own
+unsynchronized `m.Remove`-then-`cs.Note` sequence (`services/codeagent/tools.go`). Session-lifetime
+blast radius once triggered: every subsequent `Apply` call for that session fails in full — including a
+request naming only unrelated, perfectly healthy files — because the broken noted path never clears
+itself.
+
+**The gate, continued (`G-L39-C6`, added this amendment, `24CODE-P9`):**
+
+- **G-L39-C6h** — a noted path with a broken mirror entry (removed directly from the mirror's root,
+  bypassing `Mirror.Remove`, standing in for the concurrent-teardown race above or `editHandler`'s own
+  unsynchronized `Remove`-then-`Note` door — either way, `ChangeSet` still notes a path the mirror can no
+  longer read) that is NEVER requested must not prevent a DIFFERENT, healthy, requested path from
+  applying. **Measured RED against the accepted, unmodified `changeset.go`**: `Apply(ws, cs, m,
+  []string{"modify.py"})` — "modify.py" healthy and requested, "created.py" broken and NOT requested —
+  returns a non-nil error naming `created.py` and an empty `ApplyRecord` (no judgement on `modify.py` at
+  all), confirmed by direct execution, not inferred.
+
 **Not gated here, carried to `gates/code` (the half that needs the wire, 24CODE-P3 item 2's other half):**
 "an apply naming an id that is not the session's current change-set is refused" needs `POST /v1/code/apply`
 to exist (`gates/code/CONTRACT.md` does not yet have an apply route to carry this check — `24CODE-P3` item
@@ -779,6 +806,15 @@ already-gated "`Close` itself leaves the mirror's directory non-empty" clause ab
    `POST /v1/code/apply` to exist (`24CODE-P3` item 1, `gates/code`, not landed yet) and a session-level
    place to compare a caller-supplied id against the session's current `ChangeSet.ID(m)`. Carried to
    whichever round wires `/v1/code/apply`; named here so it is not silently dropped once that route lands.
+6. **`G-L39-C6h` gates only the DETERMINISTIC half of `24CODE-P9`** (an unrequested noted path's broken
+   mirror entry refusing a healthy request, reproducible with no race). The RACE half — `Files`'s and
+   `Apply`'s direct `confine(m.root,...)` + `os.ReadFile` calls sit outside `Mirror.mu`/`m.closed` entirely,
+   so a CONCURRENT `Mirror.Close`/`Remove` can in principle land between either read and its use — is not
+   gated anywhere: the prover's own goroutine races (20000 trials/5 files, 500/60 files swept) did not
+   reproduce it, and this file does not invent a gate that cannot be shown RED against the unfixed code.
+   If the builder's fix for `G-L39-C6h` happens to route `Files`/`Apply`'s mirror reads through
+   `Mirror`'s own lock (one of the two shapes `24CODE-P9` itself names as a fix), the race half may close
+   as a side effect — re-check with a race-detector run before calling it closed by inference alone.
 
 ## Change log
 
@@ -792,3 +828,4 @@ table, not the table's absence, is the honest state of a freshly-frozen contract
 | 2026-10-12 | **r7: reopened §C13's Forbidden list, same licence as r4.** Added `G-L39-C13d` — a `Mirror` handle captured before `Close` must not resurrect content through that handle after `Close`. Measured RED against the accepted, unmodified `mirror.go`/`session.go` before this amendment landed: `TestGL39C13d_WriteAfterCloseMustNotResurrect` fails, the write lands. No mutant written (RED gate, nothing to grade yet, same reasoning r4 recorded for G-L39-C2f/g). C1–C12's already-accepted sections, and C13a–c, are unmoved. The HTTP-wiring half of the same finding (the superseded task's terminal result still being served/recorded, `gates/code`'s C9) is recorded as a new Hole (`H-code-f`) in `gates/code/CONTRACT.md`, not gated here — see that file. | `24CODE-P4` (prover pass 1, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule. |
 | 2026-10-12 | **r9: reopened §C6's Forbidden list, same licence as r4/r7.** Added `ID(m *Mirror) (string, error)` to `ChangeSet`'s signature and `G-L39-C6f` — the change-set id must be derived from `Files(m)`'s own fields (never random/time-based/instance-scoped), proven by cross-instance convergence over identical bytes, not just same-instance repeatability. Measured RED against the accepted, unmodified `changeset.go`/`cmd/scd/code.go`: `ChangeSet` has no `ID` method today, and the wire's `change_set.id` is stamped by `genID()` (`cmd/scd/verbs.go`) — the same generic random-id helper every other verb's envelope `id` uses, confirmed by reading the already-accepted `cmd/scd/code.go` source. No mutant written — `ID` does not exist, so the gate does not compile, which is the correct RED (same reasoning r7 recorded for `G-L39-C13d`, one step earlier: a signature gap rather than a behavior gap). The other half of the same finding item ("apply refuses a mismatched id") is recorded as a new Hole (§Holes item 5): it needs `POST /v1/code/apply` (`24CODE-P3` item 1, not landed), so it is `gates/code`'s to gate once that route exists, not this file's. C1–C12's already-accepted sections, and C6a–e, are unmoved. | `24CODE-P3` item 2 (filed by the operator's session hand, `OPEN-FINDINGS.md:398`) — a HIGH, reviewer-lane, actionable OPEN finding; `ops/conductor/ADDENDUM.md` §4 severity rule (the only actionable HIGH this round — `24CODE-P4`'s own gate/mutant side closed at r8, `H-code-f` reviewed and left OPEN there). |
 | 2026-10-12 | **r12: reopened §C6's Forbidden list a second time, same licence as r4/r7/r9 — a behavior gap this time, not a signature gap.** Added `G-L39-C6g` and the `after map[string][]byte` field to `ApplyRecord`'s documented (unexported) shape: `Revert` must capture, via `Apply`, the EXACT bytes written per applied path and refuse (whole-call, touching nothing) if `ws`'s current bytes at any applied path no longer match that capture — `os.Stat`-only existence checking is now explicitly Forbidden. Measured RED against the accepted, unmodified `changeset.go` (`353ac8344`, untouched since): `Apply` an edit, overwrite the applied path directly with different bytes, `Revert` — returns `nil` and silently restores the pre-apply original over the tamper, exactly the failure mode CONTRACT's own prose already named in the same sentence as the (gated) happy path. No mutant written this round — the gate is RED against the already-accepted function, nothing to grade yet (same reasoning r4/r7). C1–C12's already-accepted sections, C6a–f and C13 are unmoved; `H-code-f`/`H-code-g`/`H-code-i` in `gates/code/CONTRACT.md` are untouched. | `24CODE-P5` (prover pass 2, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C6-revert-staleness.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit, found by reading the ONE sibling function (`Revert`) a prior amendment (`G-L39-C6f`, r9) put back in scope without itself re-deriving; `ops/conductor/ADDENDUM.md` §4 severity rule (HIGH before MED — `24CODE-P2`'s one-line append waits for this). |
+| 2026-10-12 | **r14: reopened §C6's Forbidden list a third time, same licence as r4/r7/r9/r12 — a behavior gap, not a signature gap.** Added `G-L39-C6h`: `Apply`'s per-file independence (already promised by this section's own prose) must hold even when a DIFFERENT, unrequested noted path's mirror entry is broken — a `Files(m)`-equivalent read that errors on that unrequested path must not refuse a call that never named it. Measured RED against the accepted, unmodified `changeset.go` (`353ac8344`, untouched since, `55923c5f9`/`f43d05220` touched only `gates/`): `Apply(ws, cs, m, []string{"modify.py"})`, with an unrequested noted path's mirror file removed directly (bypassing `Mirror.Remove`), returns a non-nil error naming the unrequested path and an empty `ApplyRecord` — no judgement on the healthy, requested path at all. `TestGL39C6h_UnrelatedBrokenNotedPathDoesNotRefuseHealthyRequest` fails with exactly this message. No mutant written this round — RED gate against already-accepted code, nothing to grade yet (same reasoning r4/r7/r9/r12). C1–C12's already-accepted sections, C6a–g and C13 are unmoved. The race-only half of the same finding (both direct mirror reads in `Files`/`Apply` sit outside `Mirror.mu`/`m.closed`, so a CONCURRENT `Close`/`Remove` can race either one) is NOT separately gated here — the prover's own goroutine races (20000 trials/5 files, 500/60 files) did not land it, and a probabilistic gate that is not reliably RED on the unfixed code would be worse than naming it only in prose; carried as `§Holes` item 6 below. | `24CODE-P9` (prover pass 3, `d178bfc77`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule (the only actionable HIGH this round once the pending acceptance mutant pass landed). |

@@ -45,6 +45,18 @@ replacement='	// MUTANT gfra-widen-no-usage-check: claim-usage requirement remov
 # abort though this mutant's actual, unique, multi-line anchor was untouched). Checking count-of-the-
 # full-anchor here is exactly what python3's own replace step already verifies — one check, not two that
 # can drift.
+#
+# POSTCONDITION, same fix applied a second place (reviewer, mutant pass, 24GROUND-P50 round): the
+# original tail of this script re-checked success with the SAME bare one-line idiom (`if !claimSet[t] {`)
+# the precondition fix above had already moved away from. G-CLD's secondDisjunctByFullName (api/grounding/
+# support.go ~2852) made that idiom non-unique in the file BEFORE this script's mutation ever runs, so
+# even a correct, successful replacement of THIS block (mainClauseRenamesLead's loop) still leaves one
+# textually-identical line in the file — the bare grep found CLD's unrelated line and reported "the
+# original usage-check survived" on a mutation that had, in fact, applied. MEASURED: --apply-all failed
+# this mutant with the tree already correctly mutated (confirmed via `git diff` before the forced
+# restore). The postcondition now asks the same exact-count question the precondition and the replace
+# step already answer — anchor absent, replacement present — inside the one python pass, rather than a
+# second, cruder bash check that can drift from it exactly as the precondition already had.
 python3 - "${s}" "${anchor}" "${replacement}" <<'PYEOF'
 import sys
 path, anchor, replacement = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -60,13 +72,11 @@ if n != 1:
 text = text.replace(anchor, replacement, 1)
 with open(path, "w") as f:
     f.write(text)
+text2 = open(path).read()
+if anchor in text2:
+    sys.stderr.write("gfra-widen-no-usage-check: the original usage-check block survived.\n")
+    sys.exit(1)
+if replacement not in text2:
+    sys.stderr.write("gfra-widen-no-usage-check: mutation did not apply.\n")
+    sys.exit(1)
 PYEOF
-
-if ! grep -q 'MUTANT gfra-widen-no-usage-check: claim-usage requirement removed' "${s}"; then
-    echo "gfra-widen-no-usage-check: mutation did not apply." >&2
-    exit 1
-fi
-if grep -q 'if !claimSet\[t\] {' "${s}"; then
-    echo "gfra-widen-no-usage-check: the original usage-check survived." >&2
-    exit 1
-fi

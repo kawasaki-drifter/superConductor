@@ -78,7 +78,14 @@ arc and touches neither other loop.
 
 ## Amendments to main-tree gates
 
-(none yet — each one is listed here in the commit that makes it; §0)
+- **2026-10-12, reviewer (`REVIEW-EXP-r2.md`), `gates/antipattern/g_a03_ledger_test.go`.** Added two rows
+  to `a03Ledger`: `services/classification/NewScheme`, `services/classification/UnknownMark`. Both landed
+  this tree's round 1 (`gates/L2.7`'s builder, `REPORT-EXP-b1.md`) exported, ahead of their production
+  caller, by the frozen `gates/L2.7/CONTRACT.md`'s own design (the ingestion/provisioning bridge and
+  `services/export` respectively are not yet built) — not a regression. Verified independently before
+  landing (`grep` for every caller; only the two definitions and `gates/L2.7`'s own test files). The
+  smallest possible declaration: two list entries plus their reasons, no existing row touched, no
+  assertion loosened.
 
 ## Coming home (reserved: the operator's word)
 

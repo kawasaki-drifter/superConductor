@@ -154,18 +154,37 @@ Empty (`services/export` does not exist). Recorded for acceptance, visible from 
   fully validate") is not mechanically checked by E9; E9 gates determinism and no-subprocess only. A
   stronger conformance check, if one becomes available in-tree, is a later addition, not a blocker.
 
-## §7 Status of THIS gate directory — owed, not yet authored
+## §7 Status of THIS gate directory — E1–E9 authored (REVIEW-EXP-r2), none implemented
 
-**No `g36*_test.go` files exist yet.** This round froze signatures only (§2), consistent with "the
-builder's next unit should not be blocked on an un-reviewed shape" taking priority over a half-depth test
-pass in the same sitting `gates/L2.7` (this tree's primary, required unit) was authored to full depth. The
-executable gates for E1–E9 are the opening task of the NEXT reviewer round in this tree, authored against
-these frozen signatures (still without reading any `services/export` implementation, since none will exist
-yet). Recorded here rather than left silent, per this project's own rule: "a review that adds no gate... did
-nothing, and saying 'looks good' is worse than silence" — so this file says exactly what it is: a frozen
-contract, not a gated unit.
+**Six `g36*_test.go` files exist now, all RED by non-compilation** (`superconductor/services/export` does
+not exist — the correct starting state, `gates/README.md`), authored without reading any implementation:
+
+- `g36_fixtures_test.go` — shared keypair/grant/envelope fixtures.
+- `g36e2_destination_test.go` — E2.
+- `g36e1e5_confirm_test.go` — E1 (confirm boundary, including the envelope-id binding) + E5 (cross-gate
+  domain separation, reusing `core/auth`'s existing property at this third composition).
+- `g36e7_record_test.go` — E7 (record runs exactly once, with hashes DERIVED from the bytes the renderer
+  actually returned; does not run on refusal; a record failure is not reported as success).
+- `g36e8_no_editable_writer_test.go` — E8, a tree-wide code census. The one gate in this unit that
+  compiles and runs TODAY, independent of `services/export` existing — it must find nothing every round.
+- `g36e3469_renderfunc_contract_test.go` — E3/E4/E6/E9, the four properties this unit's own CONTRACT (§4)
+  locates in "RenderFunc's contract clause" rather than Shell's sequencing. No concrete renderer exists to
+  check (H-L36-home), so this file is a reusable violation-checker (`l36RenderFuncContractViolations`)
+  exercised THIS round against a reference `RenderFunc` it defines, plus the three named mutants from §5
+  as alternate implementations — each asserted to be CAUGHT by the checker. **This is not yet the real
+  mutant pass**: §5's mutants are owed against the builder's actual renderer once one exists; what this
+  round adds is proof the checker itself is sound (it reds on the right property for the right reason),
+  and the amendment this file already names (its own header) is to re-point the SAME checker at the real
+  renderer at acceptance, recorded then, not a weakening now.
+
+**`H-L36-operator-id-derivation` (new hole):** `RecordFunc`'s `operatorID` parameter has no frozen
+derivation from `NewShell`'s `operatorPub []byte` — CONTRACT.md §2 gives `Shell` the public key, not a
+separate identity string. `g36e7_record_test.go` gates only that `operatorID` is non-empty and stable
+per-shell, not any particular derivation (e.g. hex-encoding the key) — left to the builder, reported at
+acceptance.
 
 ## §8 Change log
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-10-12 | Authored executable E1–E9 gates (REVIEW-EXP-r2) | §7's own "opening task of the NEXT reviewer round"; see §7 above for what each file covers and what remains owed (the real mutant pass against a concrete renderer, H-L36-home). Also fixed `gates/antipattern`'s a03 ledger (`services/classification.NewScheme`/`UnknownMark`, landed round 1, builder hand-back `REPORT-EXP-b1.md`) — recorded in `REVIEW-EXP-r2.md`, not here (a different gate's ledger). |

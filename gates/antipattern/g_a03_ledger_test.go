@@ -183,6 +183,39 @@ var a03Ledger = []string{
 	// DISCHARGES when D1 gives it a production
 	// caller (the eval twin at eval/inference.go:35 is not one: eval/ is outside the census).
 	"api/grounding/PremisesCertified",
+
+	// ADDED 2026-10-12, reviewer (surface/export tree, REVIEW-EXP-r2), with reason — the deliberate act
+	// this frozen list requires. Both rows below are `services/classification`, built this tree's round 1
+	// (`REVIEW-EXP-r1.md`) against `gates/L2.7/CONTRACT.md` §2's frozen signatures, and reported by the
+	// builder (`REPORT-EXP-b1.md`) as a hand-back exactly because landing them would have moved this
+	// ledger without a recorded reason. Verified independently, not taken on the builder's word: `grep -rn
+	// 'NewScheme\|UnknownMark' --include='*.go' .` outside `_test.go` finds only each symbol's own
+	// definition — no production caller anywhere — and the only callers at all are the `gates/L2.7` test
+	// files themselves (`g27c1_resolve_nonempty_test.go`, `g27c3_derivation_test.go`,
+	// `g27c4_closedvocab_test.go`).
+	//
+	// NewScheme: BUILT AHEAD OF ITS PROVISIONING CONSUMER, ON PURPOSE, AND SAYS SO.
+	// `gates/L2.7/CONTRACT.md` §1/§3 explicitly flags the bridge from a real document's machine-readable
+	// mark and a provisioning manifest into a configured `Scheme` as UNSPECIFIED and the builder's to
+	// design (`H-L27-home`) — deciding that bridge unilaterally, just to give this constructor a caller
+	// this round, would be the builder inventing an architecture question the CONTRACT deliberately
+	// deferred, which is the worse failure. Same `24HOME-P1` shape as the `PremisesCertified` row above,
+	// one unit over. Discharges when the ingestion/provisioning bridge lands and calls it.
+	"services/classification/NewScheme",
+	// UnknownMark: BUILT AHEAD OF ITS OWN CONSUMER UNIT, L3.6 (export), WHICH DOES NOT EXIST YET.
+	// `gates/L2.7/CONTRACT.md` §2 names it explicitly as "L3.6's own export-banner derivation", frozen
+	// this round only because `gates/L3.6/CONTRACT.md`'s `E4` needed it a round early (`REVIEW-EXP-r1.md`:
+	// "`Max`/`UnknownMark` are C3's derivation, frozen now because `gates/L3.6`'s `E4` needs them this
+	// same round"). Wiring a production caller now would mean building `services/export` ahead of its own
+	// gate — the exact inversion this project's method forbids. It stays EXPORTED because
+	// `gates/L2.7/g27c3_derivation_test.go` drives it directly (`G-L27-c3`'s own "UnknownMark must be the
+	// identity on the banner" case), same class as the `ChunkBacksClaim` row above. `gates/L3.6`'s own
+	// E3/E4/E9 tests this same round (`g36e3469_renderfunc_contract_test.go`) do NOT call it — they
+	// exercise the banner/UNKNOWN-survival properties directly against a reference RenderFunc, since
+	// `services/export` does not exist for a real one to call it from yet. Discharges when
+	// `services/export`'s real renderer (or whatever assembles an UNKNOWN line's portion mark) lands and
+	// calls it in production.
+	"services/classification/UnknownMark",
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

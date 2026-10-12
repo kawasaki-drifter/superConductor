@@ -27,6 +27,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -1244,9 +1247,33 @@ type libraryRow struct {
 	// new). "The operator gets the section that entails the claim AND the row that matched" — this is
 	// the row; a client that wants the section reads this field rather than needing a second lookup.
 	ParentText string `json:"parent_text,omitempty"`
+	// LocStart surfaces Chunk.Locator.Start (R3-4, docs/07 §3) — already computed on every Retrieve
+	// call; ascending (loc_start, id) within one doc_id is that document's true store order. Added
+	// for `24LIB-P1` (gates/library-scoped-reads `G-LSR-a`), which needs it to assert page ordering on
+	// the scoped read below; carried on every row (bare and scoped alike) since it costs nothing new
+	// to compute and docs/07 does not scope it to the query-param reads.
+	LocStart int `json:"loc_start"`
+}
+
+// libraryDocRow is one row of the library's document view (`GET /v1/library?view=documents`, LSR-2,
+// docs/07 §8 rev 2): a document's identity, which store it lives in, and its TRUE total chunk count —
+// never a MaxLimit-capped sample's count (`24LIB-P1`).
+type libraryDocRow struct {
+	DocID  string `json:"doc_id"`
+	Store  string `json:"store"`
+	Chunks int    `json:"chunks"`
 }
 
 func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if q.Get("view") == "documents" {
+		s.handleLibraryDocuments(w, r)
+		return
+	}
+	if docID := q.Get("doc_id"); docID != "" {
+		s.handleLibraryDocScoped(w, r, docID)
+		return
+	}
 	// BOTH (self-knowledge corpus arc, step 2): the library lists every chunk this box could ground an
 	// answer against, mission and appliance alike, tagged so neither is mistaken for the other.
 	chunks, err := s.store.Load().Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
@@ -1271,11 +1298,122 @@ func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, rows)
 }
 
+// handleLibraryDocScoped serves `GET /v1/library?doc_id=`, LSR-1 (`24LIB-P1`,
+// gates/library-scoped-reads `G-LSR-a`): every one of the named document's rows, ascending
+// (loc_start, id), never a filter over the bare route's own MaxLimit-capped scan (CONTRACT §1's own
+// named failure mode — that scan can miss the document entirely).
+func (s *server) handleLibraryDocScoped(w http.ResponseWriter, r *http.Request, docID string) {
+	afterLoc, afterID, hasAfter, perr := parseLibraryChunkCursor(r.URL.Query().Get("after"))
+	if perr != nil {
+		http.Error(w, perr.Error(), http.StatusBadRequest)
+		return
+	}
+	q := knowledge.DocQuery{DocID: docID, Limit: knowledge.MaxLimit, HasAfter: hasAfter, AfterLocStart: afterLoc, AfterID: afterID}
+
+	rows := []libraryRow{} // non-nil → an unknown doc_id serves `[]`, not `null` (CONTRACT §1)
+	chunks, err := s.store.Load().RetrieveDoc(r.Context(), q)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for _, c := range chunks {
+		rows = append(rows, libraryRowOf(c, storeMission))
+	}
+	if s.selfStore != nil {
+		selfChunks, serr := s.selfStore.RetrieveDoc(r.Context(), q)
+		if serr != nil {
+			http.Error(w, serr.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, c := range selfChunks {
+			rows = append(rows, libraryRowOf(c, storeAppliance))
+		}
+	}
+	writeJSON(w, rows)
+}
+
+// handleLibraryDocuments serves `GET /v1/library?view=documents`, LSR-2 (`24LIB-P1`,
+// gates/library-scoped-reads `G-LSR-b`/`G-LSR-c`): one row per onboard document with its TRUE chunk
+// count, ascending by (store, doc_id) — "store" is assigned here, mission then appliance, exactly as
+// the bare route's own BOTH merge does, since it is not a column DocumentSummaries' SQL can see.
+func (s *server) handleLibraryDocuments(w http.ResponseWriter, r *http.Request) {
+	afterStore, afterDocID, hasAfter, perr := parseLibraryDocCursor(r.URL.Query().Get("after"))
+	if perr != nil {
+		http.Error(w, perr.Error(), http.StatusBadRequest)
+		return
+	}
+
+	rows := []libraryDocRow{} // non-nil → an unprovisioned corpus serves `[]`, not `null`
+	summaries, err := s.store.Load().DocumentSummaries(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for _, d := range summaries {
+		rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeMission, Chunks: d.Chunks})
+	}
+	if s.selfStore != nil {
+		selfSummaries, serr := s.selfStore.DocumentSummaries(r.Context())
+		if serr != nil {
+			http.Error(w, serr.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, d := range selfSummaries {
+			rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeAppliance, Chunks: d.Chunks})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Store != rows[j].Store {
+			return rows[i].Store < rows[j].Store
+		}
+		return rows[i].DocID < rows[j].DocID
+	})
+	if hasAfter {
+		cut := 0
+		for cut < len(rows) && !((rows[cut].Store > afterStore) || (rows[cut].Store == afterStore && rows[cut].DocID > afterDocID)) {
+			cut++
+		}
+		rows = rows[cut:]
+	}
+	if len(rows) > knowledge.MaxLimit {
+		rows = rows[:knowledge.MaxLimit]
+	}
+	writeJSON(w, rows)
+}
+
+// parseLibraryChunkCursor parses LSR-1's `&after=<loc_start>,<id>` cursor. Empty string means no cursor.
+func parseLibraryChunkCursor(raw string) (locStart int, id string, ok bool, err error) {
+	if raw == "" {
+		return 0, "", false, nil
+	}
+	locStartStr, idStr, found := strings.Cut(raw, ",")
+	if !found {
+		return 0, "", false, fmt.Errorf("invalid after cursor %q: want <loc_start>,<id>", raw)
+	}
+	n, perr := strconv.Atoi(locStartStr)
+	if perr != nil {
+		return 0, "", false, fmt.Errorf("invalid after cursor %q: loc_start must be an integer: %v", raw, perr)
+	}
+	return n, idStr, true, nil
+}
+
+// parseLibraryDocCursor parses LSR-2's `&after=<store>,<doc_id>` cursor. Empty string means no cursor.
+func parseLibraryDocCursor(raw string) (store, docID string, ok bool, err error) {
+	if raw == "" {
+		return "", "", false, nil
+	}
+	store, docID, found := strings.Cut(raw, ",")
+	if !found {
+		return "", "", false, fmt.Errorf("invalid after cursor %q: want <store>,<doc_id>", raw)
+	}
+	return store, docID, true, nil
+}
+
 // libraryRowOf omits ParentText when it equals Text — a standalone paragraph under no heading is its own
 // parent (ingest.py's own rule), and repeating the same string under a second key says nothing a client
 // does not already have.
 func libraryRowOf(c knowledge.Chunk, store string) libraryRow {
-	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store}
+	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store, LocStart: c.Locator.Start}
 	if c.ParentText != c.Text {
 		row.ParentText = c.ParentText
 	}

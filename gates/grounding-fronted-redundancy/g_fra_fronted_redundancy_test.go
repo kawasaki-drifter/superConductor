@@ -49,8 +49,12 @@ var admitRows = []fraCase{
 	},
 }
 
-// controlRows — CONTRACT §4's "⊬" rows: both drop the SAME fronted segment as the admit rows, but each
-// also changes what is asserted a different way. Both must stay REFUSED.
+// controlRows — CONTRACT §4's "⊬" rows: each drops the SAME fronted segment as the admit rows, but each
+// also changes what is asserted, or fails to establish a referent at all, a different way. All must stay
+// REFUSED. (ctl_no_referent added at acceptance, CONTRACT change-log #2 — the mutant pass found
+// ctl_relocated/ctl_dropped are refused by mechanisms entirely independent of dropsFrontedAdjunct
+// (CONTRACT §0's own isolation measurement), so neither row can ever distinguish a correctly-bounded
+// mainClauseRenamesLead from one that admits unconditionally; ctl_no_referent is the row that can.)
 var controlRows = []fraCase{
 	{
 		name:  "ctl_relocated",
@@ -60,6 +64,11 @@ var controlRows = []fraCase{
 	{
 		name:  "ctl_dropped",
 		claim: "L22A2 is used primarily by dog handlers.",
+		backs: false,
+	},
+	{
+		name:  "ctl_no_referent",
+		claim: "It is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.",
 		backs: false,
 	},
 }

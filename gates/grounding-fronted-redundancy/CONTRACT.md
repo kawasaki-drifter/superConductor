@@ -114,10 +114,13 @@ from `ops/24GROUND-P41-LIVE-evidence/p41probe.json`'s own recorded generator out
 | `G-FRA-the-bare` | **The same gap, the definite-article phrasing.** Same mechanism, the generator's other recorded phrasing (`"The L22A2 is used primarily…"`) — included because `24GROUND-P48` measured BOTH as live casualties, not because it is a second mechanism. | RED — refused |
 | `G-FRA-ctl-relocated` | **Control: drops the fronted segment too, but reassigns "primarily."** Same premise, drops `"A shortened carbine variant,"` AND relocates "primarily" from the vehicle/helicopter clause to the dog-handlers clause — must stay REFUSED. MEASURED (§0): refused independent of `dropsFrontedAdjunct` (stays refused with that function disabled) — the order/relocation mechanism `G-PCX`'s own `ctl-isolated` exercises is what refuses it, confirming a fix here cannot be "drop the fronted segment and ignore order." | green (refused, correctly, today) |
 | `G-FRA-ctl-dropped` | **Control: drops the fronted segment AND the main clause's own supporting argument.** Same premise, drops `"A shortened carbine variant,"` AND drops `"vehicle and helicopter crews … for self-defence"` entirely, keeping only `"L22A2 is used primarily by dog handlers."` — must stay REFUSED (the sentence does not say dog handlers are the primary or sole users). MEASURED (§0): refused independent of `dropsFrontedAdjunct` (stays refused with that function disabled) — confirming a fix here cannot be "any claim naming the subject by its main-clause form is safe to admit regardless of what else it drops." | green (refused, correctly, today) |
+| `G-FRA-ctl-no-referent` | **Control, added at acceptance (change-log #2): drops the fronted segment's vocabulary AND the main clause's own renaming — no form of the referent survives anywhere in the claim.** Must stay REFUSED. Unlike the two rows above, this one's refusal DOES route through `dropsFrontedAdjunct`/`mainClauseRenamesLead` — it is the row the acceptance mutant pass added because neither `ctl-relocated` nor `ctl-dropped` can ever distinguish a correctly-bounded carve-out from an unconditionally-admitting one (both are refused by mechanisms §0 already measured as independent of this function). | green (refused, correctly, by the fix's own claimSet check) |
 
 **BOTH HALVES**: `G-FRA-bare`/`G-FRA-the-bare` are where `24GROUND-P48` is live (for this one mechanism);
-`G-FRA-ctl-relocated`/`G-FRA-ctl-dropped` are what stop a fix from treating "drops the fronted segment" as
-sufficient, on its own, for admission.
+`G-FRA-ctl-relocated`/`G-FRA-ctl-dropped`/`G-FRA-ctl-no-referent` are what stop a fix from treating "drops
+the fronted segment" as sufficient, on its own, for admission — the first two guard against the fix
+leaking into territory already covered by OTHER, independent guards (order/relocation, content coverage);
+`ctl-no-referent` guards the fix's OWN internal boundary, which is the one neither older control reaches.
 
 **MEASURED AT AUTHORING** (`CGO_ENABLED=1 go test -tags gate -run TestGroundingFrontedRedundancy -v
 ./gates/grounding-fronted-redundancy/`, this box, default lexical backend): `G-FRA-bare`/`G-FRA-the-bare`
@@ -183,6 +186,22 @@ ctl_dropped   : claim = "L22A2 is used primarily by dog handlers."
                         does not say dog handlers are the primary or sole users. Must stay REFUSED —
                         MEASURED independent of dropsFrontedAdjunct (§0): refused even with that function
                         disabled.
+
+ctl_no_referent : claim = "It is used primarily by vehicle and helicopter crews for self-defence and by
+                           dog handlers."
+                  why   = added at acceptance (change-log #2). Drops the fronted segment's own vocabulary
+                          AND the main clause's renaming ("L22A2") — no content token names the referent
+                          at all. Must stay REFUSED. This is the row that actually exercises
+                          `mainClauseRenamesLead`'s own "did the claim use this renaming" check: MEASURED,
+                          with the real (correct) fix in place, `ChunkBacksClaim` = false; with that check's
+                          final loop deleted (the carve-out returns true unconditionally once the structural
+                          shape matches), `ChunkBacksClaim` flips to true — the SAME over-generalization
+                          `bare`/`the-bare` exist to catch, now admitted with no subject named anywhere in
+                          the claim. Unlike `ctl_relocated`/`ctl_dropped`, this row's refusal routes THROUGH
+                          `dropsFrontedAdjunct`'s own base "did the claim keep any fronted-segment content
+                          token" fallback, which only runs when `mainClauseRenamesLead` correctly declines —
+                          confirmed by reverting the fix check with `ctl_relocated`/`ctl_dropped`'s own claims
+                          unchanged: both still passed (see change-log #2).
 ```
 
 **No corpus, retrieval or server needed.** `ChunkBacksClaim` takes two strings; `knowledge.MaxLimit`/
@@ -226,12 +245,18 @@ product (§1, §3, measured by this reviewer), so the finding is reproduced, not
 once a fix lands, at minimum the following must be measured:
 
 1. **A mutant that deletes whichever fix the builder adds** to `dropsFrontedAdjunct` — `G-FRA-bare`/
-   `G-FRA-the-bare` must go RED again (green-before), while `G-FRA-ctl-relocated`/`G-FRA-ctl-dropped` stay
-   green.
+   `G-FRA-the-bare` must go RED again (green-before), while `G-FRA-ctl-relocated`/`G-FRA-ctl-dropped`/
+   `G-FRA-ctl-no-referent` stay green.
 2. **A mutant that widens the fix to swallow a control row** (e.g. treating ANY claim that drops a fronted
    segment as safe once it names the subject by ANY main-clause form, regardless of whether the rest of
-   the claim still matches the sentence) — at least one of `G-FRA-ctl-relocated`/`G-FRA-ctl-dropped` must
-   go RED while `G-FRA-bare`/`G-FRA-the-bare` stay green.
+   the claim still matches the sentence) — **MEASURED AT ACCEPTANCE, before this item's own mutant was
+   written: against the ORIGINAL two controls (`ctl-relocated`/`ctl-dropped`) this prediction is
+   UNREALIZABLE.** Both are refused by mechanisms §0 already measured as independent of
+   `dropsFrontedAdjunct` — confirmed again directly: removing `mainClauseRenamesLead`'s final claimSet
+   loop entirely (the maximal widening of this carve-out) leaves `G-FRA-ctl-relocated`/`G-FRA-ctl-dropped`
+   refused and the gate green. `G-FRA-ctl-no-referent` (added this same acceptance, change-log #2) is the
+   row that actually depends on this check — that row, and only that row, must go RED under this mutant,
+   while `G-FRA-bare`/`G-FRA-the-bare`/`G-FRA-ctl-relocated`/`G-FRA-ctl-dropped` stay green.
 3. **`gates/grounding-premise-construction` re-run in FULL, unmutated, confirmed to STAY green** against
    the widened `dropsFrontedAdjunct` — the same shared-function regression check `D-32` bind 4(b) and
    `G-PCX/CONTRACT.md` §6 item 3 both already use, since `G-PCX`'s own (ACCEPTED) `leadNamesOwnAcronym`
@@ -242,3 +267,4 @@ once a fix lands, at minimum the following must be measured:
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-10-12 | Unit created. `FRA-1`/`FRA-2` frozen; four arms (`G-FRA-bare`, `G-FRA-the-bare` the finding; `G-FRA-ctl-relocated`, `G-FRA-ctl-dropped` the controls, same premise chunk as `G-PCX`'s `foot`/`ctl-isolated`, reused verbatim); scope explicitly narrowed to one of `24GROUND-P48`'s named mechanisms; two mutants predicted for acceptance. | `OPEN-FINDINGS` **`24GROUND-P48`** (HIGH). `G-PCX`'s own acceptance (this same day) left mechanism (a) of this finding ungated — a live-measured casualty of the SAME `dropsFrontedAdjunct` function `G-PCX` itself widened, on a shape `G-PCX`'s own fixture never exercised (a dropped fronted NP whose referent the main clause independently renames). |
+| 2 | 2026-10-12 | **Acceptance correction (reviewer, mutant pass, this same day).** §6 item 2's predicted widening mutant, run against the ORIGINAL two controls, MEASURED unrealizable: `ctl-relocated`/`ctl-dropped` are refused entirely by mechanisms independent of `dropsFrontedAdjunct` (§0's own isolation measurement already said so for the deletion direction; this pass confirmed the same holds for the widening direction — even an unconditional `return true` inside `mainClauseRenamesLead` leaves the gate green). Added a fifth row, `G-FRA-ctl-no-referent` (claim: `"It is used primarily by…"`, the subject named nowhere) — this row's refusal DOES route through `dropsFrontedAdjunct`'s own fallback, confirmed by direct function-level measurement (correctly refused with the real fix; flips to wrongly admitted with the claimSet-usage loop deleted). §3/§4/§6 item 2 updated to key the owed widening mutant to this row instead. | Builder's own REPORT concern 1 ("the no-shared-vocabulary guard may be unreachable by this unit's own fixture") flagged the right CLASS of problem one check over; measuring it found the same unreachability in the claimSet-usage check specifically, and that one row's own controls provide no other mechanism to catch it. `docs/03-METHOD.md` §4's "adding a gate at acceptance is legitimate when the acceptance itself exposed a hole" — this is that case. |

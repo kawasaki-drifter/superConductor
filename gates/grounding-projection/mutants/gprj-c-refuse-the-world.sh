@@ -43,15 +43,28 @@
 # The count is now gone from this script entirely: both the pre-check and the survivor assertion anchor on the
 # STATEMENT — the `if sentenceBacksClaim(...)` block in `ChunkBacksClaim`'s sentence loop — which is what they
 # were always about. MEASURED at re-authoring: `--verify-applies` EXIT 1 (ROTTED) before, EXIT 0 after.
+#
+# ⭐ RE-AUTHORED A THIRD TIME 2026-10-12 (24CONF-P33), AND THIS ROT IS A DIFFERENT SHAPE FROM THE FIRST TWO:
+# not a second instance of the same lexical pattern, but `ChunkBacksClaim`'s PER-SENTENCE LOOP ITSELF
+# relocating. `sentenceBacksClaim`'s only caller used to be the bare `if sentenceBacksClaim(sentence, claim)`
+# inside `(Veto).ChunkBacksClaim`'s own `for _, sentence := range splitSentences(chunkText)` loop; the veto
+# was restructured (24GROUND-P30/ticket #8's entityGuard/claimContentFloor hoist, then the Entailer seam) so
+# that loop now calls `v.factBacks`/`v.sentenceContradicts`, and `sentenceBacksClaim` is reached ONLY through
+# `lexicalEntailer.Entails(_, premise, hypothesis)` — same statement, same fall-through, different enclosing
+# function and different parameter names (`24GROUND-P41` names this exact relocation as a live safety gap in
+# the OTHER direction: these guards go silently inert once a REAL entailer replaces `lexicalEntailer`). The
+# mutation target (`sentenceBacksClaim`'s own fall-through) is unchanged and still correct — gates run against
+# `defaultVeto == NewLexicalVeto()`, so `lexicalEntailer` is still what this gate exercises. Only the
+# structural pre-check and survivor assertion, which named the OLD call site, needed to move to the new one.
 set -eu
 s=api/grounding/support.go
 
 nfunc="$(grep -c '^func sentenceBacksClaim(' "${s}")"
-nloop="$(grep -c -F '		if sentenceBacksClaim(sentence, claim) {' "${s}")"
+nloop="$(grep -c -F '	if sentenceBacksClaim(premise, hypothesis) {' "${s}")"
 if [ "${nfunc}" -ne 1 ] || [ "${nloop}" -ne 1 ]; then
     echo "gprj-c-refuse-the-world: expected exactly one 'func sentenceBacksClaim(' and one" >&2
-    echo "                        'if sentenceBacksClaim(sentence, claim) {' (ChunkBacksClaim's sentence" >&2
-    echo "                        loop) in ${s}; found ${nfunc} and ${nloop}. The veto has been" >&2
+    echo "                        'if sentenceBacksClaim(premise, hypothesis) {' (lexicalEntailer.Entails'" >&2
+    echo "                        own call site) in ${s}; found ${nfunc} and ${nloop}. The veto has been" >&2
     echo "                        reshaped — re-author this mutant." >&2
     exit 1
 fi
@@ -76,11 +89,12 @@ if ! perl -0ne "exit(/${match}\n\treturn false\n\}/sm ? 0 : 1)" "${s}"; then
     exit 1
 fi
 # The survivor assertion, anchored on the STATEMENT rather than on an indentation count — see the re-authoring
-# note above; the count that used to stand here is what rotted this script the second time.
-if ! perl -0ne 'exit(/\tfor _, sentence := range splitSentences\(chunkText\) \{\n\t\tif sentenceBacksClaim\(sentence, claim\) \{\n\t\t\treturn true\n\t\t\}\n/s ? 0 : 1)' "${s}"; then
-    echo "gprj-c-refuse-the-world: ChunkBacksClaim's per-sentence 'return true' was flipped or reshaped as" >&2
-    echo "                        well. This mutant must change ONE statement, or the RED cannot be" >&2
-    echo "                        attributed." >&2
+# note above; the count that used to stand here is what rotted this script the second time. Re-anchored a
+# third time (2026-10-12) on lexicalEntailer.Entails' own call site — see the note above the pre-check.
+if ! perl -0ne 'exit(/func \(lexicalEntailer\) Entails\(_ context\.Context, premise, hypothesis string\) \(Label, float64, error\) \{\n\tif sentenceBacksClaim\(premise, hypothesis\) \{\n\t\treturn LabelEntailment, 1, nil\n\t\}\n/s ? 0 : 1)' "${s}"; then
+    echo "gprj-c-refuse-the-world: lexicalEntailer.Entails' 'return LabelEntailment' arm was flipped or" >&2
+    echo "                        reshaped as well. This mutant must change ONE statement, or the RED" >&2
+    echo "                        cannot be attributed." >&2
     exit 1
 fi
 if ! perl -0ne 'exit(/^func dropsFrontedAdjunct\((?:(?!\n\}\n).)*\n\treturn true\n\}/sm ? 0 : 1)' "${s}"; then

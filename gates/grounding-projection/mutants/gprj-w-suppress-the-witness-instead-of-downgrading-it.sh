@@ -32,12 +32,19 @@
 #
 # THE VETO IS LEFT ENTIRELY INTACT and asserted after the mutation, so the RED attributes to the
 # DISPOSITION and not to the frame rule.
+#
+# ⭐ RE-AUTHORED 2026-10-12 (24CONF-P33): the emission line gained two fields since this mutant was last
+# verified (24GROUND-P12's veto-coverage work added `GroundedChildOnly`/`UnverifiedCitations`), so the
+# OLD exact-line anchor (`Text: c.Text, Citations: kept, Class: class}`, closing brace immediately after
+# `class`) no longer appears anywhere in the file — the line now continues past `class,` instead of
+# closing there. Re-anchored on the line's CURRENT full shape; the downgrade clause and the frame check
+# are untouched and still anchor as before.
 set -eu
 a=services/agent/answer.go
 s=api/grounding/support.go
 
 ndown="$(grep -c '		if class == envelope.Measured && len(kept) == 0 {' "${a}")"
-nemit="$(grep -c '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class}' "${a}")"
+nemit="$(grep -c '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}' "${a}")"
 nframe="$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}")"
 if [ "${ndown}" -ne 1 ] || [ "${nemit}" -ne 1 ] || [ "${nframe}" -ne 1 ]; then
     echo "gprj-w-suppress-the-witness-instead-of-downgrading-it: expected one downgrade clause and one" >&2
@@ -47,19 +54,19 @@ if [ "${ndown}" -ne 1 ] || [ "${nemit}" -ne 1 ] || [ "${nframe}" -ne 1 ]; then
 fi
 
 perl -0pi -e 's/\t\tif class == envelope\.Measured && len\(kept\) == 0 \{\n\t\t\tclass = envelope\.Ungrounded\n\t\t\}\n/\t\ttext := c.Text\n\t\tif class == envelope.Measured && len(kept) == 0 {\n\t\t\tclass = envelope.Ungrounded\n\t\t\ttext = "UNKNOWN"\n\t\t}\n/' "${a}"
-perl -pi -e 's/\t\temitted\[i\] = grounding\.Claim\{Text: c\.Text, Citations: kept, Class: class\}/\t\temitted[i] = grounding.Claim{Text: text, Citations: kept, Class: class}/' "${a}"
+perl -pi -e 's/\t\temitted\[i\] = grounding\.Claim\{Text: c\.Text, Citations: kept, Class: class, GroundedChildOnly: len\(kept\) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved\}/\t\temitted[i] = grounding.Claim{Text: text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 \&\& groundedChildOnly, UnverifiedCitations: refusedResolved}/' "${a}"
 
 if ! grep -q 'text = "UNKNOWN"' "${a}"; then
     echo "gprj-w-suppress-the-witness-instead-of-downgrading-it: the suppression is not in place — mutation" >&2
     echo "        did not apply." >&2
     exit 1
 fi
-if ! grep -q 'emitted\[i\] = grounding.Claim{Text: text, Citations: kept, Class: class}' "${a}"; then
+if ! grep -q 'emitted\[i\] = grounding.Claim{Text: text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}' "${a}"; then
     echo "gprj-w-suppress-the-witness-instead-of-downgrading-it: the emission still carries the model's own" >&2
     echo "        text — mutation did not apply, so nothing is suppressed." >&2
     exit 1
 fi
-if grep -q '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class}' "${a}"; then
+if grep -q '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}' "${a}"; then
     echo "        (the original emission survived alongside the mutated one — re-author this mutant.)" >&2
     exit 1
 fi

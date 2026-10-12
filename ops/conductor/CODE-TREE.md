@@ -129,6 +129,14 @@ live, no sweep running in this tree. Cleared the marker (copy in `/tmp`), `--exa
 landed the reviewer's staged index unchanged as `07976d931`. The full-unit sweep for those mutants is
 still to run. The standing rule stands: commit gate and mutant files before any `mutants.sh` pass.
 
+12 Oct 23:15: reviewer round 28 started the full `gates/code` sweep in the background and ended its
+session; the sweep was killed mid-mutation and left `temp-mutant` commit `ff27f6d5e` as HEAD (apply's
+lock leaked; every Code route hung). The builder repaired forward (`3166b141a`, product code
+byte-identical to `52e44b1dd`) and moved the exam clean point with `--exam-clear --dismiss`. What it
+could not do was remove the stale `exam-worktree-active` marker; checked the same three things as at
+22:25 and cleared it (copy in `/tmp`). Added an addendum §0 rule: a sweep is polled to its end or run
+mutant by mutant, never abandoned. The sweep that accepts `G-CODEt/v/w/x/y` is still to run.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

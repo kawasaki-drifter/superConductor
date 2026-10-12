@@ -28,6 +28,15 @@ at the same time under its own conductor. The two trees share one git object sto
   your report and stop. (c) Stage ONLY your own lane's paths, by name, in the same command that commits
   them (`git add <paths> && git commit ...`), so the index never holds another lane's half-finished
   staging. Never `git add` a path your role may not commit.
+- **A mutant sweep is never left running (2026-10-12 22:43).** `mutants.sh --apply-all` / `--apply-live`
+  over `gates/code` now outlasts a single Bash call, and it temp-COMMITS each mutation. A sweep started in
+  the background and then abandoned by a final message is killed mid-mutation and leaves a broken
+  `temp-mutant` commit as HEAD: `ff27f6d5e` did exactly that and hung every Code route until the builder
+  repaired it forward (`3166b141a`). You have no scheduled check-in and nothing resumes you. So either
+  start the sweep in the background writing to a log and then POLL it in the foreground — `sleep 540`,
+  read the log, again and again — until the process has exited AND `git log -1` is not `temp-mutant`; or
+  run the unit mutant by mutant in the foreground. Never write a final message while a sweep you started
+  is alive. If you meet a `temp-mutant` commit at HEAD, repair forward the way `3166b141a` did and say so.
 - **Builder: `TODO-L5.8.md` is operator-directed work (2026-10-12 09:30).** In any round where you have
   no gated L3.9 work, build the Code surface's SwiftUI from that file instead of ending "no new work".
   This is the ONE exception in this tree to "never start an ungated unit", made because no Go gate can

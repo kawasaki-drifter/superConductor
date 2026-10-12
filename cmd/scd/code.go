@@ -611,6 +611,13 @@ func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, 
 		}
 		e.applies[applyID] = codeApplyRecord{rec: rec, after: after}
 		e.mu.Unlock()
+
+		if e.reg != nil {
+			// Marks the "apply" capability exercised — only a call that actually wrote at least one
+			// file counts (docs/04 #14: "it executed" is not "it worked"); an all-refused call (zero
+			// Applied, applyID stays "") must not flip it (C12, G-CODEn).
+			_, _ = e.reg.Invoke(context.Background(), "apply", nil)
+		}
 	}
 
 	return wireApplyResult{ApplyID: applyID, Applied: nonNilStrings(rec.Applied), Refused: toWireRefusals(rec.Refused)}, nil
@@ -860,18 +867,30 @@ func applianceForbiddenPaths(runDir, loadoutPath string) []string {
 	return forbidden
 }
 
-// registerCodeCapability registers the "code" capability's own trivial, always-succeeding handler —
-// the real work happens in streamTask; this handler exists only so capability.Registry.Invoke can mark
-// it exercised (C12, /v1/status) on an honest Finished:true completion. Registered once, regardless of
-// whether a loadout is provisioned, so /v1/status reports "code":"never-fired" rather than omitting the
-// key entirely — the same "absence is the only honest representation of absence" rule applied to a
-// capability NAME rather than to its wiring.
+// registerCodeCapability registers the "code" and "apply" capabilities' own trivial,
+// always-succeeding handlers — the real work happens in streamTask/apply; these handlers exist only
+// so capability.Registry.Invoke can mark each exercised (C12, /v1/status) on its own honest
+// completion. "apply" is its own capability with its own state (docs/design C12) — distinct from
+// "code" because an apply can happen without a fresh task run (G-CODEk/G-CODEl's apply/revert reuse a
+// change_set from an earlier task). Both registered once, regardless of whether a loadout is
+// provisioned, so /v1/status reports "never-fired" rather than omitting the key entirely — the same
+// "absence is the only honest representation of absence" rule applied to a capability NAME rather
+// than to its wiring.
 func registerCodeCapability(reg *capability.Registry) error {
-	c, err := capability.New("code", func(context.Context, []byte) ([]byte, error) {
+	code, err := capability.New("code", func(context.Context, []byte) ([]byte, error) {
 		return nil, nil
 	})
 	if err != nil {
 		return err
 	}
-	return reg.Register(c)
+	if err := reg.Register(code); err != nil {
+		return err
+	}
+	apply, err := capability.New("apply", func(context.Context, []byte) ([]byte, error) {
+		return nil, nil
+	})
+	if err != nil {
+		return err
+	}
+	return reg.Register(apply)
 }

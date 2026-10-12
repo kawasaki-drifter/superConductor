@@ -75,8 +75,10 @@ CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/   # ok
 
 ## HOLES
 
-Both are already named in `CONTRACT.md` §5 and I am explicitly NOT closing either here — re-stating them so
-they aren't silently folded into this fix's scope:
+**Amended this round** (`24GROUND-P42`, PROVER PASS 205, folded into `CONTRACT.md` §5 item 5 at `REVIEW-
+r256`): this section named two residuals when the fix first landed. `24GROUND-P42` found the fix itself
+carves out a third, undocumented here at the time — named now, per its own "minimum ask," before this unit
+is called ACCEPTED. All three stay residuals; none is closed by this edit or by the fix itself.
 
 1. **The served-wire half is not gated here.** This fix and `24GROUND-P41`'s own measurement are both at
    the level of `grounding.ChunkBacksClaim` directly; neither observes whether the fix, once landed, actually
@@ -89,9 +91,29 @@ they aren't silently folded into this fix's scope:
    same hoist, or whether the raw Entailer label already subsumes them, is unmeasured, exactly as
    `CONTRACT.md` §5 item 2 and `24GROUND-P41`'s own text say ("plausible by the identical mechanism, not
    measured this round").
+3. **The TEMPORAL RESTRICTION operator class is excluded from `frameGuard`, and that exclusion reopens
+   `24GROUND-P41`'s own defect for restrictive uses of it.** `frameGuard` (`support.go`, `temporalRestrictionOperators`)
+   deliberately does not hoist `when`/`while`/`until`/`before`/`after`/`during`/etc. — including them would
+   red the already-accepted `gates/grounding-veto-denial-wrapper` `G-DNW` `ctl-unrelated-marker` row, a
+   narrative-sequencing use of the same words that must stay admitted (measured, not assumed: reading
+   `G-DNW`'s accepted test confirms it). `24GROUND-P42` then MEASURED that this necessary exclusion is not
+   free: 3 of 4 freshly constructed (chunk, claim) pairs using the temporal class RESTRICTIVELY (e.g. "The
+   pump activates when pressure exceeds the rated threshold." ⊬ "The pump activates.") split by backend
+   exactly as the eleven non-temporal rows this fix closes did — lexical refuses, real admits. `CONTRACT.md`
+   §4's fixture contains zero rows of this class (reused verbatim from `G-FRC`/`G-PRJ`), so `G-BKP-real`
+   reads green over this fix without ever exercising it. No cheap syntactic discriminator between a
+   restrictive and a narrative-sequencing use of the same word was found by `24GROUND-P42`'s own pass, and
+   none is proposed here either — this is named as an open hole, not solved. Owed, lane unassigned: a gate
+   (or a reasoned argument that none is buildable) separating the two readings, or an explicit operator
+   ruling that shipping with this residual is acceptable.
 
-Neither hole is addressed or closed by this commit — both stay residuals for the reviewer to gate or defer,
-not silently folded into this fix's acceptance.
+None of the three holes is addressed or closed by this commit — all three stay residuals for the reviewer
+to gate or defer, not silently folded into this fix's acceptance. (A fourth, independent concern —
+`24GROUND-P43`'s measured 25% over-refusal of true claims on real live traffic, caused by premise
+construction picking up chunker-glued heading/footnote text and by `frameOperatorsIn`'s bare-token match
+colliding with ordinary nouns — was found AFTER this fix was committed and is not a residual of the fix's
+own design the way the three above are; it is filed as its own OPEN-FINDINGS row, routed reviewer-lane
+per gate-first discipline, and is not mine to fix without a red gate to build against.)
 
 ## Mutant pass owed, not written
 

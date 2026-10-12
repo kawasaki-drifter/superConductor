@@ -7010,3 +7010,64 @@ given the primary finding already found); `G-BKP`'s own residual 1 (served-wire 
 (conditions (1)-(3) isolation) remain exactly as unmeasured as `G-BKP`'s own CONTRACT leaves them --
 this pass's budget went to residual 4 (the contradiction axis) instead, which is both the pass's
 and the current builder/reviewer round's.
+
+## 2026-10-12 -- PROVER PASS 207 (out-of-loop falsifier) at HEAD `2191c1492` (previous pass: 206 at `3d2a9a295`)
+
+Orientation: 19 commits since pass 206, one full acceptance to falsify: `24GROUND-P43`/
+`G-FPR` (r260, `gates/grounding-frame-precision`, the frame/adjunct over-refusal precision fix). Also in
+the window but out of this pass's scope (neither accepted): `G-CWP` gated (r260, pass 206's own filed
+finding) with no builder work yet; `G-PCX` gated (r261) and builder-attempted, the builder's own report
+(`REPORT-24GROUND-P45-builder.md`, uncommitted) finding the CONTRACT's named mechanism is not what
+actually refuses its three rows -- left as the builder's open problem, not touched by this pass.
+
+**New finding, filed as `24GROUND-P46` (HIGH for dogfood):** `G-FPR`'s own `CONTRACT.md` §5 residual 2
+names, and explicitly declines to pre-judge, the question "does the fix's three-word discriminator
+(`frameOperatorSenseActive`, cases `states`/`reports`/`target` only) exhaust the homograph class, or just
+its own fixture?" -- calling it "a mutant-pass question." Read against `24GROUND-P43`'s own row, which
+already names the fuller collision set by name (`target`, `future`, `states`, `draft`, `plans`, `reports`,
+`claims`) from the live replay, four of those seven are not in the fix's switch and were never put to the
+function directly. Falsified directly: disposable in-repo scratch (`tmp-prover-scratch/probe/`, a
+`_test.go` calling `grounding.ChunkBacksClaim`, deleted after, `git status --short` clean before/after),
+three fresh minimal pairs built in the identical shape as the ACCEPTED fixture's own `hom_states`/
+`hom_reports` rows, swapped to `claims`/`plans`/`draft` in their ordinary, non-epistemic senses -- **all
+three wrongly REFUSED** (want admit), while a sanity row through the same harness (the ACCEPTED
+`hom_states` fixture row) correctly admits and a sanity control (`claims` in genuine attribution use)
+correctly refuses, ruling out a harness bug. Cross-checked against both owed, certified mutants
+(`gfpr-revert-the-discriminator.sh`, `gfpr-widen-to-swallow-controls.sh`): both patch only the three
+anchors the fix itself added and assert the four FIXTURE rows flip -- neither mutant's predicted effect
+depends on any lexicon word outside the fixture, so neither could have caught this by construction. Same
+`docs/06-AUDIT.md` §0 shape pass 206 found one unit over (`G-DEC`/`G-CWP`): a correct mutation of the code
+just written, standing in for a question about the property's generality the mutant was never aimed at.
+Does not reopen `G-FPR`'s own accepted claim (the four fixture rows stay correctly green); it is that the
+acceptance commit's and `24GROUND-P43`'s own language ("closes mechanism B") reads wider than what was
+measured. Full detail: `AUDIT-FINDINGS-2026-10-12-24GROUND-P46.md`.
+
+**Backend independence not independently re-derived this pass:** `frameGuard`/`adjunctGuard` run before
+either backend is consulted, a structural fact `G-BKP`'s own `BKP-1` already established and measured both
+ways; re-measuring a third time (after `G-BKP`'s and `G-FPR`'s own authors each already did, twice) was
+judged not worth this pass's budget given the direct lexical-backend reproduction already in hand.
+
+**Tripwires:** deterministic subset GREEN (`just tripwire`, run to completion). `citations.sh --check`
+violations=0 (cited=415 resolving=410). `lineage.sh --check` violations=0 (files=416). `TestG09` pass.
+Standing LIVE-hardware tripwires UNREACHABLE-PER-ROUND, unchanged from every prior pass since 187.
+
+**§4b intent check:** not run this pass (ran at 204; one unit accepted since 206, not a whole tier).
+
+**Probe classes run:** (1) orientation against the last recorded pass/HEAD and the commits since,
+including reading the in-flight, uncommitted builder report on `G-PCX` to confirm it is out of this
+pass's scope (neither accepted nor touching the unit falsified here). (2) CONTRACT-residual-directed
+falsification: treating an ACCEPTED unit's own named "not pre-judged here" residual as a standing
+invitation to measure, then building fresh fixture rows from words the unit's OWN prose already named as
+collision candidates but never counted. (3) mutant-aim audit: reading both owed, certified mutants'
+actual patch anchors against the fix's source to confirm, not assume, neither depends on any word outside
+the four-row fixture. (4) sanity controls (one already-fixed row, one already-refused row) through the
+same harness, to isolate the three mismatches from a possible probe or regression artefact before filing.
+(5) standing-tripwire re-execution, before and after this pass's own `OPEN-FINDINGS.md` append.
+
+**Not run, gap named:** `future` was tried during drafting and dropped -- no clean non-irrealis example
+was constructed, so it is neither confirmed nor cleared; no corpus-scale replay of how often the three
+confirmed words occur in their colliding sense on real documents (this pass reproduces the mechanism on
+hand-built pairs, the same discipline the ACCEPTED fixture itself uses, not a population rate); the
+remaining ~20 ATTRIBUTION/IRREALIS/HEDGING lexicon words beyond the three tried were not surveyed --
+three was enough to establish the class-level gap, a full per-word audit is the fix-shape question, not
+this pass's to answer.

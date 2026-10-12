@@ -35,3 +35,7 @@ Written by the operator's session hand. The appliance runs the 07:49 bundle (`e1
 staple it and relaunch it."
 
 Rollback is the 07:47 backup of today plus the fresh one the stop step takes.
+
+## 08:28 — INSTALLED
+The operator sent the sentence at 08:26; this bundle is on the appliance. Record:
+`ops/DEPLOY-WINDOW-RECORD-2026-10-12-inventory.md`.

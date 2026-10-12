@@ -13,6 +13,190 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-32 — `gates/grounding-premise-construction`'s (`G-PCX`, `24GROUND-P45`) three admit-rows do not fail for the mechanism `CONTRACT.md` names (ingester-glued heading/bullet/footnote text misread by `frameGuard`/`adjunctGuard`); they fail inside `dropsFrontedAdjunct`/`dropsScopeAdjunct`/the lexical entailer's own bigram-order check — functions `gates/grounding-frame-precision` (G-FPR, ACCEPTED) and `grounding-scope-baseline-fronted` (G-SBLF, ACCEPTED) already drew precise, mutant-certified lines around. What should happen to this unit? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — the substance of option 1 adopted, routed through a narrower channel than the proposer's
+literal text.** Option 1 as filed described the fix as "reopening an accepted CONTRACT, which is
+reviewer-only" — extending G-FPR's `dropsFrontedAdjunct` carve-out and G-SBLF's `dropsScopeAdjunct`
+carve-out directly. That framing is corrected before adoption: it is not necessary, and this exact tree
+already has a working precedent for why it is the wrong shape. `G-PCX` itself exists, right now, as a
+SIBLING unit rather than an arm on `G-FPR`'s own CONTRACT, and the reviewer's own authoring note for it
+(`OPEN-FINDINGS.md:413`) states why — "adding a differently-shaped arm to an ACCEPTED unit's CONTRACT
+would be the exact 'changing a frozen gate without the acceptance itself exposing the hole' case
+`docs/03-METHOD.md` §4 forbids." The same reasoning applies a second time, inside this same finding: the
+two newly-discovered axes (`head`'s acronym/full-designation equivalence, `headop`'s essential-restriction
+reading of a fronted "for X" phrase) are themselves differently-shaped from what G-FPR's and G-SBLF's own
+frozen CONTRACTs, fixtures, and certified mutants already target (mechanisms B/C for G-FPR; the
+baseline-condition-marker carve-out, D-14, for G-SBLF) — so reopening either ACCEPTED CONTRACT to add them
+would repeat the exact move the reviewer already declined to make once in this finding's own history.
+**The corrected channel: `gates/grounding-premise-construction/CONTRACT.md` is NOT YET ACCEPTED** (it is
+red, builder-lane, per `TODO-24GROUND-P45-builder.md`'s own orientation) — so correcting ITS text to name
+the true mechanisms is ordinary pre-acceptance reviewer work, the identical "the builder may argue a gate
+is wrong; it brings the argument, the reviewer decides" channel `docs/03-METHOD.md` §2 names as
+load-bearing, not a reopening of anything already accepted. `G-PCX` becomes the home for these two new
+narrow axes (and, pending re-measurement, `foot`'s issue — see below); `G-FPR`'s and `G-SBLF`'s own
+CONTRACTs, fixtures, and recorded mutants are untouched by this ruling. The shared functions in
+`api/grounding/support.go` (`dropsFrontedAdjunct`, `dropsScopeAdjunct`) may still be widened by the
+builder — G-SBLF's own CONTRACT says outright that no arm of a sibling unit "names `dropsFrontedAdjunct`,
+`dropsScopeAdjunct` ... or a call order," so a fix landing inside the same shared function, gated by a
+different unit, is the tree's own established shape, not a novel one.
+
+**Grounds the ruling stands on, independent of the above routing correction.** The builder's measurement
+is direct, reproducible, and already the strongest form of the discipline `docs/03-METHOD.md` §5 demands
+("verify the artefact, never the name that points at it"): for `head` and `headop`, every markdown
+artifact `CONTRACT.md` blames (the heading, the bullet marker, the footnote digits) was hand-stripped
+entirely and the refusal persisted, byte-identical, confirming `splitLines` already separates that
+material onto its own fact *before* `frameGuard`/`adjunctGuard` ever run, exactly as the builder traced
+through the real call chain (`ChunkBacksClaim` → `factBacks` → `splitClauseUnits` → `sentenceBacks` →
+`frameGuard`/`adjunctGuard`). `CONTRACT.md` §0's own claim — "every admit-row below is refused for a
+DIFFERENT, already-named reason [than G-FPR's mechanisms B/C]" — is measured false for two of the three
+rows. That is a premise defect in the gate's own text, not a defect the builder can build around: building
+against a false premise either does nothing (the gate stays red against the real cause) or forces the
+builder to unilaterally widen an already-accepted shared guard, which `docs/03-METHOD.md` §2 reserves to
+the reviewer.
+
+**Why not option 2 (direct the builder to proceed on the stated theory regardless).** No grounds exist to
+override the builder's measurement. The isolation tests are exactly the "gate must observe the effect, not
+a proxy for it" discipline `docs/03-METHOD.md` §5 requires of every gate's own premise, and nothing in
+`CONTRACT.md`, the evidence JSON, or this session's own independent reading of the call chain contradicts
+them. Directing the builder to keep trying against a measured-false theory would either burn a build cycle
+for no green or push the builder into exactly the unilateral-widening move option 1 (corrected) avoids.
+
+**Why not option 3 as the primary disposition (un-gate back to a bare OPEN-FINDINGS row).** The correction
+needed is ordinary pre-acceptance reviewer work on a CONTRACT that has not yet been accepted — not the
+heavier "already-shipped, already-ACCEPTED gate must be reopened" shape that would justify stripping the
+gate scaffolding. De-gating would discard a working fixture, a correct control row, and a CONTRACT
+structure that is reusable once its §0/§1 mechanism claim is corrected — more loss than the finding
+warrants. Option 3's own stated concern (a future context rediscovering the same mismatch from scratch) is
+addressed below by the OPEN-FINDINGS annotation instead of by de-gating.
+
+**Consideration against this ruling, stated per the role's own requirement.** Landing two new narrow
+discriminator axes inside `dropsFrontedAdjunct`/`dropsScopeAdjunct` — on top of the already hard-won,
+mutant-certified carve-outs these same functions picked up from D-13/D-14/G-SBLF and G-FPR's mechanisms
+B/C — compounds the chance that some future input satisfies more than one discriminator's conditions in a
+way no single unit's mutants probe for, exactly the join `docs/03-METHOD.md` §3's seam mandate warns is
+owned by neither gate once two correct-alone pieces interact. This is a real, not hypothetical, risk given
+this exact function pair's history of coupled over-admission/under-refusal walls (`24GROUND-Q1`, 2026-08-13).
+Weighed: bind 4 below requires `G-FPR` and `G-SBLF` to be re-run in full, unmutated, after the widening
+lands and confirmed to STAY green — the identical regression-check discipline `D-31` bind 4 already used
+for this same shape of risk (a shared artifact/function serving multiple already-accepted gates) — so the
+mitigation is concrete and already has a working precedent in this ledger, not a promise.
+
+**Binds:**
+1. **Reviewer lane** corrects `gates/grounding-premise-construction/CONTRACT.md` §0/§1/§3/§5 (unaccepted;
+   ordinary pre-acceptance correction, not a reopening of any ACCEPTED gate) to name the TRUE mechanism
+   behind each admit-row, per the builder's measured findings in `TODO-24GROUND-P45-builder.md` and
+   `REPORT-24GROUND-P45-builder.md`:
+   - `head`: `dropsFrontedAdjunct`'s gap on an entity introduced by its full designation immediately
+     followed by its own parenthetical acronym, where the claim cites the entity by the acronym alone.
+   - `headop`: `dropsScopeAdjunct`'s gap on a fronted "for X" phrase that restricts to the sole stated use
+     of the subject rather than merely elaborating it (an essential-restriction reading its purpose/
+     restriction discriminator does not yet cover).
+   - `foot`: first, correct the fixture's own Unicode-hyphen mismatch (§4's claim text uses U+2011 where
+     the premise uses the plain ASCII hyphen — a fixture-authoring bug, not a product defect) and
+     re-measure clean. If `foot` still refuses once the hyphen is fixed, the cause is the lexical
+     entailer's own bigram/order check (`admitsBlockRelocation` not recognising an appositive clause-order
+     flip as a relocation) — whether that is a further axis of `G-PCX` itself or belongs to a new sibling
+     unit is the reviewer's ordinary gate-scoping call, not ruled here.
+2. **`gates/grounding-frame-precision/CONTRACT.md` and `gates/grounding-scope-baseline-fronted/CONTRACT.md`
+   are NOT edited**, by this ruling or by bind 1 — their fixtures, properties, and recorded mutants stand
+   exactly as accepted.
+3. **Builder lane** then builds against `G-PCX`'s corrected CONTRACT — widening `dropsFrontedAdjunct`/
+   `dropsScopeAdjunct` (and, if bind 1's `foot` re-measurement needs it, the bigram/order check) in
+   `api/grounding/support.go` is ordinary build-phase work against the unit that now correctly names the
+   property; it does not require touching any file under `gates/grounding-frame-precision/` or
+   `gates/grounding-scope-baseline-fronted/`.
+4. **Before `G-PCX` is treated as accepted:** (a) its own recorded mutant(s) per `docs/03-METHOD.md` §3;
+   (b) `gates/grounding-frame-precision` and `gates/grounding-scope-baseline-fronted` re-run in FULL,
+   unmutated, and confirmed to STAY green against the widened shared functions — the regression check this
+   ruling's own consideration-against names, measured, not assumed, matching `D-31` bind 4's precedent.
+5. **Until bind 1 lands, `24GROUND-P45` is not "builder-lane, ready" on the stated (segmentation) theory.**
+   `OPEN-FINDINGS.md`'s row is annotated with a pointer to this ruling, below, so a fresh builder context
+   does not re-attempt the disproven theory. Per `ops/conductor/ADDENDUM.md` §4's "keep the builder fed"
+   directive, the builder lane proceeds to its next unblocked gated unit while this CONTRACT correction is
+   worked, rather than stalling on `24GROUND-P45` alone.
+6. `TODO-24GROUND-P45-builder.md` and `REPORT-24GROUND-P45-builder.md` stand as the evidentiary record for
+   this ruling; neither is deleted.
+
+**Delegated; reopens at operator word.**
+
+### D-31 — `gates/grounding-contradiction-wire`'s real-backend arm (`G-CWP-neg`) cannot be measured green without rebuilding and re-installing `cmd/scd-entail` at its pinned path, but the gate hardcodes `ops/24RETR-P19-evidence/loadout-entail.json` — frozen evidence, unwritable by any role in any mode — as the artifact pin, and `gates/grounding-backend-parity` (`G-BKP`, ACCEPTED) and `gates/grounding-frame-precision` (`G-FPR`, ACCEPTED) pin against the SAME file — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 2 adopted, AGAINST the proposer's stated recommendation (option 1).** Reviewer
+lane authors a new, non-frozen, reviewer-owned artifact-pin file (reviewer's to place under `gates/`, not
+under any `ops/*-evidence/` path) carrying the same four-entry shape `ops/24RETR-P19-evidence/
+loadout-entail.json`'s `entail` block already has (`bin`/`ort_lib`/`model`/`tokenizer`, each a `path`+
+`sha256` pair) — `ort_lib`/`model`/`tokenizer` copied unchanged (24GROUND-P44's fix touches none of them),
+`bin.sha256` set to the digest of the REBUILT `cmd/scd-entail` (the already-written, already-audited
+`probs[1]`→`probs[best]` fix, confirmed in the working tree this session) once installed at the SAME path,
+`/opt/homebrew/var/sc-entail/scd-entail`. `gates/grounding-contradiction-wire/g_cwp_contradiction_wire_
+test.go`, `gates/grounding-backend-parity/g_bkp_backend_independence_test.go`, and `gates/grounding-frame-
+precision/g_fpr_precision_not_just_class_test.go` — the three, and only three, files confirmed by direct
+grep to read `ops/24RETR-P19-evidence/loadout-entail.json`'s recorded digest as an EXPECTED value and
+verify the live artifact against it — are repointed at the new file. `ops/24RETR-P19-evidence/
+loadout-entail.json` itself is NOT edited, by this ruling or by anyone: it stays the accurate historical
+record of what the P19 investigation actually measured; it simply stops being the thing three LIVE gates
+dereference going forward. `gates/L3.8/harness_l38_test.go` is UNCHANGED — confirmed by reading `cmd/scd/
+main.go`'s `activateEntail()`/`entailPins` that its `SC_ENTAIL_*` path self-hashes whatever binary is
+present at boot rather than checking it against a recorded expected digest, so it is not affected by the
+binary swap and is out of scope for this bind.
+
+**Why not option 1 (the proposer's own recommendation) — this is `D-27`'s precedent, directly on point,
+not merely analogous.** `D-27` (2026-09-25) already ruled against hand-editing frozen evidence to turn a
+red gate green in this exact shape, for the reason `scripts/hooks/guard-paths.sh`'s own refusal message
+states outright: *"Editing evidence to green a check falsifies the record. File a finding instead."*
+Option 1 proposes doing precisely that — via `CONDUCTOR_OVERRIDE=1`, which is a real, available bypass
+(the operator's own, per `guard-paths.sh`'s header comment), not a forbidden act, but `D-27`'s holding was
+not "the operator may not do this," it was "a fully in-delegation alternative exists and costs nothing the
+unit hasn't already paid for elsewhere, so the frozen-evidence edit is not reached at all." The same is
+true here, confirmed by checking the actual rails rather than assuming: `.claude/settings.json` allow-lists
+`go build`/`cp` unconditionally and denies only `codesign`/`notarytool`/`launchctl`/`pkill`/`ollama pull`/
+`git push`; `/opt/homebrew/var/sc-entail/` is not under any `ops/*-evidence/` path, so `guard-paths.sh`'s
+`OUTSIDE_EVIDENCE` check does not reach it either. Rebuilding and installing the fixed `cmd/scd-entail`
+binary at its pinned path is therefore already ordinary, unblocked build-lane work — nothing about *that*
+step needed operator access. The ONLY mechanically-blocked act in the whole chain was hand-editing the ONE
+frozen JSON file, and option 2 removes the need for that act entirely rather than routing around the block
+that exists specifically to prevent it.
+
+**Consideration against adopting option 2, weighed.** The proposer is right that this is a step up in
+surface area from option 1: option 1 touches one byte of one already-blessed file; option 2 touches three
+already-ACCEPTED units' test files (`G-CWP`'s own CONTRACT is pre-acceptance and free to touch regardless)
+to repoint what they verify against. `docs/03-METHOD.md` §5's "never weaken a gate... fix it and record
+why" is the relevant caution — but it is satisfied, not violated, here: `G-BKP`/`G-FPR`'s CONTRACTs and
+assertions are untouched; only the SOURCE of the expected digest they already check moves, and the digest
+itself is forced to change regardless of which option is chosen, because the binary it describes is being
+replaced either way to ship the `24GROUND-P44` fix. Leaving the old binary in place to avoid touching the
+pin is not a live option — `24GROUND-P44` is HIGH and live on the appliance's documented normal boot path;
+not shipping the fix is a worse outcome than the reviewer-lane repoint this ruling binds.
+
+**Why not option 3 as the final disposition.** Correct as the honest INTERIM state (and already true: `G-
+CWP-neg` stays red until the binds below land) but not a resolution — a fully in-delegation path exists and
+`docs/03-METHOD.md` §5's "never stall waiting for a decision" applies exactly as it did at `D-27`/`D-28`/
+`D-29`. Retained only as the state between now and the binds landing, not as what this ruling settles for.
+
+**Binds:**
+1. **Reviewer lane** creates a new pin file under `gates/` (not `ops/*-evidence/`), copying `ops/
+   24RETR-P19-evidence/loadout-entail.json`'s `entail` block's four entries verbatim, then updating
+   `bin.sha256` to the digest of the rebuilt `cmd/scd-entail` once installed at `/opt/homebrew/var/
+   sc-entail/scd-entail`. The reviewer independently verifies that digest against the installed file
+   (`docs/03` §5: "verify the artefact, never the name that points at it") rather than trusting a
+   builder-reported hash.
+2. **Builder lane** rebuilds `cmd/scd-entail` (plain `go build`, no CGO, per `CLAUDE.md`) with the
+   already-written `probs[1]`→`probs[best]` fix and installs it at the unchanged path. No launchd/codesign
+   act is implicated — this binary is a standalone subprocess `services/entail/client.go` spawns per use,
+   not a persistent service under `superd`'s supervision, and the path is not the shipped `.app` bundle.
+3. **Reviewer lane** repoints the three test files named above at the new pin file. `ops/24RETR-P19-
+   evidence/loadout-entail.json` is not edited.
+4. **Before this item is treated as closed:** `gates/grounding-backend-parity` and `gates/grounding-
+   frame-precision` are RE-RUN in full against the new pin and confirmed to STAY green — this is the exact
+   regression the D-item was filed to prevent, so it is measured, not assumed.
+5. **Then** `gates/grounding-contradiction-wire`'s two owed mutants (CONTRACT §5, already specified) are
+   authored and run for `G-CWP`'s own acceptance — ordinary, already-scheduled reviewer-lane work, not new
+   from this ruling.
+6. `OPEN-FINDINGS.md`'s `24GROUND-P44` row is annotated with a pointer to this ruling (done, this session).
+
+**Delegated; reopens at operator word.**
+
 ### D-30 — `cmd/scd/verbs.go`'s `servedOnly()` (B7) strips every `class=ungrounded` claim's TEXT from the served wire; `gates/grounding-projection`'s `G-PRJ-w`/`G-PRJ-a` and `gates/grounding-frame-class`'s `G-FRC-w` (all accepted BEFORE B7 landed) require exactly the opposite for a downgraded frame-strip claim. Both are RED on HEAD, unmutated, right now. Which invariant yields? — RULED 2026-10-12 (delegated)
 
 **Verdict: RULE — the substance of option 1 adopted, but NOT as the proposer literally described it.**

@@ -175,6 +175,7 @@ struct onto the wire unchanged, not to invent a second reason set.
 | **G-CODEj (C1, C2)** | the file pane's `side=mirror` read shows the agent's edit; the SAME path's `side=workspace` read does NOT — the operator's folder stays byte-identical until apply, now asserted at THIS wire, not just inferred from C2's package-level digest-tree gate; a traversal path (`../../etc/passwd`) is refused | a file pane that reads through to the real folder (or that cannot tell mirror from workspace) would leak a pre-apply draft exactly the way C10 forbids it on the task stream — same laundering, a second door |
 | **G-CODEk (C6, C9)** | a workspace file changed on disk since the mirror was taken is refused `stale` and left byte-identical to the tamperer's own bytes (never half-applied, never clobbered); once the digest matches again, apply writes the EXACT diffed bytes and returns the file in `applied[]` with a non-empty `apply_id` | the exact defect `24CODE-P3` names: an apply with no staleness check, or one that applies anyway over a conflicting edit — "no gate observes it" was the hole, not a licence |
 | **G-CODEl (C6)** | revert, given a live `apply_id`, restores the EXACT pre-apply bytes while the session is open; a SECOND concurrent edit after apply (before revert) is refused the same way apply's own staleness is, leaving the tamperer's bytes untouched, and revert then succeeds once the file matches what apply itself wrote | an undo that re-derives "what was there before" from the mirror (which may have moved on) rather than from the apply's own captured pre-apply bytes — `services/codeagent.Revert`'s own doc comment names this as the bug its design avoids; nothing before this gate observed the HTTP door to it |
+| **G-CODEn (C12, Amendment 2026-10-12 round 3)** | `apply` is a REGISTERED capability (present in `/v1/status`'s map, not merely a key that happens to read `never-fired`), reporting `never-fired` before any `/v1/code/apply` call, STILL `never-fired` after a call that refused every file (zero `applied[]`), and `exercised` only after a call that actually wrote at least one file | `docs/design` C12's "apply is its own capability with its own state" treated as satisfied by `code`'s existing capability alone — `registerCodeCapability` (`cmd/scd/code.go`) registers only `"code"`; no `"apply"` name exists anywhere, so `/v1/status` cannot report it AT ALL, which is a sharper breach than a wrong state (`docs/04` #3: a capability that was never registered is "a name pointing at nothing" in the other direction — nothing pointing at the name). The all-refused-call half reproduces `docs/04` #14 ("it executed" ≠ "it worked") one level down from where G-CODEf already draws it for `code` |
 
 **Both halves, per `gates/README.md`:** G-CODEi/j/k/l each carry an accept arm (the operator-direct check
 passes; the mirror-side file pane shows the edit; the matching-digest apply/revert succeeds) AND a refuse
@@ -223,11 +224,17 @@ unconditionally.
   where the fault-injection half is not. The second half is recorded as a hole the builder's own `## HOLES`
   may discharge (e.g. a `//go:build gate` seam that makes one named record path fail on command) or that
   acceptance may accept as ungated with a reason, same discipline `gates/compute`'s own Decisions use.
-- **H-code-c — `/v1/status`'s two capabilities.** `docs/design` C12 names "apply is its own capability with
-  its own state." G-CODEf above gates only `code` (reachable from this gate's one task call); `apply`'s own
-  never-fired→exercised transition needs an `/v1/code/apply` call this gate does not make (C6's apply is a
-  SEPARATE operator act, not reachable from inside a task turn — `gates/L3.9` §C6 Forbidden). Deferred to
-  whichever round wires `/v1/code/apply`'s handler; recorded here so it is not silently dropped.
+- **H-code-c — `/v1/status`'s two capabilities. DISCHARGED (Amendment 2026-10-12 round 3, G-CODEn).**
+  `docs/design` C12 names "apply is its own capability with its own state." G-CODEf above gates only `code`
+  (reachable from this gate's one task call); `apply`'s own never-fired→exercised transition needed an
+  `/v1/code/apply` call this gate did not make (C6's apply is a SEPARATE operator act, not reachable from
+  inside a task turn — `gates/L3.9` §C6 Forbidden). Deferred to whichever round wires `/v1/code/apply`'s
+  handler — that round has now landed (`24CODE-P3` item 1, Amendment 2026-10-12 round 2) — so G-CODEn
+  drives a real apply call and asserts the transition directly: `apply` present+`never-fired` before any
+  call, read with no state change by `GCODEk_stale_apply_refused_and_untouched`'s all-refused call, and
+  `exercised` after `GCODEk_apply_writes_exactly_the_diffed_bytes`'s real write. Verified RED against the
+  current handler (below) — `registerCodeCapability` registers only `"code"`, so `apply` is absent from
+  `/v1/status` entirely today, not merely mis-stated.
 - **H-code-d — G-CODEd (C11) names a real property but `g_code_test.go` has no executable subtest for it,
   found at acceptance (REVIEW-CODE-r6.md), not at authoring.** The row describes "a 200 that then errors
   mid-stream" vs "a non-200 before the stream opens" — exercising the FAILING arm needs `e.bind`'s
@@ -282,6 +289,33 @@ unconditionally.
   (Amendment 2026-10-12). The fixture task's change-set has exactly one file; `codeagent.Apply`'s per-file
   independence is already package-gated (`gates/L3.9` G-L39-C6b/c). Discharges only if a future fixture
   script edits a second file, which is more harness than this amendment's scope.
+- **H-code-j — `24CODE-P3` item 4's remaining half (registration refuses the appliance's model store and
+  the app bundle path) attempted this round (Amendment 2026-10-12 round 3) and WITHDRAWN, not gated, for a
+  measured reason rather than a guessed one.** `cmd/scd/code.go:852`'s own comment ("the store path and app
+  bundle path are not reachable from this wiring seam today") names a real gap: `applianceForbiddenPaths`
+  takes only `runDir`/`loadoutPath`; it never calls `applianceStoreRoot()` (the Ollama model-weight
+  directory, `cmd/scd/store.go` — a SEPARATE location from the knowledge store, which sits inside `runDir`
+  and so is already covered by construction) or derives any app-bundle ancestor. Two independent attempts
+  to gate the model-store half through this harness were tried and abandoned, not merely assumed difficult:
+  (1) pointing `OLLAMA_MODELS` at a throwaway temp dir before boot — `scripts/run.sh`'s own loadout
+  provisioning step reads `OLLAMA_MODELS` BEFORE `scd` ever starts (`provision-loadout.sh`'s manifest
+  lookup) and fails the whole boot with no manifest there (measured: `just run` exits 1, "no Ollama
+  manifest for gpt-oss:20b") — this harness cannot stand up ANY fixture boot without a real, populated
+  store, so the forbidden path cannot be the harness's own throwaway fixture. (2) targeting the box's REAL,
+  resident store root directly (measured 118 GB) — `NewWorkspace`'s forbidden check does run first, but
+  the CURRENT (unfixed) code falls through to `Mirror`'s own independent 256 MiB size cap
+  (`cmd/scd/code.go` `codeMaxMirrorBytes`), which refuses a 118 GB registration for an UNRELATED reason;
+  a gate asserting only the HTTP status would pass VACUOUSLY today (refused, but for the wrong mechanism)
+  and could not tell the fixed case from the unfixed one without parsing the refusal's error TEXT against
+  the exact wording of two different internal error strings — fragile, and still requires a full
+  tree-size walk of a store this session's own sandbox restricts probing (`du`/`find` against
+  `~/.ollama/models` required manual approval this round). The app-bundle half has no real `.app` to
+  target at all in a `just run`/gate-tag boot (there is no bundle, only a built Go binary) — the same
+  "no lever exists without a product-code seam" shape as `H-code-d`. Left ungated. Discharges only if a
+  future round adds a genuine seam (builder work, e.g. `applianceForbiddenPaths` accepting the store root
+  as an explicit parameter this harness can override independently of `scripts/run.sh`'s own provisioning,
+  or a `//go:build gate`-only knob that skips loadout provisioning for tests that do not need a live
+  model) — not invented here, because inventing the seam is product-shaped work this role does not write.
 
 ## Change log
 
@@ -293,3 +327,4 @@ unconditionally.
 | 2026-10-12 | Recorded `H-code-f` (no gate added here — see `gates/L3.9/CONTRACT.md`'s `G-L39-C13d` for the mechanism this unit's own record-corruption consequence inherits). | `24CODE-P4` (prover pass 1) — a HIGH, reviewer-lane, actionable OPEN finding whose mechanism lives in `services/codeagent` (gated) but whose HTTP-wiring consequence lives here and has no executable subtest this unit's fixture harness can drive without a product-code synchronization seam. |
 | 2026-10-12 | `H-code-f` reviewed, left OPEN (not discharged). `REPORT-CODE-b6.md` added the fix its own prose names: `streamTask` (`cmd/scd/code.go`) now re-checks `e.session == session` under `e.mu` immediately before record/serve and discards (an `error` SSE event, no record call) on mismatch. This is a deliberate, explicit check, not an emergent side-effect of `G-L39-C13d`'s mirror-level fix — so the CONTRACT's "closed as a measured corollary" branch does not apply; nothing OBSERVED this check firing, only read. The other branch (a mid-task pause seam) is still absent. A white-box test constructing `codeEngine` directly and driving `streamTask` with a scripted `agent.Model` that calls `closeSession()` mid-`Turn` would reproduce the interleaving deterministically without a product seam — but it would have to live in `cmd/scd` (package `main`, where `codeEngine`'s fields are unexported) rather than under `gates/`, and `gates/README.md` is explicit: "Do not create a second place for tests to live." Declined for that reason, not for lack of a mechanism. `H-code-f` stays OPEN, same two discharge conditions, until either the builder adds the pause seam or a future round finds a way to drive this from inside `gates/`. | `REVIEW-CODE-r8.md` — acceptance round for `G-L39-C13d`; checked whether the now-landed fix also closed this hole. It does not, by this role's own evidentiary standard ("never say a thing is done because it looks done"). |
 | 2026-10-12 | **Amendment: added G-CODEh (`GET /v1/code`), G-CODEi (`POST /v1/code/check`), G-CODEj (`GET /v1/code/file`), G-CODEk (`POST /v1/code/apply`), G-CODEl (`POST /v1/code/revert`), each a real-binary subtest extending the existing `TestCode` harness; froze the session/`apply_id` identity requirement (D-3) the accepted wire shape names but no package or handler mints yet; recorded `H-code-g`/`H-code-i`.** Verified RED (below) — every new subtest fails against the unmounted routes, by 404/connection-refused or (where the route happens to 404 with a non-JSON body) a decode failure, exactly `gates/README.md`'s correct starting state. No implementation read beyond what G-CODEa–g already read. | `24CODE-P3` item 1 (`OPEN-FINDINGS.md:398`) — the only actionable HIGH this round per `ops/conductor/ADDENDUM.md` §4 (item 2's derivation half closed at r10; `H-code-f` stays reviewer-reviewed-OPEN, not re-litigated); `REPORT-CODE-b9.md`'s own stated next step. |
+| 2026-10-12 | **Amendment (round 3): added G-CODEn (C12) — three subtests extending `TestCode`'s existing `GCODEk`/apply flow, asserting `apply` is a registered, present capability (`never-fired`→`exercised`, with an all-refused call NOT marking it exercised). Discharged `H-code-c`.** Verified RED against the real handler: `registerCodeCapability` registers only `"code"` today, so `/v1/status` has no `apply` key at all (`go test -tags "gate livegate" -run TestCode$ -v`, 3/3 new subtests FAIL, all 17 pre-existing subtests still PASS, no rot). Attempted and WITHDREW a second gate for `24CODE-P3` item 4's remaining half (model-store/app-bundle forbiddance, C1) — recorded as `H-code-j` with the two concrete, measured reasons it does not fit this harness, rather than silently skipped or faked. | `24CODE-P3` item 5 (`OPEN-FINDINGS.md:398`) and item 4, per `ops/conductor/ADDENDUM.md` §4 (both actionable HIGH sub-items of the same row; item 5 fit this round's harness cleanly, item 4 measurably did not) — `REVIEW-CODE-r15.md`'s own "next actionable work" naming. |

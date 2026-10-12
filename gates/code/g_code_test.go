@@ -218,6 +218,24 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEn (C12, Amendment 2026-10-12 round 2) — `apply` is registered as its OWN capability,
+	// distinct from `code`, present and never-fired before any /v1/code/apply call. docs/design C12:
+	// "apply is its own capability with its own state." An ABSENT name is a sharper breach than a
+	// never-fired one (docs/04 #3: a capability with no handler is a name pointing at nothing) — this
+	// asserts the name is registered at all, not just that its state happens to read "never-fired".
+	t.Run("GCODEn_apply_capability_registered_and_never_fired_before_use", func(t *testing.T) {
+		if _, ok := statusBefore["apply"]; !ok {
+			t.Fatalf("G-CODEn FAILED: /v1/status has no `apply` key at all before any /v1/code/apply "+
+				"call — C12 names apply as its own capability with its own state, and `/v1/status` only "+
+				"reports names that were actually registered (core/capability.Registry.Status is the "+
+				"union of registered and ever-exercised names). Got status: %+v", statusBefore)
+		}
+		if statusBefore["apply"] != "never-fired" {
+			t.Fatalf("G-CODEn FAILED: /v1/status reports `apply` = %q before any /v1/code/apply call, "+
+				"want \"never-fired\".", statusBefore["apply"])
+		}
+	})
+
 	// G-CODEf — /v1/status: `code` was never-fired before this run and exercised after the
 	// Finished:true completion.
 	t.Run("GCODEf_status_transitions_on_honest_completion", func(t *testing.T) {
@@ -368,6 +386,20 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEn (C12, both-halves) — a call that reaches the handler and returns 200 but refuses EVERY
+	// file is not "apply was exercised" (docs/04 #14: "it executed" is not "it worked", the same
+	// distinction G-CODEf already draws for `code` against Finished:false). Checked here, between
+	// the all-refused apply above and the first apply that actually writes a file below, so the two
+	// causes cannot be confused for each other.
+	t.Run("GCODEn_apply_not_exercised_by_an_all_refused_call", func(t *testing.T) {
+		statusAfterRefusal := getStatus(t, base, token)
+		if statusAfterRefusal["apply"] != "never-fired" {
+			t.Fatalf("G-CODEn FAILED: /v1/status reports `apply` = %q after an apply call that refused "+
+				"every file (zero Applied) — a call that executed but produced nothing usable must not "+
+				"mark the capability exercised.", statusAfterRefusal["apply"])
+		}
+	})
+
 	var applyID string
 	t.Run("GCODEk_apply_writes_exactly_the_diffed_bytes", func(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
@@ -397,6 +429,19 @@ func TestCode(t *testing.T) {
 		if string(got) != editedContent {
 			t.Fatalf("G-CODEk FAILED: a.py's bytes after apply are %q, want exactly the diffed bytes %q "+
 				"(C6: bytes applied equal bytes displayed).", got, editedContent)
+		}
+	})
+
+	// G-CODEn (C12) — the capability transitions to exercised once a REAL apply (at least one file
+	// actually written) has happened, same place G-CODEf checks `code`'s own transition.
+	t.Run("GCODEn_apply_capability_exercised_after_a_real_apply", func(t *testing.T) {
+		if applyID == "" {
+			t.Skip("G-CODEn precondition not met: the apply above did not produce an apply_id.")
+		}
+		statusAfter := getStatus(t, base, token)
+		if statusAfter["apply"] != "exercised" {
+			t.Fatalf("G-CODEn FAILED: /v1/status reports `apply` = %q after an apply call that actually "+
+				"wrote a.py, want \"exercised\".", statusAfter["apply"])
 		}
 	})
 

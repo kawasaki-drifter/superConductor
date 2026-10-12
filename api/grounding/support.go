@@ -2820,6 +2820,15 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		if n == 0 {
 			continue
 		}
+		// 24GROUND-P43 mechanism C (gates/grounding-frame-precision/CONTRACT.md §4, G-FPR-adj): a
+		// RESTRICTION "for" ("for factory acceptance builds", "for a continuous duty cycle") is never
+		// immediately followed by a gerund — a gerund immediately after "for" is the PURPOSE reading
+		// ("used FOR AIMING and illumination"), which elaborates WHAT FOR rather than restricting UNDER
+		// WHAT CONDITION the claim holds, and must not be treated as a scope adjunct at all. Scoped to
+		// "for" alone: it is the one head this unit's fixture measures with both readings.
+		if clean[i] == "for" && i+n < len(clean) && strings.HasSuffix(clean[i+n], "ing") {
+			continue
+		}
 		// SBL-2: only an adjunct that ITSELF names the baseline/reference condition is exempted — the
 		// word immediately after the head, checked against the closed `baselineConditionMarkers` set.
 		// A flagged value with an exceptional-condition adjunct (`G-SBL-b3`/`b4`) does not match and
@@ -3005,12 +3014,55 @@ func frameOperatorsIn(s string) map[string]bool {
 	out := make(map[string]bool)
 	for i := range toks {
 		for n := 1; n <= maxFrameOperatorWords && i+n <= len(toks); n++ {
-			if op := strings.Join(toks[i:i+n], " "); frameOperators[op] {
-				out[op] = true
+			op := strings.Join(toks[i:i+n], " ")
+			if !frameOperators[op] {
+				continue
 			}
+			if !frameOperatorSenseActive(op, toks, i, n) {
+				continue
+			}
+			out[op] = true
 		}
 	}
 	return out
+}
+
+// frameOperatorSenseActive reports whether the frameOperators match at toks[i:i+n] is being used in its
+// epistemic-frame sense rather than an unrelated, ordinary one — 24GROUND-P43 mechanism B (homograph
+// over-refusal, gates/grounding-frame-precision/CONTRACT.md §4). frameOperatorsIn otherwise records a
+// match on the bare surface string with no sense check at all, which is correct for every operator whose
+// ordinary reading already IS its frame-bearing one (frameOperators' own comment: the lexicon stays SHORT
+// rather than exhaustive because an entry added on a rare scope-bearing reading over-refuses the word's
+// ordinary ones — the same argument, read here for the three entries measured to have an everyday reading
+// with NO epistemic frame at all, where bare occurrence cannot tell the two apart).
+//
+// MEASURED, not guessed at: these are the only three rows gates/grounding-frame-precision's CONTRACT §4
+// fixes, and this function does not claim to exhaust the ATTRIBUTION/IRREALIS classes' own homograph
+// exposure (that contract's own §5 residual 2) — an operator not named in the switch below falls through
+// to `true`, unchanged from before this fix.
+func frameOperatorSenseActive(op string, toks []string, i, n int) bool {
+	switch op {
+	case "states", "reports":
+		// ATTRIBUTION reporting-verb sense ("the report STATES THAT the valve failed") licenses a
+		// "that"-clause; the far more common ordinary reading is a plain plural noun ("the affected
+		// STATES agreed...", "field REPORTS from three regional offices...") and carries no frame to
+		// strip. Requiring the complementizer is conservative in the SAME direction frameOperators'
+		// own asymmetry argument already takes (docs/01 §7): a genuine reporting verb with no "that"
+		// ("officials reported the delay") is left unflagged, an unmeasured residual, not a widening.
+		return i+n < len(toks) && toks[i+n] == "that"
+	case "target":
+		// IRREALIS forecast-value sense premodifies another noun ("the TARGET throughput is...", "the
+		// TARGET date is...") — the forecast is OF that following noun. The ordinary direct-object noun
+		// ("struck its TARGET after launch") is not itself followed by a further noun it modifies; it is
+		// followed by a structural word, a temporal-restriction operator, or a clause coordinator.
+		if i+n >= len(toks) {
+			return false
+		}
+		next := toks[i+n]
+		return !structuralStopwords[next] && !temporalRestrictionOperators[next] && !clauseCoordinators[next]
+	default:
+		return true
+	}
 }
 
 // maxFrameOperatorWords is the longest operator in the lexicon, in words. Derived from the table rather than
@@ -3381,11 +3433,19 @@ var negationMarkers = map[string]bool{
 // narrows or deletes the isLoneLetter branch, the article becomes a content token everywhere and the arc's
 // admit floors fail loudly, instead of this row silently restoring the behaviour that shipped 24GROUND-P21.
 // `an` stays: it is two characters, it reaches this test, and it is a stopword by the ordinary route.
+// "they"/"something" (24GROUND-P43 mechanism B, gates/grounding-frame-precision G-FPR-hom): the SAME
+// pronoun-is-not-content argument that already puts "it"/"its"/"them"/"their" in this table, extended to
+// the one nominative-plural pronoun and the one indefinite placeholder noun this unit's own fixture needs
+// — a claim that generalises a dropped noun to "they" or "something" asserts a strict subset of the
+// sentence (FPR-1) and must not be refused merely because the generalised word is not the chunk's own
+// literal token. Not a closed survey of either pronoun class (entityStopwords, used for claim-side entity
+// extraction rather than this coverage question, already carries the fuller personal-pronoun paradigm —
+// "he"/"she"/"we"/"you"/"i" — unmeasured here and left out rather than guessed into this table too).
 var structuralStopwords = map[string]bool{
 	"the": true, "an": true, "of": true, "in": true, "on": true, "at": true, "to": true,
 	"is": true, "are": true, "was": true, "were": true, "be": true, "been": true, "being": true,
 	"it": true, "its": true, "and": true, "or": true, "for": true, "with": true, "from": true,
 	"that": true, "this": true, "these": true, "those": true, "which": true, "into": true, "than": true,
 	"then": true, "them": true, "their": true, "has": true, "have": true, "had": true, "does": true,
-	"do": true, "did": true, "under": true,
+	"do": true, "did": true, "under": true, "they": true, "something": true,
 }

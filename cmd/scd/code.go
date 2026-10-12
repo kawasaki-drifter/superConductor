@@ -784,14 +784,27 @@ func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, 
 	changes := session.ChangeSet()
 
 	// G-CODEy (C6, D-3, 24CODE-P3 item 2): the change-set id binds the bytes — an apply naming an id
-	// that is not the session's own CURRENT change-set is refused outright, before anything is
-	// written, never silently applied against whatever change-set happens to be live.
+	// that is not the session's own CURRENT change-set does not apply anything, exactly like the
+	// per-file "stale" refusal codeagent.Apply already performs for a file whose BASE digest no
+	// longer matches (reason "stale" is the closed vocabulary's own best fit: the operator's named
+	// change-set is stale relative to the session's live one). Answered as an ordinary 200 with every
+	// requested path refused, NOT a whole-call error: ChangeSet.ID is deliberately never cached
+	// (recomputed from Files(m) on every call, docs comment on (*ChangeSet).ID), and Files' own Diff
+	// rendering re-reads the WORKSPACE live for its "before" side (workspaceBaseBytes) — so the SAME
+	// workspace tamper that makes G-CODEk's per-file staleness check fire also changes the session's
+	// recomputed id out from under a caller who captured it before the tamper. A whole-call error here
+	// would refuse that already-accepted case too; folding this into the ordinary refused[] path
+	// keeps the two checks consistent instead of fighting each other.
 	currentChangeSetID, err := changes.ID(mirror)
 	if err != nil {
 		return wireApplyResult{}, fmt.Errorf("apply: deriving the session's current change-set id: %w", err)
 	}
 	if changeSetID != currentChangeSetID {
-		return wireApplyResult{}, fmt.Errorf("apply: change_set %q does not name the session's current change-set %q", changeSetID, currentChangeSetID)
+		refused := make([]wireApplyRefusal, 0, len(files))
+		for _, path := range files {
+			refused = append(refused, wireApplyRefusal{Path: path, Reason: "stale"})
+		}
+		return wireApplyResult{ApplyID: "", Applied: []string{}, Refused: refused}, nil
 	}
 
 	// D-7: the pre-apply bytes, read BEFORE Apply writes anything — codeagent.ApplyRecord's own

@@ -86,6 +86,11 @@ the reviewer's, and is confirmed by the operator's word of 07:40. History was le
 12 Oct 07:45, in the commit that carries this line: ruled `D-C1` to `D-C4` (`AWAITING-OPERATOR.md`) and read the
 paper for `D-C3`, on the operator's word of 07:40 — no decision steps, make the best call and action it.
 
+12 Oct 09:30: filed `TODO-L5.8.md` and an addendum §0 exception so the builder writes the Code surface's
+SwiftUI in parallel, in rounds where it has no gated L3.9 work (four builder rounds had ended "no new
+work" while the reviewer lane was the bottleneck); amended `24CODE-P3`'s bound and the `Q-L5.8` queue
+entry to match. The reviewer's wire-half exam and the LIVE acceptance are unchanged.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

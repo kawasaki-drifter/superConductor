@@ -28,6 +28,12 @@ at the same time under its own conductor. The two trees share one git object sto
   your report and stop. (c) Stage ONLY your own lane's paths, by name, in the same command that commits
   them (`git add <paths> && git commit ...`), so the index never holds another lane's half-finished
   staging. Never `git add` a path your role may not commit.
+- **Builder: `TODO-L5.8.md` is operator-directed work (2026-10-12 09:30).** In any round where you have
+  no gated L3.9 work, build the Code surface's SwiftUI from that file instead of ending "no new work".
+  This is the ONE exception in this tree to "never start an ungated unit", made because no Go gate can
+  run SwiftUI: the views' acceptance is the operator's LIVE read, as L5.7's was. Gated L3.9 work, when
+  it exists, still comes first. Reviewer: unchanged — `gates/L5.8` (the wire half, real binary) is
+  authored after `24CODE-P3` items (1) to (5) are accepted, and L5.8 is not done before it.
 - **The branch is correct.** `git symbolic-ref --short HEAD` prints `surface/code` here; where a role
   prompt says "must be: main", read "must be: surface/code". Never check out or switch to another branch;
   never merge, rebase, cherry-pick or pull from `main`; never push. Integration is the operator's word

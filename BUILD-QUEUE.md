@@ -21,7 +21,9 @@ Properties S1–S8, same spec. Unit row: `docs/02` L5.8. **Queued for the loop b
 L5.7 was** — the NOT-QUEUED row for "L5 (all units)" below does not bar it. The reviewer gates the wire
 half in Go; the builder writes the SwiftUI from the S-checklist and reports what was NOT built;
 `xcodebuild` must succeed with `-derivedDataPath "$PWD/build/dd"`; acceptance is the operator's LIVE read,
-and nothing here grants a deploy.
+and nothing here grants a deploy. **2026-10-12 09:30, operator's hand: the SwiftUI half is being built NOW,
+in parallel, from `TODO-L5.8.md` — the builder takes it up in any round with no gated L3.9 work. The
+reviewer's wire-half exam still waits for `24CODE-P3` (1) to (5).**
 
 ### Q-CODE-EVAL — the code-model bake-off instrument (QUEUED in this tree, after Q-L3.9 is accepted)
 

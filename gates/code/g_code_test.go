@@ -25,6 +25,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"superconductor/services/inference"
 )
 
 const (
@@ -44,7 +46,7 @@ const (
 // TestCode boots the fixture-tagged binary ONCE, registers a fixture workspace, drives one
 // /v1/code/task, and runs each G-CODE gate as a subtest over the captured stream/record/status.
 func TestCode(t *testing.T) {
-	base, token := bootFixtureBinary(t)
+	base, token, clone := bootFixtureBinary(t)
 	workspaceRoot := t.TempDir()
 	originalContent := []byte("print('placeholder')\n")
 	if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
@@ -445,6 +447,23 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEo (C12, D-3, Amendment round 4, 24CODE-P10b) — the task result names the session that
+	// produced it. `events` was captured once, near the top of TestCode, before any apply/revert
+	// activity could reuse or close the session, so this subtest's closure state does not depend on
+	// where it runs relative to GCODEk/l/n/m.
+	t.Run("GCODEo_task_result_carries_the_open_session_id", func(t *testing.T) {
+		r := codeResultOf(t, events)
+		if r.Session == "" {
+			t.Fatalf("G-CODEo FAILED: the terminal result's `session` field is empty — docs/07's Code " +
+				"envelope carries `session`, and the surface cannot tie a result to the open session " +
+				"without it.")
+		}
+		if r.Session != sessionID {
+			t.Fatalf("G-CODEo FAILED: the terminal result's `session` is %q, want the open session id %q "+
+				"GET /v1/code reported (D-3).", r.Session, sessionID)
+		}
+	})
+
 	t.Run("GCODEl_revert_refuses_a_second_concurrent_edit", func(t *testing.T) {
 		if applyID == "" {
 			t.Skip("G-CODEl precondition not met: G-CODEk's apply did not produce an apply_id.")
@@ -506,6 +525,62 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEm (C1, Amendment round 4, 24CODE-P10a) — the model store and app root are refused by
+	// IDENTITY, before any tree/size walk, with a closed refusal code; a fresh ordinary directory is
+	// still accepted. These three subtests run last: the accept case (the control) registers a NEW
+	// workspace, which closes the session every earlier subtest in this file depended on (docs/07:
+	// "registering a new folder closes any open session").
+	t.Run("GCODEm_workspace_refuses_the_model_store_root", func(t *testing.T) {
+		storeRoot, err := inference.ResolveStoreRoot()
+		if err != nil {
+			t.Fatalf("G-CODEm: inference.ResolveStoreRoot(): %v", err)
+		}
+		if _, err := os.Stat(storeRoot); err != nil {
+			t.Skipf("G-CODEm precondition not met: the resolved model store root %q does not exist on "+
+				"this box (%v) — nothing to refuse.", storeRoot, err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, storeRoot))
+		if out.status != 422 {
+			t.Fatalf("G-CODEm FAILED: POST /v1/code/workspace with the model store root (%q) returned "+
+				"%d, want 422 (body: %s).\n(Until the forbidden set names the store root this is "+
+				"correctly RED.)", storeRoot, out.status, out.body)
+		}
+		var resp wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEm FAILED: 422 body is not valid JSON {error, refusal}: %v\nbody: %s", err, out.body)
+		}
+		if resp.Refusal != "appliance-path" {
+			t.Fatalf("G-CODEm FAILED: 422 `refusal` = %q for the model store root, want \"appliance-path\".",
+				resp.Refusal)
+		}
+	})
+
+	t.Run("GCODEm_workspace_refuses_the_app_root", func(t *testing.T) {
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, clone))
+		if out.status != 422 {
+			t.Fatalf("G-CODEm FAILED: POST /v1/code/workspace with the app root (%q, the directory "+
+				"holding the running scd executable) returned %d, want 422 (body: %s).\n(Until the "+
+				"forbidden set names the app root this is correctly RED.)", clone, out.status, out.body)
+		}
+		var resp wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(out.body), &resp); err != nil {
+			t.Fatalf("G-CODEm FAILED: 422 body is not valid JSON {error, refusal}: %v\nbody: %s", err, out.body)
+		}
+		if resp.Refusal != "appliance-path" {
+			t.Fatalf("G-CODEm FAILED: 422 `refusal` = %q for the app root, want \"appliance-path\".",
+				resp.Refusal)
+		}
+	})
+
+	t.Run("GCODEm_workspace_accepts_a_fresh_directory", func(t *testing.T) {
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, t.TempDir()))
+		if out.status != 200 {
+			t.Fatalf("G-CODEm FAILED (accept control): an ordinary, fresh temp directory was refused "+
+				"(%d, body: %s) — the refusal must be scoped to the forbidden set, never total.",
+				out.status, out.body)
+		}
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -514,6 +589,7 @@ func TestCode(t *testing.T) {
 type wireCodeResult struct {
 	Kind     string         `json:"kind"`
 	Class    string         `json:"class"`
+	Session  string         `json:"session"`
 	Body     string         `json:"body"`
 	Changes  *wireChangeSet `json:"change_set"`
 	Finished bool           `json:"finished"`
@@ -601,6 +677,15 @@ type wireApplyResult struct {
 type wireApplyRefusal struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
+}
+
+// wireWorkspaceRefusal is POST /v1/code/workspace's 422 body (docs/07, amended for 24CODE-P10a):
+// {error, refusal}, refusal a closed code — appliance-path · not-a-directory · over-cap — distinct
+// from wireApplyRefusal's {path, reason} (apply/revert's refusal is per-FILE; workspace's is for the
+// one path the whole call named).
+type wireWorkspaceRefusal struct {
+	Error   string `json:"error"`
+	Refusal string `json:"refusal"`
 }
 
 // getCode reads GET /v1/code (status-first, same idiom as the POST helpers: a non-200 fails with the
@@ -786,12 +871,15 @@ func summarize(events []sseEvent) string {
 	return "[" + strings.Join(names, " ") + "]"
 }
 
-// bootFixtureBinary clones HEAD, `just run`s it WITH SCD_BUILD_TAGS=gate, and returns the base URL
-// and per-run token. A clean clone, not the working tree (gates/D0/g01_clean_clone_test.go idiom).
-func bootFixtureBinary(t *testing.T) (base, token string) {
+// bootFixtureBinary clones HEAD, `just run`s it WITH SCD_BUILD_TAGS=gate, and returns the base URL,
+// per-run token, and the clone directory (G-CODEm's app-root case: `scripts/run.sh` builds the fixture
+// binary to `<clone>/.run.bin.scd`, a bare Go binary with no `.app` wrapper, so the clone directory
+// itself is "the directory that holds the executable", docs/07's fallback leg). A clean clone, not the
+// working tree (gates/D0/g01_clean_clone_test.go idiom).
+func bootFixtureBinary(t *testing.T) (base, token, clone string) {
 	t.Helper()
 	root := repoRoot(t)
-	clone := filepath.Join(t.TempDir(), "clone")
+	clone = filepath.Join(t.TempDir(), "clone")
 	if out, err := runIn(t, root, nil, "git", "clone", "--quiet", "--no-hardlinks", root, clone); err != nil {
 		t.Fatalf("code: git clone failed: %v\n%s", err, out)
 	}
@@ -810,7 +898,7 @@ func bootFixtureBinary(t *testing.T) (base, token string) {
 	if token == "" {
 		t.Fatal("code: .run/token missing/empty after `just run`.")
 	}
-	return base, token
+	return base, token, clone
 }
 
 func readRunFile(t *testing.T, clone, name string) string {

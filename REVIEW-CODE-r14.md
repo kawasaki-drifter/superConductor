@@ -81,8 +81,7 @@ CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/     ok
 just tripwire (foreground, to completion)                              deterministic subset GREEN
 ```
 
-## 6. Read `24CODE-P9` (HIGH, filed by the prover, `d178bfc77`) — not gated this round, named here
-so the next round starts from a decision, not a re-read
+## 6. `24CODE-P9` (HIGH, filed by the prover, `d178bfc77`) — read, then gated (deterministic half)
 
 `services/codeagent/changeset.go`'s `Files`/`Apply` read mirror content directly
 (`confine(m.root,...)` + bare `os.ReadFile`), bypassing the `Mirror.mu`/`m.closed` generation lock
@@ -106,14 +105,35 @@ never in that mutant's call graph. Two distinct properties, confirmed by reading
   discarded) — recorded honestly as not-reproduced, not cleared.
 
 This is squarely this unit's next reviewer-lane work (`Q-L3.9` is still the tree's active queue
-entry; a HIGH inside it outranks starting `Q-L5.8`/`Q-CODE-EVAL`). Not started this round — this
-round's time went to landing the already-written acceptance mutants (§1–§4) and diagnosing their
-two authoring bugs (§2–§3) honestly rather than rushing a new gate in what remained. **Next round:**
-gate the deterministic property first (it reproduces with no race and is the one `Apply`'s own doc
-comment contradicts) — likely as an extension of `G-L39-C6` (a request for an untouched, healthy
-path must not be refused by an unrelated noted path's own defect) — and record the race property's
-gate as a separate, explicitly-probabilistic item if a deterministic reproduction is not available,
-rather than silently dropping it for being harder.
+entry; a HIGH inside it outranks starting `Q-L5.8`/`Q-CODE-EVAL`) — the only actionable HIGH once
+§1–§4's pending acceptance pass landed, per `ops/conductor/ADDENDUM.md` §4.
+
+**Gated the deterministic property, this round** (`234c4b062`): reopened `gates/L3.9/CONTRACT.md`'s
+C6 Forbidden list a third time (same licence as r4/r7/r9/r12 — a behavior gap in an already-
+accepted unit) and added `G-L39-C6h` — `Apply`'s own promised per-file independence must hold even
+when a different, UNREQUESTED noted path's mirror entry is broken. The new test
+(`TestGL39C6h_UnrelatedBrokenNotedPathDoesNotRefuseHealthyRequest`) builds the existing
+`changeSetFixture` (three noted paths: `modify.py`, `delete.py`, `created.py`), removes
+`created.py`'s mirror file directly (`os.Remove`, bypassing `Mirror.Remove` — standing in for the
+session-teardown race `24CODE-P4` named, or `editHandler`'s own unsynchronized `Remove`-then-`Note`
+door), then calls `Apply(ws, cs, m, []string{"modify.py"})` — a request that never names
+`created.py` at all. **Measured RED against the accepted, unmodified `changeset.go`**: returns a
+non-nil error naming `created.py` and an empty `ApplyRecord` — no judgement on `modify.py`,
+confirmed by direct execution (quoted in the CONTRACT's change-log row). Re-ran the full `TestGL39C6`
+suite plus `go vet -tags gate ./gates/L3.9/...` afterward: C6a–g unaffected, clean.
+
+**Not gated — the race-only property**, recorded instead as `CONTRACT.md` §Holes item 6: `Files`'s
+and `Apply`'s direct `confine(m.root,...)` + `os.ReadFile` calls sit outside `Mirror.mu`/`m.closed`
+entirely, so a CONCURRENT `Close`/`Remove` can in principle land between either read and its use —
+but the prover's own goroutine races (20000 trials/5 files, 500/60 files swept) did not reproduce it,
+and a gate that cannot be shown reliably RED against the unfixed code would be theatre, not
+evidence. If the builder's fix happens to route these reads through `Mirror`'s own lock (one of the
+two shapes `24CODE-P9` names), the race half may close as a side effect — to be re-checked with a
+race-detector run, not inferred.
+
+`24CODE-P9`'s `OPEN-FINDINGS.md` row is left untouched (not `Status`-closed): gating is not
+remediation, and the delegated closure rule (`OPEN-FINDINGS.md` "The rules") requires the
+substance — the builder's fix — to exist first.
 
 ## Where prior rounds, and the operator, were right
 
@@ -137,8 +157,20 @@ rather than silently dropping it for being harder.
   (`sh scripts/mutants.sh --apply gates/<unit>/mutants/<name>.sh`) before the first `--apply-all`,
   the way `REVIEW-CODE-r5.md` describes doing for its own eleven.
 
+## Final integrity checks, re-run after `G-L39-C6h` landed
+
+```
+CGO_ENABLED=1 go build ./...                                          clean
+CGO_ENABLED=1 go vet -tags gate ./gates/L3.9/...                       clean
+CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.9/...             FAIL — only TestGL39C6h (expected RED)
+sh scripts/citations.sh --check                                       violations=0
+sh scripts/lineage.sh --check                                         violations=0
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/     ok
+```
+
 ## Commits
 
 `058e5242c` (author the six mutants, verified not-rotted), `55923c5f9` (fix `m-c6g`'s unused-import
-bug), `f43d05220` (fix `g-codej`/`k`/`l`'s `.gate` patterns). `f6c628e90` is the operator's own,
-landed concurrently, not mine.
+bug), `f43d05220` (fix `g-codej`/`k`/`l`'s `.gate` patterns), `ac141e958` (this review document,
+first draft), `234c4b062` (gate `24CODE-P9`'s deterministic half, `G-L39-C6h`). `f6c628e90` is the
+operator's own, landed concurrently, not mine.

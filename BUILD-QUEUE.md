@@ -1,5 +1,11 @@
 # BUILD-QUEUE — Track B (attended) + scheduled-falsifier queue
 
+> **TREE SCOPE — this is the `surface/export` worktree (operator word, 2026-10-12).** In THIS tree the queue
+> is exactly `Q-L2.7` (classification at ingest, C1–C5) then `Q-L3.6` (export, E1–E9), both below, worked in
+> that order, reviewer red gate first. Their "queued behind Q-L5.7" wording is superseded here: this tree
+> exists to build them now. Every other entry in this file belongs to the main tree and is not worked here.
+> Scope rules: `ops/conductor/ADDENDUM.md` §0. Background: `ops/conductor/EXPORT-TREE.md`.
+
 **2026-08-02 — the loop is retired to scheduled-only (docs/03 §7).** This queue is now primarily a
 Track-B (attended, human-led) work list. The two families below were RULED OPEN by the operator on their
 merits during the retirement triage and PROMOTED here as standing properties — each is ONE defect with many

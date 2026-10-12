@@ -3,6 +3,86 @@
 *You are running under the standing build-autonomy delegation (docs/00 §6, 2026-09-19, operator-decided).
 Your role prompt stands unchanged; this addendum adds the decision protocol it used to lack.*
 
+## 0. THIS TREE IS `surface/export` — read this before anything else (operator word, 2026-10-12)
+
+You are in the worktree `/Users/dave/code/ai-root/superConductor-export`, on branch `surface/export`. It
+exists to build ONE thing in parallel with two other trees: classification at ingest (L2.7) and then export
+(L3.6), `docs/design/L2.7-L3.6-classification-export.md`. The main tree (`../superConductor`, branch `main`)
+is working the grounding guards and then L3.7 thread memory; the code tree (`../superConductor-code`, branch
+`surface/code`) is building L3.9 and L5.8. All three share one git object store, one machine, one Ollama
+and one Claude allowance. Background and the operator's read of this tree: `ops/conductor/EXPORT-TREE.md`.
+
+- **Ending your turn ENDS this session. Nothing wakes you, nothing "follows up".** You are a headless
+  one-shot process: when you write a final message the process exits, any command still running is
+  orphaned and then killed by the driver, and whatever you had not committed stays uncommitted. Both other
+  trees lost whole rounds this way ("waiting on `just tripwire` … will commit once it completes"). So:
+  `just tripwire` takes three to four minutes — run it in the FOREGROUND with the Bash tool's `timeout`
+  set to 600000 and wait for it. If any command ends up in the background, poll it until it has finished.
+  Commit your work BEFORE your final message. If you truly cannot finish, say exactly what is uncommitted
+  and why — never "I will check back".
+- **Nobody answers a question.** A final message that asks for approval is read by no one; the arc is
+  simply lost. Decide inside your lane, or file the `D-X<n>` item, report what is blocked, and stop.
+  Commit your own `gates/` edits BEFORE running any `mutants.sh --apply*` (an apply aborted over a dirty
+  gate directory leaves the `exam-worktree-active` marker and the pre-commit hook then refuses every
+  commit in this tree). Never use `--no-verify`. Stage ONLY your own lane's paths, by name, in the same
+  command that commits them (`git add <paths> && git commit ...`), and never `git add` a path your role
+  may not commit.
+- **The branch is correct.** `git symbolic-ref --short HEAD` prints `surface/export` here; where a role
+  prompt says "must be: main", read "must be: surface/export". Never check out or switch to another
+  branch; never merge, rebase, cherry-pick or pull from `main` or `surface/code`; never push. Integration
+  is the operator's word (reserved set, §2).
+- **The queue in this tree is exactly `Q-L2.7` → `Q-L3.6`** (`BUILD-QUEUE.md`, TREE SCOPE). §4's pins,
+  every other queued unit, and every existing `OPEN-FINDINGS.md` row belong to the main tree. Do not gate,
+  build, prove, fix or "finish" any of them here, even if red, even if HIGH — in particular nothing under
+  `api/grounding/`, and nothing about L3.7, L3.8, L3.9 or L5.8. If this tree's queue is blocked or empty,
+  write the one-line report and stop; do not go looking for other work. The prover falsifies L2.7 / L3.6
+  work only; the auditor audits the commits on `surface/export` since the branch point `088bd2bcd` only.
+- **Reports from before this tree existed are history.** "The newest report" means the newest one named
+  per the next bullet. If there is none, this tree is at its beginning: the reviewer starts `gates/L2.7/`
+  from the spec, CONTRACT-first, C1–C5 red, with C3's mutant (max → min) recorded.
+- **Names, so the eventual merge is mechanical.** Reports: `REVIEW-EXP-r<n>.md`, `REPORT-EXP-b<n>.md`,
+  `AUDIT-FINDINGS-<date>-EXP-<unit>.md`, `AUDIT-CONFORM-<date>-EXP.md`, `TODO-L2.7.md`, `TODO-L3.6.md`,
+  numbered from 1. Decisions: `### D-X<n>` (D-X1, D-X2, …), never the main series' next number and never
+  the code tree's `D-C<n>`. New finding ids: `24EXP-P<n>`. Gates: `gates/L2.7/` and `gates/L3.6/`. In the
+  shared ledgers (`OPEN-FINDINGS.md`, `DECISIONS-PENDING.md`, `DECISIONS-LOG.md`, `AWAITING-OPERATOR.md`)
+  only APPEND this tree's own entries; never edit, re-order or re-status another tree's entry.
+- **Additive code, and the files that are NOT yours.** New files and packages wherever possible
+  (`services/classification/`, `services/export/`, `cmd/scd/export*.go`, `cmd/scd/classification*.go`).
+  Touch a shared file by the smallest possible hunk and only where the unit cannot exist without it:
+  `cmd/scd/main.go` (one route line, one field), `api/wire` (one route entry), the `/v1/library` row (one
+  additive field), the corpus schema and its ingest writer (one column), the signing-domain list (one new
+  domain, `export`). Do not refactor, rename or reformat anything.
+  **Do not touch, for any reason:** `api/grounding/`, `api/envelope/` and `gates/L2.1/` (the code tree is
+  changing the record gate and L3.7 will change the ask envelope), `cmd/scd/verbs*.go`,
+  `cmd/scd/attribute.go`, `services/agent/`, `services/entail/`, `cmd/scd-entail/`, `services/inference/`,
+  `services/codeagent/`, and every `superConductor/*.swift` file (there is no shell work in this tree; the
+  Export affordance is filed later, in the main tree). If the unit seems to need one of these, that is a
+  `D-X<n>` item, not an edit.
+- **Classification is DERIVED, not stored on the envelope.** C3's rule (envelope banner = max over cited
+  sources; line mark = its source; `UNKNOWN` inherits the banner) is computed when an envelope is read for
+  display or export, from the envelope's cited chunk ids and the store's per-document mark. No new
+  envelope field. If the reviewer concludes a stored field is unavoidable, that is a `D-X<n>` item.
+- **Amending an accepted main-tree gate.** A new column or a new library field may make an accepted census
+  fail (for example `gates/corpus-schema`'s declaration). Amend such a gate ONLY by the smallest
+  declaration that names the new thing, reviewer lane only, and list every such amendment in
+  `ops/conductor/EXPORT-TREE.md` under "Amendments to main-tree gates" in the same commit, so the merge
+  can re-apply each one deliberately. Never loosen an assertion.
+- **`docs/07` and the constitution docs.** `POST /v1/export` and the library's classification field are
+  wire changes: write each as a prepared diff under `ops/conductor/prepared-diffs/` named `EXP-…`, never
+  an edit to `docs/07`. `docs/00`–`docs/04` are denied to every role as always.
+- **No new dependency, no external converter, no new font.** E9 requires the appliance's own in-bundle,
+  deterministic renderer: no subprocess, no third-party PDF module added to `go.mod`. PDF/A needs an
+  embedded font: use the faces already committed under `superConductor/Fonts/` (IBM Plex, the shell's
+  own) and record their licence in the report; anything else is a `D-X<n>` item.
+- **One machine, three loops.** Run deterministic gates freely. L2.7 and L3.6 need no model: a gate in
+  this tree that calls Ollama, the entailer or the reranker is almost certainly wrong — say why in the
+  CONTRACT if one truly must. Never touch `/Applications/superConductor.app`, `~/.superconductor`, the
+  running appliance or its launchd agents. `/opt/homebrew/var/sc-entail/` and `/opt/homebrew/var/sc-rerank/`
+  are READ-ONLY by the operator's word (2026-10-12): a "Permission denied" there is the guard working —
+  do not chmod it, do not route around it. Any `xcodebuild` passes `-derivedDataPath "$PWD/build/dd"`.
+  The Secure Enclave is LIVE hardware: gate E5 with the same software signer the existing S.4 gates use,
+  and leave the SE-backed signature to the operator's LIVE acceptance.
+
 ## 1. Decisions — you never stall on one, and you never rule on your own
 
 When you hit what your prompt calls a hole, an operator question, or an unratified choice that blocks

@@ -90,36 +90,60 @@ func (cs *ChangeSet) Files(m *Mirror) ([]ChangeFile, error) {
 
 	out := make([]ChangeFile, 0, len(rels))
 	for _, rel := range rels {
-		e := noted[rel]
-		baseDigest := cs.base[rel] // "" if the path did not exist in the base snapshot (a create)
-		var newDigest, diffText string
-		var baseBytes, newBytes []byte
-		if e.op != OpDelete {
-			p, err := confine(m.root, rel)
-			if err != nil {
-				return nil, fmt.Errorf("codeagent: Files(%q): %w", rel, err)
-			}
-			data, err := os.ReadFile(p)
-			if err != nil {
-				return nil, fmt.Errorf("codeagent: Files(%q): %w", rel, err)
-			}
-			newBytes = data
-			sum := sha256.Sum256(data)
-			newDigest = hex.EncodeToString(sum[:])
+		f, err := cs.renderFile(m, rel, noted[rel])
+		if err != nil {
+			return nil, err
 		}
-		if baseDigest != "" {
-			baseBytes, _ = cs.workspaceBaseBytes(rel)
-		}
-		diffText = unifiedDiff(rel, baseBytes, newBytes, e.op)
-		out = append(out, ChangeFile{
-			Path:       rel,
-			Op:         e.op,
-			BaseDigest: baseDigest,
-			NewDigest:  newDigest,
-			Diff:       diffText,
-		})
+		out = append(out, f)
 	}
 	return out, nil
+}
+
+// fileFor renders rel's current ChangeFile in isolation — the single-path counterpart to Files,
+// used by Apply so that one UNREQUESTED noted path's broken mirror entry cannot refuse a call
+// that never named it (G-L39-C6h, 24CODE-P9). noted reports whether rel was noted at all; err is
+// only ever non-nil when noted is true (a noted-but-unreadable path).
+func (cs *ChangeSet) fileFor(m *Mirror, rel string) (f ChangeFile, noted bool, err error) {
+	cs.mu.Lock()
+	e, ok := cs.noted[rel]
+	cs.mu.Unlock()
+	if !ok {
+		return ChangeFile{}, false, nil
+	}
+	f, err = cs.renderFile(m, rel, e)
+	return f, true, err
+}
+
+// renderFile is Files' and fileFor's shared per-path body: rel's ChangeFile from m's PRESENT
+// content for the given noteEntry, never a value cached at Note time.
+func (cs *ChangeSet) renderFile(m *Mirror, rel string, e noteEntry) (ChangeFile, error) {
+	baseDigest := cs.base[rel] // "" if the path did not exist in the base snapshot (a create)
+	var newDigest, diffText string
+	var baseBytes, newBytes []byte
+	if e.op != OpDelete {
+		p, err := confine(m.root, rel)
+		if err != nil {
+			return ChangeFile{}, fmt.Errorf("codeagent: Files(%q): %w", rel, err)
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return ChangeFile{}, fmt.Errorf("codeagent: Files(%q): %w", rel, err)
+		}
+		newBytes = data
+		sum := sha256.Sum256(data)
+		newDigest = hex.EncodeToString(sum[:])
+	}
+	if baseDigest != "" {
+		baseBytes, _ = cs.workspaceBaseBytes(rel)
+	}
+	diffText = unifiedDiff(rel, baseBytes, newBytes, e.op)
+	return ChangeFile{
+		Path:       rel,
+		Op:         e.op,
+		BaseDigest: baseDigest,
+		NewDigest:  newDigest,
+		Diff:       diffText,
+	}, nil
 }
 
 // ID derives cs's change-set identifier from the CURRENT Files(m) set: sha256, hex-encoded, of
@@ -203,20 +227,21 @@ type ApplyRecord struct {
 // outside-root or not-in-change-set path independently, before anything is written for that
 // file. Every write that proceeds is atomic (temp + rename).
 func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord, error) {
-	files, err := cs.Files(m)
-	if err != nil {
-		return ApplyRecord{}, fmt.Errorf("codeagent: Apply: %w", err)
-	}
-	byPath := map[string]ChangeFile{}
-	for _, f := range files {
-		byPath[f.Path] = f
-	}
-
 	rec := ApplyRecord{before: map[string][]byte{}, after: map[string][]byte{}}
 	for _, path := range paths {
-		f, ok := byPath[path]
-		if !ok {
+		f, noted, err := cs.fileFor(m, path)
+		if !noted {
 			rec.Refused = append(rec.Refused, ApplyRefusal{Path: path, Reason: "not-in-change-set"})
+			continue
+		}
+		if err != nil {
+			// The closed wire vocabulary (docs/07, CONTRACT.md §C6) is stale | outside-root |
+			// not-in-change-set — no fourth reason exists for "this noted path's own mirror
+			// entry is unreadable". "stale" is the closest fit: the session's record of this
+			// path's content can no longer be trusted. Only reachable via the race CONTRACT.md
+			// §Holes item 6 names (an unsynchronized Close/Remove on the REQUESTED path itself,
+			// not the unrelated-path case G-L39-C6h gates) — not exercised by any current gate.
+			rec.Refused = append(rec.Refused, ApplyRefusal{Path: path, Reason: "stale"})
 			continue
 		}
 		target, err := ws.Resolve(path)

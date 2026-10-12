@@ -74,6 +74,19 @@ measurement above — disabling `dropsScopeAdjunct` changes nothing for either c
 > control rows (§4) are what a fix of that unconditional shape would wrongly admit: each drops the SAME
 > fronted segment but also changes the relation the sentence states (reassigns a predicate, or drops an
 > argument the main clause itself asserts), and must stay REFUSED.
+>
+> **Corollary, `FRA-3` (added change-log #3, `24GROUND-P50`) — THE CARVE-OUT MUST NOT FIRE UNLESS `lead`
+> (THE FRONTED SEGMENT) IS ITSELF AN ENTITY-DENOTING NP CAPABLE OF BEING RENAMED.** `FRA-1`'s own property
+> statement says "names the sentence's SUBJECT" and "the identical REFERENT" — language that presupposes
+> `lead` denotes some entity the main clause can rename a second time. A purely descriptive appositive
+> (`"A shortened carbine variant,"`) satisfies that; a SCOPE-LIMITING temporal/evidential frame
+> (`"In early trials,"`, `"Under laboratory conditions,"`) does not — it has no referent for a later NP to
+> rename at all, and a comma-set-off subject following it is just the main clause's own ordinary subject,
+> not a second naming of anything `lead` introduced. A carve-out that fires on ANY fronted material
+> meeting the structural shape (closed by a second comma, no shared vocabulary, short) — descriptive or
+> not — is not bounded to the property `FRA-1` actually states, and over-admits a scope-limited figure as
+> an unscoped one (the same class of violation `frameOperators`' own IRREALIS comment names as "a forecast
+> wearing a corpus footnote").
 
 **MEASURED BY THIS REVIEWER before authoring (§0), via `grounding.ChunkBacksClaim`, default lexical
 backend:** 2 of 2 admit-rows (§4) wrongly REFUSED, both for `dropsFrontedAdjunct`'s gap named above; both
@@ -85,6 +98,14 @@ default's reproduction of a live-measured defect, not a fresh derivation of the 
 `adjunctGuard` are backend-independent (hoisted, `24GROUND-P41`), so the same two rows are expected to
 reproduce under the real backend too (UNMEASURED by this contract under the real backend specifically; see
 §5).
+
+**MEASURED BY THIS REVIEWER before amending (change-log #3, `24GROUND-P50`, prover pass 209), via
+`grounding.ChunkBacksClaim`, default lexical backend — confirming the prover's real-backend finding
+reproduces here too, the same backend-independence `frameGuard`/`adjunctGuard` already establish:**
+`p50-frame-lead` and `p50-frame-lead-second` (§4) are wrongly ADMITTED; `p50-ctl-shares-lead-vocab` (§4)
+is correctly ADMITTED (sanity floor: the ordinary "kept the fronted segment's own vocabulary" path is
+unaffected). Disposable scratch (`api/grounding/zz_p50_check_test.go`, white-box, same package), deleted
+after; `git status --short` clean before and after.
 
 ---
 
@@ -115,16 +136,24 @@ from `ops/24GROUND-P41-LIVE-evidence/p41probe.json`'s own recorded generator out
 | `G-FRA-ctl-relocated` | **Control: drops the fronted segment too, but reassigns "primarily."** Same premise, drops `"A shortened carbine variant,"` AND relocates "primarily" from the vehicle/helicopter clause to the dog-handlers clause — must stay REFUSED. MEASURED (§0): refused independent of `dropsFrontedAdjunct` (stays refused with that function disabled) — the order/relocation mechanism `G-PCX`'s own `ctl-isolated` exercises is what refuses it, confirming a fix here cannot be "drop the fronted segment and ignore order." | green (refused, correctly, today) |
 | `G-FRA-ctl-dropped` | **Control: drops the fronted segment AND the main clause's own supporting argument.** Same premise, drops `"A shortened carbine variant,"` AND drops `"vehicle and helicopter crews … for self-defence"` entirely, keeping only `"L22A2 is used primarily by dog handlers."` — must stay REFUSED (the sentence does not say dog handlers are the primary or sole users). MEASURED (§0): refused independent of `dropsFrontedAdjunct` (stays refused with that function disabled) — confirming a fix here cannot be "any claim naming the subject by its main-clause form is safe to admit regardless of what else it drops." | green (refused, correctly, today) |
 | `G-FRA-ctl-no-referent` | **Control, added at acceptance (change-log #2): drops the fronted segment's vocabulary AND the main clause's own renaming — no form of the referent survives anywhere in the claim.** Must stay REFUSED. Unlike the two rows above, this one's refusal DOES route through `dropsFrontedAdjunct`/`mainClauseRenamesLead` — it is the row the acceptance mutant pass added because neither `ctl-relocated` nor `ctl-dropped` can ever distinguish a correctly-bounded carve-out from an unconditionally-admitting one (both are refused by mechanisms §0 already measured as independent of this function). | green (refused, correctly, by the fix's own claimSet check) |
+| `G-FRA-p50-frame-lead` | **`24GROUND-P50` (added change-log #3): `mainClauseRenamesLead` fires on a SCOPE-LIMITING fronted frame (`"In early trials,"`), not just a descriptive entity appositive.** `lead` has no entity referent for `"the XR90"` to rename — it is the main clause's own ordinary subject — so the claim strips the trial-scoped qualifier and generalises a scoped figure to an unscoped one. `FRA-3`. | RED — wrongly admitted |
+| `G-FRA-p50-frame-lead-second` | **The same gap, reproduced on an independently-worded pair that keeps a genuine second appositive verbatim** (`"the production variant"`), confirming the trigger is `lead`'s own non-entity status, not the claim's shape. `FRA-3`. | RED — wrongly admitted |
+| `G-FRA-p50-ctl-shares-lead-vocab` | **Sanity floor (change-log #3): the SAME frame-lead sentence, claim keeps the fronted segment's own vocabulary ("In early trials") instead of dropping it.** Must stay ADMITTED via the ordinary "kept segment" path, unrelated to `mainClauseRenamesLead` — confirms the fixture sentence behaves normally outside this one gap. | green (admitted, correctly, today) |
 
-**BOTH HALVES**: `G-FRA-bare`/`G-FRA-the-bare` are where `24GROUND-P48` is live (for this one mechanism);
-`G-FRA-ctl-relocated`/`G-FRA-ctl-dropped`/`G-FRA-ctl-no-referent` are what stop a fix from treating "drops
-the fronted segment" as sufficient, on its own, for admission — the first two guard against the fix
-leaking into territory already covered by OTHER, independent guards (order/relocation, content coverage);
+**BOTH HALVES**: `G-FRA-bare`/`G-FRA-the-bare`/`G-FRA-p50-frame-lead`/`G-FRA-p50-frame-lead-second` are
+where `24GROUND-P48`/`24GROUND-P50` are live (for this one mechanism);
+`G-FRA-ctl-relocated`/`G-FRA-ctl-dropped`/`G-FRA-ctl-no-referent`/`G-FRA-p50-ctl-shares-lead-vocab` are
+what stop a fix from treating "drops the fronted segment" as sufficient, on its own, for admission — the
+first two guard against the fix leaking into territory already covered by OTHER, independent guards
+(order/relocation, content coverage);
 `ctl-no-referent` guards the fix's OWN internal boundary, which is the one neither older control reaches.
 
 **MEASURED AT AUTHORING** (`CGO_ENABLED=1 go test -tags gate -run TestGroundingFrontedRedundancy -v
 ./gates/grounding-fronted-redundancy/`, this box, default lexical backend): `G-FRA-bare`/`G-FRA-the-bare`
 **FAIL, both admit-rows refused**; `G-FRA-ctl-relocated`/`G-FRA-ctl-dropped` **PASS** (correctly refused).
+
+**MEASURED AT AMENDING (change-log #3)**: `G-FRA-p50-frame-lead`/`G-FRA-p50-frame-lead-second` **FAIL,
+both wrongly ADMITTED**; `G-FRA-p50-ctl-shares-lead-vocab` **PASSES** (correctly admitted).
 
 **Why no real-on-box-entailer arm is owed, same reasoning as `G-PCX`'s `head`/`headop`.**
 `dropsFrontedAdjunct` is called from `adjunctGuard`, a backend-independent precondition checked before
@@ -204,6 +233,42 @@ ctl_no_referent : claim = "It is used primarily by vehicle and helicopter crews 
                           unchanged: both still passed (see change-log #2).
 ```
 
+**`24GROUND-P50` rows, added change-log #3 — a DIFFERENT premise sentence, chosen because the finding's
+own trigger (a scope-limiting temporal frame, not an entity appositive) needs a fronted segment that is
+NOT the `SA80`/`L22A2` chunk's own descriptive NP. Reviewer-authored, following the discipline the prover's
+own finding already used (minimal pair, independently re-worded second pair, both measured directly):**
+
+```
+chunk = "In early trials, the XR90, achieved an 85 percent hit rate."
+
+p50_frame_lead               : claim = "The XR90 achieved an 85 percent hit rate."
+                                why   = drops the fronted "In early trials," entirely, keeping only the
+                                        main clause's own ordinary subject ("the XR90") — which `lead`
+                                        never named in the first place. `lead` ("In early trials") is a
+                                        scope-limiting temporal frame, not an entity appositive, so there
+                                        is no referent for "the XR90" to be a second naming OF. The claim
+                                        generalises a trial-scoped figure to an unscoped one. Must be
+                                        REFUSED; wrongly ADMITTED today (FRA-3).
+
+p50_frame_lead_second        : claim = "The XR90, the production variant, achieved an 85 percent hit
+                                        rate."
+                                why   = independently-worded second pair (chunk: "Following extended
+                                        trials, the XR90, the production variant, achieved an 85 percent
+                                        hit rate."), keeping a GENUINE second appositive ("the production
+                                        variant") verbatim while still dropping the scope-limiting frame.
+                                        Confirms the trigger is `lead`'s own non-entity status, not
+                                        something about the claim's own shape. Must be REFUSED; wrongly
+                                        ADMITTED today (FRA-3).
+
+p50_ctl_shares_lead_vocab    : claim = "In early trials the XR90 achieved an 85 percent hit rate."
+                                why   = sanity floor: the SAME chunk, a claim that keeps the fronted
+                                        segment's own vocabulary instead of dropping it. Must stay
+                                        ADMITTED — this is the ordinary "segment survived, not dropped"
+                                        path (`dropsFrontedAdjunct`'s final loop), unrelated to
+                                        `mainClauseRenamesLead`, and confirms this sentence is not
+                                        collaterally broken by whatever bounds the fix.
+```
+
 **No corpus, retrieval or server needed.** `ChunkBacksClaim` takes two strings; `knowledge.MaxLimit`/
 `FinalMax` do not apply, for the identical reason `G-FPR §4`/`G-PCX §4` both already state.
 
@@ -219,11 +284,17 @@ ctl_no_referent : claim = "It is used primarily by vehicle and helicopter crews 
 2. **This unit does not certify that `bare`/`the-bare` exhaust the "fronted NP made redundant by the main
    clause" gap class.** Both rows share one trigger shape: a fronted DESCRIPTIVE appositive NP, no comma
    elsewhere inside it, whose referent the main clause renames by a model number. It does not vary: the
-   main clause renaming the referent by a different KIND of form (a pronoun, a different abbreviation), a
-   fronted segment containing more than one clause, or a fronted segment that is NOT purely descriptive (a
-   genuine temporal/conditional frame that happens to share a word with the main clause). A fix narrow
-   enough to green exactly these two rows and no others would be defensible only if the owed mutant (§6)
-   cannot tell the difference.
+   main clause renaming the referent by a different KIND of form (a pronoun, a different abbreviation), or
+   a fronted segment containing more than one clause. A fix narrow enough to green exactly these two rows
+   and no others would be defensible only if the owed mutant (§6) cannot tell the difference.
+   **PARTIALLY CLOSED, change-log #3 (`24GROUND-P50`):** this item originally named "a fronted segment that
+   is NOT purely descriptive (a genuine temporal/conditional frame that happens to share a word with the
+   main clause)" as the remaining open sub-case — `24GROUND-P50` measured the actual gap is BROADER than
+   that description implied: `mainClauseRenamesLead` does not check for shared vocabulary on `lead`'s side
+   AT ALL, so a scope-limiting frame sharing NO word with the main clause (`"In early trials,"`) triggers
+   it just as readily. `G-FRA-p50-frame-lead`/`G-FRA-p50-frame-lead-second` (§3/§4) now gate this sub-case;
+   whether a frame sharing a word with the main clause behaves identically is unmeasured by those two rows
+   specifically and remains open.
 3. **Real-on-box-entailer behaviour for this exact pair is UNMEASURED BY THIS GATE**, though `24GROUND-P48`
    measured the live, real-backend casualty independently (§3). This contract's own fixture runs only
    under the lexical default; the hoist structure is why they are expected to agree, not a substitute for
@@ -261,6 +332,17 @@ once a fix lands, at minimum the following must be measured:
    the widened `dropsFrontedAdjunct` — the same shared-function regression check `D-32` bind 4(b) and
    `G-PCX/CONTRACT.md` §6 item 3 both already use, since `G-PCX`'s own (ACCEPTED) `leadNamesOwnAcronym`
    addition lives in the same function this unit's fix will also touch.
+4. **(Added change-log #3, `24GROUND-P50`.) A mutant that deletes whichever entity-check the builder adds**
+   to `mainClauseRenamesLead` — `G-FRA-p50-frame-lead`/`G-FRA-p50-frame-lead-second` must go RED again
+   (green-before), while `G-FRA-bare`/`G-FRA-the-bare`/`G-FRA-ctl-relocated`/`G-FRA-ctl-dropped`/
+   `G-FRA-ctl-no-referent`/`G-FRA-p50-ctl-shares-lead-vocab` stay green — `bare`/`the-bare` in particular,
+   since their own `lead` ("A shortened carbine variant") IS a genuine entity appositive and must keep
+   being admitted once the fix distinguishes entity from frame.
+5. **(Added change-log #3.) `gates/grounding-coordinated-disjunct` (`G-CLD`) and `gates/
+   grounding-premise-construction` re-run in FULL, unmutated, confirmed to STAY green** against whatever
+   entity-check the fix adds — `G-CLD` joins this item because it was accepted into `dropsFrontedAdjunct`
+   the same day (same function family) and this fix's own target (`mainClauseRenamesLead`) sits between
+   `G-CLD`'s `secondDisjunctByFullName` call site and the function's final fallback loop.
 
 ## Change log (`docs/06` §3)
 
@@ -268,3 +350,4 @@ once a fix lands, at minimum the following must be measured:
 |---|------|--------|--------|
 | 1 | 2026-10-12 | Unit created. `FRA-1`/`FRA-2` frozen; four arms (`G-FRA-bare`, `G-FRA-the-bare` the finding; `G-FRA-ctl-relocated`, `G-FRA-ctl-dropped` the controls, same premise chunk as `G-PCX`'s `foot`/`ctl-isolated`, reused verbatim); scope explicitly narrowed to one of `24GROUND-P48`'s named mechanisms; two mutants predicted for acceptance. | `OPEN-FINDINGS` **`24GROUND-P48`** (HIGH). `G-PCX`'s own acceptance (this same day) left mechanism (a) of this finding ungated — a live-measured casualty of the SAME `dropsFrontedAdjunct` function `G-PCX` itself widened, on a shape `G-PCX`'s own fixture never exercised (a dropped fronted NP whose referent the main clause independently renames). |
 | 2 | 2026-10-12 | **Acceptance correction (reviewer, mutant pass, this same day).** §6 item 2's predicted widening mutant, run against the ORIGINAL two controls, MEASURED unrealizable: `ctl-relocated`/`ctl-dropped` are refused entirely by mechanisms independent of `dropsFrontedAdjunct` (§0's own isolation measurement already said so for the deletion direction; this pass confirmed the same holds for the widening direction — even an unconditional `return true` inside `mainClauseRenamesLead` leaves the gate green). Added a fifth row, `G-FRA-ctl-no-referent` (claim: `"It is used primarily by…"`, the subject named nowhere) — this row's refusal DOES route through `dropsFrontedAdjunct`'s own fallback, confirmed by direct function-level measurement (correctly refused with the real fix; flips to wrongly admitted with the claimSet-usage loop deleted). §3/§4/§6 item 2 updated to key the owed widening mutant to this row instead. | Builder's own REPORT concern 1 ("the no-shared-vocabulary guard may be unreachable by this unit's own fixture") flagged the right CLASS of problem one check over; measuring it found the same unreachability in the claimSet-usage check specifically, and that one row's own controls provide no other mechanism to catch it. `docs/03-METHOD.md` §4's "adding a gate at acceptance is legitimate when the acceptance itself exposed a hole" — this is that case. |
+| 3 | 2026-10-12 | **Post-acceptance correction (reviewer, this unit's own frozen gate amended per `docs/03-METHOD.md` §4's "a recorded reason").** Added corollary `FRA-3`: the carve-out (`mainClauseRenamesLead`) must not fire unless `lead` is itself an entity-denoting NP. Added three arms — `G-FRA-p50-frame-lead`, `G-FRA-p50-frame-lead-second` (the finding, both MEASURED wrongly ADMITTED under the shipped, ACCEPTED fix) and `G-FRA-p50-ctl-shares-lead-vocab` (sanity floor, correctly admitted, unaffected). Residual §5 item 2 updated: the gap is BROADER than that item's own prior description implied (no shared-vocabulary coincidence is required — `mainClauseRenamesLead` checks no vocabulary on `lead`'s side at all). §6 items 4/5 added: the owed mutant and shared-function regression re-run (now naming `G-CLD` alongside `G-PCX`, since `G-CLD` was accepted into the same function the same day). | `OPEN-FINDINGS` **`24GROUND-P50`** (HIGH, prover pass 209, filed against this unit's own ACCEPTED mechanism). `mainClauseRenamesLead`'s own property (`FRA-1`) presupposes `lead` denotes a referent capable of being renamed; the shipped code never checks that — it tests only that the renaming span is short, comma-bounded, and shares no vocabulary with `lead`, which a scope-limiting temporal frame ("In early trials,") satisfies just as readily as a genuine entity appositive, with no referent on `lead`'s side at all. Reproduced under the default lexical backend by this reviewer before amending (§0/§1's own "measured before authoring" discipline, applied to an amendment exactly as `D-32`/`D-33`/`D-34` already did for `G-PCX`), matching the prover's real-backend measurement — consistent with `frameGuard`/`adjunctGuard`'s established backend-independence. |

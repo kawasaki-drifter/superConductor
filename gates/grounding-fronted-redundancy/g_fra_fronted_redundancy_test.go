@@ -15,6 +15,10 @@
 // SAME chunk gates/grounding-premise-construction's own "foot"/"ctl-isolated" rows use. The two admit
 // claims are copied VERBATIM from ops/24GROUND-P41-LIVE-evidence/p41probe.json's own recorded generator
 // output (24COND-GATELIVE-1's "never a hand-built row" discipline, applied here to claim text too).
+//
+// CONTRACT change-log #3 (24GROUND-P50, prover pass 209): three further arms, g_fra_p50_test.go, reviewer-
+// authored against a reviewer-authored chunk (CONTRACT §4's own note on why — the finding's trigger needs
+// a fronted segment that is a scope-limiting temporal frame, not this file's entity appositive).
 package groundingfrontedredundancy
 
 import (
@@ -123,4 +127,8 @@ func TestGroundingFrontedRedundancy(t *testing.T) {
 	// reached only through adjunctGuard, a backend-independent precondition checked before either
 	// Entailer backend is consulted (24GROUND-P41's own hoist structure).
 	census(t, "G-FRA-lex", allRows())
+	// G-FRA-p50-frame-lead / G-FRA-p50-frame-lead-second / G-FRA-p50-ctl-shares-lead-vocab (CONTRACT
+	// change-log #3, g_fra_p50_test.go) — same one-test-name discipline this unit's own single .gate file
+	// already uses; a signature drift in either census function fails this to compile, which is correct.
+	p50Census(t)
 }

@@ -187,6 +187,25 @@ selectivity concerns that govern `G-PRJ`'s and `G-FRC`'s own §4 apply here.
    `24CONF-P33`'s own ledger entry already flags that axis as "plausible by the identical mechanism, not
    measured" for a different reason (mutant rot, not backend swap); this unit's tables carry no
    contradiction-axis row, so it says nothing about that axis either way.
+5. **Added r256, per `OPEN-FINDINGS` `24GROUND-P42` (PROVER PASS 205).** The still-uncommitted draft fix's
+   `frameGuard` hoist necessarily excludes the TEMPORAL RESTRICTION operator class (`when`/`while`/`until`/
+   `before`/`after`/`during`/etc.) — including it reds the already-accepted `gates/grounding-veto-denial-
+   wrapper` `G-DNW` `ctl-unrelated-marker` row (a narrative-sequencing use of the same words, which must
+   stay admitted). `24GROUND-P42` MEASURED directly that this exclusion reopens `24GROUND-P41`'s own
+   defect for RESTRICTIVE uses of that class: 3 of 4 freshly constructed (chunk, claim) pairs using
+   `when`/`while`/`until` restrictively split by backend exactly as the eleven non-temporal rows did,
+   lexical refuses, real admits. **This unit's own `§4` fixture contains zero rows of this class** (reused
+   verbatim from `G-FRC`/`G-PRJ`, neither authored for this axis), so `G-BKP-real` reads green over the
+   fix without ever exercising it — the fixture cannot see this hole by construction, and `24GROUND-P42`
+   found no cheap syntactic discriminator that would let a gate tell a restrictive use from `G-DNW`'s
+   narrative-sequencing one. Not closed here: no new arm is added, because `24GROUND-P42`'s own text is
+   explicit that it is not claiming a discriminator exists to gate. Named per `24GROUND-P42`'s minimum
+   ask, so `24GROUND-P41`/`G-BKP` is not called ACCEPTED while this hole is undocumented. Still owed,
+   lane unassigned: a gate (or a reasoned argument that none is buildable) distinguishing restrictive from
+   narrative-sequencing uses of the temporal class, OR an explicit operator ruling that this residual is
+   acceptable to ship with. The builder's own `REPORT-24GROUND-P41-builder.md` HOLES section names two
+   residuals, not this one — that gap is the builder's to close on its next round, not silently inherited
+   as closed by this amendment.
 
 ---
 

@@ -15,6 +15,14 @@
 # is actually carrying its own observable contract.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
+#
+# .gate pattern is the top-level `TestCode$`, not the narrower GCODEl subtest alone: this subtest's
+# `applyID` comes from a closure variable assigned inside an EARLIER t.Run
+# (GCODEk_apply_writes_exactly_the_diffed_bytes); `go test -run` skips non-matching subtests
+# entirely, so a narrower pattern leaves applyID=="" and the subtest itself t.Skip()s on its own
+# precondition check — measured: baseline reports PASS-with-skips, and the mutant then reads as
+# VACUOUS for a reason that has nothing to do with the mutation. TestCode$ runs every t.Run in
+# sequence, preserving applyID.
 set -eu
 
 target=cmd/scd/code.go

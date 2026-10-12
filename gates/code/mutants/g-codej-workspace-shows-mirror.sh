@@ -10,6 +10,13 @@
 # laundering C10 already forbids on the task stream, now a second door via the file pane.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
+#
+# .gate pattern is the top-level `TestCode$`, not the narrower GCODEj subtest alone: this subtest's
+# `sessionID` comes from a closure variable assigned inside an EARLIER t.Run (GCODEh_workspace_and_
+# session_after_registration). `go test -run` skips non-matching subtests entirely — including that
+# assignment — so a narrower pattern sends session="" and the baseline itself 422s before the
+# mutation ever runs (measured: INCONCLUSIVE, not a product defect). The full TestCode$ anchor runs
+# every t.Run in sequence, preserving sessionID, and still observes this subtest's own PASS->FAIL.
 set -eu
 
 target=cmd/scd/code.go

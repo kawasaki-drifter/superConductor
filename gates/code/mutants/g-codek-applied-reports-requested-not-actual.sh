@@ -12,6 +12,12 @@
 # reads rec.Applied at all.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
+#
+# .gate pattern is the top-level `TestCode$`, not the narrower GCODEk subtest alone: this subtest's
+# `sessionID` comes from a closure variable assigned inside an EARLIER t.Run (GCODEh_workspace_and_
+# session_after_registration), which `go test -run` skips entirely under a narrower pattern —
+# measured: baseline itself 422s ("no open session") before the mutation ever runs, INCONCLUSIVE,
+# not a product defect. TestCode$ runs every t.Run in sequence, preserving sessionID.
 set -eu
 
 target=cmd/scd/code.go

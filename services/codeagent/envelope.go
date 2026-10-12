@@ -40,16 +40,32 @@ type ChangeSetView struct {
 	Files []ChangeFile `json:"files"`
 }
 
+// ToolCallSummary is one completed tool call as it appears inside a Code envelope's RECORDED body
+// (C9, 24CODE-P16 ruling 3) — name, target path, argument digest (the SAME content-digest
+// convention Refs/Checks already use: the SHA-256 of the bytes the call actually touched, never a
+// hash of the call's JSON arguments) and outcome. Record-only: it is not served on the SSE
+// `result` event (C9 is a record requirement, not a new terminal-event field).
+type ToolCallSummary struct {
+	Name    string `json:"name"`
+	Path    string `json:"path"`
+	Digest  string `json:"digest"`
+	Outcome string `json:"outcome"`
+}
+
 // Result is the agent-half's terminal payload for one task turn — what NewEnvelope marshals into
 // the envelope's Body (docs/07 "Code (L3.9/L5.8)": Text rides the wire's `body` key). Result
-// carries NO Class field: a Code result's class is not a choice this package ever makes.
+// carries NO Class field: a Code result's class is not a choice this package ever makes. Task and
+// ToolCalls (C9, 24CODE-P16 ruling 3) are record-only — they ride the SAME marshaled body as every
+// other field here, but streamTask's own SSE `result` event does not carry them.
 type Result struct {
-	Text      string         `json:"body"`
-	Refs      []Ref          `json:"refs"`
-	ChangeSet *ChangeSetView `json:"change_set"`
-	Checks    []CheckSummary `json:"checks"`
-	Finished  bool           `json:"finished"`
-	Reason    string         `json:"reason"`
+	Text      string            `json:"body"`
+	Refs      []Ref             `json:"refs"`
+	ChangeSet *ChangeSetView    `json:"change_set"`
+	Checks    []CheckSummary    `json:"checks"`
+	Finished  bool              `json:"finished"`
+	Reason    string            `json:"reason"`
+	Task      string            `json:"task"`
+	ToolCalls []ToolCallSummary `json:"tool_calls"`
 }
 
 // NewEnvelope stamps the Code envelope: Kind is ALWAYS envelope.Code and Class is ALWAYS

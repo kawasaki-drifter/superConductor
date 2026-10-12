@@ -71,6 +71,14 @@ type codeEngine struct {
 	// this file. The LIVE composition (code_prod.go) sets this to plain os.ReadFile.
 	readWorkspaceFile func(string) ([]byte, error)
 
+	// actMu is D-6 (gates/code/CONTRACT.md Amendment round 9, 24CODE-P16 ruling 1): apply and revert
+	// hold it from their session check through their last effect (folder write, record append,
+	// e.applies insert/delete); openWorkspace and closeSession hold it for their whole body too — so
+	// a workspace registration or close never completes while an apply or revert is mid-flight, and
+	// the reverse (an apply/revert starting mid-reopen) cannot happen either. Acquired BEFORE mu in
+	// every one of these four functions, never the reverse, so the two mutexes never deadlock.
+	actMu sync.Mutex
+
 	mu        sync.Mutex
 	sessions  *codeagent.Sessions
 	ws        codeagent.Workspace
@@ -92,13 +100,81 @@ type codeEngine struct {
 // codeagent.Revert, so G-CODEl's behavior ("a second concurrent edit after apply is itself refused") is
 // correct end to end regardless of which layer ends up owning the check permanently.
 type codeApplyRecord struct {
-	rec     codeagent.ApplyRecord
-	after   map[string][]byte // path -> the exact bytes Apply wrote there (nil == Apply deleted it)
-	session string            // the sessionID this apply ran under (24CODE-P12, G-CODEq) — stamped only
+	rec           codeagent.ApplyRecord
+	before        map[string][]byte // path -> the exact bytes present immediately BEFORE Apply wrote
+	beforeExisted map[string]bool   // path -> whether `before[path]` is real content vs. "did not exist"
+	after         map[string][]byte // path -> the exact bytes Apply wrote there
+	afterExisted  map[string]bool   // path -> whether `after[path]` is real content vs. "Apply deleted it"
+	session       string            // the sessionID this apply ran under (24CODE-P12, G-CODEq) — stamped only
 	// at the insert step below, under e.mu, after re-confirming that session is still e.session; never
 	// read back by revert today (revert's own lookup is already scoped by e.applies being replaced
 	// wholesale at openWorkspace/closeSession), but recorded so the record itself names its own
 	// provenance rather than relying solely on the insert-time check having run correctly.
+	changeSetID string // the change-set id this apply applied (G-CODEw's own LINK field) — carried so
+	// revert's own record row can name the same id without re-deriving it from a ChangeSet this
+	// wiring layer no longer necessarily has a live handle on by the time revert runs.
+}
+
+// readOptionalFile reads path through read, returning existed=false (never an error) for a path
+// that does not exist — the one ambiguity-free way to tell "empty file" from "no file" that this
+// unit's before/after digest bookkeeping (G-CODEw, D-7) depends on; a nil-slice sentinel convention
+// could not distinguish the two cases for a real zero-byte file.
+func readOptionalFile(read func(string) ([]byte, error), path string) (data []byte, existed bool, err error) {
+	data, err = read(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	return data, true, nil
+}
+
+// codeDigestPtr is D-7's own digest convention (readRefFromMirror's SHA-256, hex) as a *string —
+// docs/07: "null for a side where the file does not exist."
+func codeDigestPtr(data []byte, existed bool) *string {
+	if !existed {
+		return nil
+	}
+	sum := sha256.Sum256(data)
+	s := hex.EncodeToString(sum[:])
+	return &s
+}
+
+// codeRecordFile is one file row of an apply/revert record (D-7, docs/07's amended shape).
+type codeRecordFile struct {
+	Path         string  `json:"path"`
+	BeforeDigest *string `json:"before_digest"`
+	AfterDigest  *string `json:"after_digest"`
+}
+
+// codeActRecord is the body of the one `computation` envelope apply/revert each append before
+// answering (C9, D-7, 24CODE-P16 ruling 2, H-code-g discharge): docs/07's
+// `{act, session, apply_id, change_set, files[], refused[]}`.
+type codeActRecord struct {
+	Act       string             `json:"act"`
+	Session   string             `json:"session"`
+	ApplyID   string             `json:"apply_id"`
+	ChangeSet string             `json:"change_set"`
+	Files     []codeRecordFile   `json:"files"`
+	Refused   []wireApplyRefusal `json:"refused"`
+}
+
+// recordCodeAct stamps and appends codeActRecord as a computation/computed envelope, the SAME
+// producer-tier convention runCheck's own operator-direct computed envelope already uses — never a
+// draft, never attributed to the code model itself (D-7: this is wiring-layer bookkeeping, not a
+// model claim).
+func (e *codeEngine) recordCodeAct(ctx context.Context, record recordFunc, body codeActRecord) error {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return fmt.Errorf("code: marshaling the %s record: %w", body.Act, err)
+	}
+	env, err := envelope.New(e.newID(), e.now(), envelope.Computation, envelope.Computed,
+		envelope.Producer{Model: "codeagent." + body.Act, Tier: router.TierUnattested}, raw)
+	if err != nil {
+		return fmt.Errorf("code: stamping the %s record envelope: %w", body.Act, err)
+	}
+	return record(ctx, env)
 }
 
 // --- the wire shapes (docs/07 "Code (L3.9/L5.8)") -----------------------------------------------------
@@ -295,7 +371,7 @@ func (s *server) handleCodeApply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "code: malformed request body (docs/07: {session, change_set, files[]})", http.StatusBadRequest)
 		return
 	}
-	resp, err := s.codeAgent.apply(req.Session, req.Files)
+	resp, err := s.codeAgent.apply(r.Context(), req.Session, req.ChangeSet, req.Files, s.recordEnvelope)
 	if err != nil {
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
@@ -316,7 +392,7 @@ func (s *server) handleCodeRevert(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "code: malformed request body (docs/07: {apply_id})", http.StatusBadRequest)
 		return
 	}
-	resp, err := s.codeAgent.revert(req.ApplyID)
+	resp, err := s.codeAgent.revert(r.Context(), req.ApplyID, s.recordEnvelope)
 	if err != nil {
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
@@ -402,6 +478,8 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 // openWorkspace registers ws as the one open workspace+session (C1, C13), closing any session already
 // open — "registering a new folder closes any open session" (docs/07).
 func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
+	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
+	defer e.actMu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -442,6 +520,8 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 }
 
 func (e *codeEngine) closeSession() {
+	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before ending its session.
+	defer e.actMu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.session != nil {
@@ -692,13 +772,48 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*a
 // set refusal (gates/L3.9 C6, frozen) — this wiring's own job is session identity (D-3) and minting the
 // apply_id that makes revert possible, plus capturing the bytes actually written (see codeApplyRecord)
 // so revert can enforce the staleness rule its own package does not yet implement.
-func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, error) {
+func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, files []string, record recordFunc) (wireApplyResult, error) {
+	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
+	defer e.actMu.Unlock()
+
 	session, ws, ok := e.checkSession(reqSession)
 	if !ok {
 		return wireApplyResult{}, fmt.Errorf("no open session named %q — register a workspace first", reqSession)
 	}
 	mirror := session.Mirror()
 	changes := session.ChangeSet()
+
+	// G-CODEy (C6, D-3, 24CODE-P3 item 2): the change-set id binds the bytes — an apply naming an id
+	// that is not the session's own CURRENT change-set is refused outright, before anything is
+	// written, never silently applied against whatever change-set happens to be live.
+	currentChangeSetID, err := changes.ID(mirror)
+	if err != nil {
+		return wireApplyResult{}, fmt.Errorf("apply: deriving the session's current change-set id: %w", err)
+	}
+	if changeSetID != currentChangeSetID {
+		return wireApplyResult{}, fmt.Errorf("apply: change_set %q does not name the session's current change-set %q", changeSetID, currentChangeSetID)
+	}
+
+	// D-7: the pre-apply bytes, read BEFORE Apply writes anything — codeagent.ApplyRecord's own
+	// equivalent (`before`) is unexported (gates/L3.9, frozen), so this wiring layer independently
+	// re-reads it, the same "own the contract, not just the assertion" discipline D-5's refs/checks
+	// already use. Plain os.ReadFile, not the D-4 lever: D-4's own two documented call sites are
+	// apply's capture-AFTER-write read (below) and revert's staleness read — this is a third, earlier
+	// read this amendment does not extend the lever to.
+	before := make(map[string][]byte, len(files))
+	beforeExisted := make(map[string]bool, len(files))
+	for _, path := range files {
+		target, rerr := ws.Resolve(path)
+		if rerr != nil {
+			continue // outside-root — codeagent.Apply refuses it below; nothing to capture here.
+		}
+		data, existed, rerr := readOptionalFile(os.ReadFile, target)
+		if rerr != nil {
+			return wireApplyResult{}, fmt.Errorf("apply: reading %q before applying: %w", path, rerr)
+		}
+		before[path] = data
+		beforeExisted[path] = existed
+	}
 
 	rec, err := codeagent.Apply(ws, changes, mirror, files)
 	if err != nil {
@@ -708,36 +823,55 @@ func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, 
 	applyID := ""
 	if len(rec.Applied) > 0 {
 		after := make(map[string][]byte, len(rec.Applied))
+		afterExisted := make(map[string]bool, len(rec.Applied))
 		for _, path := range rec.Applied {
 			target, rerr := ws.Resolve(path)
 			if rerr != nil {
 				return wireApplyResult{}, fmt.Errorf("apply: capturing written bytes for %q: %w", path, rerr)
 			}
-			data, rerr := e.readWorkspaceFile(target)
-			if rerr != nil && !os.IsNotExist(rerr) {
+			data, existed, rerr := readOptionalFile(e.readWorkspaceFile, target)
+			if rerr != nil {
 				return wireApplyResult{}, fmt.Errorf("apply: capturing written bytes for %q: %w", path, rerr)
 			}
-			after[path] = data // nil (IsNotExist) == this apply deleted the path
+			after[path] = data
+			afterExisted[path] = existed
 		}
 		applyID = e.newID()
 		e.mu.Lock()
-		// Re-check the session this apply ran under is still the CURRENT one (24CODE-P12, G-CODEq,
-		// the same H-code-f shape streamTask already uses): `session` was captured under e.mu by
-		// checkSession before this call did any real (unlocked) work — reading the change set,
-		// writing bytes to disk, reading them back. If openWorkspace/closeSession replaced or ended
-		// that session while this call was mid-flight, e.applies has ALREADY been swapped to a new
-		// (or nil'd) map for the session now open — inserting into it here would land a stale
-		// session's apply record in a DIFFERENT session's revert table, exactly the defect
-		// 24CODE-P12 names. Discard instead: the files are already written (that part is not raced),
-		// but this apply becomes permanently unrevertable, which is correct — the session it belongs
-		// to is gone.
-		if e.session == session {
+		// D-6 makes this always true now: actMu excludes any openWorkspace/closeSession for the
+		// whole span, so e.session cannot have changed since checkSession returned it. Kept as a
+		// defensive recheck rather than an assumption — the same shape 24CODE-P12/G-CODEq's own
+		// original (pre-D-6) fix already established for this insert step.
+		current := e.session == session
+		if current {
 			if e.applies == nil {
 				e.applies = map[string]codeApplyRecord{}
 			}
-			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
+			e.applies[applyID] = codeApplyRecord{
+				rec: rec, before: before, beforeExisted: beforeExisted, after: after, afterExisted: afterExisted,
+				session: e.sessionID, changeSetID: changeSetID,
+			}
 		}
 		e.mu.Unlock()
+
+		if current {
+			// D-7 (G-CODEw, H-code-g discharge): the record append is itself part of apply's "last
+			// effect" D-6 protects — it happens BEFORE this call answers, under the same actMu span.
+			recFiles := make([]codeRecordFile, 0, len(rec.Applied))
+			for _, path := range rec.Applied {
+				recFiles = append(recFiles, codeRecordFile{
+					Path:         path,
+					BeforeDigest: codeDigestPtr(before[path], beforeExisted[path]),
+					AfterDigest:  codeDigestPtr(after[path], afterExisted[path]),
+				})
+			}
+			if rerr := e.recordCodeAct(ctx, record, codeActRecord{
+				Act: "apply", Session: reqSession, ApplyID: applyID, ChangeSet: changeSetID,
+				Files: recFiles, Refused: toWireRefusals(rec.Refused),
+			}); rerr != nil {
+				return wireApplyResult{}, fmt.Errorf("apply: the result could not be recorded, so it is not served: %w", rerr)
+			}
+		}
 
 		if e.reg != nil {
 			// Marks the "apply" capability exercised — only a call that actually wrote at least one
@@ -757,10 +891,14 @@ func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, 
 // itself scopes revert to the CURRENTLY open session, because e.applies is cleared whenever the
 // session changes (openWorkspace/closeSession) — an apply_id from an ended session is simply absent,
 // never resolvable (C13: "an ended session cannot be resumed").
-func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
+func (e *codeEngine) revert(ctx context.Context, applyID string, record recordFunc) (wireApplyResult, error) {
+	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
+	defer e.actMu.Unlock()
+
 	e.mu.Lock()
 	ws := e.ws
 	session := e.session
+	sessionID := e.sessionID
 	capp, ok := e.applies[applyID]
 	e.mu.Unlock()
 	if session == nil {
@@ -790,11 +928,10 @@ func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
 	}
 
 	// Re-check the session this revert ran under is still the CURRENT one (24CODE-P14, G-CODEt — the
-	// same H-code-f/24CODE-P12 shape apply's own insert-step recheck already uses): the staleness
-	// read above, through readWorkspaceFile, may have PAUSED for arbitrarily long under a
-	// //go:build gate build (D-4) — a supersession (openWorkspace/closeSession) that lands while this
-	// revert sat paused mid-flight must stop its write from landing, never silently succeed once
-	// resumed.
+	// same H-code-f/24CODE-P12 shape apply's own insert-step recheck already uses). D-6 makes this
+	// always false now (actMu excludes any openWorkspace/closeSession for this whole call's span, so
+	// the staleness read's pause above cannot be raced), kept as a defensive recheck rather than an
+	// assumption — the same discipline apply's own insert-step recheck above keeps.
 	e.mu.Lock()
 	superseded := e.session != session
 	e.mu.Unlock()
@@ -810,9 +947,46 @@ func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
 		return wireApplyResult{}, fmt.Errorf("revert: %w", err)
 	}
 
+	// D-7: the restored (post-revert) bytes, read AFTER Revert writes them — the same "read it back,
+	// never assume" discipline apply's own capture-after-write read already uses. Plain os.ReadFile,
+	// not the D-4 lever: the lever's one call site in revert stays the staleness read above.
+	after := make(map[string][]byte, len(capp.rec.Applied))
+	afterExisted := make(map[string]bool, len(capp.rec.Applied))
+	for _, path := range capp.rec.Applied {
+		target, rerr := ws.Resolve(path)
+		if rerr != nil {
+			return wireApplyResult{}, fmt.Errorf("revert: capturing restored bytes for %q: %w", path, rerr)
+		}
+		data, existed, rerr := readOptionalFile(os.ReadFile, target)
+		if rerr != nil {
+			return wireApplyResult{}, fmt.Errorf("revert: capturing restored bytes for %q: %w", path, rerr)
+		}
+		after[path] = data
+		afterExisted[path] = existed
+	}
+
 	e.mu.Lock()
 	delete(e.applies, applyID)
 	e.mu.Unlock()
+
+	// D-7 (G-CODEw, H-code-g discharge): before_digest is the bytes this revert STARTED from (the
+	// applied bytes apply's own capture already recorded, capp.after); after_digest is the restored
+	// bytes just re-read above. The record append is part of revert's "last effect" D-6 protects —
+	// it happens BEFORE this call answers, under the same actMu span.
+	recFiles := make([]codeRecordFile, 0, len(capp.rec.Applied))
+	for _, path := range capp.rec.Applied {
+		recFiles = append(recFiles, codeRecordFile{
+			Path:         path,
+			BeforeDigest: codeDigestPtr(capp.after[path], capp.afterExisted[path]),
+			AfterDigest:  codeDigestPtr(after[path], afterExisted[path]),
+		})
+	}
+	if rerr := e.recordCodeAct(ctx, record, codeActRecord{
+		Act: "revert", Session: sessionID, ApplyID: applyID, ChangeSet: capp.changeSetID,
+		Files: recFiles, Refused: []wireApplyRefusal{},
+	}); rerr != nil {
+		return wireApplyResult{}, fmt.Errorf("revert: the result could not be recorded, so it is not served: %w", rerr)
+	}
 
 	return wireApplyResult{ApplyID: applyID, Applied: nonNilStrings(capp.rec.Applied), Refused: []wireApplyRefusal{}}, nil
 }
@@ -883,10 +1057,23 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 
 	var checks []codeagent.CheckSummary
 	var refs []codeagent.Ref
+	var toolCalls []codeagent.ToolCallSummary
 	var lastCheckID string // set by wrapCodeToolsForCheckID just before a run_check dispatch (D-5)
 	emit := func(ev codeagent.ToolEvent) {
 		sw.codeStage(stageOf(ev.Tool))
 		sw.event("tool", ev)
+		// G-CODEx (C9, 24CODE-P16 ruling 3): every completed tool call is recorded by name, target
+		// path, argument digest and outcome — the SAME content-digest convention refs[]/checks[]
+		// already use (readRefFromMirror's own re-read of the mirror-confined bytes a call actually
+		// touched), re-derived here rather than assumed from the call's own self-reported success.
+		digest := ""
+		if ev.Path != "" && ev.Outcome == "ok" {
+			if raw, rerr := e.readMirrorFile(ctx, session, ws, ev.Path); rerr == nil {
+				sum := sha256.Sum256(raw)
+				digest = hex.EncodeToString(sum[:])
+			}
+		}
+		toolCalls = append(toolCalls, codeagent.ToolCallSummary{Name: ev.Tool, Path: ev.Path, Digest: digest, Outcome: ev.Outcome})
 		switch ev.Tool {
 		case "run_check":
 			checks = append(checks, codeagent.NewCheckSummary(codeagent.CheckID(lastCheckID), ev.Outcome, ev.Outcome))
@@ -940,6 +1127,8 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	}
 	result.Checks = checks
 	result.Refs = refs
+	result.Task = task // C9, 24CODE-P16 ruling 3: the operator's own request text, record-only.
+	result.ToolCalls = toolCalls
 
 	env, err := codeagent.NewEnvelope(e.newID(), e.now(),
 		envelope.Producer{Model: sess.Model.Name, Tier: sess.AttestedTier(), PromptVersion: e.prompt.Version,

@@ -84,6 +84,11 @@ type server struct {
 	// router (verbs_prod.go) is a SEPARATE manifest, so the roster's entry name is the operator-facing
 	// loadout name, not the ollama tag that path pins for provenance.
 	loadout atomic.Pointer[router.Manifest]
+	// engine and guardModel are set once by wireVerbs, before serving, and read only by handleInventory:
+	// the ONE artefact binding (so the inventory asks the engine that answers the verbs, through the
+	// binding's own client) and the guard tag actually in use. Both zero on an unprovisioned box.
+	engine     *inference.ArtefactBinding
+	guardModel string
 	// reopenStore installs a freshly-ingested staging corpus as the served store (Q2). Set once in main
 	// to the sealed or unsealed reopen: unsealed opens the ingestion-written file directly; sealed
 	// re-seals it into the mission's at-rest store and shreds the plaintext staging. It never gives the
@@ -1030,6 +1035,9 @@ func main() {
 	// The authenticated product surface (docs/07 §2: every read but /v1/status requires the token).
 	mux.HandleFunc("/v1/wire", s.product(s.handleWire))
 	mux.HandleFunc("/v1/roster", requireMethod(http.MethodGet, s.product(s.handleRoster)))
+	// What this appliance is running: models with their recorded provenance, and component versions
+	// (inventory.go). Read-only, GET only, token required like every other product read.
+	mux.HandleFunc("/v1/inventory", requireMethod(http.MethodGet, s.product(s.handleInventory)))
 	mux.HandleFunc("/v1/library", requireMethod(http.MethodGet, s.product(s.handleLibrary)))
 	// The two surfaces DRAWN FROM THE RECORD are behind recordBacked as well as the token (24REC-P5): a
 	// record that does not attest is not served as fact. /v1/roster and /v1/library above are not — they
@@ -1488,10 +1496,12 @@ func activateEntail() {
 			os.Getenv("SC_ENTAIL_CHALLENGER_TOKENIZER"),
 		)
 		if perr != nil {
+			noteSpecialist(&entailActivation, "environment", false, "", "", "")
 			log.Printf("scd: CHALLENGER entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
 			return
 		}
 		if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+			noteSpecialist(&entailActivation, "environment", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 			log.Printf("scd: CHALLENGER entail activation failed (lexical fallback): %v", aerr)
 			return
 		}
@@ -1501,6 +1511,7 @@ func activateEntail() {
 		// See grounding.challengerWholeChunkMode's own doc comment for the measured cost of not doing
 		// this (207/350, 59%, silent stage-1/stage-2 disagreement).
 		grounding.SetChallengerWholeChunkMode(true)
+		noteSpecialist(&entailActivation, "environment", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 		log.Printf("scd: CHALLENGER entailment specialist active — pinned by SC_ENTAIL_CHALLENGER_* " +
 			"(24RETR-P4 Phase 1 measurement override, NOT the signed loadout, NOT SC_ENTAIL_*)")
 		return
@@ -1512,14 +1523,17 @@ func activateEntail() {
 			// The loadout named entail artifacts and the block is malformed. This is NOT silently downgraded
 			// to the environment path: the operator asked for the specialist in the signed document, and
 			// quietly answering with a different set of pins is how the attested and the actual diverge.
+			noteSpecialist(&entailActivation, "loadout", false, "", "", "")
 			log.Printf("scd: entail activation skipped — loadout entail block unusable (lexical fallback): %v", err)
 			return
 		case art != nil:
 			pinned := entailPinsFromLoadout(art)
 			if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+				noteSpecialist(&entailActivation, "loadout", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 				log.Printf("scd: entail activation failed against the signed loadout pins (lexical fallback): %v", aerr)
 				return
 			}
+			noteSpecialist(&entailActivation, "loadout", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 			log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by the signed loadout")
 			return
 		}
@@ -1536,13 +1550,16 @@ func activateEntail() {
 		os.Getenv("SC_ENTAIL_TOKENIZER"),
 	)
 	if perr != nil {
+		noteSpecialist(&entailActivation, "environment", false, "", "", "")
 		log.Printf("scd: entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
 		return
 	}
 	if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+		noteSpecialist(&entailActivation, "environment", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 		log.Printf("scd: entail activation failed (lexical fallback): %v", aerr)
 		return
 	}
+	noteSpecialist(&entailActivation, "environment", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 	log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by SC_ENTAIL_* at boot, " +
 		"NOT by the signed loadout")
 }
@@ -1558,14 +1575,17 @@ func activateRerank() {
 		art, err := inference.LoadRerankArtifacts(loadoutPath)
 		switch {
 		case err != nil:
+			noteSpecialist(&rerankActivation, "loadout", false, "", "", "")
 			log.Printf("scd: rerank activation skipped — loadout rerank block unusable (funnel serves unreranked): %v", err)
 			return
 		case art != nil:
 			pinned := rerankPinsFromLoadout(art)
 			if aerr := rerank.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+				noteSpecialist(&rerankActivation, "loadout", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 				log.Printf("scd: rerank activation failed against the signed loadout pins (funnel serves unreranked): %v", aerr)
 				return
 			}
+			noteSpecialist(&rerankActivation, "loadout", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 			log.Printf("scd: cross-encoder reranker active (retrieval funnel) — pinned by the signed loadout")
 			return
 		}
@@ -1582,13 +1602,16 @@ func activateRerank() {
 		os.Getenv("SC_RERANK_TOKENIZER"),
 	)
 	if perr != nil {
+		noteSpecialist(&rerankActivation, "environment", false, "", "", "")
 		log.Printf("scd: rerank activation skipped — artifact pin failed (funnel serves unreranked): %v", perr)
 		return
 	}
 	if aerr := rerank.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+		noteSpecialist(&rerankActivation, "environment", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 		log.Printf("scd: rerank activation failed (funnel serves unreranked): %v", aerr)
 		return
 	}
+	noteSpecialist(&rerankActivation, "environment", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 	log.Printf("scd: cross-encoder reranker active (retrieval funnel) — pinned by SC_RERANK_* at boot, " +
 		"NOT by the signed loadout")
 }

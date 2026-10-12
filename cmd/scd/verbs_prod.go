@@ -95,6 +95,7 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: LIVE artefact binding: %v", err)
 	}
+	s.engine = binding // read-only use by GET /v1/inventory (inventory.go)
 	rtr, err := router.NewAttesting(manifest, store.Available, store.Open,
 		binding.VerifyOnDisk, binding.EstablishAtEngine)
 	if err != nil {
@@ -155,6 +156,7 @@ func (s *server) wireVerbs() {
 	}
 	// LlamaGuard uses Ollama's NATIVE /api/chat + /api/version (root-relative), not the OpenAI-compatible
 	// /v1 base the reasoning provider uses — strip the /v1 suffix so the guard resolves the right host.
+	s.guardModel = guardModel // the tag in use, for GET /v1/inventory
 	guardBase := strings.TrimSuffix(strings.TrimRight(endpoint, "/"), "/v1")
 	contentGuard := guard.NewGuardrail(guard.NewLlamaGuard(guardBase, guardModel), func() {
 		log.Printf("scd: content guard degraded — outputs unscreened, structural gates intact (24REDACT-P1)")

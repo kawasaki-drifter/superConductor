@@ -15,6 +15,15 @@
 # self-contained (opens its own workspaces), but TestCode$ runs every t.Run in sequence so a mis-split
 # -run regex across an alternation is not a risk.
 #
+# RE-AUTHORED round r27 (24CODE-P16's own b24 landed D-6/D-7 in the same insert block: the inline
+# `if e.session == session {` guard became a named `current := e.session == session` variable, reused
+# again at `if current {` for the record-append block just below, and the inserted struct literal grew
+# before/beforeExisted/afterExisted/changeSetID fields). The anchor below used to match the guard
+# alone; --verify-applies correctly ROTTED it ("anchor not found exactly once") once the source
+# reshaped around it. Re-targeted at the `current := ...` assignment itself — forcing it to `true`
+# unconditionally reproduces the identical defect (the insert step never rechecks session identity)
+# without needing to restate the struct literal's now-larger field list.
+#
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
 set -eu
 
@@ -27,18 +36,10 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''		if e.session == session {
-			if e.applies == nil {
-				e.applies = map[string]codeApplyRecord{}
-			}
-			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
-		}'''
-replacement = '''		if true { // MUTANT g-codeq: the recheck never fires
-			if e.applies == nil {
-				e.applies = map[string]codeApplyRecord{}
-			}
-			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
-		}'''
+anchor = '''		current := e.session == session
+		if current {'''
+replacement = '''		current := true // MUTANT g-codeq: the recheck never fires
+		if current {'''
 with open(path) as f:
     src = f.read()
 if src.count(anchor) != 1:

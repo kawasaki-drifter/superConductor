@@ -13,6 +13,17 @@
 # apply call, which itself needs sessionID/changeSet.ID minted by earlier subtests (GCODEh/GCODEj) —
 # a narrower -run pattern skips those and the precondition apply call never happens (g-codek's own
 # mutant file already measured this for a sibling subtest).
+#
+# RE-AUTHORED round r27 (24CODE-P16's own b24 landed D-6/D-7 between the e.applies insert and this
+# block: the insert's inline guard became a named `current` variable, reused again to gate a NEW
+# record-append block this mutant's old anchor did not know existed, and `e.mu.Unlock()` moved to
+# directly follow the insert rather than sitting at the end of the same `if` body). The anchor below
+# used to match the insert-guard-through-Invoke span as one contiguous block; --verify-applies
+# correctly ROTTED it ("anchor not found exactly once") once D-7's record-append block split that
+# span in two. Re-targeted narrowly at the `if e.reg != nil { ... Invoke ... }` block alone, moved
+# from INSIDE the `if len(rec.Applied) > 0 {` body to run unconditionally after it — the identical
+# mutation (Invoke fires regardless of whether anything was actually applied), expressed against the
+# current structure instead of restating D-6/D-7's own now-unrelated lines.
 set -eu
 
 target=cmd/scd/code.go
@@ -24,15 +35,7 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''		if e.session == session {
-			if e.applies == nil {
-				e.applies = map[string]codeApplyRecord{}
-			}
-			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
-		}
-		e.mu.Unlock()
-
-		if e.reg != nil {
+anchor = '''		if e.reg != nil {
 			// Marks the "apply" capability exercised — only a call that actually wrote at least one
 			// file counts (docs/04 #14: "it executed" is not "it worked"); an all-refused call (zero
 			// Applied, applyID stays "") must not flip it (C12, G-CODEn). This fires regardless of the
@@ -45,14 +48,7 @@ anchor = '''		if e.session == session {
 
 	return wireApplyResult{ApplyID: applyID, Applied: nonNilStrings(rec.Applied), Refused: toWireRefusals(rec.Refused)}, nil
 }'''
-replacement = '''		if e.session == session {
-			if e.applies == nil {
-				e.applies = map[string]codeApplyRecord{}
-			}
-			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
-		}
-		e.mu.Unlock()
-	}
+replacement = '''	}
 
 	if e.reg != nil {
 		// MUTANT g-coden: invoked unconditionally -- an all-refused call (applyID == "") now marks

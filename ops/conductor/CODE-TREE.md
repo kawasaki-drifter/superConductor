@@ -102,6 +102,12 @@ task's result could be recorded) does not close with a residual; it stays open u
 session re-check fire. The pause that gate needs goes in the gate build's fixture model
 (`code_gate.go`), not in shipped code.
 
+12 Oct 18:10: filed `24CODE-P15`, two rulings `REVIEW-CODE-r23.md` left open. (1) `24CODE-P14` (revert
+can write after its session was replaced) is gated through an injected file-read dependency that the
+gate build can pause — not a hook in shipped code — and the fix is one shared session re-check for
+`streamTask`, `apply` and `revert`, since the prover has found this class three times. (2) `refs` in a
+Code result are the reads the agent actually made, derived by the server; `check_id` is never empty.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

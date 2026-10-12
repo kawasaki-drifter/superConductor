@@ -1,5 +1,7 @@
 # Prepared: `docs/07-APP-API.md` §4 amendment — a served-wire disposition for a frame/projection-downgraded, citation-attempting claim (D-30)
 
+> **APPLIED 2026-10-12** to `docs/07-APP-API.md` (rev 3) on the operator's word in chat, 18:08 ("apply the inventory route and D-30 diffs"), as written. The text below is kept as the record of what was staged.
+
 > Staged, not applied. Operator word lands this, same channel D-15/D-20/D-23/R3-4 already used.
 
 `docs/07-APP-API.md` is not one of the four constitution docs mechanically denied to every conductor role

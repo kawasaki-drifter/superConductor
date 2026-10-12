@@ -1,5 +1,7 @@
 # Prepared: `docs/07-APP-API.md` §3 — a row for `GET /v1/inventory` (24INV-P1)
 
+> **APPLIED 2026-10-12** to `docs/07-APP-API.md` (rev 3) on the operator's word in chat, 18:08 ("apply the inventory route and D-30 diffs"), as written. The text below is kept as the record of what was staged.
+
 > Staged, not applied. Operator word lands this, same channel D-15/D-20/D-23/R3-4/D-30 used.
 > Written by the operator's session hand, 2026-10-12. It does not touch `docs/07-APP-API.md`.
 

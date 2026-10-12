@@ -3036,7 +3036,18 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 // the case for "Pump A IS RATED for a continuous duty cycle" (no determiner between "is" and "for": the
 // participle "rated" sits in between, not a predicate noun) and "the valve opens ... for factory
 // acceptance builds" (no copula in the clause at all).
+//
+// G-HOS (24GROUND-P49): the scan above is bounded to the noun phrase that actually governs THIS "for" —
+// it must not fire merely because a copula and a determiner both occur somewhere earlier in the clause,
+// however many words apart. The token directly before "for" decides: a noun continuing the determiner's
+// own apposition chain ("the designated backup GENERATOR for X", "...GENERATOR UNIT for X") is the shape
+// this carve-out is for; a participle sitting there instead ("a component RATED for X", "a sensor
+// CALIBRATED for X") governs the "for" itself — the noun phrase further back never reaches it, whatever
+// copula and determiner precede it. governsForDirectly below is the bound.
 func copulaPrecedesThroughDeterminer(fields, clean []string, forIdx int) bool {
+	if forIdx > 0 && governsForDirectly(clean[forIdx-1]) {
+		return false
+	}
 	sawDeterminer := false
 	for j := forIdx - 1; j >= 0; j-- {
 		if copulaVerbs[clean[j]] {
@@ -3050,6 +3061,22 @@ func copulaPrecedesThroughDeterminer(fields, clean []string, forIdx int) bool {
 		}
 	}
 	return false
+}
+
+// governsForDirectly reports whether tok is a past participle of the "-ate" verb class (rate→rated,
+// calibrate→calibrated, isolate→isolated, insulate→insulated, activate→activated, regulate→regulated,
+// ...) — the shared morphology of both of `24GROUND-P49`'s fixture participles, and, measured against
+// this unit's own fixture (CONTRACT §4), not shared by any noun it has been exercised against
+// ("generator", "unit", "component", "sensor" all end differently). A token in this class sitting
+// immediately before "for" is a reduced relative clause's own predicate ("NOUN that IS PARTICIPLE for X")
+// and governs that "for" directly — it is never part of the determiner's own noun phrase, however far
+// back a copula and determiner sit in the same clause.
+//
+// NAMED RESIDUAL (CONTRACT §5 item 2): this is a morphological class, not a full participle/finite-verb
+// detector — a governing participle outside the "-ate" family ("mounted", "sealed", "powered") is not
+// caught here and would need its own measured extension, the same way this class was.
+func governsForDirectly(tok string) bool {
+	return strings.HasSuffix(tok, "ated") && len(tok) > len("ated")
 }
 
 // copulaVerbs are the finite forms of "be" that introduce a predicate nominal — the ONLY verbs this check

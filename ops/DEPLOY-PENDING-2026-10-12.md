@@ -97,3 +97,11 @@ Rollback is the 19:48 backup: `~/ops-backup/superConductor.app.20261011-1948` + 
   a 400.
 - The reviewer filed the over-refusal read as `24GROUND-P43` (`73b8d7fb8`); "`24GROUND-P41-LIVE`" above is
   the same finding under the session hand's working name.
+
+## 07:30 — status since the 06:15 section
+- `24LIB-P1` (the scoped library reads in the recommended bundle) was ACCEPTED by the reviewer at 06:49
+  (`e959f96f1`, mutant pass certified). That part of the bundle is no longer ahead of acceptance.
+- `24GROUND-P41`'s gate was accepted at 07:15 as a narrow unit (`ad08cfaa7`: the fix is backend-
+  independent); the finding itself stays open on `24GROUND-P42` and `24GROUND-P43`, both ungated. Nothing
+  here changes the call to leave the hoist out of the bundle.
+- Both bundles and their shas are unchanged.

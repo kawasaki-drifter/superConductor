@@ -97,6 +97,11 @@ the gate could not tell fixed from unfixed). Ruled: the `422` carries a closed `
 forbidden set names the model store root and the app root explicitly, and the task result carries its
 session id. Standard order — reviewer gates, builder builds.
 
+12 Oct 12:55: ruled the fork `24CODE-P7` names and filed it as `24CODE-P11`. `24CODE-P4` (a superseded
+task's result could be recorded) does not close with a residual; it stays open until a gate sees the
+session re-check fire. The pause that gate needs goes in the gate build's fixture model
+(`code_gate.go`), not in shipped code.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

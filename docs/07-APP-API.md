@@ -180,6 +180,13 @@ binary, and the builder wires to green.
   the workspace and never resolve through `/v1/library`.
 - `op` ∈ `create`·`modify`·`delete`. `change_set.id` is derived from the files' digests and diffs, so the
   id the operator approves names exactly the bytes that are written.
+- **Apply and revert in the record (C9, `24CODE-P16`).** Each is one appended envelope, `kind:
+  "computation"`, `class: "computed"`, produced as `/v1/code/check`'s envelope is, whose body is
+  `{act, session, apply_id, change_set, files[], refused[]}`: `act` ∈ `apply`·`revert`; each of `files` is
+  `{path, before_digest, after_digest}` (SHA-256, `null` for a side where the file does not exist);
+  `refused` is the wire's own list. An apply links the Code envelope whose change-set it applied; a revert
+  links its apply. The append happens before the answer, and an act whose append fails is undone before the
+  error is answered. A workspace or close call does not complete while an apply or revert is in flight.
 - `finished: false` with a plain `reason` is the honest result of a loop that hit a bound (C11): a result,
   never an `error` event and never an empty body.
 - **§5's conformance gate gains one step:** boot the real binary, register a fixture workspace, run a task

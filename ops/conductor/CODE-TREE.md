@@ -108,6 +108,13 @@ gate build can pause — not a hook in shipped code — and the fix is one share
 `streamTask`, `apply` and `revert`, since the prover has found this class three times. (2) `refs` in a
 Code result are the reads the agent actually made, derived by the server; `check_id` is never empty.
 
+12 Oct 19:25: filed `24CODE-P16` and amended `docs/07`. Read `cmd/scd/code.go` after `b22`: revert's
+session re-check is released before the write it guards, apply writes with no re-check and is never
+recorded, and the builder had not built the one shared mechanism `24CODE-P15` asked for. Ruled: a
+workspace or close call waits for an in-flight apply or revert (one lock, no window); named the record
+shape of an apply and a revert so C9 can be gated on them (`H-code-g`); an act whose record append fails
+is undone before the error is answered.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

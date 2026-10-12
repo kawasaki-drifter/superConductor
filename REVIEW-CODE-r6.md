@@ -5,9 +5,12 @@ reasons
 **Tree:** `surface/code`. **Phase:** reviewer, round 6. **Severity rule applied** (`ops/conductor/
 ADDENDUM.md` §0/§4, this tree): the queue is exactly `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`. `Q-L3.9`'s
 agent half, jail half, and `24CODE-P1` fix were already accepted (`REVIEW-CODE-r2.md`, `-r5.md`); the one
-open item was `gates/code`'s own acceptance mutant pass (C9–C12), explicitly deferred by `REVIEW-CODE-
-r5.md` to "a dedicated next round whose own sweep is this one unit, not stacked onto this one." This
-round is exactly that.
+open item on `gates/code` itself was its own acceptance mutant pass (C9–C12), explicitly deferred by
+`REVIEW-CODE-r5.md` to "a dedicated next round whose own sweep is this one unit, not stacked onto this
+one." This round is exactly that, and discharges item (7) of `24CODE-P3` (filed `7fe6d3ca0`, just before
+this round, see the correction at the end of this report) — but **`24CODE-P3` as a whole, HIGH and
+reviewer-actionable, is NOT resolved by this round**; its items (1)–(6) are the actual next priority, not
+`Q-L5.8`. Recorded in full at the end rather than redrafting this header after the fact.
 
 ## 1. Confirmed the state before touching anything
 
@@ -217,9 +220,28 @@ not this unit's mutant pass to discharge.
 
 `gates/code` (C9–C12) is now ACCEPTED: 5 mutants certified RED (`--apply-live`), one gate (G-CODEg)
 amended after being measured vacuous with the reason and before/after verdict recorded in `CONTRACT.md`'s
-Change log, two gaps (`H-code-d`, `H-code-e`) named rather than gated by a mutant that cannot certify.
-`Q-L3.9` is therefore fully accepted — jail half, agent half, the `24CODE-P1` fix, and now the verb's own
-wiring gate. Per `BUILD-QUEUE.md`'s tree-scoped order, **`Q-L5.8` (the Code surface, properties S1–S8) is
-next: the reviewer authors `gates/L5.8/` FIRST**, a substantial new unit (CONTRACT + S1–S8, SwiftUI-wire
-seam per L5.7's own precedent) deliberately left to its own dedicated round rather than stacked onto this
-one — the same discipline `REVIEW-CODE-r5.md` applied when it deferred this round's own work.
+Change log, two gaps (`H-code-d`, `H-code-e`) named rather than gated by a mutant that cannot certify. This
+discharges item (7) of `24CODE-P3` (below) specifically — "then the `gates/code` mutant pass... the gap
+most worth closing" — but NOT the unit as a whole.
+
+**CORRECTION, found only after drafting the paragraph originally here claiming `Q-L5.8` is next.**
+`OPEN-FINDINGS.md:398` carries `24CODE-P3` (HIGH, filed by the operator's own session hand at `7fe6d3ca0`,
+2026-10-12, under the 2026-10-11 21:25 delegation — landed in this tree just before this round started,
+missed on my first read of recent history because I read `REPORT-CODE-b4.md`/`REVIEW-CODE-r5.md` for
+state but did not re-check `OPEN-FINDINGS.md` before concluding). It rules explicitly: **"L3.9 is NOT
+complete, and must not be treated as complete or left behind for L5.8, until the following are gated
+(reviewer first) and built... `Q-L5.8` does not start until (1)–(5) are green and mutant-accepted."** Those
+five are the remaining `docs/07` rev 3 routes (`GET /v1/code`, `POST /v1/code/check`, `GET /v1/code/file`,
+`POST /v1/code/apply`, `POST /v1/code/revert` — end-to-end apply/revert), the change-set id binding to the
+files' digests (C6), the mirror root in the boot sweep and zeroize's set (C2), registration refusing the
+store and app-bundle paths (C1), and `/v1/status` reporting the `apply` capability truthfully (C12) — the
+exact HOLES items 1/3/5/6 every round since `REPORT-CODE-b2.md` has carried forward as "ungated, so not
+required," now ruled by the operator to be required. This is a HIGH, reviewer-actionable finding (not
+blocked on anything) and per `ops/conductor/ADDENDUM.md`'s severity rule it outranks starting a new unit.
+
+**So: `Q-L3.9` is NOT fully accepted — `24CODE-P3`'s items (1)–(6) are next, reviewer-first (author
+`gates/L3.9`/`gates/code` extensions for the apply/revert routes, the change-set id, the boot-sweep/
+zeroize wiring, the forbidden-paths expansion, and `apply`'s own capability truth), ahead of `Q-L5.8` by
+the operator's own bound. Deliberately left to its own dedicated round rather than stacked onto this one
+— the same discipline `REVIEW-CODE-r5.md` applied when it deferred this round's own work, and the same
+discipline that makes this correction worth recording rather than quietly editing away.

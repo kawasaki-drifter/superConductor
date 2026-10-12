@@ -13,6 +13,50 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-X1 — `24EXP-P2` (LOW, `surface/export` tree): is extending `scripts/hooks/guard-bash.sh` to mechanically enforce "a commit touching `gates/antipattern/g_a03_ledger_test.go` must also touch `ops/conductor/EXPORT-TREE.md` in the same commit" in-delegation rail work, or does a shared pre-commit hook change need an operator word? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 1 adopted (AUTHORIZE; reviewer lane implements; builder never touches
+`scripts/hooks/guard-bash.sh`), with three bindings the proposer's text did not spell out.**
+
+**Grounds.** The addendum's own reserved-set paragraph (`ops/conductor/ADDENDUM.md` §2) draws the exact
+line this question turns on: "changes to the loop's own INSTRUCTIONS — any role prompt (`PROMPT-*.md`),
+any agent definition (`.claude/agents/*`), or this addendum... Rails CODE — `conduct.sh`,
+`scripts/hooks/*` — is **not** instructions and stays gated dual-hand work as before." A mechanical,
+additive check added to `guard-bash.sh`'s existing commit-time verb (it already runs an exam-residue
+check in the same spot) is squarely "rails code," not an "instructions" change — it needs no operator
+word, the same as any other gate amendment under `docs/03-METHOD.md`'s discipline (reviewer authors,
+builder never writes it).
+
+**Against the recommendation, independently checked (option 2's stated concern — cross-tree blast
+radius on shared hook code).** Verified directly: `git diff main..HEAD -- scripts/hooks/guard-bash.sh`
+and `git diff main..surface/code -- scripts/hooks/guard-bash.sh` are BOTH EMPTY — the file is currently
+byte-identical across all three trees. Because each tree is an independent git worktree checked out at
+its own branch HEAD, a change committed on `surface/export` governs only commits made IN THIS WORKTREE
+until it is merged; it cannot concurrently alter what `main` or `surface/code` enforce today. So the
+cross-tree collision option 2 worries about is a MERGE-TIME review question (the operator's own
+reserved integration act), not a live one — not grounds to park.
+
+**A second consideration against, not raised by either option.** If this check is merged verbatim, it
+would fire on every tree's commits to `gates/antipattern/g_a03_ledger_test.go`, including trees that
+have never read `surface/export`'s addendum and have no `EXPORT-TREE.md` file — a hardcoded dependency
+on an export-tree-only path would spuriously block ordinary main-tree edits to that file post-merge.
+The finding's own Fix text already anticipates this ("or, in the main tree, its equivalent amendment
+log") — getting that generalization right is the reviewer's job before landing, not a reason to
+withhold authorization now.
+
+**Binds:** (1) reviewer lane implements; builder lane does not touch `guard-bash.sh`, per the ordinary
+rail/instructions split. (2) Before landing, the reviewer diff-checks the new check's trigger condition
+against recent commits on BOTH other trees (not only `surface/code`, per the proposer's narrower
+suggestion), since the hook will eventually apply wherever it merges. (3) The check must either name
+the general "equivalent amendment log" path precisely, or degrade gracefully when `EXPORT-TREE.md` does
+not exist in the committing tree (whichever the reviewer measures as correct) — it must not hardcode an
+export-tree-only filename into shared rail code. `OPEN-FINDINGS.md`'s `24EXP-P2` row Status updated to
+reflect this ruling.
+
+**Proposer:** reviewer (`surface/export` r8), 2026-10-12.
+
+---
+
 ### D-34 — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn? — RULED 2026-10-12 (delegated)
 
 **Verdict: RULE — option 1(b) adopted for the CONTRACT correction, option 3 adopted as the committed interim

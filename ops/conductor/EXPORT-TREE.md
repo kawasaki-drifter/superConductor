@@ -159,6 +159,21 @@ arc and touches neither other loop.
   should consider whether `scripts/mutants.sh` itself needs to refuse (rather than silently mis-restore)
   when its target is untracked — that second half is main-tree tooling, not this tree's to fix.
 
+  **UPDATE 2026-10-12, reviewer round 7 (`REVIEW-EXP-r7.md`), `24EXP-P3` (HIGH, OPEN-FINDINGS.md):**
+  `gates/L3.6` REOPENS from DONE to NOT DONE. Prover pass 2 measured that `Shell.Export`'s sequencing
+  (`render` → `writeArtifact` → `record`) lets a `record()` failure — or a mid-`writeArtifact` failure —
+  leave a complete, signed, classified PDF+sidecar on `dest` with zero append-only record entry; the
+  existing accepted `g36e7_record_test.go` only asserts `Export`'s return value, never the filesystem
+  state left behind. `gates/L3.6/CONTRACT.md` §4's E7 row is strengthened (no new signature) and
+  `gates/L3.6/g36e7b_record_atomicity_test.go` added, two tests, both RED at HEAD by construction (not a
+  mutation — the gap is in committed code today; `Shell.Export` has no production caller yet so nothing
+  live is affected). **Do not treat this tree's L3.6 acceptance as "no artifact can ever be left
+  unaccounted" at merge time until this is green.** Next builder step: make `Shell.Export`/`writeArtifact`
+  guarantee an artifact can exist on `dest` only if a corresponding record entry also exists (rollback on
+  any later failure, or stage-before-write) — a property, not a prescribed implementation, per
+  `REVIEW-EXP-r7.md` §4. `24EXP-P3` stays OPEN; closing it needs the gate green plus a mutant pass against
+  the real fix.
+
 ## Coming home (reserved: the operator's word)
 
 Merge `surface/export` into `main` with the main loop stopped. Take `main`'s `BUILD-QUEUE.md` and

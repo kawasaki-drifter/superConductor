@@ -1,79 +1,66 @@
-# TODO-L3.9 — builder plan, round 16 (`24CODE-P10` — `G-CODEm`/`G-CODEo`)
+# TODO-L3.9 — builder plan, round 17 (`24CODE-P11` — `G-CODEp`'s fixture pause lever)
 
-`REVIEW-CODE-r17.md` (`62e3b4db9`) accepted `G-CODEn`'s mutant pass and gated `24CODE-P10`
-(`G-CODEm`, `G-CODEo`) RED against the real handler, discharging `H-code-j`. This round greened
-both. Full writeup: `REPORT-CODE-b16.md`.
+`REVIEW-CODE-r18.md` (`1d7851242`) accepted `G-CODEm`/`G-CODEo`'s mutant pass (round 16's work,
+discharging `H-code-j`) and gated `G-CODEp` (C9, C11, C13, `24CODE-P11`) RED against the real
+(unfixed) fixture, naming the exact lever: `cmd/scd/code_gate.go`'s scripted model/provider gain a
+pause, gate-build-only, so `cmd/scd/code.go` stays untouched. This round built that lever. Full
+writeup: `REPORT-CODE-b17.md`.
 
 ## Done this round
 
-1. **`services/codeagent/workspace.go`/`mirror.go` — closed refusal sentinels (`G-CODEm`, C1)**
-   (`d8f29df50`): `NewWorkspace` wraps its two non-cap refusals with `ErrAppliancePath`/
-   `ErrNotADirectory`; `NewMirror` wraps its cap refusal with `ErrOverCap`. All three via `%w`, so
-   `errors.Is` sees through `openWorkspace`'s own wrap chain.
-2. **`cmd/scd/code.go` — `POST /v1/code/workspace`'s `422` answers `{error, refusal}`** (`d8f29df50`):
-   `writeCodeWorkspaceRefusal` maps the three sentinels to the closed code docs/07 rev 4 names.
-3. **`applianceForbiddenPaths` takes the store root and app root as explicit arguments** (`d8f29df50`,
-   `7d9ad848a`): `storeRoot` via the existing cached `applianceStoreRoot()` (prod: already resolved
-   for the Ollama store; gate: resolved the same way, non-fatal if it errors). `appRoot` via the new
-   `applianceAppRoot(runDir)` — walks the executable's ancestors for a `.app`-suffixed directory;
-   absent one, falls back to the directory holding the executable, UNLESS that directory is the run
-   dir itself (this harness's own `scripts/run.sh` builds the fixture binary to `.run.bin.scd` then
-   moves it under `<runDir>/scd`), in which case it steps one level further out — the run dir is
-   already its own separate forbidden entry, so collapsing app-root onto it would forbid nothing new.
-4. **`cmd/scd/code.go` — `streamTask` stamps the terminal result's real session id** (`d8f29df50`,
-   `G-CODEo`, C12, D-3): captures `sessionID` under the same lock as the `session` pointer at the top
-   of the call, uses it in place of the hardcoded `Session: ""`.
+1. **`cmd/scd/code_gate.go` — the `G-CODEp` pause lever** (`f9176828b`): `codeScriptedModel`/
+   `codeScriptedProvider` carry `runDir`; `Turn` recognizes the paused task (matched on
+   `transcript[0].Content`'s trailing `"Task: CODE_GATE_PAUSE"`, since `streamTask` prefixes the
+   prompt text ahead of the raw task), writes a sentinel, polls up to 10s for a second, then answers
+   `CODE_GATE_RESUMED` on resume or errors (honest incomplete turn, C11) on timeout.
+2. **Measured 3/4 `GCODEp_*` subtests PASS** against this round's fixture (`GCODEp_new_workspace_
+   while_paused_discards_the_result`, `GCODEp_resumed_cleanly_serves_and_records_the_result`,
+   `GCODEp_unresumed_pause_fails_its_turn_honestly`) — confirms the pause/supersede/discard mechanism
+   itself is correct.
+3. **Found, did not fix, a gate-authoring bug**: `GCODEp_close_while_paused_discards_the_result`
+   (`gates/code/g_code_test.go:602`) asserts `POST /v1/code/close` returns `200`; the real handler
+   and `docs/07:164` both say `204`. One-line correction, reviewer-owned file — see
+   `REPORT-CODE-b17.md`'s "Gate bug found" section for the full argument.
 
 ## Measured
 
 ```
-CGO_ENABLED=1 go build ./...                                                        clean
+CGO_ENABLED=1 go build ./...                                                                clean
 CGO_ENABLED=1 go vet -tags "gate livegate" ./cmd/scd/... ./services/codeagent/... ./gates/code/...   clean
-gofmt -l cmd/scd/code.go cmd/scd/code_prod.go cmd/scd/code_gate.go
-  services/codeagent/workspace.go services/codeagent/mirror.go                       clean
+gofmt -l cmd/scd/code_gate.go                                                                clean
 CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/... -run 'TestCode$' -v
-  24/24 subtests PASS, including GCODEm (model-store root, app root, accept control) and GCODEo
-CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/... ./gates/L3.9/...   ok, ok
-sh scripts/citations.sh --check                                                      violations=0
-sh scripts/lineage.sh --check                                                        violations=0
-CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/                   ok
-just tripwire (foreground, to completion)                                            deterministic subset GREEN
+  23 pre-existing subtests PASS, no rot; 3/4 GCODEp_* PASS; 1/4 (close-superseded) FAILs on the
+  gate's own 200-vs-204 assertion, named above, not a product defect
+sh scripts/citations.sh --check                                                             violations=0 (cited=408 resolving=403)
+sh scripts/lineage.sh --check                                                               violations=0 (files=420, json-bindings=9)
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/                          ok
+just tripwire (foreground, to completion)                                                   deterministic subset GREEN
 ```
 
 ## Not mine to do this round
 
-- **The acceptance mutant pass for `G-CODEm`/`G-CODEo`.** Reviewer instrument for green gates.
-- **`24CODE-P3` items (3)–(6)** — boot-sweep/zeroize reach for the mirror root (C2), real `refs[]`/
-  `check_id` values (C8). Still fully ungated, reviewer-first, unaffected by this round.
-- **`24CODE-P4`'s `H-code-f` residual and `24CODE-P7`'s unrouted fork** — unchanged, carried.
-- **`TODO-L5.8.md`'s SwiftUI follow-ons** — `REPORT-CODE-b14.md`'s HOLE about `Session: ""` is now
-  moot server-side (the field is populated correctly), but `CodeModel` was written not to depend on
-  it either way — nothing to change there unless a future SwiftUI round wants to read it directly.
+- **The `200`→`204` correction at `gates/code/g_code_test.go:602`** — reviewer-owned, named and
+  argued in `REPORT-CODE-b17.md`.
+- **The `G-CODEp` mutant pass** — reviewer instrument, blocked on the correction above landing.
+- **`24CODE-P3` items (3) and (6)** — mirror root in the boot sweep/zeroize set (C2), real `refs[]`/
+  `check_id` values (C8). Still fully ungated, reviewer-first, unchanged since r15/r16/r17/r18.
+- **`24CODE-P9`** — unguarded-mirror-read in `ChangeSet.Files`/`Apply` (prover-filed,
+  `AUDIT-FINDINGS-2026-10-12-CODE-L39-apply-mirror-blast-radius.md`), unchanged.
 
 ## HOLES
 
-- **`applianceAppRoot`'s "step past the run dir" rule is a heuristic, not an identity check** — it
-  compares `filepath.Clean(dir) == filepath.Clean(runDir)` as plain strings, not `withinByIdentity`'s
-  device+inode comparison. In the shipped composition (`code_prod.go`) and this gate harness, both
-  paths are constructed as absolutes from the same flag/env values, so they always compare equal
-  when they should; a caller that passes a symlinked or differently-spelled `-run-dir` would simply
-  fall through to the ordinary "directory holding the executable" answer rather than matching this
-  special case — never wrong, just a missed convenience in an edge case no test reaches today.
-- **`applianceStoreRoot()`'s error in `code_gate.go` is logged and the store root is omitted from the
-  forbidden set, non-fatal** — matches this round's measured need (the gate harness never hits this
-  path on a normal box) but means a `$HOME`-less CI box would silently ship a gate build whose
-  forbidden set has no store-root entry. Not observed failing on this box; named rather than assumed
-  safe everywhere.
-- **Carried, unchanged (`gates/code/CONTRACT.md` "What G-CODEm/G-CODEo cannot see"):** the `.app`-
-  ancestor leg of the app-root rule has no lever inside a `just run` boot — only the fallback leg is
-  exercised by any gate today.
+- Carried unchanged from `REPORT-CODE-b16.md`/prior `TODO-L3.9.md`: `applianceAppRoot`'s run-dir
+  collision check is a string comparison, not an identity check; `code_gate.go`'s
+  `applianceStoreRoot()` failure path is non-fatal, not proven safe on a `$HOME`-less box; the
+  `.app`-ancestor leg of the app-root rule has no lever inside a `just run` boot. None touched or
+  newly discovered this round.
 
 ## Verification commands
 
 ```
 CGO_ENABLED=1 go build ./...
 CGO_ENABLED=1 go vet -tags "gate livegate" ./cmd/scd/... ./services/codeagent/... ./gates/code/...
-gofmt -l cmd/scd/code.go cmd/scd/code_prod.go cmd/scd/code_gate.go services/codeagent/workspace.go services/codeagent/mirror.go
+gofmt -l cmd/scd/code_gate.go
 CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/...
 sh scripts/citations.sh --check
 sh scripts/lineage.sh --check

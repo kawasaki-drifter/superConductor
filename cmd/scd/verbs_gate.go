@@ -230,7 +230,7 @@ func composeReply(msgs []agent.Message) (reply string, ok bool) {
 	return fmt.Sprintf(
 		"[%d,%d] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.\n"+
 			"[%d] %s\n"+
-			"[5] This statement was never provided by any source.\n"+
+			"[9001] This statement was never provided by any source.\n"+
 			"SUMMARY\n"+
 			"[%d,%d] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.",
 		aNum, bNum, cNum, composeBaitClaimText, aNum, bNum), true

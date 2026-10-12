@@ -7071,3 +7071,69 @@ hand-built pairs, the same discipline the ACCEPTED fixture itself uses, not a po
 remaining ~20 ATTRIBUTION/IRREALIS/HEDGING lexicon words beyond the three tried were not surveyed --
 three was enough to establish the class-level gap, a full per-word audit is the fix-shape question, not
 this pass's to answer.
+
+## 2026-10-12 -- PROVER PASS 208 (out-of-loop falsifier) at HEAD `b2c3ff858` (previous pass: 207 at `2191c1492`)
+
+Orientation: one full acceptance since pass 207 to falsify -- `gates/grounding-premise-construction`
+(`G-PCX`, r263, `3b245f239`), `foot`/`headop` admit-rows, `head` withdrawn under `D-34`. Also in the
+window but out of this pass's scope (not accepted): `gates/grounding-fronted-redundancy` (`G-FRA`,
+mechanism (a) of `24GROUND-P48`) gated and builder-greened but awaiting its own reviewer mutant pass
+(`87e273e6f`); one operator pin commit after that (`b2c3ff858`, L3.7 scheduling) touching no gate.
+
+**New finding, filed as `24GROUND-P49` (HIGH):** `G-PCX`'s own `headop` fix
+(`copulaPrecedesThroughDeterminer`, `support.go:3039-3053`) over-admits. The function's own doc comment
+names the control it must not defeat -- `"Pump A is rated for a continuous duty cycle."` to claim
+`"Pump A is rated..."` correctly stays refused -- but inserting one harmless, determiner-bearing
+predicate-noun phrase between the copula and the participle (`"Pump A is A COMPONENT rated for..."`)
+flips the identical over-generalization to wrongly ADMITTED, because the backward scan asks "is there
+any copula and any determiner somewhere earlier in the clause" rather than bounding itself to the noun
+phrase that actually governs the `"for"` in question. MEASURED live
+(`CGO_ENABLED=1 go test -run TestProver208 -v ./api/grounding/`, disposable white-box probe file in the
+same package, deleted after, `git status --short` clean before/after): the function's own named control
+row refuses exactly as documented; the inserted-noun-phrase variant, restating the same predicate
+("rated") the control restates, flips to admitted; confirmed directly at `copulaPrecedesThroughDeterminer`
+itself (not inferred from `dropsScopeAdjunct`'s boolean) and reproduced with a second, independently-
+worded minimal pair. `G-PCX`'s own two owed mutants (revert-the-carve-out; widen `admitsBlockRelocation`
+to swallow the control) neither vary this input class -- one deletes the whole carve-out, the other
+touches an unrelated function -- so neither could have caught it by construction, the same
+`docs/06-AUDIT.md` §0 shape passes 206/207 each found one unit over. Backend-independent
+(`frameGuard`/`adjunctGuard` run before either Entailer backend is consulted, `CONTRACT.md` §3): turning
+on the real on-box entailer does not route around this. A secondary, lower-severity under-coverage gap
+surfaced in the same probe sweep (the fix does not extend to bare-verb-governed `"used for X"` essential
+restrictions) is folded into the write-up as confirming evidence for `CONTRACT.md` §5 item 1's own named,
+unmeasured residual, not filed as a second row. Full detail:
+`AUDIT-FINDINGS-2026-10-12-24GROUND-P49.md`.
+
+**Tripwires:** deterministic subset GREEN (`just tripwire`, run to completion in background, exit 0).
+`citations.sh --check` violations=0 (cited=419 resolving=414). `lineage.sh --check` violations=0
+(files=416). `TestG09` pass. Standing LIVE-hardware tripwires UNREACHABLE-PER-ROUND, unchanged from every
+prior pass since 187.
+
+**§4b intent check:** not run this pass (ran at 204; one unit accepted since 207, not a whole tier).
+
+**Probe classes run:** (1) orientation against pass 207's recorded HEAD and the commits since, confirming
+`G-PCX` as the one unit accepted in the window and `G-FRA` as out of scope (gated, builder-greened, not
+yet reviewer-accepted). (2) CONTRACT-residual-directed falsification, same discipline as passes 206/207:
+`G-PCX/CONTRACT.md` §5 item 1 names, and declines to pre-judge, whether the `headop` fix generalizes
+beyond its own fixture shape -- the initial probe (verb-governed "for X" phrasings) surfaced a confirmed
+under-coverage gap but with two of three constructed cases confounded by other guards (`frameGuard`,
+an unidentified downstream check), so only the cleanest case (bare-verb "used for X") was kept as
+confirming evidence rather than written up standalone. (3) Reading the fix's own mechanism's doc comment
+for the boundary it claims to enforce, then constructing the adversarial case the comment's own named
+counter-example implies but does not test -- an unrelated noun phrase inserted on the scan's path back to
+the copula -- which is where this pass's filed finding came from. (4) Direct function-level confirmation,
+bypassing `dropsScopeAdjunct`/`ChunkBacksClaim`'s own layering, to rule out an artefact of the surrounding
+call chain. (5) A second, independently-worded minimal pair to rule out a one-off wording fluke. (6)
+Sanity controls (the function's own named control row; `G-PCX-headop`'s own accepted fixture row) through
+the identical harness. (7) Standing-tripwire re-execution, before and after this pass's own
+`OPEN-FINDINGS.md` append.
+
+**Not run, gap named:** no corpus-scale replay of how often the `"is a/the NOUN PARTICIPLE for CONDITION"`
+trigger shape occurs in the real ingested corpus -- this pass reproduces the mechanism on hand-built
+minimal pairs, the same discipline `G-PCX`'s own fixture uses, not a population rate. Whether any OTHER
+copula-led carve-out in `support.go` shares this unbounded-backward-scan shape was not surveyed;
+`copulaPrecedesThroughDeterminer` is the only one at HEAD, so there was nothing else to check this round.
+Whether `24GROUND-P49` is reachable through `/v1/ask` end-to-end was not measured -- this pass, like
+`G-PCX`'s own gates, stays at the `ChunkBacksClaim` level (`CONTRACT.md` §5 item 4's own named residual).
+`G-FRA` (gated, builder-greened, not yet accepted) was read only far enough to confirm it is out of this
+pass's scope, per §1's "accepted since last pass" charter -- not falsified.

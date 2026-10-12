@@ -137,6 +137,11 @@ could not do was remove the stale `exam-worktree-active` marker; checked the sam
 22:25 and cleared it (copy in `/tmp`). Added an addendum §0 rule: a sweep is polled to its end or run
 mutant by mutant, never abandoned. The sweep that accepts `G-CODEt/v/w/x/y` is still to run.
 
+12 Oct 23:25: filed `24CODE-P19`, the ruling on prover pass 6's `24CODE-P18` (zeroize answered
+"zeroized" while a running task wrote into the mirror after the shred, 60 of 500 trials). Ruled:
+zeroize ends the Code session through the engine before it shreds the code root, and holds the lock
+until the shred is verified; the gate reuses the task-pause fixture.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

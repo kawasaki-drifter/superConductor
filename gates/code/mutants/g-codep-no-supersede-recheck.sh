@@ -16,6 +16,13 @@
 # sequence and still observes the two affected subtests' PASS->FAIL.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
+#
+# RE-AUTHORED round r25 (24CODE-P15's own b22 landed a SECOND, textually-identical capture-then-compare
+# block in revert() — G-CODEt's own fix, D-4). The anchor below used to match streamTask's block alone;
+# it now matches both, so --verify-applies correctly ROTTED it ("anchor not found exactly once"). Widened
+# to include streamTask's own sw.event(...) follow-on line, which revert's block does not have (revert's
+# follow-on returns a wireApplyResult, not an sw.event) — still the same single mutation (streamTask's
+# re-check hardcoded false), now unique again. revert's own equivalent re-check is g-codet's mutant.
 set -eu
 
 target=cmd/scd/code.go
@@ -29,10 +36,14 @@ import sys
 path = sys.argv[1]
 anchor = '''	e.mu.Lock()
 	superseded := e.session != session
-	e.mu.Unlock()'''
+	e.mu.Unlock()
+	if superseded {
+		sw.event("error", map[string]string{"error": "code: the workspace session ended or was replaced " +'''
 replacement = '''	e.mu.Lock()
 	superseded := false // MUTANT g-codep: the re-check never fires
-	e.mu.Unlock()'''
+	e.mu.Unlock()
+	if superseded {
+		sw.event("error", map[string]string{"error": "code: the workspace session ended or was replaced " +'''
 with open(path) as f:
     src = f.read()
 if src.count(anchor) != 1:

@@ -5,6 +5,66 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+### D-34 — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn?
+
+Measured directly this round (`TODO-24GROUND-P45-builder-post-r262.md`,
+`REPORT-24GROUND-P45-builder-post-r262.md`), via scratch/uncommitted debug calls against the real, shipped
+`api/grounding/support.go`, after landing the two in-scope fixes `D-32`'s corrected CONTRACT names for
+`head`/`headop` (`dropsFrontedAdjunct`'s acronym/apposition carve-out, plus a narrow `dropsScopeAdjunct`
+extension for `headop`'s own named mechanism — a separate, SECOND `dropsScopeAdjunct` gap on the SAME
+premise's `"for use with the SA80"`, which I also fixed since `dropsScopeAdjunct` is one of the three
+functions `D-32` already authorizes the builder to widen):
+
+With BOTH `dropsFrontedAdjunct` and `dropsScopeAdjunct` fixed, `frameGuard`/`adjunctGuard` both now PASS on
+`head`'s chunkFact, so `sentenceBacks` proceeds past them into the lexical `Entailer`
+(`lexicalEntailer.Entails` → `sentenceBacksClaim`) for the first time this row has ever reached it. There,
+condition (1) — exact-token content coverage, no stemming, no normalisation, shared by literally every
+accepted grounding gate in the tree (`G-SUP`, `G-FPR`, `G-BKP`, `G-FPP`, `G-FPS`, `G-CAS`, `G-DET`, `G-BNV`,
+…) — refuses it: the premise's bullet says `"...(LDS) - for use with the SA80."` (the NOUN `"use"`), the
+claim says `"SUSAT is used with SA80."` (the VERB `"used"`) — two different literal tokens, so
+`claimSet["used"]` is never satisfied by the chunk's own token set (`chunkToks` contains `"use"`, not
+`"used"`). Confirmed directly: `contentTokens` on both strings printed, `"used"` is the one claim token
+absent from the chunk's set, and `sentenceBacksClaim` returns `false` at condition (1), never reaching
+condition (3)/frame material at all for this specific refusal.
+
+This is NOT one of `CONTRACT.md`'s three named mechanisms (`dropsFrontedAdjunct`, `dropsScopeAdjunct`,
+`admitsBlockRelocation`) — it sits one layer underneath all three, in `sentenceBacksClaim`'s own condition
+(1), which `CONTRACT.md` §0's own contamination declaration does not list (it names "`sentenceBacksClaim`'s
+condition (3)" specifically, not condition (1) — confirming this reviewer's own diagnosis pass did not
+examine condition (1) for any row). Widening condition (1) to tolerate a noun/verb morphological pair
+("use"/"used") is a FAR larger-blast-radius change than any of this unit's three named fixes — it is the
+same exact-token coverage check every other accepted grounding gate's own ADMIT rows depend on staying
+exact (G-DET's and G-CAS's own accepted mutants anchor on this file's token-level membership tests
+directly), so I did not attempt it. `foot` and `headop` have no equivalent hidden blocker (verified the
+same way: both pass condition (1) and frame/adjunct guards cleanly once their own named fix lands) — this
+is specific to `head`.
+
+**Options:**
+1. Reviewer corrects `CONTRACT.md` again (the same shape `D-32` itself just used once this session) to
+   either (a) retarget `head`'s named mechanism from `dropsFrontedAdjunct` alone to ALSO name this
+   condition-(1) lexical-coverage gap, scoping a narrow, CONTRACT-authored fix (e.g. a closed noun/verb
+   pair list, same posture as `valueFlagWords`/`baselineConditionMarkers`) with its own residual note
+   limiting it to exactly the pair this fixture measures, or (b) withdraw `head` from this unit's
+   admit-set entirely and re-file it as a HOLE/sibling finding against `sentenceBacksClaim`'s own condition
+   (1), since the measured cause is not inside any of the three functions this unit's own CONTRACT commits
+   to touching, and a coverage-check widening is squarely the kind of shared-function change `docs/03`'s
+   gate-first discipline reserves to the reviewer.
+2. Builder widens condition (1) directly, unilaterally, inside this unit's round — rejected by me: it is a
+   foundational check at least a dozen OTHER accepted gates' own admit/refuse rows depend on staying exact,
+   and `D-32`'s own ruling only authorized widening `dropsFrontedAdjunct`/`dropsScopeAdjunct`, not this.
+3. Accept `G-PCX` as a 2-of-3 partial fix this round (`foot` and `headop` green, `head` stays red, control
+   stays refused) and let the reviewer's own acceptance pass judge whether `PCX-1` as currently worded is
+   satisfied by two of its three named rows, pending option 1's correction for the third.
+
+**Recommendation:** option 1(b), with option 3 as the interim state in the meantime (this round's commit
+leaves `head` red, `foot`/`headop`/`ctl` green, exactly as a partial, honest build). A lexical-coverage/
+stemming gap is not this unit's property — `PCX-1` is framed around three NAMED, PRE-EXISTING gaps in
+functions this unit's own CONTRACT already scopes; the `head` row's TRUE blocker is a fourth, much more
+foundational mechanism with its own, separate, tree-wide blast radius, and deserves its own gate-first unit
+with its own mutant-measured control rather than a fourth carve-out bolted onto `G-PCX` at acceptance.
+
+**Proposer:** builder, 2026-10-12.
+
 ### D-33 — `D-31`'s landed ruling (`77004c443`, 11:15) directs installing the rebuilt `cmd/scd-entail` at `/opt/homebrew/var/sc-entail/scd-entail` — the exact path `24LIVE-P1` (filed 09:58) says must not be written to, guarded read-only by the operator's own word at 10:02 (`24LIVE-P1-GUARD`, "IN FORCE... Lifted only by the operator"). The ruling text never mentions either row. Which stands?
 
 Found while finishing `D-32`'s own bind 1 (the `G-PCX` CONTRACT correction — unrelated unit, no conflict

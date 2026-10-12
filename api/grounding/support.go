@@ -2652,6 +2652,18 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	}
 	claimSet := assertedSet(claimToks)
 
+	// G-PCX-head (24GROUND-P45, D-32): the comma is not always a frame/adjunct boundary — "Sight Unit
+	// Small Arms, Trilux (SUSAT) or ..." is ONE entity's own full designation, continuing past the comma
+	// to its own parenthetical acronym, not a fronted adjunct followed by a main clause. A claim that
+	// cites the entity by that acronym alone has not dropped anything: it named the same entity the
+	// sentence itself names, in the short form the sentence itself supplies. Scoped to the exact shape —
+	// the acronym must be the FIRST parenthesised token reached after the comma, before any coordinator
+	// ends the entity's own name — so an unrelated acronym elsewhere in the sentence (a second list item)
+	// cannot satisfy it.
+	if leadNamesOwnAcronym(sentence[i+1:], claimSet) {
+		return false
+	}
+
 	hasValueFlag := false
 	for w := range valueFlagWords {
 		if claimSet[w] {
@@ -2669,6 +2681,29 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 		}
 	}
 	return true
+}
+
+// leadNamesOwnAcronym reports whether `afterComma` (the sentence text immediately following the fronted
+// segment's comma) continues the SAME entity's own name into a parenthesised acronym the claim cites —
+// e.g. `", Trilux (SUSAT) or SpecterOS ..."` — before any coordinator ends that entity's own designation.
+// Only the FIRST parenthesised token reached counts: a later list member's own acronym ("(LDS)") sits past
+// the "or" that ends THIS entity's name, so it never reaches this loop.
+func leadNamesOwnAcronym(afterComma string, claimSet map[string]bool) bool {
+	for _, raw := range strings.Fields(afterComma) {
+		clean := strings.Trim(raw, ".,;:!?")
+		if clean == "" {
+			continue
+		}
+		lower := strings.ToLower(clean)
+		if clauseCoordinators[lower] {
+			return false // left the entity's own name before any acronym appeared
+		}
+		if strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")") {
+			acronym := strings.ToLower(strings.Trim(clean, "()"))
+			return acronym != "" && claimSet[acronym]
+		}
+	}
+	return false
 }
 
 // frontedLeadIsBaselineCondition reports whether `lead` (the sentence text before the first comma) opens
@@ -2829,11 +2864,32 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		if clean[i] == "for" && i+n < len(clean) && strings.HasSuffix(clean[i+n], "ing") {
 			continue
 		}
+		// G-PCX-head (24GROUND-P45, D-32): "use" is the SAME purpose reading mechanism C already
+		// carves out, in its nominalised form — "SpecterOS ... - for use with the SA80" states WHAT FOR
+		// exactly as "used for aiming" does, not a condition the claim must repeat. A second, narrow
+		// member of the same reading, kept as its own condition rather than folded into the suffix check
+		// above so that check's own accepted text (G-FPR's own mutant anchors on it verbatim) stays
+		// byte-for-byte unchanged. "use" is the one deverbal noun this unit's fixture measures, not a
+		// class of them.
+		if clean[i] == "for" && i+n < len(clean) && clean[i+n] == "use" {
+			continue
+		}
 		// SBL-2: only an adjunct that ITSELF names the baseline/reference condition is exempted — the
 		// word immediately after the head, checked against the closed `baselineConditionMarkers` set.
 		// A flagged value with an exceptional-condition adjunct (`G-SBL-b3`/`b4`) does not match and
 		// falls through to the ordinary drop test below, unwidened.
 		if hasValueFlag && i+n < len(clean) && baselineConditionMarkers[clean[i+n]] {
+			continue
+		}
+		// G-PCX-headop (24GROUND-P45, D-32): a "for" reached from a copula ("is"/"are"/"was"/"were")
+		// through nothing but a determiner and the noun(s) it introduces — "Project Grayburn IS THE
+		// replacement project FOR the SA80" — heads that NOUN'S OWN complement, not a condition the main
+		// clause holds under. The predicate noun names what the subject IS, and "for X" is part of
+		// naming it ("a replacement project" is incomplete without saying what it replaces), not
+		// separable scope-bearing material the claim could drop and still state the same thing. "is
+		// rated for X"/"opens ... for X" do not match — no determiner sits between the copula (or no
+		// copula at all) and "for" — so the ordinary scope-adjunct reading is unchanged for them.
+		if clean[i] == "for" && copulaPrecedesThroughDeterminer(fields, clean, i) {
 			continue
 		}
 		end := i + n
@@ -2880,6 +2936,46 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		}
 	}
 	return false
+}
+
+// copulaPrecedesThroughDeterminer reports whether, scanning backward from `forIdx` (the position of a
+// "for" head in `clean`) to the start of the clause, the first copula reached has a determiner somewhere
+// between it and "for" — "is/are/was/were ... (the|a|an|this|that|these|those) ... for" — the shape of a
+// predicate noun phrase whose own complement is introduced by "for" ("is THE REPLACEMENT PROJECT for the
+// SA80"). Leaving the clause (a comma/semicolon/colon or a coordinator) before any copula is reached means
+// no copula governs this "for" at all, so the ordinary scope-adjunct reading applies unchanged — exactly
+// the case for "Pump A IS RATED for a continuous duty cycle" (no determiner between "is" and "for": the
+// participle "rated" sits in between, not a predicate noun) and "the valve opens ... for factory
+// acceptance builds" (no copula in the clause at all).
+func copulaPrecedesThroughDeterminer(fields, clean []string, forIdx int) bool {
+	sawDeterminer := false
+	for j := forIdx - 1; j >= 0; j-- {
+		if copulaVerbs[clean[j]] {
+			return sawDeterminer
+		}
+		if nominalDeterminers[clean[j]] {
+			sawDeterminer = true
+		}
+		if endsClause(fields[j]) || clauseCoordinators[clean[j]] {
+			return false // left the clause without reaching a copula
+		}
+	}
+	return false
+}
+
+// copulaVerbs are the finite forms of "be" that introduce a predicate nominal — the ONLY verbs this check
+// looks for, deliberately not the fuller set structuralStopwords carries (which also includes "be"/"been"/
+// "being", non-finite forms that cannot themselves open a predicate-nominal clause the way a finite form
+// does).
+var copulaVerbs = map[string]bool{
+	"is": true, "are": true, "was": true, "were": true,
+}
+
+// nominalDeterminers mark the start of the noun phrase a predicate-nominal "for" complement attaches to.
+// `a` is included here (unlike structuralStopwords, which omits it for isLoneLetter's reason, 24GROUND-P21
+// — a different question, token survival, not this one, clause-position scanning over `clean`).
+var nominalDeterminers = map[string]bool{
+	"the": true, "a": true, "an": true, "this": true, "that": true, "these": true, "those": true,
 }
 
 // valueFlagWords are the three words D-13 (`24GROUND-P36`'s post-`SUP-2` residual) and the irrealis
@@ -3355,6 +3451,25 @@ func admitsBlockRelocation(chunkToks, claimToks []string) bool {
 			// trivially, so "the whole chunk sentence plus one repeated token" always passes as a
 			// "relocation" though nothing was relocated — the length bound must be symmetric.
 			if len(rest) >= 2 && containsRun(chunkToks, block) && containsRun(chunkToks, rest) {
+				return true
+			}
+			// G-PCX-foot (24GROUND-P45, D-32): a length-2 block is still the chunk's own material, moved
+			// once, if it is the chunk's own TWO tokens with their internal order reversed — the
+			// appositive shape "NOUN, the LABEL," restated as "The LABEL NOUN" ("...carbine variant, the
+			// L22A2,..." ⊢ "The L22A2 variant...") is the same two tokens naming the same referent, not a
+			// relation inversion: unlike "A exceeds B" ⊢ "B exceeds A", where the two swapped arguments
+			// sit on OPPOSITE sides of a shared predicate and excising either one always leaves a
+			// remainder the chunk does not literally carry (this function's own header comment), an
+			// appositive pair is ADJACENT in the chunk on both sides of the swap, so reversing it changes
+			// nothing surrounding it — the remainder is byte-for-byte the chunk's own text either way.
+			// Scoped to length exactly 2 (one pair, reversed) rather than any block: reversing a LONGER
+			// span is a different, unmeasured transformation this fixture does not exercise, and PCX-2
+			// requires the control row (the SAME chunk, a claim that drops an argument and reassigns the
+			// predicate) to stay refused, which it does — dropping material breaks `rest`'s literal match
+			// regardless of this swap, so this addition does not reach it. Kept as its own condition,
+			// not folded into the one above, so that line (SUP-2/SUP-5's own accepted mutant anchors on
+			// it verbatim) stays byte-for-byte unchanged.
+			if len(rest) >= 2 && len(block) == 2 && containsRun(chunkToks, []string{block[1], block[0]}) && containsRun(chunkToks, rest) {
 				return true
 			}
 		}

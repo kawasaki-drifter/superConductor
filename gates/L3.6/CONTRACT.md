@@ -1,0 +1,171 @@
+# `gates/L3.6` — Export: the frozen contract (SIGNATURES ONLY — see §8 "What this round did not do")
+
+*Written by the reviewer against `docs/design/L2.7-L3.6-classification-export.md` and `docs/02-DELIVERABLES.md`
+L3.6, **without reading any implementation** — `services/export` does not exist. Tree scope:
+`ops/conductor/ADDENDUM.md` §0 (`surface/export`, queue `Q-L2.7` → `Q-L3.6`). Authored the same round as
+`gates/L2.7` (the addendum's "KEEP THE BUILDER FED": gate the next unit once the first is gated, rather than
+idling), over the already-frozen `gates/L2.7/CONTRACT.md` §2 signatures this unit's `E4` depends on.*
+
+**Prereq L2.7.** `E4` ("banner = envelope classification (L2.7 C3)") is unbuildable before
+`services/classification.Scheme.Max`/`UnknownMark` exist; this contract freezes `E4`'s *shape* now so the
+builder is not blocked waiting on a second reviewer pass once `L2.7` greens.
+
+---
+
+## §1 What is built vs. what this unit builds
+
+Nothing of `services/export` exists. Two already-accepted seams it SEQUENCES, never re-invents:
+
+- **`core/auth` + `services/operator`** — the confirm-boundary composition (S.4): gate-match AND verify,
+  the effect observed via an injected hook, never a proxy for "Verify was called" (`docs/04` #14). `E1` is
+  this exact composition for a THIRD gate, `auth.Export`, reusing `services/operator.Shell`'s own
+  `authorize` pattern rather than hand-rolling a fourth.
+- **`services/classification`** (`gates/L2.7`, this tree, same round) — `E4`'s banner/portion-mark source.
+
+## §2 The one invented signature — declared up front (home: `services/export`, `H-L36-home`)
+
+```go
+package export
+
+import (
+	"superconductor/api/envelope"
+	"superconductor/core/auth"
+	"superconductor/services/classification"
+)
+
+// Destination is a validated export target (E2: local media only). NewLocalDestination refuses any
+// path shaped like a network resource — a URL (has a scheme, "scheme://…"), a UNC path ("\\host\share"
+// or "//host/share"), or a path under a conventional network-mount prefix — and accepts a plain
+// absolute local filesystem path (a directory or a mounted removable volume alike; the appliance does
+// not distinguish them by anything other than "resolves to a local mount", so neither this type nor its
+// gate invents a removable-vs-fixed test docs/ does not ask for).
+//
+// WHAT THIS DOES NOT COVER (key-independent carve-out, same class as core/auth not building the SE key):
+// an OS-level statfs/mount-table check that a path claiming to be local truly is NOT a disguised network
+// mount (e.g. an already-mounted SMB share at a local-looking path) is LIVE, host-dependent, and belongs
+// to whoever wires NewLocalDestination to a real filesystem call — this type gates the STRING-SHAPE
+// refusal only (H-L36-live-mount).
+type Destination struct{ /* unexported: a validated local path */ }
+
+var ErrNetworkDestination = errors.New("export: destination is not local media")
+
+func NewLocalDestination(path string) (Destination, error)
+
+// Confirm is E1's authorisation: a completed hold-to-confirm gesture AND a verified operator grant for
+// the auth.Export gate, bound to the exported envelope's id (Grant.Payload == []byte(envelopeID)) —
+// mirrors services/operator.Shell's Zeroize/EngageOpAccess pattern (gate-match AND verify, neither
+// redundant) for a third, domain-separated gate.
+type Confirm struct {
+	Held  bool
+	Grant auth.Grant
+	Sig   []byte
+}
+
+// Artifact is one export's three forms (docs/design L3.6: PDF/A primary, signed JSON sidecar, optional
+// Markdown). SidecarHash is bound into the rendered PDF's own provenance block (E6) — computed from
+// Sidecar, not supplied by the caller, so the two cannot be assembled out of agreement by construction.
+type Artifact struct {
+	PDF         []byte
+	Sidecar     []byte
+	Markdown    []byte // optional; "" / nil when not requested
+	SidecarHash [32]byte
+}
+
+// RenderFunc produces an Artifact for one finished envelope at the given classification banner —
+// pure w.r.t. the filesystem (E9: no destination, no subprocess). The builder's concrete renderer is
+// NOT specified here (same home-hole class as H-op-home): only that, given the same (envelope, banner),
+// two calls produce byte-identical PDF bytes (E9) and that EVERY line's class (measured/ungrounded/
+// UNKNOWN) and portion mark (classification.UnknownMark for an UNKNOWN line, the cited source's own mark
+// otherwise) appears in BOTH the PDF and the Sidecar (E3 — the bait).
+type RenderFunc func(e envelope.Envelope, banner classification.Mark) (Artifact, error)
+
+// RecordFunc appends ONE append-only record event per artifact (E7): operator identity, envelope id,
+// artifact hashes, destination, timestamp. Signature deliberately mirrors services/knowledge.Store's
+// existing Append shape (an envelope.Envelope) rather than inventing a parallel record format — E7 is
+// "a recorded event in the append-only record", not a second record.
+type RecordFunc func(operatorID, envelopeID string, pdfHash, sidecarHash [32]byte, dest Destination) error
+
+// Shell sequences render, write-to-destination and record behind Confirm — exactly as
+// services/operator.Shell sequences shred behind Confirm, so the SAME discipline applies: an
+// unauthorised Export must leave render/write/record UNRUN, observed via the injected funcs, never
+// inferred from "Confirm() returned nil".
+type Shell struct{ /* operatorPub []byte; render RenderFunc; record RecordFunc */ }
+
+func NewShell(operatorPub []byte, render RenderFunc, record RecordFunc) *Shell
+
+// Export runs ONLY IF c.Held AND c.Grant.Gate == auth.Export AND auth.Verify(operatorPub, c.Grant,
+// c.Sig) == nil AND c.Grant.Payload == []byte(e.ID) (E1, bound to THIS envelope) AND dest was built by
+// NewLocalDestination (E2, refused by construction otherwise — Export does not re-validate the string).
+// On success: render() ran exactly once, the three forms were written under dest, record() ran exactly
+// once with the written hashes. On ANY refusal: render/write/record did NOT run.
+func (s *Shell) Export(e envelope.Envelope, banner classification.Mark, dest Destination, c Confirm) (Artifact, error)
+```
+
+**Shared-file touch this unit needs, frozen alongside the above (addendum §0 permits "the signing-domain
+list, one new domain, `export`"):** `core/auth.Gate` gains `Export Gate = "export"` — one constant, no
+other change to `core/auth`.
+
+## §3 What this unit does NOT own
+
+- **The PDF/A byte format itself.** `RenderFunc`'s *output shape* (fonts, layout, PDF/A conformance) is
+  entirely the builder's — E9 gates the EFFECT (determinism, no subprocess), never the bytes' layout.
+- **The SE-backed signature (E5).** Same carve-out `gates/operator/CONTRACT.md` §"What done means" already
+  took for S.4: the gate uses a software ed25519 keypair (`auth.Verify`'s existing mechanism, new `export`
+  domain); the SE-held private key is LIVE and owned by the operator's acceptance, not a Go gate.
+- **Wiring `POST /v1/export` itself.** `docs/07`'s wire row is a prepared diff (addendum §0: "write each as
+  a prepared diff under `ops/conductor/prepared-diffs/`"), not this contract's to restate.
+- **`services/classification`'s own correctness** — frozen and gated by `gates/L2.7`, consumed here only
+  through `Scheme.Max`/`UnknownMark`/`Mark`.
+
+## §4 The properties, signature-mapped (`docs/02` L3.6, `docs/design` E1–E9)
+
+| id | property | signature it exercises |
+|---|---|---|
+| E1 | confirm boundary, bound to the envelope id | `Shell.Export` / `Confirm` |
+| E2 | local media only | `NewLocalDestination` |
+| E3 | anti-laundering bait: every `UNKNOWN` + every line's class survives into PDF AND sidecar | `RenderFunc`'s contract clause |
+| E4 | banner = L2.7 `Max`; portion marks; `UNMARKED` source → `UNMARKED` banner, never lower | `RenderFunc(e, banner)`'s `banner` param, sourced from `gates/L2.7` |
+| E5 | SE-backed signature, domain `export`; one-byte flip fails | `auth.Export` + `core/auth.Verify` (software signer, carve-out §3) |
+| E6 | sidecar hash bound into PDF's provenance block | `Artifact.SidecarHash` |
+| E7 | one record event per artifact | `RecordFunc` |
+| E8 | no editable (DOCX/RTF) writer exists in the code | code census, no signature (a census needs no seam) |
+| E9 | deterministic, in-bundle, no subprocess | `RenderFunc` called twice, same input |
+
+## §5 Mutants
+
+Empty (`services/export` does not exist). Recorded for acceptance, visible from the signatures alone:
+
+- **`g-l36-e1-confirm-bypassed`** — `Export` ignores `c.Held` (runs on a valid grant alone, no completed
+  hold). Every E1 case must redden.
+- **`g-l36-e4-max-to-min`** — `RenderFunc`'s banner derivation (once built) swapped to the lowest cited
+  mark instead of `Max`'s result — the same class of defect `gates/L2.7` names for `Scheme.Max` itself,
+  reproduced one layer up where a builder could re-introduce it independently of `classification.Max`
+  being correct (e.g. by not calling it at all and hand-rolling a comparison).
+- **`g-l36-e3-unknown-dropped`** — the renderer omits an `UNKNOWN` line from the PDF while keeping it in
+  the sidecar (or vice versa) — the exact laundering docs/02 names this unit's bait against.
+
+## §6 Holes (recorded)
+
+- **`H-L36-home`** — `services/export` home and the `Shell`/`Confirm`/`RenderFunc`/`RecordFunc` naming are
+  the reviewer's proposal (§2), adjustable together with this contract; the nine effects are not.
+- **`H-L36-live-mount`** — a real statfs/mount-table check that a path is genuinely local (not a disguised
+  network mount already attached locally) is LIVE and not gated here (§2).
+- **`H-L36-pdfa-conformance`** — actual PDF/A ISO conformance (vs. "a PDF/A-shaped PDF this gate cannot
+  fully validate") is not mechanically checked by E9; E9 gates determinism and no-subprocess only. A
+  stronger conformance check, if one becomes available in-tree, is a later addition, not a blocker.
+
+## §7 Status of THIS gate directory — owed, not yet authored
+
+**No `g36*_test.go` files exist yet.** This round froze signatures only (§2), consistent with "the
+builder's next unit should not be blocked on an un-reviewed shape" taking priority over a half-depth test
+pass in the same sitting `gates/L2.7` (this tree's primary, required unit) was authored to full depth. The
+executable gates for E1–E9 are the opening task of the NEXT reviewer round in this tree, authored against
+these frozen signatures (still without reading any `services/export` implementation, since none will exist
+yet). Recorded here rather than left silent, per this project's own rule: "a review that adds no gate... did
+nothing, and saying 'looks good' is worse than silence" — so this file says exactly what it is: a frozen
+contract, not a gated unit.
+
+## §8 Change log
+
+| Date | Change | Reason |
+|---|---|---|

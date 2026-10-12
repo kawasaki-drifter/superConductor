@@ -728,8 +728,13 @@ func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
 // os.TempDir() path nothing durable can enumerate (CENSUS-TRACKB-SEAL-S1 §4's argument, reused).
 const codeRootName = "code"
 
+// codeRoot is computeRoot's own free-function shape (compute.go): main()'s boot sweep and zeroize
+// composition both need to name this root without a codeEngine instance — the engine is nil in an
+// unprovisioned build (C11) exactly when the boot sweep still needs to run (24CODE-P3 item 3).
+func codeRoot(runDir string) string { return filepath.Join(runDir, codeRootName) }
+
 func (e *codeEngine) codeRoot() string {
-	root := filepath.Join(e.runDir, codeRootName)
+	root := codeRoot(e.runDir)
 	_ = os.MkdirAll(root, 0o700)
 	return root
 }

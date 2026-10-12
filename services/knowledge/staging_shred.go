@@ -1214,6 +1214,30 @@ func StagingHalf(dir string) cryptoshred.Half {
 //
 // The Name is distinct because the REMEDY is distinct: an operator reading "compute working plaintext" in a
 // 500 body must not go looking for a staging corpus.
+// CodeMirrorHalf is ComputeHalf's own argument, one writer over: the code root under a run dir
+// (<run-dir>/code) holds every CODE-verb session's Mirror — a per-session copy of the operator's folder
+// that the model's own edits land in (services/codeagent.Mirror.WriteFile) — which is mission-adjacent by
+// the identical core/opaque definition ComputeHalf's own doc comment uses for the compute root, and until
+// `24CODE-P3` item 3 no half named it: `main()`'s boot sweep swept only the staging corpus and the compute
+// root, and the zeroize composition appended only those two plus the sealed store, so a crashed session's
+// mirror survived every subsequent boot and a completed zeroize answered `{"zeroized":true}` over a
+// session's model-generated edits still readable on the same durable device.
+//
+// REUSES ShredOwnedRoot/stagingPlaintextGone with the SAME owner (applianceOwned), not StagingHalf's
+// operatorSupplied one — ComputeHalf's own argument applies here unchanged: the mirror's only writer
+// (beyond the appliance's own initial copy) is model-generated edits driven through the jail's tool set
+// (services/codeagent.Mirror.WriteFile/Remove), never the operator directly, so a mode or an entry it left
+// is an adversary move to defeat, not the operator's data to preserve.
+func CodeMirrorHalf(dir string) cryptoshred.Half {
+	return cryptoshred.Half{
+		// Distinct Name for the same reason ComputeHalf's own is: the remedy differs, and an operator
+		// reading a 500 body must know which root survived.
+		Name:    "code session mirror",
+		Destroy: func() error { return ShredOwnedRoot(dir) },
+		Gone:    func() (bool, error) { return stagingPlaintextGone(dir, applianceOwned) },
+	}
+}
+
 func ComputeHalf(dir string) cryptoshred.Half {
 	// PATH B, AND THE DESTROY AND GONE BELOW ARE WHERE THAT IS DECIDED (OPEN-FINDINGS 24SPILL-P22 HIGH /
 	// 24SPILL-P23 MED, gates/hostile-job/CONTRACT.md §3.5/§3.6). The paragraph above — "it reuses the staging

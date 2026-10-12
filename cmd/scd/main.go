@@ -666,6 +666,18 @@ func main() {
 			"to serve over it: %v", computeRoot(*runDir), serr)
 	}
 
+	// THE SAME BOOT SWEEP FOR THE CODE-VERB MIRROR ROOT (`24CODE-P3` item 3, `gates/L3.9/CONTRACT.md`
+	// `§Holes` item 2). Identical argument to the compute sweep immediately above, one root over: a
+	// SIGKILLed scd never runs closeSession, so a prior session's Mirror — the model's own edits, under
+	// codeRoot(*runDir) — survives on durable storage with no destroyer at all until this line.
+	// Unconditional for the same reason: codeRoot is derived from the run dir this process just created,
+	// not a flag an operator may leave unset.
+	if serr := cryptoshred.Shred(knowledge.CodeMirrorHalf(codeRoot(*runDir))); serr != nil {
+		log.Printf("scd: BOOT SWEEP FAILED (24CODE-P3 item 3) — a PRIOR code session's mirror (the "+
+			"model's own edits) may still be readable under %q, and this box is about to serve over it: %v",
+			codeRoot(*runDir), serr)
+	}
+
 	// The SAME sweep for the other place a prior mission's plaintext survives: its RAM scratch DEVICE
 	// (24SWEEP-P1 + 24SWEEP-P2). OpenSealed already runs this before it attaches a new scratch, and that
 	// call is the one that enforces the invariant — but it happens in a package with no logger, so until
@@ -988,6 +1000,13 @@ func main() {
 			// Never conditioned on whether a compute has actually run, because the run that leaves plaintext
 			// behind is by definition the one that did not finish telling anyone.
 			shredHalves = append(shredHalves, knowledge.ComputeHalf(computeRoot(*runDir)))
+			// THE SIXTH HALF (`24CODE-P3` item 3): the CODE-VERB MIRROR ROOT. The fifth half's own comment
+			// above is the argument, one root over: codeRoot() holds every code session's Mirror — the
+			// model's own edits, mission-adjacent by the identical core/opaque argument — on the same
+			// durable device, and until this line no half named it, so /v1/operator/zeroize answered 200
+			// {"zeroized":true} with Survived=[] in a run that left an open session's edits fully readable.
+			// Unconditional for the same reason as the fifth half: the root is derived, not configured.
+			shredHalves = append(shredHalves, knowledge.CodeMirrorHalf(codeRoot(*runDir)))
 			shredEffect := func() error { return cryptoshred.Shred(shredHalves...) }
 			if len(keyHalves) == 0 {
 				log.Printf("scd: zeroize is PBKDF2-mode — the box destroys the in-memory key and the working plaintext (observed), but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")

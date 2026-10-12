@@ -3,9 +3,16 @@
 # (24ZERO-P2): a write that happened (render ran, bytes exist) but whose append-only record FAILED must
 # not be reported as a successful export.
 #
-# Patches Shell.Export to swallow record()'s error (call it, discard any failure) instead of propagating
-# it — the operator would then believe an unaudited artifact is on the record.
+# Patches Shell.Export to swallow record()'s error (call it, discard any failure, and skip the E7b
+# rollback since the mutation pretends the call succeeded) instead of propagating the error — the
+# operator would then believe an unaudited artifact is on the record.
 # TestG36E7_ARecordFailureIsNotReportedAsSuccess must go RED.
+#
+# AMENDED r8 (REVIEW-EXP-r8): rotted by REPORT-EXP-b6's E7b fix, which inserted a
+# removeArtifact(artifactPaths(...)) rollback line into this same block — the exact-text match found
+# 0 occurrences where it previously found 1. The property under test (a swallowed record error must not
+# be reported as success) is unchanged; only the surrounding statement the mutation deletes grew by one
+# line, so the mutant's own pattern is widened to match it. No gate assertion was touched.
 set -eu
 
 f="services/export/export.go"
@@ -19,6 +26,7 @@ with open(path) as fh:
 
 old = (
     "\tif err := s.record(s.operatorID(), e.ID, pdfHash, a.SidecarHash, dest); err != nil {\n"
+    "\t\tremoveArtifact(artifactPaths(dest, e.ID, a))\n"
     "\t\treturn Artifact{}, fmt.Errorf(\"export: record: %w\", err)\n"
     "\t}\n"
     "\treturn a, nil\n"

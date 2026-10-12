@@ -13,7 +13,76 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
-### D-34 — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn? — RULED 2026-10-12 (delegated)
+### D-35 — `24GROUND-P44`'s fix (`probs[1]`→`probs[best]`) correctly surfaces that `sentenceContradicts`'s poisoning mechanism fires on topically-unrelated sentence pairs at high confidence (the underlying NLI model's own miscalibration, not a wiring bug) — should the rebuilt binary's bind-3 repoint proceed for `gates/grounding-contradiction-wire`/`-coordinated-disjunct`, and who scopes the companion fix? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE on all three sub-questions the proposer actually raised — none of them is reserved-set or needs operator-only information.**
+
+**(1) The mechanical bind-3 state: option 1 adopted, exactly as the reviewer already executed it.**
+`gates/grounding-contradiction-wire`/`-backend-parity`/`-frame-precision` stay repointed at the new
+reviewer-owned pin; `gates/grounding-coordinated-disjunct` stays reverted to the old pin, protecting its
+already-ACCEPTED status; `G-CWP`'s own acceptance stays blocked on the new finding, not merely on the
+probability fix it was filed to gate. **Grounds:** `docs/03-METHOD.md`'s gate-first discipline plus the
+2026-08-15 r138 precedent this file already cites repeatedly (`24CONF-P38`, this same day: "ALL SIX
+`G-FPP` MUTANTS HAD ROTTED — run the tree-wide rot check EVERY round") — flipping an ACCEPTED gate red for
+a reason unrelated to its own fix, with no companion fix in flight, is the camouflaged-red shape this
+pipeline has twice now built tooling to catch; the honest state is a named, tracked red, not a reversion
+that hides the finding. **Against:** holding the repoint means `G-CWP` sits unaccepted for a second
+reviewer round running, extending the HIGH `24GROUND-P44` fix's time uninstalled — but `24LIVE-P1-GUARD`
+already blocks installing it regardless (see (2)), so nothing is actually lost by holding.
+
+**(2) Deployment to the live installed entailer: not a fresh ruling — already covered, stated here for the
+record.** `24LIVE-P1-GUARD` (`OPEN-FINDINGS.md:422`) reads "IN FORCE... lifted only by the operator" and
+nothing in this ruling touches it; no delegated ruling may lift an operator-set guard whose own text
+reserves the lift to the operator (the same binding `D-33` already established for this exact guard).
+Named explicitly so a future reader does not mistake `D-33`'s install-path fix as having cleared the
+guard: `24GROUND-P51` is a SECOND, independent, and more serious reason the guard must stay up — even
+once the install-path collision is resolved, the rebuilt binary is not safe to install at the live path
+until the companion fix below lands and is measured.
+
+**(3) Who scopes the companion-fix SHAPE: RULE, in-delegation, not parked.** The proposer framed this as
+needing to be "weighed against `docs/00` §3's asymmetry" — checked directly, and none of the three named
+candidate shapes touches that asymmetry: `docs/00-PRODUCT.md` §3's invariant is "no input yields a
+measured, cited fabrication" (over-admission is the unsafe direction); all three candidates — (a) a
+second, stricter Contradiction-only threshold, (b) recalibrating the Neutral/Contradiction boundary, (c) a
+topical/entity-overlap precondition before `sentenceContradicts` consults the Entailer at all — narrow a
+safety-adjacent guard's TRIGGER condition in the safe direction (less false refusal, same or better true
+detection); none relaxes the fabrication guarantee or widens what gets admitted without evidence. This is
+the same shape of build-phase scoping judgment `D-13`/`D-14` already settled for other grounding guards
+(a discriminator gap inside an existing mechanism, gate-first, reviewer-authored, mutant-certified) — not
+a product-identity or completion-set change requiring the operator's own word.
+
+Recommend shape (c) as the starting candidate, over (a)/(b): it mirrors `entityGuard`/`claimContentFloor`'s
+own already-shipped posture for the admission side (`api/grounding/support.go:381,591,808` — a
+chunk-scope precondition checked once before the Entailer is consulted), and it addresses the finding's
+own stated cause (the model has no topical grounding to be confident ABOUT on an unrelated pair) rather
+than the symptom (a number). (a)/(b) both require an empirical calibration sweep this ledger has no
+existing repeatable fixture for, and a threshold tuned to today's P51/G-CWP-ctl probe risks being re-opened
+the next time a different unrelated-pair shape is measured, the same "measure, don't assume" lesson
+`24CONF-P38`/r138 already paid for in this exact file this same day. **Consideration against this
+recommendation, stated plainly, not hidden:** an overlap precondition scoped too loosely could readmit a
+genuine contradiction between two topically-ADJACENT sentences (e.g. two statements about the same
+system with opposite values) that currently, correctly, poisons the chunk — trading one blind spot for
+another is exactly the risk a mutant-only "unrelated pair now admitted" check would miss. So this is not
+free of gate-first discipline: binding below.
+
+**Binds.** Reviewer lane scopes the companion fix as a new CONTRACT-first unit (or, since `G-CWP` has
+never yet been accepted, as an amendment to its own not-yet-shipped CONTRACT) before any builder work
+starts on `sentenceContradicts` — same discipline `D-31`/`D-32` already bound for this file. The new
+CONTRACT's own fixture rows MUST include, alongside `24GROUND-P51`'s unrelated-pair control, a
+true-contradiction-WITH-topical-overlap row (two statements about the same entity, genuinely
+contradictory) that must stay refused after the fix — so shape (c), if adopted as written, cannot be
+certified by a mutant that only re-checks the unrelated-pair case. `gates/grounding-coordinated-disjunct`'s
+repoint and `gates/grounding-contradiction-wire`'s acceptance both wait on this unit's own gate landing
+green, per bind (1). `OPEN-FINDINGS.md`'s `24GROUND-P51` row is updated by this ruling, marked
+`delegated`, per this role's own instruction to keep the ledger in step with a ruling that changes a
+finding's disposition.
+
+**Proposer's recommendation vs. this ruling:** the proposer's own recommendation (option 1 for the
+mechanical question, option 3 stated explicitly) is adopted in full for (1)/(2); the proposer declined to
+choose among (a)/(b)/(c) and asked the adjudicator to — this ruling does so, recommending (c) with the
+stated counter-consideration, rather than leaving the choice open as a second, unresolved D-item.
+
+ — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn? — RULED 2026-10-12 (delegated)
 
 **Verdict: RULE — option 1(b) adopted for the CONTRACT correction, option 3 adopted as the committed interim
 state, option 1(a) (a closed noun/verb pair list patched into condition (1)) and option 2 (builder

@@ -5,6 +5,9 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+<details>
+<summary>D-35 — closed, text preserved for the record</summary>
+
 ### D-35 — `24GROUND-P44`'s fix (`probs[1]`→`probs[best]`) correctly surfaces that `sentenceContradicts`'s poisoning mechanism fires on topically-unrelated sentence pairs at high confidence (the underlying NLI model's own miscalibration, not a wiring bug) — should the rebuilt binary's bind-3 repoint proceed for `gates/grounding-contradiction-wire`/`-coordinated-disjunct`, and who scopes the companion fix?
 
 Filed while executing `D-31`/`D-33`'s own directed bind-3 work (hash the rebuilt `cmd/scd-entail`, repoint
@@ -57,6 +60,20 @@ trade-off with real over-refusal-cost consequences either way (`docs/01` §7's w
 for the adjudicator to weigh against `docs/00` §3's asymmetry, not a reviewer unilateral scope choice.
 
 **Proposer:** reviewer, 2026-10-12.
+
+</details>
+
+(D-35 ruled 2026-10-12 — RULED on all three sub-questions, none reserved-set. (1) option 1 adopted exactly
+as already executed: bind-3's partial repoint holds (`G-CLD` reverted to the old pin, `G-CWP`/
+`-backend-parity`/`-frame-precision` on the new pin), `G-CWP` stays unaccepted. (2) not a fresh ruling —
+`24LIVE-P1-GUARD` already blocks installing the rebuilt binary at the live path, independent of this
+finding; `24GROUND-P51` is named as a second, independent reason the guard must stay up. (3) RULED
+in-delegation: none of the three candidate fix shapes touches `docs/00` §3's fabrication asymmetry, so
+this is ordinary build-phase scoping, same shape as `D-13`/`D-14`. Shape (c) — a topical/entity-overlap
+precondition on `sentenceContradicts`, mirroring `entityGuard`/`claimContentFloor` — recommended over
+(a)/(b), with a binding that the reviewer's new CONTRACT must include a true-contradiction-WITH-overlap
+control so the fix cannot trade one blind spot for another. `OPEN-FINDINGS.md`'s `24GROUND-P51` row
+updated to match — see DECISIONS-LOG.md)
 
 <details>
 <summary>D-34 — closed, text preserved for the record</summary>

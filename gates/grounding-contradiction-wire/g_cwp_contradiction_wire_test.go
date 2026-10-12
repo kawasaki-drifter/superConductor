@@ -115,12 +115,15 @@ func TestGroundingContradictionWire(t *testing.T) {
 	})
 }
 
-// --- real-backend activation (D-29's pins, read from the committed, hash-pinned loadout) -------------------
+// --- real-backend activation (D-31/D-33's repoint, gates/entail-pin/, the reviewer-owned non-frozen pin;
+// the original D-29 pin was ops/24RETR-P19-evidence/loadout-entail.json, now historical only) -----------
 //
-// Same pin source and preference order gates/grounding-backend-parity/g_bkp_backend_independence_test.go
-// and gates/grounding-frame-precision/g_fpr_precision_not_just_class_test.go both already use. A
-// t.Fatalf here, not a t.Skip: a box without these artifacts cannot run this unit's real-backend arms at
-// all, and that must be loud, never a silent green.
+// Same pin source and preference order gates/grounding-backend-parity/g_bkp_backend_independence_test.go,
+// gates/grounding-frame-precision/g_fpr_precision_not_just_class_test.go and gates/grounding-
+// coordinated-disjunct/g_cld_coordinated_disjunct_test.go all now use (G-CWP bind 3, this round — all
+// four repointed together, per gates/entail-pin/README.md's own next-steps list). A t.Fatalf here, not a
+// t.Skip: a box without these artifacts cannot run this unit's real-backend arms at all, and that must be
+// loud, never a silent green.
 type cwpArtifactPin struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
@@ -136,7 +139,7 @@ type cwpEntailLoadoutBlock struct {
 func activateRealEntailerOrFail(t *testing.T) *entail.Client {
 	t.Helper()
 	root := cwpRepoRoot(t)
-	raw, err := os.ReadFile(filepath.Join(root, "ops", "24RETR-P19-evidence", "loadout-entail.json"))
+	raw, err := os.ReadFile(filepath.Join(root, "gates", "entail-pin", "loadout-entail.json"))
 	if err != nil {
 		t.Fatalf("G-CWP: reading the pinned entail loadout: %v", err)
 	}

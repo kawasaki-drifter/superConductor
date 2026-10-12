@@ -27,29 +27,32 @@ unchanged from `ops/24RETR-P19-evidence/loadout-entail.json` — `24GROUND-P44`'
 confirmed by reading the fix itself (`cmd/scd-entail/main.go`'s `probs[best]` change touches only which
 probability is returned, not model/tokenizer/runtime loading).
 
-**`bin.sha256` is deliberately empty — not yet measured, not a placeholder standing in for one.** Per
-`D-31` bind 1, the reviewer sets this field only AFTER independently verifying the digest of the rebuilt
-binary once installed at the path above ("the reviewer independently verifies that digest against the
-installed file… rather than trusting a builder-reported hash"). Until it is filled, any gate reading this
-file and trying to activate the real entailer against `bin.path` fails closed (file not found at that
-path) — correctly: there is nothing installed there yet, and no gate may read a digest that was never
-measured.
+**`bin.sha256` — FILLED (bind 3, this round).** Independently hashed the installed binary (not a
+builder-reported number): `db20b19ea482ca0df5ab70e9ceb1a30948c51844c3a66d423f32ab1d6f2c59b2`. Sanity-
+checked via `go version -m`: `mod superconductor v0.0.0-20261012175542-ac3148ae1136+dirty`, consistent
+with the committed `24GROUND-P44` fix (`c3343eca2`) and the file's own mtime (18:58, same session as the
+builder's install commit `20ce60715`).
 
-**Next steps, in order (unchanged from `D-31`/`D-33`, restated here for the next reader):**
-1. Builder lane rebuilds `cmd/scd-entail` (plain `go build`, no CGO) and installs it at `bin.path` above.
-2. Reviewer lane independently hashes the installed binary, fills `bin.sha256` in this file.
-3. Reviewer lane repoints `gates/grounding-contradiction-wire/g_cwp_contradiction_wire_test.go`,
-   `gates/grounding-backend-parity/g_bkp_backend_independence_test.go`,
-   `gates/grounding-frame-precision/g_fpr_precision_not_just_class_test.go`, and
-   `gates/grounding-coordinated-disjunct/g_cld_coordinated_disjunct_test.go` (a fourth file, authored
-   after `D-31`/`D-33` but reading the OLD pin for the same reason — nothing was installed at this path
-   yet when it was authored; see that unit's own CONTRACT §3/§5 item 6) at this file instead of
-   `ops/24RETR-P19-evidence/loadout-entail.json`.
-4. `gates/grounding-backend-parity` and `gates/grounding-frame-precision` re-run in FULL, unmutated,
-   confirmed to STAY green against the new pin.
-5. `gates/grounding-contradiction-wire`'s two owed mutants (CONTRACT §5) authored and run for `G-CWP`'s
-   own acceptance.
+**Bind 3 outcome — PARTIAL, and the reason is recorded as a new finding, not a mistake to silently retry.**
+Repointing all four files surfaced `OPEN-FINDINGS.md` `24GROUND-P51` (HIGH): the rebuilt, probability-
+fixed binary correctly reports high-confidence Contradiction labels `sentenceContradicts` was previously
+blind to (the OLD bug's `probs[1]` masked it) — but the underlying NLI model argmaxes Contradiction at
+0.9+ confidence for sentences with NO topical relation at all, so the poisoning mechanism now fires far
+too broadly. Concretely:
 
-`ops/24RETR-P19-evidence/loadout-entail.json` is untouched by any of this — it stays the accurate
-historical record of what the P19 investigation measured; it simply stops being the file these gates
-dereference going forward.
+- `gates/grounding-backend-parity` / `gates/grounding-frame-precision` — repointed, confirmed GREEN
+  (bind 3 step 4, done). These two carry no `sentenceContradicts` dependency in their own fixtures.
+- `gates/grounding-contradiction-wire` (`G-CWP`) — repointed; `G-CWP-neg`/`G-CWP-sanity` now PASS for the
+  first time (the fix this unit targets works), but `G-CWP-ctl` — the unit's OWN control against "poisons
+  on any second sentence" — now FAILS, for real-model-calibration reasons, not a wiring defect. Step 5
+  (the owed mutant pass) stays undone; acceptance is blocked on `24GROUND-P51`, not on the probability fix.
+- `gates/grounding-coordinated-disjunct` (`G-CLD`) — repointed, found to flip two of its own already-
+  ACCEPTED rows to wrongly refused (same mechanism, an unrelated list item in its own multi-fact premise
+  chunk), then **REVERTED back to `ops/24RETR-P19-evidence/loadout-entail.json`** to protect its ACCEPTED
+  status — see that unit's own `CONTRACT.md` §3/§5 item 6. It stays on the old pin until `24GROUND-P51`
+  resolves.
+
+`D-35` filed in `ops/conductor/DECISIONS-PENDING.md`: whether/how to proceed given this, and who scopes
+the companion fix (`sentenceContradicts` bound, model/threshold recalibration, or a topical-overlap
+precondition). `ops/24RETR-P19-evidence/loadout-entail.json` is untouched by any of this — it stays the
+accurate historical record of what the P19 investigation measured, and `G-CLD` reads it again for now.

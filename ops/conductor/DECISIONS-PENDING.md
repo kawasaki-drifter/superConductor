@@ -5,7 +5,58 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none — D-33 and D-34 ruled 2026-10-12, see DECISIONS-LOG.md)
+### D-35 — `24GROUND-P44`'s fix (`probs[1]`→`probs[best]`) correctly surfaces that `sentenceContradicts`'s poisoning mechanism fires on topically-unrelated sentence pairs at high confidence (the underlying NLI model's own miscalibration, not a wiring bug) — should the rebuilt binary's bind-3 repoint proceed for `gates/grounding-contradiction-wire`/`-coordinated-disjunct`, and who scopes the companion fix?
+
+Filed while executing `D-31`/`D-33`'s own directed bind-3 work (hash the rebuilt `cmd/scd-entail`, repoint
+`gates/grounding-contradiction-wire`/`-backend-parity`/`-frame-precision`/`-coordinated-disjunct` off the
+frozen `ops/24RETR-P19-evidence/loadout-entail.json` onto the new, reviewer-owned
+`gates/entail-pin/loadout-entail.json`). Full measurement: `OPEN-FINDINGS.md` `24GROUND-P51` (HIGH).
+
+In short: the OLD binary's bug (`probs[1]`, always entailment's own probability regardless of which label
+actually argmaxed) was silently suppressing `sentenceContradicts`'s poisoning check — a true-Contradiction
+verdict was almost always reported with entailment's own LOW probability, so `prob >= threshold` rarely
+fired. `24GROUND-P44`'s fix is CORRECT (`probs[best]`, the probability of whichever label won), and
+fixing it reveals the underlying small NLI model (`cross-encoder/nli-deberta-v3-small`) argmaxes
+Contradiction at 0.9+ confidence for sentence pairs that share NO topical overlap at all — e.g.
+`gates/grounding-contradiction-wire`'s own `ctl_unrelated` control ("The seal holds." / "The quarterly
+report ships on Friday.") scores Contradiction at `prob=0.91` directly against the Entailer, with no
+code change on either side of the pair. Because `ChunkBacksClaim` runs `sentenceContradicts` against
+EVERY sentence pair in a multi-fact chunk (the architectural norm per `api/grounding/support.go`'s own
+header: "a shipped corpus chunk is a whole PARAGRAPH… states SEVERAL facts"), this would cause SEVERE,
+broad over-refusal the moment the fixed binary replaces the live product's own installed entailer
+(`/opt/homebrew/var/sc-entail/scd-entail`, currently guarded `24LIVE-P1-GUARD`, not yet swapped).
+
+Immediate, narrower effect THIS round: repointing `gates/grounding-coordinated-disjunct` (G-CLD, already
+ACCEPTED) at the rebuilt binary flips two of its own previously-green control rows to wrongly refused —
+not a defect in G-CLD's own fix. I reverted that one unit's repoint back to the old pin to protect its
+ACCEPTED status (recorded in that unit's own `CONTRACT.md` §3/§5 item 6) and left
+`gates/grounding-contradiction-wire`/`-backend-parity`/`-frame-precision` on the new pin (the latter two
+confirmed to stay green; `G-CWP` was never accepted and stays red, now for this reason instead of the
+probability bug it was filed to gate).
+
+**Options:**
+1. Hold the bind-3 repoint at its current, partial state (3 of 4 units moved, `G-CLD` reverted) until a
+   companion fix to `sentenceContradicts` lands — gated by the reviewer, built by the builder, following
+   the same gate-first discipline as every other grounding-arc fix this session. `G-CWP`'s own acceptance
+   waits on that fix, not merely on `24GROUND-P44`'s probability correction.
+2. Proceed with the full repoint (including `G-CLD`) now, accepting that `G-CLD`'s own gate goes red on
+   `main` until the companion fix lands — rejected by me as the proposer: an ACCEPTED gate sitting red for
+   a reason unrelated to its own fix, with no fix in flight yet, is exactly the "camouflaged red" shape
+   `24CONF-P38`/the 2026-08-15 r138 precedent already named; better to keep it honestly green on the OLD,
+   historically-accurate pin until the companion work lands.
+3. Treat this as grounds to NOT deploy `24GROUND-P44`'s fix to the LIVE entailer (swap the installed
+   `/opt/homebrew/var/sc-entail/scd-entail`) until `sentenceContradicts` is recalibrated or bounded — this
+   is squarely a `24LIVE-P1-GUARD`/operator-reserved question already, not new reserved-set territory, but
+   worth stating explicitly given what this measurement would mean if that guard were lifted today.
+
+**Recommendation:** Option 1 for the immediate mechanical question (hold `G-CLD`'s repoint, as already
+done), combined with 3 stated explicitly so the operator sees it without having to re-derive it from
+`24GROUND-P51`'s own measurement. The companion-fix SHAPE (bounding `sentenceContradicts`, vs
+recalibrating the model/threshold, vs adding a topical-overlap precondition) is a product-correctness
+trade-off with real over-refusal-cost consequences either way (`docs/01` §7's wall) — properly a D-item
+for the adjudicator to weigh against `docs/00` §3's asymmetry, not a reviewer unilateral scope choice.
+
+**Proposer:** reviewer, 2026-10-12.
 
 <details>
 <summary>D-34 — closed, text preserved for the record</summary>

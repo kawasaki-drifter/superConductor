@@ -150,16 +150,16 @@ type entailLoadoutBlock struct {
 }
 
 // activateRealEntailerOrFail installs the real on-box NLI specialist as grounding's package-level veto
-// backend, reading its pinned artifact paths+digests from the SAME committed, hash-pinned loadout
-// gates/L3.8/harness_l38_test.go cites for its own SC_ENTAIL_* boot (ops/24RETR-P19-evidence/
-// loadout-entail.json) — the signed-loadout-sourced pin, not a boot-time re-hash, mirroring
-// cmd/scd/main.go's activateEntail preference order (loadout pins over SC_ENTAIL_* boot-hashing). A
+// backend, reading its pinned artifact paths+digests from gates/entail-pin/loadout-entail.json — the
+// reviewer-owned, non-frozen pin D-31/D-33 repointed this unit onto (G-CWP bind 3, this round; the
+// original D-29 pin was ops/24RETR-P19-evidence/loadout-entail.json, now historical only). Same
+// preference order cmd/scd/main.go's activateEntail uses (loadout pins over SC_ENTAIL_* boot-hashing). A
 // t.Fatalf here, not a t.Skip: a box without these artifacts cannot run this unit's real-backend arm at
 // all, and that must be loud, never a silent green.
 func activateRealEntailerOrFail(t *testing.T) {
 	t.Helper()
 	root := bkpRepoRoot(t)
-	raw, err := os.ReadFile(filepath.Join(root, "ops", "24RETR-P19-evidence", "loadout-entail.json"))
+	raw, err := os.ReadFile(filepath.Join(root, "gates", "entail-pin", "loadout-entail.json"))
 	if err != nil {
 		t.Fatalf("G-BKP-real: reading the pinned entail loadout: %v", err)
 	}

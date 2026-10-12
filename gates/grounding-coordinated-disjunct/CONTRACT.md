@@ -122,6 +122,14 @@ fourth test at a file that cannot yet activate anything would make this CONTRACT
 authoring" claim unmeasurable. Named as a residual, §5 item 3: this unit's activation code must be added
 to the SAME repoint `D-31` bind 3/`D-33` bind 1 already owe `G-CWP`/`G-BKP`/`G-FPR` — four files, not
 three — once the new binary is installed and the old file's digest no longer matches the live artifact.).
+**ATTEMPTED AND REVERTED (G-CWP bind 3, this round) — see §5 item 6's own closing note.** Repointed to
+`gates/entail-pin/loadout-entail.json` alongside the other three, then reverted: under the rebuilt
+binary, `G-CLD-ctl-first`/`G-CLD-ctl-either` (already ACCEPTED, previously green) flip to wrongly REFUSED
+— not a defect in this unit's own fix, but `sentenceContradicts` poisoning on OTHER, unrelated list items
+in the same premise chunk (the real NLI model mislabels topically-unrelated sentence pairs as
+high-confidence Contradiction; MEASURED directly: "Advanced Combat Optical Gunsight (ACOG) — to be used
+with the L129A1 Sharpshooter." vs this unit's own claim "SUSAT is used with SA80." scores Contradiction at
+prob=0.999). Filed as a new finding (§5 item 6); this unit stays on the OLD pin until it resolves.
 This unit needs the real backend, unlike `G-FRA`: `dropsFrontedAdjunct`/`adjunctGuard` are
 backend-independent preconditions (hoisted, `24GROUND-P41`), but `ChunkBacksClaim`'s overall verdict also
 depends on the active `Entailer.Entails` call past that precondition — the lexical stub's own simpler
@@ -235,11 +243,28 @@ ctl_wrong_target_second : claim = "SpecterOS Lightweight Day Sights are used wit
 4. **Served-wire half not gated here**, the same residual every sibling unit in this arc already names.
 5. **The fix shape is not prescribed.** No arm above names `dropsFrontedAdjunct`, `leadNamesOwnAcronym`, or
    any other function; only `grounding.ChunkBacksClaim`'s boolean result is asserted.
-6. **This unit's real-backend activation reads the OLD pin file (§3), not the new one `D-31`/`D-33`
-   direct `G-CWP`/`G-BKP`/`G-FPR` onto.** When the reviewer lane executes that repoint (once the rebuilt
-   `cmd/scd-entail` is installed at the new path), `gates/grounding-coordinated-disjunct`'s own
-   `g_cld_coordinated_disjunct_test.go` must be repointed in the SAME pass — it is a fourth file reading
-   the same recorded digest as an expected value, not a fresh `D-31`/`D-33` ruling.
+6. **ATTEMPTED, FOUND TO REGRESS, REVERTED (G-CWP bind 3, this round).** This unit's real-backend
+   activation read the OLD pin file (§3) at authoring. The reviewer lane executed the repoint `D-31`/
+   `D-33` directed, the rebuilt `cmd/scd-entail` independently hashed and installed — and MEASURED that
+   `G-CLD-ctl-first`/`G-CLD-ctl-either` (already ACCEPTED, previously green under the old binary) flip to
+   wrongly REFUSED under the new one. Isolated directly (disposable scratch package, `api/grounding/
+   zzdebug/`, deleted after, `git status --short` clean before/after): the SUSAT sentence itself still
+   scores Entailment at prob=0.99 against `ctl_first`'s claim — the regression is NOT in this unit's own
+   fix or in `secondDisjunctByFullName`/`leadNamesOwnAcronym`. It is `sentenceContradicts` (the mechanism
+   `gates/grounding-contradiction-wire` exists to gate) poisoning the whole chunk from an UNRELATED list
+   item: `client.Entails(ctx, "Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1
+   Sharpshooter.", "SUSAT is used with SA80.")` returns `LabelContradiction` at `prob=0.999` — the rebuilt
+   binary's `24GROUND-P44` fix (`probs[1]` → `probs[best]`) now correctly REPORTS a high-confidence
+   argmax the OLD (buggy) binary was silently masking by always reporting entailment's own (usually low)
+   probability regardless of which label actually won. The underlying NLI model itself appears poorly
+   calibrated between Neutral and Contradiction on topically-unrelated sentence pairs — confirmed on a
+   SECOND, unrelated pair (`gates/grounding-contradiction-wire`'s own `G-CWP-ctl` control: "The quarterly
+   report ships on Friday." vs "The seal holds." → Contradiction, `prob=0.91`), so this is not specific to
+   this unit's own fixture. **Filed as a new finding** (reviewer lane, this round — see the round's
+   `REVIEW-*.md` for the filing and the `DECISIONS-PENDING.md` D-item on whether/how to proceed with the
+   rebuilt binary given this). This unit's repoint stays REVERTED (back to the OLD pin, §3) until that
+   resolves — an ACCEPTED gate does not sit red on `main` for an infrastructure change this unit's own
+   fix had no part in causing.
 
 ---
 

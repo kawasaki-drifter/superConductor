@@ -77,11 +77,11 @@ func TestGroundingCoordinatedDisjunct(t *testing.T) {
 
 // --- real-backend activation (D-29's pins, read from the committed, hash-pinned loadout) -------------------
 //
-// Same pin source and preference order gates/grounding-backend-parity/g_bkp_backend_independence_test.go,
-// gates/grounding-frame-precision/g_fpr_precision_not_just_class_test.go and gates/grounding-
-// contradiction-wire/g_cwp_contradiction_wire_test.go all already use. CONTRACT §3/§5 item 6: this file
-// reads the OLD pin (not the D-31/D-33 replacement those three are headed for) because nothing is
-// installed at the new path yet; it owes the SAME future repoint, as a fourth file, when that lands.
+// STILL ON THE OLD PIN, DELIBERATELY, as of this round (see CONTRACT §3/§5 item 6's updated note): bind
+// 3's repoint was attempted and REVERTED when it broke this unit's own already-ACCEPTED G-CLD-ctl-first/
+// G-CLD-ctl-either rows — not a regression in this unit's own fix, but sentenceContradicts' poisoning
+// mechanism now firing on unrelated list items under the rebuilt (24GROUND-P44-fixed) binary, a newly-
+// filed finding (see CONTRACT §5 item 6). Repoint deferred until that finding is resolved.
 type cldArtifactPin struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`

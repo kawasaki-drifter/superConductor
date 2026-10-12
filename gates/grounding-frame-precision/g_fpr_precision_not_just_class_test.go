@@ -112,7 +112,8 @@ func TestGroundingFramePrecision(t *testing.T) {
 	})
 }
 
-// --- real-backend activation (D-29's pins, read from the committed, hash-pinned loadout) -------------------
+// --- real-backend activation (D-31/D-33's repoint, gates/entail-pin/, the reviewer-owned non-frozen pin;
+// G-CWP bind 3, this round) ------------------------------------------------------------------------------
 // Copied from gates/grounding-backend-parity/g_bkp_backend_independence_test.go — the SAME pinned loadout,
 // the SAME reason (a box without these artifacts cannot run this arm at all, and that must be loud).
 
@@ -131,7 +132,7 @@ type entailLoadoutBlock struct {
 func activateRealEntailerOrFail(t *testing.T) {
 	t.Helper()
 	root := fprRepoRoot(t)
-	raw, err := os.ReadFile(filepath.Join(root, "ops", "24RETR-P19-evidence", "loadout-entail.json"))
+	raw, err := os.ReadFile(filepath.Join(root, "gates", "entail-pin", "loadout-entail.json"))
 	if err != nil {
 		t.Fatalf("G-FPR-real: reading the pinned entail loadout: %v", err)
 	}

@@ -7204,3 +7204,75 @@ exact pair was not separately run this pass; expected-by-structure (the same bac
 `24GROUND-P49` relies on identically), not separately confirmed. Whether `24GROUND-P50` is reachable
 through `/v1/ask` end-to-end was not measured -- this pass, like the unit's own gates, stays at the
 `ChunkBacksClaim` level.
+
+## 2026-10-12 -- PROVER PASS 210 (out-of-loop falsifier) at HEAD `e2d4f265e` (previous pass: 209 at `e8b9522a7`)
+
+Orientation: two full acceptances since pass 209 to falsify -- `gates/grounding-coordinated-disjunct`
+(`G-CLD`, `24GROUND-P48` mechanism (b), accepted `ba2f41c2b`) and `gates/grounding-frame-clause-boundary`
+(`G-FCB`, mechanism (c) half, accepted `261d9db93`). Out of scope, confirmed and left untouched: the
+reviewer's own in-flight FRA-3 companion fix for `24GROUND-P50` (CONTRACT amended `cd0e8fbc6`; the actual
+`leadDenotesEntity`/`frontedFramePrepositions` code sits UNCOMMITTED in the working tree, not yet mutant-
+certified); the reviewer's own new finding `24GROUND-P51` (`sentenceContradicts` poisoning) and its `D-35`
+ruling, already filed and ruled, not this pass's to re-find. One unit's falsification filled the pass
+again, same as 209; `G-FCB` was read far enough to confirm it does not share `G-CLD`'s carve-out shape
+(it widens `frameClauseSplit`'s own clause-boundary scoping, a different mechanism) and was not probed
+further, and `G-HOS` (`24GROUND-P49`'s fix) is now carried forward unread for a SECOND consecutive pass.
+
+**New finding, filed as `24GROUND-P52` (HIGH):** `G-CLD`'s own carve-out (`secondDisjunctByFullName`,
+accepted THIS SAME ROUND as `24GROUND-P50` was filed against its sibling) has the identical structural gap
+pass 209 found in `mainClauseRenamesLead`: it reads only the sentence text AFTER the first comma and never
+checks what `lead` (before the comma) actually is. The unit's own CONTRACT states the property as "`lead`
+is never a fronted adjunct here, it is the FIRST coordinated item's own name" -- a claim about what `lead`
+IS -- but the code has no check on `lead` at all. MEASURED
+(`CGO_ENABLED=1 go test -run TestProver210 -v ./api/grounding/`, disposable white-box probe, deleted after,
+`git status --short` clean before/after), through the exported, production `ChunkBacksClaim`:
+`sentence = "In early trials, the Thermal Imaging Device (TID) or Night Vision Goggles (NVG) achieved an
+85 percent hit rate."`, `claim = "Night Vision Goggles achieved an 85 percent hit rate."` ->
+`dropsFrontedAdjunct=false` (wrongly claims nothing dropped), `ChunkBacksClaim=true` (ADMITTED, want
+`false` -- a trial-scoped figure generalized to an unscoped one, same shape as `24GROUND-P50`). Reproduced
+on a second, independently-worded pair ("Following extended trials..."). Neither "trial(s)" nor
+"following" is in `frameOperators`, so condition (4) has nothing to require and the claim's fate rests on
+`dropsFrontedAdjunct` alone -- confirmed by a listed-operator control ("During the 2019 trials...") which
+DOES stay correctly refused, via condition (4) directly (`sentenceBacksClaim`'s own inline frame check,
+unlike the hoisted `frameGuard` wrapper, does not carve out the temporal-restriction class). Two confounds
+checked directly rather than assumed clear: condition (3)'s ordinary bigram check fails on both admitting
+pairs (the acronym parenthetical breaks the one adjacency the claim needs), but `admitsBlockRelocation`
+measures `true` for both and rescues them regardless -- confirmed by direct instrumentation of
+`adjacentPairs`/`admitsBlockRelocation`, not inferred from the final boolean. The unit's own real fixture
+was re-run unmodified as a control and continues to behave as documented -- this finding does not touch
+the shape `G-CLD` was built to admit. Full detail: `AUDIT-FINDINGS-2026-10-12-24GROUND-P52.md`.
+
+**Tripwires:** deterministic subset GREEN on completion (`just tripwire`, exit 0). `citations.sh --check`
+violations=0 (cited=424 resolving=419). `lineage.sh --check` violations=0 (files=416). `TestG09` pass.
+Standing LIVE-hardware tripwires UNREACHABLE-PER-ROUND, unchanged since 187. **One transient failure
+recorded, not routed:** the first `just tripwire` run this pass FAILed `TestG_L23j_SECustodyNeverSilently
+Downgrades` on an `hdiutil`/scratch-volume contention error (a live-looking `/Volumes/sc-default-...`
+sweep note in the same log); isolated re-run of the single test, then a full fresh `just tripwire` re-run,
+were both clean. Read as host-side `hdiutil` contention from this long-running session's accumulated gate
+processes, not a code regression -- does not reproduce, recorded per this role's "record what could not
+be broken" discipline rather than filed as a finding.
+
+**§4b intent check:** not run this pass (ran at 204; fewer than a whole tier accepted since).
+
+**Probe classes run:** (1) orientation against pass 209's recorded HEAD and the commits since, identifying
+`G-CLD` and `G-FCB` as the two accepted units, and confirming the FRA-3 in-flight fix and `24GROUND-P51`
+as out of scope without duplicating reviewer-lane work already filed. (2) CONTRACT-directed falsification:
+read `gates/grounding-coordinated-disjunct/CONTRACT.md` in full, recognised the property is stated about
+what `lead` IS, and asked whether `24GROUND-P50`'s own sibling gap recurs in this unit's carve-out --
+it does. (3) Direct function-level confirmation (`dropsFrontedAdjunct`, `sentenceBacksClaim`,
+`frameOperatorsIn`, `adjacentPairs`, `admitsBlockRelocation`) to isolate which guard admits or refuses,
+bypassing `ChunkBacksClaim`'s own layering. (4) Two independently-worded admitting pairs, one
+listed-operator control confirming the gap's boundary, and the unit's own real fixture re-run as a
+non-regression control. (5) Two confounds checked by direct instrumentation rather than assumed clear
+after an initial diagnostic showed the ordinary bigram check does fail on these pairs. (6) Standing-
+tripwire re-execution, including a full re-run after an initial transient failure, isolated and confirmed
+non-reproducing before being recorded as cleared.
+
+**Not run, gap named:** `G-HOS` (`24GROUND-P49`'s own fix) is now unfalsified for a SECOND consecutive
+pass -- a coverage signal this role's own charter asks to be named, not just logged, if a third pass
+passes over it again. `G-FCB` was read only far enough to confirm it is a different mechanism, not
+falsified. No corpus-scale replay of the "[unlisted fronted frame], [coordinated acronym-closed pair]"
+shape's real occurrence rate. Real-on-box-entailer behaviour for `24GROUND-P52`'s own pair was not
+separately run; expected-by-structure (the same backend-independence argument `24GROUND-P49`/`24GROUND-P50`
+both already rely on for this file), not separately confirmed. Whether `24GROUND-P52` is reachable through
+`/v1/ask` end-to-end was not measured.

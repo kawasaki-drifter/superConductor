@@ -6842,3 +6842,50 @@ this session's sandbox restricts writes to the repo root (no `/tmp`) and blocks 
 invocations even under `build/`; both findings are MEASURED via verbatim extraction of the real shipped code
 paths, not argued from reading, but this is a step short of a live end-to-end run and is disclosed as such in
 both detail files. `gates/L5.7` remains untouched, same standing gap named across passes 187-203.
+
+## 2026-10-12 — PROVER PASS 204 (out-of-loop falsifier) at HEAD `06c99ea84` (previous pass: 203 at `7980c9d96`)
+
+Orientation: 13 commits since pass 203, dominated by `D-29`'s NLI-entailer activation in `gates/L3.8`'s
+harness, reviewer round r252's rotted-mutant re-authoring, a same-window auditor pass
+(`AUDIT-CONFORM-2026-10-12.md`) that filed `24CONF-P33`/`24CONF-P34`/`D-30`, and builder commit `06c99ea84`
+fixing `24L38-P5`. This session's sandbox again refuses `/tmp` (same standing restriction named passes
+187-203), so all mutant/gate execution ran directly against the live tree via `scripts/mutants.sh`'s own
+commit-and-reset mechanism, confirmed clean before and after every run (`git status --short` showed only the
+pre-existing, unrelated `ops/conductor/DIGEST-20261011.md` dirt noted at pass 203 and still present).
+
+**Independently re-verified three claims by execution rather than reading:** `06c99ea84`'s `24L38-P5` fix is
+real (`x10h-unknown-tag-admitted.sh` now genuinely RED, not vacuous a second time); reviewer r252's
+re-authored mutants are sound (`--apply-all gates/L3.8`: 19/19 RED, genuine); `24CONF-P34`/`D-30`'s claim
+that `G-PRJ-w`/`G-FRC-w` are RED-unmutated reproduces exactly as filed.
+
+**New finding, filed as `24CONF-P35`:** running the FULL package sweep over `gates/grounding-projection`
+(`--apply-all`, which `D-30`'s own filing did not run — it used two scoped `-run` targets) surfaces a THIRD
+casualty of the same `servedOnly` collision: `G-PRJ-a`'s own mutant (`gprj-a-readmit-the-projection.sh`) is
+ALSO decertified, for the identical reason as `G-PRJ-w` (the gate's own in-code comment already names the
+shared premise). Matters concretely for `D-30`'s pending ruling: its Option 2 would make `G-PRJ-a`
+permanently vacuous, not merely leave it as-is, a consequence not visible from the two-gate subset the
+filing named. Full detail: `AUDIT-FINDINGS-2026-10-12-24CONF-P35.md`. Routed to the SAME adjudication item
+(`D-30`), not a separate ruling.
+
+**Tripwires:** deterministic subset green except the one standing, named-not-assumed-clear exception —
+`seal-fails-closed EPHEMERAL twins`, `UNREACHABLE-THIS-ROUND` (screen locked, no `osascript` access this
+session, same condition pass 203 recorded). All LIVE-hardware tripwires are the same standing
+`UNREACHABLE-PER-ROUND` set named every prior pass. No regression found.
+
+**§4b intent check:** run this pass (skipped three consecutive passes per 203's own flag). Re-read
+`docs/00-PRODUCT.md` §3 (lines 50-63) fresh against `D-30`'s "genuine policy collision" framing — both sides
+(anti-laundering, anti-refusal) trace to independent, pre-existing frozen sentences. **No drift found**;
+this is a real frozen-invariant collision, not loop-introduced scope creep. Working summary matched the
+file; no correction to record.
+
+**Probe classes run:** (1) orientation against `AUDIT-LOG.md`'s last recorded HEAD. (2) direct re-execution
+of a specific mutant the ledger claims was just fixed. (3) full-package `--apply-all` sweeps in place of the
+scoped `-run` targets the filed findings themselves used — the seam between "what a hand-picked target
+confirms" and "what the full package would show," `24CONF-P33`'s own named shape recurring one level up.
+(4) independent reproduction of both already-filed RED gates. (5) standing-tripwire re-execution. (6) the
+§4b intent check, re-read from the file.
+
+**Not run, gap named:** `scripts/lineage.sh --check` (no roster-touching commit in range this pass, deferred
+not forgotten). `24GROUND-P41` (diagnosed, not yet built — nothing accepted there yet to falsify). A
+repo-wide rot sweep beyond the three units this window's own findings already named (reviewer/auditor-owned
+periodic act, not a per-pass obligation).

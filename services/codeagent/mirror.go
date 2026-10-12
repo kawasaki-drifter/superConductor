@@ -140,14 +140,17 @@ func DigestTree(root string) (map[string]string, error) {
 	return out, nil
 }
 
-// treeSize sums the byte size of every regular file under root.
+// treeSize sums the byte size of every regular file under root. A symlink is never followed — its
+// entry is skipped entirely, by the same rule copyTree skips it (24CODE-P1): the cap must measure
+// exactly what the copy step will actually read, and the copy step never dereferences a workspace
+// symlink.
 func treeSize(root string) (int64, error) {
 	var total int64
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
+		if d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
 		info, err := d.Info()
@@ -160,7 +163,11 @@ func treeSize(root string) (int64, error) {
 	return total, err
 }
 
-// copyTree copies every regular file and directory under src into dst, which must already exist.
+// copyTree copies every regular file and directory under src into dst, which must already exist. A
+// symlink is skipped, never dereferenced (24CODE-P1): a workspace symlink to an outside file must not
+// have its target's bytes materialized inside the mirror as a plain file (CONTRACT §C2's Forbidden
+// list) — the same rule WriteFile/Remove already enforce via confine() for a symlink planted after
+// construction.
 func copyTree(src, dst string) error {
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -169,6 +176,9 @@ func copyTree(src, dst string) error {
 		rel, err := filepath.Rel(src, path)
 		if err != nil {
 			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			return nil
 		}
 		target := filepath.Join(dst, rel)
 		if d.IsDir() {

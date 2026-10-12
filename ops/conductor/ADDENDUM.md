@@ -18,6 +18,16 @@ at the same time under its own conductor. The two trees share one git object sto
   the FOREGROUND with the Bash tool's `timeout` set to 600000 and wait for it. If any command ends up in
   the background, poll it until it has finished. Commit your work BEFORE your final message. If you truly
   cannot finish, say exactly what is uncommitted and why — never "I will check back".
+- **Nobody answers a question, and three habits jam this tree.** (a) A final message that asks for
+  approval ("OK to use --no-verify?", "can you approve the unstage?") is read by no one; the arc is simply
+  lost. Decide inside your lane, or report what is blocked and stop. (b) Commit your own `gates/` edits
+  BEFORE running any `mutants.sh --apply*`: an apply aborted over a dirty gate directory leaves the
+  `exam-worktree-active` marker, and the pre-commit hook then refuses EVERY commit in this tree for as long
+  as anything is uncommitted. That cost four sessions on 2026-10-12 until the operator's hand verified the
+  marker stale and cleared it. Never use `--no-verify`; if you meet the marker and cannot commit, say so in
+  your report and stop. (c) Stage ONLY your own lane's paths, by name, in the same command that commits
+  them (`git add <paths> && git commit ...`), so the index never holds another lane's half-finished
+  staging. Never `git add` a path your role may not commit.
 - **The branch is correct.** `git symbolic-ref --short HEAD` prints `surface/code` here; where a role
   prompt says "must be: main", read "must be: surface/code". Never check out or switch to another branch;
   never merge, rebase, cherry-pick or pull from `main`; never push. Integration is the operator's word

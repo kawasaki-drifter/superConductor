@@ -333,3 +333,61 @@ func TestGL39C6f_IDDerivedFromBytesNeverRandom(t *testing.T) {
 			"(stuck at %q) — ID is memoized instead of recomputed from Files(m) on every call.", id1c)
 	}
 }
+
+// G-L39-C6g — a file touched in ws AFTER Apply wrote it (the mirror-image of G-L39-C6a's
+// before-Apply race, one call later) makes Revert refuse: Revert must return a non-nil error and
+// leave EVERY applied path exactly as the tamper left it — not Apply's bytes, not the pre-apply
+// original. Added `24CODE-P5` (prover): CONTRACT.md's own prose already claimed this in the same
+// sentence as G-L39-C6d's happy path, but no gate exercised it until now.
+func TestGL39C6g_RevertRefusesTamperedApply(t *testing.T) {
+	ws, m, cs, root := changeSetFixture(t)
+
+	rec, err := codeagent.Apply(ws, cs, m, []string{"modify.py", "created.py"})
+	if err != nil {
+		t.Fatalf("Apply errored: %v", err)
+	}
+	if len(rec.Applied) != 2 {
+		t.Fatalf("setup: Apply applied %v, want exactly [modify.py created.py]", rec.Applied)
+	}
+
+	// Standing in for the operator's own subsequent edit (or a second independent apply): touch
+	// ONE of the two applied paths directly in ws, AFTER Apply, with content Apply never wrote.
+	tamperedPath := filepath.Join(root, "modify.py")
+	tamperBytes := []byte("print('operator tampered after apply')\n")
+	if err := os.WriteFile(tamperedPath, tamperBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	untamperedPath := filepath.Join(root, "created.py")
+	untamperedBefore, err := os.ReadFile(untamperedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := codeagent.Revert(ws, rec); err == nil {
+		t.Fatalf("G-L39-C6g FAILED: Revert returned nil error after an applied path (%q) was tampered "+
+			"with post-Apply — it silently restored the pre-apply original over the operator's "+
+			"intervening edit instead of refusing.", tamperedPath)
+	}
+
+	afterTampered, err := os.ReadFile(tamperedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(afterTampered) != string(tamperBytes) {
+		t.Fatalf("G-L39-C6g FAILED: the tampered path's bytes changed (%q -> %q) despite Revert "+
+			"refusing — a refused Revert must touch NOTHING.", tamperBytes, afterTampered)
+	}
+
+	// Whole-call refusal: the OTHER applied path, never tampered, must also stay untouched —
+	// Revert's signature returns one error for the whole call, not a per-path Refused list, so a
+	// partial revert on refusal would leave the operator unable to tell which files are which.
+	afterUntampered, err := os.ReadFile(untamperedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(afterUntampered) != string(untamperedBefore) {
+		t.Fatalf("G-L39-C6g FAILED: a SECOND applied path (%q), never tampered, changed from %q to %q "+
+			"on a Revert call that refused because of a DIFFERENT path — refusal must be whole-call.",
+			untamperedPath, untamperedBefore, afterUntampered)
+	}
+}

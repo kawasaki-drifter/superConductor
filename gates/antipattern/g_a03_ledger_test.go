@@ -82,7 +82,12 @@ var a03Ledger = []string{
 	"api/grounding/CanCiteAs",
 	"api/grounding/Validate",
 	"api/prompts/Names",
-	"services/guard/Unspotlight",
+	// DISCHARGED 2026-10-12 (reviewer, surface/code tree, REVIEW-CODE-r12): "services/guard/Unspotlight"
+	// acquired its first production caller and is REMOVED. `cmd/scd/code.go`'s `readMirrorFile`
+	// (`REPORT-CODE-b10.md`'s round, staged-not-committed — `GET /v1/code/file`'s mirror-side read) calls
+	// it to recover the real bytes a confine()'d `read` tool invocation returns under spotlight framing,
+	// the exact use this row's own 2026-08-25 note anticipated ("general-added... not specific to this
+	// tree"). Measured: this gate itself reds on the removal, which is what this discharge records.
 	"services/knowledge/MakeOrphanScratchForTest",
 	"services/plugin/Load",
 	"services/plugin/NewManifest",
@@ -229,8 +234,12 @@ var a03Ledger = []string{
 	// round). Already exercised directly by `gates/L3.9`'s own C6 gates (deterministic), which is how C6
 	// measured green before this row was recorded — the shape this ledger's own convention (`24HOME-P1`)
 	// permits only as a recorded governance decision, which this is.
-	"services/codeagent/Apply",
-	"services/codeagent/Revert",
+	// DISCHARGED 2026-10-12 (reviewer, surface/code tree, REVIEW-CODE-r12): "services/codeagent/Apply"
+	// and "services/codeagent/Revert" acquired their first production callers and are REMOVED. This is
+	// exactly the discharge this row's own text predicted: `cmd/scd/code.go`'s `apply()`/`revert()`
+	// handlers for `POST /v1/code/apply` / `POST /v1/code/revert` (`REPORT-CODE-b10.md`'s round, staged
+	// at the time of this discharge, per H-code-c) call them directly, for the first time. Measured:
+	// this gate itself reds on the removal, which is what this discharge records.
 }
 
 func TestA03Ledger_TheStandingSetIsFrozen(t *testing.T) {

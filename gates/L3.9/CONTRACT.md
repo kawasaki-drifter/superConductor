@@ -438,13 +438,16 @@ type ApplyRefusal struct {
 
 // ApplyRecord is what Apply returns and what Revert consumes: the paths it wrote, the paths it
 // refused (with why), and — privately — the WORKSPACE bytes immediately before each applied write
-// (nil for a path Apply CREATED, i.e. there is nothing to revert to but absence). This is Revert's
-// only source of truth; it never re-derives "what was there before" from the mirror, which may have
-// been edited further since.
+// (nil for a path Apply CREATED, i.e. there is nothing to revert to but absence) AND the EXACT bytes
+// Apply itself wrote at each applied path. This is Revert's only source of truth; it never re-derives
+// "what was there before" from the mirror, which may have been edited further since, and — per the
+// amendment below — it never re-derives "what Apply wrote" either, for the identical reason one hop
+// later.
 type ApplyRecord struct {
 	Applied []string
 	Refused []ApplyRefusal
 	// unexported: before map[string][]byte
+	// unexported: after map[string][]byte (added `24CODE-P5` amendment — nil for a path Apply DELETED)
 }
 
 // Apply writes cs's selected files (paths must be a subset of Files(m)'s paths — a path NOT in the
@@ -463,7 +466,11 @@ func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord,
 // discipline as Apply. Revert refuses (returns an error, touches NOTHING) if ws's current bytes at any
 // applied path no longer match what Apply itself wrote: the same staleness rule, one hop later — a
 // SECOND act (another apply, an operator's own edit, anything) touched the file since, and reverting
-// now would clobber THAT change, not undo this one.
+// now would clobber THAT change, not undo this one. Checked by comparing ws's CURRENT bytes at every
+// applied path against rec's captured `after` bytes (what Apply itself wrote there — for a deleted
+// path, "absent"), BEFORE restoring anything for ANY path: a mismatch on one path refuses the WHOLE
+// call, not just that path, since a partial revert would leave the operator unable to tell which of
+// their files are pre-apply and which are still Apply's.
 func Revert(ws Workspace, rec ApplyRecord) error
 
 // ID derives cs's change-set identifier from the CURRENT Files(m) set — the one the operator is shown
@@ -488,6 +495,17 @@ reason — confinement, not apply-reach — see the gate below for why that dist
 not merely declared); an `Apply` that writes a file before checking ITS OWN digest; an `Apply` that applies
 partially-stale bytes (re-reading `Files(m)` between the digest check and the write); a `Revert` that
 restores from the mirror's current content rather than `rec`'s captured pre-apply bytes.
+
+**Amended 2026-10-12, reason recorded (`24CODE-P5`, a prover finding against this ALREADY-ACCEPTED
+section):** also forbidden — a `Revert` that checks only that an applied path still EXISTS (`os.Stat`,
+tolerating `IsNotExist`) without comparing its CURRENT bytes against what `Apply` actually wrote there;
+an `Apply` that returns an `ApplyRecord` with no record of the bytes it wrote per path (only the
+pre-apply `before` bytes), since that is the one piece of state a byte-comparing `Revert` would need
+and `Apply` is the only call with the bytes in hand to capture it. The measured defect this closes:
+`Apply` an edit, then overwrite the SAME workspace path with different bytes (an operator's own edit,
+or a second apply — anything), then `Revert` — the unamended function returns `nil` and SILENTLY
+restores the pre-apply original, destroying the intervening edit with no signal anywhere. `os.Stat`
+alone cannot see this: the path still exists throughout, only its CONTENT changed.
 
 **Amended 2026-10-12, reason recorded (`24CODE-P3` item 2, the operator's own finding):** also forbidden —
 an `ID` that mixes in `time.Now`, `math/rand`, `crypto/rand`, a process-lifetime counter, or the `*ChangeSet`
@@ -529,6 +547,16 @@ memoized from the first call and never recomputed (stale relative to a later `No
   reasoning `REVIEW-CODE-r7.md` recorded for `G-L39-C13d`); the gate does not compile until the builder adds
   `ID`, which is the correct RED (`gates/README.md`: "a signature drift means the gate does not compile, and
   that is red").
+- **G-L39-C6g (added this amendment, `24CODE-P5`)** — `Apply` a change, then overwrite the SAME applied
+  workspace path with DIFFERENT bytes (standing in for an operator's own subsequent edit, or a second
+  independent apply) — NOT touching the mirror or the change-set, only `ws` directly, exactly like
+  `G-L39-C6a`'s own race shape but one call later. `Revert(ws, rec)` must then return a non-nil error and
+  leave `ws`'s bytes at that path EXACTLY as the tamper left them (not Apply's bytes, not the pre-apply
+  original) — and, since Revert's refusal is whole-call (§ above), a second applied path with no tamper at
+  all must ALSO stay untouched by the same refused call. **Measured RED against the accepted, unmodified
+  `changeset.go`**: `Revert` returns `nil` and silently restores the pre-apply original over the tamper,
+  confirmed by reading `Revert`'s current body (`os.Stat`-only, no content comparison) and by direct
+  execution, not inferred.
 
 **Not gated here, carried to `gates/code` (the half that needs the wire, 24CODE-P3 item 2's other half):**
 "an apply naming an id that is not the session's current change-set is refused" needs `POST /v1/code/apply`
@@ -737,12 +765,15 @@ already-gated "`Close` itself leaves the mirror's directory non-empty" clause ab
    is reached.
 3. **C9 (record-before-serve), C10 (wire event shape), C11 (model binding + bounded loop), C12 (status
    reporting)** are gated in `gates/code/CONTRACT.md`, not here — see that file.
-4. **C6's `ApplyRecord.before` map is unexported, so no gate in this file can inspect it directly.** Every
-   G-L39-C6 assertion above observes `ws`'s bytes on disk instead (the actual effect `before` exists to
-   enable) — this is deliberate (an effect, not the implementation detail that produces it) but is named
-   here so an acceptance mutant that corrupts `before` without changing any OBSERVABLE revert result would
-   be the one mutation this file's gates cannot see; `gates/code` or acceptance-time review should re-check
-   this specific gap before calling C6 done.
+4. **C6's `ApplyRecord.before`/`after` maps are unexported, so no gate in this file can inspect them
+   directly.** Every G-L39-C6 assertion above observes `ws`'s bytes on disk instead (the actual effect
+   `before`/`after` exist to enable) — this is deliberate (an effect, not the implementation detail that
+   produces it) but is named here so an acceptance mutant that corrupts either map without changing any
+   OBSERVABLE apply/revert result would be the one mutation this file's gates cannot see; `gates/code` or
+   acceptance-time review should re-check this specific gap before calling C6 done. **This hole is exactly
+   where `24CODE-P5` landed** — not a corrupted `before`, but an `after` that never existed at all, so
+   `Revert` had no captured post-apply state to compare against and silently trusted `os.Stat` instead;
+   see `G-L39-C6g` and the r12 change-log row.
 5. **G-L39-C6f gates only the "derived from the bytes, never random" half of `24CODE-P3` item 2.** The
    other half — "an apply naming an id that is not the session's current change-set is refused" — needs
    `POST /v1/code/apply` to exist (`24CODE-P3` item 1, `gates/code`, not landed yet) and a session-level
@@ -760,3 +791,4 @@ table, not the table's absence, is the honest state of a freshly-frozen contract
 | 2026-10-12 | **r4: reopened §C2's Forbidden list — the ONE amendment this prompt's §4 permits, "when the acceptance itself exposed a hole in the protocol."** Added `G-L39-C2f`/`G-L39-C2g`, the construction-time (read-escape-INTO-the-mirror) symlink direction `G-L39-C2e`'s write-escape-OUT-of-the-mirror gate cannot reach. Measured RED against the accepted `353ac8344` code before this amendment landed (confirms the regression is real, not hypothetical): a workspace symlink to an outside canary is dereferenced by `copyTree` and materializes verbatim inside the mirror as a plain file; a workspace symlink to a 10,000-byte outside file passes a 100-byte cap because `treeSize`'s `Lstat`-based sum measures the symlink, not the target `copyTree` actually reads. C1/C2a–e/C3/C7's already-accepted sections are unmoved. | `24CODE-P1` (prover, `AUDIT-FINDINGS-2026-10-12-CODE-L3.9-C2.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule (work the highest-severity actionable finding first). |
 | 2026-10-12 | **r7: reopened §C13's Forbidden list, same licence as r4.** Added `G-L39-C13d` — a `Mirror` handle captured before `Close` must not resurrect content through that handle after `Close`. Measured RED against the accepted, unmodified `mirror.go`/`session.go` before this amendment landed: `TestGL39C13d_WriteAfterCloseMustNotResurrect` fails, the write lands. No mutant written (RED gate, nothing to grade yet, same reasoning r4 recorded for G-L39-C2f/g). C1–C12's already-accepted sections, and C13a–c, are unmoved. The HTTP-wiring half of the same finding (the superseded task's terminal result still being served/recorded, `gates/code`'s C9) is recorded as a new Hole (`H-code-f`) in `gates/code/CONTRACT.md`, not gated here — see that file. | `24CODE-P4` (prover pass 1, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule. |
 | 2026-10-12 | **r9: reopened §C6's Forbidden list, same licence as r4/r7.** Added `ID(m *Mirror) (string, error)` to `ChangeSet`'s signature and `G-L39-C6f` — the change-set id must be derived from `Files(m)`'s own fields (never random/time-based/instance-scoped), proven by cross-instance convergence over identical bytes, not just same-instance repeatability. Measured RED against the accepted, unmodified `changeset.go`/`cmd/scd/code.go`: `ChangeSet` has no `ID` method today, and the wire's `change_set.id` is stamped by `genID()` (`cmd/scd/verbs.go`) — the same generic random-id helper every other verb's envelope `id` uses, confirmed by reading the already-accepted `cmd/scd/code.go` source. No mutant written — `ID` does not exist, so the gate does not compile, which is the correct RED (same reasoning r7 recorded for `G-L39-C13d`, one step earlier: a signature gap rather than a behavior gap). The other half of the same finding item ("apply refuses a mismatched id") is recorded as a new Hole (§Holes item 5): it needs `POST /v1/code/apply` (`24CODE-P3` item 1, not landed), so it is `gates/code`'s to gate once that route exists, not this file's. C1–C12's already-accepted sections, and C6a–e, are unmoved. | `24CODE-P3` item 2 (filed by the operator's session hand, `OPEN-FINDINGS.md:398`) — a HIGH, reviewer-lane, actionable OPEN finding; `ops/conductor/ADDENDUM.md` §4 severity rule (the only actionable HIGH this round — `24CODE-P4`'s own gate/mutant side closed at r8, `H-code-f` reviewed and left OPEN there). |
+| 2026-10-12 | **r12: reopened §C6's Forbidden list a second time, same licence as r4/r7/r9 — a behavior gap this time, not a signature gap.** Added `G-L39-C6g` and the `after map[string][]byte` field to `ApplyRecord`'s documented (unexported) shape: `Revert` must capture, via `Apply`, the EXACT bytes written per applied path and refuse (whole-call, touching nothing) if `ws`'s current bytes at any applied path no longer match that capture — `os.Stat`-only existence checking is now explicitly Forbidden. Measured RED against the accepted, unmodified `changeset.go` (`353ac8344`, untouched since): `Apply` an edit, overwrite the applied path directly with different bytes, `Revert` — returns `nil` and silently restores the pre-apply original over the tamper, exactly the failure mode CONTRACT's own prose already named in the same sentence as the (gated) happy path. No mutant written this round — the gate is RED against the already-accepted function, nothing to grade yet (same reasoning r4/r7). C1–C12's already-accepted sections, C6a–f and C13 are unmoved; `H-code-f`/`H-code-g`/`H-code-i` in `gates/code/CONTRACT.md` are untouched. | `24CODE-P5` (prover pass 2, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C6-revert-staleness.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit, found by reading the ONE sibling function (`Revert`) a prior amendment (`G-L39-C6f`, r9) put back in scope without itself re-deriving; `ops/conductor/ADDENDUM.md` §4 severity rule (HIGH before MED — `24CODE-P2`'s one-line append waits for this). |

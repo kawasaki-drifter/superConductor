@@ -31,7 +31,7 @@ anchor = '''		if !bytes.Equal(curBytes, after) {
 			return fmt.Errorf("codeagent: Revert(%q): tampered: workspace bytes no longer match "+
 				"what Apply wrote here", path)
 		}'''
-replacement = '''		_ = curBytes // MUTANT m-c6g-no-byte-compare: content comparison deleted, existence only'''
+replacement = '''		_, _ = curBytes, bytes.Equal // MUTANT m-c6g-no-byte-compare: content comparison deleted, existence only'''
 with open(path) as f:
     src = f.read()
 if anchor not in src:

@@ -1261,6 +1261,10 @@ type libraryRow struct {
 	// the scoped read below; carried on every row (bare and scoped alike) since it costs nothing new
 	// to compute and docs/07 does not scope it to the query-param reads.
 	LocStart int `json:"loc_start"`
+	// Classification surfaces knowledge.Chunk.Classification (L2.7, gates/L2.7/CONTRACT.md §4/§6):
+	// read-only — there is no verb anywhere that writes it (C5). "" for a chunk from a store whose
+	// corpus_chunk predates the column.
+	Classification string `json:"classification"`
 }
 
 // libraryDocRow is one row of the library's document view (`GET /v1/library?view=documents`, LSR-2,
@@ -1270,6 +1274,8 @@ type libraryDocRow struct {
 	DocID  string `json:"doc_id"`
 	Store  string `json:"store"`
 	Chunks int    `json:"chunks"`
+	// Classification surfaces knowledge.DocSummary.Classification (L2.7, gates/L2.7/CONTRACT.md §4/§6).
+	Classification string `json:"classification"`
 }
 
 func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
@@ -1358,7 +1364,7 @@ func (s *server) handleLibraryDocuments(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	for _, d := range summaries {
-		rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeMission, Chunks: d.Chunks})
+		rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeMission, Chunks: d.Chunks, Classification: d.Classification})
 	}
 	if s.selfStore != nil {
 		selfSummaries, serr := s.selfStore.DocumentSummaries(r.Context())
@@ -1367,7 +1373,7 @@ func (s *server) handleLibraryDocuments(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		for _, d := range selfSummaries {
-			rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeAppliance, Chunks: d.Chunks})
+			rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeAppliance, Chunks: d.Chunks, Classification: d.Classification})
 		}
 	}
 	sort.Slice(rows, func(i, j int) bool {
@@ -1421,7 +1427,7 @@ func parseLibraryDocCursor(raw string) (store, docID string, ok bool, err error)
 // parent (ingest.py's own rule), and repeating the same string under a second key says nothing a client
 // does not already have.
 func libraryRowOf(c knowledge.Chunk, store string) libraryRow {
-	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store, LocStart: c.Locator.Start}
+	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store, LocStart: c.Locator.Start, Classification: c.Classification}
 	if c.ParentText != c.Text {
 		row.ParentText = c.ParentText
 	}

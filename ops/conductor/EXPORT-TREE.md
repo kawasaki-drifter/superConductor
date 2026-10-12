@@ -86,6 +86,29 @@ arc and touches neither other loop.
   landing (`grep` for every caller; only the two definitions and `gates/L2.7`'s own test files). The
   smallest possible declaration: two list entries plus their reasons, no existing row touched, no
   assertion loosened.
+- **2026-10-12, reviewer (`REVIEW-EXP-r3.md`), `gates/antipattern/g_a03_ledger_test.go`.** Added two more
+  rows to `a03Ledger`: `services/export/NewLocalDestination`, `services/export/NewShell`. Same shape as
+  the r2 amendment above — both landed this tree's round 2 (`gates/L3.6`'s builder, `REPORT-EXP-b2.md`)
+  exported, callerless in production by `gates/L3.6/CONTRACT.md` §3's own design (`POST /v1/export`'s
+  wiring is reserved for the prepared-diff channel, out of this tree). Verified independently before
+  landing (`grep` for every caller; only the two definitions and `gates/L3.6`'s own test files). Committed
+  `798e0c388`. (Missing from this log until 2026-10-12's reviewer round 4 noticed the gap — recorded now
+  so the merge can re-apply it; no gate assertion was ever loosened, only the log entry was late.)
+
+## Known gaps for the merge
+
+- **2026-10-12, prover pass 1 → reviewer triage (`REVIEW-EXP-r4.md`), `24EXP-P1` (HIGH, OPEN-FINDINGS.md).**
+  L2.7's gates are correctly green against their own fixture, but the real `ingestion/corpus.py` writer
+  (main tree, out of this tree's addendum scope) was never given the `classification` column
+  `services/knowledge/store.go`'s DDL gained in `b0e20df20` — every document the real pipeline ingests
+  today silently reads back `classification=""`, not `Unmarked`, not a refusal. Root cause is the
+  pre-existing `24CORPUS-P1` (MED, main tree): the two `CREATE TABLE corpus_chunk` declarations are
+  unenforced-identical, and this is that class's first live instance. Recorded in `gates/L2.7/CONTRACT.md`
+  §7. **Do not treat this tree's L2.7 acceptance as "ingestion wired" at merge time** — one of
+  `24CORPUS-P1`'s two fix directions (give `ingestion/corpus.py` the column + a fail-closed derivation, or
+  a byte-compare gate between the two DDL strings) must land, in either tree, before re-ingesting the
+  corpus is expected to produce real classification marks. Documents ingested before that fix will not be
+  backfilled by it.
 
 ## Coming home (reserved: the operator's word)
 

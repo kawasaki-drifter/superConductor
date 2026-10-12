@@ -24,20 +24,33 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''		e.applies[applyID] = codeApplyRecord{rec: rec, after: after}
+anchor = '''		if e.session == session {
+			if e.applies == nil {
+				e.applies = map[string]codeApplyRecord{}
+			}
+			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
+		}
 		e.mu.Unlock()
 
 		if e.reg != nil {
 			// Marks the "apply" capability exercised — only a call that actually wrote at least one
 			// file counts (docs/04 #14: "it executed" is not "it worked"); an all-refused call (zero
-			// Applied, applyID stays "") must not flip it (C12, G-CODEn).
+			// Applied, applyID stays "") must not flip it (C12, G-CODEn). This fires regardless of the
+			// supersede check above: the write to disk happened for real, under the session that was
+			// open at the time; whether the resulting apply_id is later revertable is independent of
+			// whether the capability was exercised.
 			_, _ = e.reg.Invoke(context.Background(), "apply", nil)
 		}
 	}
 
 	return wireApplyResult{ApplyID: applyID, Applied: nonNilStrings(rec.Applied), Refused: toWireRefusals(rec.Refused)}, nil
 }'''
-replacement = '''		e.applies[applyID] = codeApplyRecord{rec: rec, after: after}
+replacement = '''		if e.session == session {
+			if e.applies == nil {
+				e.applies = map[string]codeApplyRecord{}
+			}
+			e.applies[applyID] = codeApplyRecord{rec: rec, after: after, session: e.sessionID}
+		}
 		e.mu.Unlock()
 	}
 

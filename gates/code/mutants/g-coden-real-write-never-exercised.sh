@@ -24,7 +24,10 @@ path = sys.argv[1]
 anchor = '''		if e.reg != nil {
 			// Marks the "apply" capability exercised — only a call that actually wrote at least one
 			// file counts (docs/04 #14: "it executed" is not "it worked"); an all-refused call (zero
-			// Applied, applyID stays "") must not flip it (C12, G-CODEn).
+			// Applied, applyID stays "") must not flip it (C12, G-CODEn). This fires regardless of the
+			// supersede check above: the write to disk happened for real, under the session that was
+			// open at the time; whether the resulting apply_id is later revertable is independent of
+			// whether the capability was exercised.
 			_, _ = e.reg.Invoke(context.Background(), "apply", nil)
 		}
 	}'''

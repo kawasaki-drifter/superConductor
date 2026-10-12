@@ -121,6 +121,14 @@ before the record append. Ruled a record lever in the gate build (pause and fail
 turns `H-code-b`, `H-code-k` and `H-code-l` into gates. Named this the last hardening row on L3.9 and
 ordered item 7, the L3.9 declaration and the `Q-L5.8` exam straight after it.
 
+12 Oct 22:25: second stale exam marker of the day. Reviewer round 27 ran `mutants.sh --verify-applies`
+with its new mutants staged but not committed; the run ended on the self-mutation guard and left
+`exam-worktree-active` behind, so the pre-commit detector refused every commit and the reviewer and the
+builder both stopped and reported (22:04, 22:08). Checked: product code identical to `HEAD`, no mutation
+live, no sweep running in this tree. Cleared the marker (copy in `/tmp`), `--exam-residue` clean, and
+landed the reviewer's staged index unchanged as `07976d931`. The full-unit sweep for those mutants is
+still to run. The standing rule stands: commit gate and mutant files before any `mutants.sh` pass.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

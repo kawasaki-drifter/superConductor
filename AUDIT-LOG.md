@@ -7276,3 +7276,73 @@ shape's real occurrence rate. Real-on-box-entailer behaviour for `24GROUND-P52`'
 separately run; expected-by-structure (the same backend-independence argument `24GROUND-P49`/`24GROUND-P50`
 both already rely on for this file), not separately confirmed. Whether `24GROUND-P52` is reachable through
 `/v1/ask` end-to-end was not measured.
+
+## 2026-10-13 -- PROVER PASS 211 (out-of-loop falsifier) at HEAD `ddb6c40b7` (previous pass: 210 at `e2d4f265e`)
+
+Orientation: a large number of commits landed since pass 210 -- the `surface/export` tree's full `L2.7`
+(classification) + `L3.6` (export service) units, both ACCEPTED on their own branch, merged to main
+(`c2c7f1fc2`, `24EXP-MERGED`); `24GROUND-P50` fixed (FRA-3, `658cfa58f`) and accepted (`0d277aba5`);
+`24GROUND-P51` ruled (`D-35`) and its companion fix (`CWP-3`, `sharesTopicalContent`) built and accepted as
+part of `gates/grounding-contradiction-wire` (`G-CWP`, accepted `4ca204582`); `24GROUND-P52` (this role's
+own pass-210 finding) gated and its FIX (`CLD-3`, `leadDenotesEntity` on `secondDisjunctByFullName`)
+BUILDER-GREENED at HEAD (`ddb6c40b7`) but **not yet mutant-accepted by the reviewer** -- out of scope for
+falsification this pass under this role's own "accepted since last pass" charter, named so the next pass
+does not skip it once it IS accepted. `24GROUND-P53` (OPERATOR-filed, the over-refusal/dogfood-bar finding)
+is a different mechanism (`frameGuard`/`adjunctGuard` over-refusing) and not yet gated -- nothing to
+falsify yet. **Named, not audited this pass:** the merged `surface/export` surface (`services/export`,
+`services/classification`) is new to this role -- its own tree ran two prover passes internally
+(`720a771ec`, `aa6c3e44a`, both already filed as `24EXP-P1`/`24EXP-P3`) but has never had an out-of-loop
+pass from a context that did not help build it. Chose `G-CWP`'s `CWP-3` fix instead, both because it
+continues this role's own live arc on `sharesTopicalContent`'s sibling guards (`24GROUND-P50`/`P52`'s
+"the fixture never varies X" shape) and because `G-CWP` is the one FULL acceptance since pass 210 proper
+-- the export surface is logged as a gap for a near-future pass, not cleared.
+
+**New finding, filed as `24GROUND-P54` (HIGH):** `sentenceContradicts`'s `CWP-3` precondition
+(`sharesTopicalContent`) is bag-of-words exact-token overlap with no pronoun resolution;
+`structuralStopwords` already strips every personal/demonstrative pronoun on both sides, so a second
+sentence that refers to the claim's subject BY PRONOUN ALONE shares zero tokens with the claim by
+construction and the Entailer is never even consulted. MEASURED (`CGO_ENABLED=1 go test -tags gate -run
+TestProver211 -v ./api/grounding/`, disposable white-box probe `api/grounding/zzprover211_test.go`,
+package `grounding_test`, real on-box entailer via `gates/entail-pin/loadout-entail.json`'s pins -- the
+same pin `G-CWP`'s own test activates -- deleted after, `git status --short` clean before/after), through
+the EXPORTED, production `grounding.ChunkBacksClaim`: `chunk = "The main valve is open. It is now fully
+closed."`, `claim = "The main valve is open."` -> direct `client.Entails("It is now fully closed.", "The
+main valve is open.")` = `Contradiction, prob=0.9709`; `ChunkBacksClaim = true` (ADMITTED, want `false`).
+Second, independently-worded pair ("The primary seal holds under load."/"It fails completely at peak
+pressure.") reproduces identically (`Contradiction, prob=0.9096`; ADMITTED). Both are genuine same-subject
+contradictions, not the unrelated-pair miscalibration `G-CWP-ctl`/`24GROUND-P51` already name -- the
+model's own confidence sits in the same high band as `G-CWP-neg`'s own accepted rows. Control confirmed
+non-regressed: `TestGroundingContradictionWire` re-run unmodified after the probe, all four arms still
+PASS -- this finding does not touch any row the unit's own fixture varies, exactly the same "the fixture
+never varies X" shape this role's own passes 209/210 found in `G-FRA`/`G-CLD`'s carve-outs, now found a
+third time in `G-CWP`'s own brand-new precondition. Full detail: `AUDIT-FINDINGS-2026-10-13-24GROUND-P54.md`.
+
+**Tripwires:** deterministic subset GREEN (`just tripwire`, exit 0, no transient failures this pass).
+`citations.sh --check` violations=0 (cited=429 resolving=424). `lineage.sh --check` violations=0
+(files=423). Standing LIVE-hardware tripwires UNREACHABLE-PER-ROUND, unchanged since 187.
+
+**§4b intent check:** not run this pass (ran at 204; fewer than a whole tier accepted since, by this
+role's own count -- though the `surface/export` merge is arguably tier-sized; naming that as a reason the
+NEXT pass should run §4b rather than deferring again).
+
+**Probe classes run:** (1) orientation against pass 210's recorded HEAD and the commits since, including a
+merge this role did not build, identifying `G-CWP` as the one full acceptance in scope and naming the
+export surface and the in-flight `G-CLD` fix as gaps rather than silently skipping them. (2)
+CONTRACT-directed falsification: read `gates/grounding-contradiction-wire/CONTRACT.md` §1's `CWP-3`
+corollary in full, identified its own stated adversarial frame (two named naive mechanisms, one control
+each) and asked what axis that frame does not vary -- how the second sentence refers to its subject. (3)
+Direct, real-backend measurement through the exported `ChunkBacksClaim`, with a direct `client.Entails`
+sanity call on each pair first (the same discipline `G-CWP-sanity` itself uses) to rule out "the model
+never saw this as a contradiction in the first place." (4) Two independently-worded pairs, confirmed
+distinct from the already-named unrelated-pair miscalibration band by comparing confidence levels against
+`G-CWP-neg`'s own accepted rows. (5) Non-regression control: the unit's own accepted gate re-run unmodified
+after the probe. (6) Standing-tripwire re-execution, clean on the first run, no transient this pass.
+
+**Not run, gap named:** the `surface/export` surface (`services/export`, `services/classification`,
+merged `c2c7f1fc2`) has never had an out-of-loop prover pass -- named at the top of this entry, not
+falsified. `G-HOS` (`24GROUND-P49`'s own fix) is now unfalsified for a THIRD consecutive pass -- the
+coverage-drop signal this role's own charter asks to be named when it recurs. `24GROUND-P52`'s own fix
+(`CLD-3`, builder-greened, not yet mutant-accepted) is not yet in scope and was not falsified. No
+corpus-scale replay of how often a pronoun-subject second sentence occurs in the real ingested corpus.
+Demonstrative-pronoun and zero-anaphora variants of `24GROUND-P54`'s own shape were not separately tried.
+Whether `24GROUND-P54` is reachable through `/v1/ask` end-to-end was not measured.

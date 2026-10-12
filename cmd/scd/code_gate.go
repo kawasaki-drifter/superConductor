@@ -40,6 +40,49 @@ const (
 	codePausePollInterval = 50 * time.Millisecond
 )
 
+// codeRefsMarker is D-5's fourth fixture script variant (gates/code/CONTRACT.md Amendment round 8,
+// 24CODE-P3 item 6 / 24CODE-P15 ruling 2) — an orthogonal marker checked against transcript[0]'s
+// trailing text, same convention as codePauseMarker above; the frozen D-2 three-turn script is
+// unchanged.
+const codeRefsMarker = "CODE_GATE_REFS"
+
+// --- D-4 (gates/code/CONTRACT.md Amendment round 8, 24CODE-P14/24CODE-P15 ruling 1): the gate-build
+// read-pause lever. A DIFFERENT mechanism from codePauseMarker's above: that one pauses the MODEL's
+// turn; this pauses one specific file read inside apply's/revert's own staleness-check call, only
+// while the gate's harness has armed it — a real build never arms it, so never pauses.
+const (
+	codeReadArmSentinel    = "code-gate-read-arm"
+	codeReadPausedSentinel = "code-gate-read-paused"
+	codeReadResumeSentinel = "code-gate-read-resume"
+	codeReadPauseBound     = 10 * time.Second
+)
+
+// codeGateReadWorkspaceFile wraps os.ReadFile with D-4's lever: while codeReadArmSentinel is present
+// under runDir, a call writes codeReadPausedSentinel then waits — bounded, failing the read on expiry
+// — for codeReadResumeSentinel before actually reading. With no arm sentinel present it is plain,
+// unwrapped os.ReadFile, indistinguishable from the production composition's own field value.
+func codeGateReadWorkspaceFile(runDir string) func(string) ([]byte, error) {
+	return func(path string) ([]byte, error) {
+		armPath := filepath.Join(runDir, codeReadArmSentinel)
+		if _, err := os.Stat(armPath); err != nil {
+			return os.ReadFile(path)
+		}
+		pausedPath := filepath.Join(runDir, codeReadPausedSentinel)
+		resumePath := filepath.Join(runDir, codeReadResumeSentinel)
+		if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+			return nil, fmt.Errorf("code_gate: writing read-pause sentinel: %w", err)
+		}
+		deadline := time.Now().Add(codeReadPauseBound)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(resumePath); err == nil {
+				return os.ReadFile(path)
+			}
+			time.Sleep(codePausePollInterval)
+		}
+		return nil, fmt.Errorf("code_gate: read-pause exceeded %s without a resume sentinel", codeReadPauseBound)
+	}
+}
+
 // codeFixtureScript is the frozen 3-turn script (gates/code/CONTRACT.md D-2): edit a.py, run_check it,
 // then Final. codeScriptedModel.Turn tells which turn it is on from the growing transcript LENGTH —
 // the loop appends exactly two messages (an assistant tool-call marker + the tool's reply) per
@@ -55,6 +98,22 @@ func (m codeScriptedModel) Turn(ctx context.Context, transcript []agent.Message)
 	// matched on its trailing "Task: "+codePauseMarker, not on exact equality.
 	if len(transcript) == 1 && strings.HasSuffix(transcript[0].Content, "Task: "+codePauseMarker) {
 		return m.pausedTurn(ctx)
+	}
+	if strings.HasSuffix(transcript[0].Content, "Task: "+codeRefsMarker) {
+		switch len(transcript) {
+		case 1:
+			return agent.Step{ToolCall: &agent.ToolCall{
+				Name: "read",
+				Args: []byte(`{"path":"a.py"}`),
+			}}, nil
+		case 3:
+			return agent.Step{ToolCall: &agent.ToolCall{
+				Name: "run_check",
+				Args: []byte(`{"check_id":"python.syntax","script":"a.py"}`),
+			}}, nil
+		default:
+			return agent.Step{Final: "CODE_GATE_REFS_DONE"}, nil
+		}
 	}
 	switch len(transcript) {
 	case 1:
@@ -158,20 +217,21 @@ func (s *server) wireCode() {
 	}
 
 	s.codeAgent = &codeEngine{
-		provider:       codeScriptedProvider{runDir: s.runDir},
-		rtr:            rtr,
-		class:          "unclassified",
-		prompt:         prompt,
-		runner:         runner,
-		limits:         codeLimits,
-		maxSteps:       codeMaxSteps,
-		maxMirrorBytes: codeMaxMirrorBytes,
-		maxTurns:       codeMaxTurns,
-		forbidden:      applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot(s.runDir)),
-		runDir:         s.runDir,
-		reg:            s.reg,
-		sessions:       codeagent.NewSessions(),
-		now:            time.Now,
-		newID:          genID,
+		provider:          codeScriptedProvider{runDir: s.runDir},
+		rtr:               rtr,
+		class:             "unclassified",
+		prompt:            prompt,
+		runner:            runner,
+		limits:            codeLimits,
+		maxSteps:          codeMaxSteps,
+		maxMirrorBytes:    codeMaxMirrorBytes,
+		maxTurns:          codeMaxTurns,
+		forbidden:         applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot(s.runDir)),
+		runDir:            s.runDir,
+		reg:               s.reg,
+		sessions:          codeagent.NewSessions(),
+		now:               time.Now,
+		newID:             genID,
+		readWorkspaceFile: codeGateReadWorkspaceFile(s.runDir),
 	}
 }

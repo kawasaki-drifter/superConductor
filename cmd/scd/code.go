@@ -65,6 +65,12 @@ type codeEngine struct {
 	now   func() time.Time
 	newID func() string
 
+	// readWorkspaceFile is D-4 (gates/code/CONTRACT.md Amendment round 8, 24CODE-P14/24CODE-P15 ruling
+	// 1): the one seam apply's capture-after-write read and revert's staleness read call instead of
+	// os.ReadFile directly, so a //go:build gate build can pause a specific file read without touching
+	// this file. The LIVE composition (code_prod.go) sets this to plain os.ReadFile.
+	readWorkspaceFile func(string) ([]byte, error)
+
 	mu        sync.Mutex
 	sessions  *codeagent.Sessions
 	ws        codeagent.Workspace
@@ -607,6 +613,80 @@ func (e *codeEngine) readMirrorFile(ctx context.Context, session *codeagent.Sess
 	return []byte(raw), nil
 }
 
+// codeMaxRefs is D-5's cap (gates/code/CONTRACT.md Amendment round 8, 24CODE-P3 item 6).
+const codeMaxRefs = 64
+
+// readRefFromMirror independently re-derives a Ref for a completed `read` tool call (D-5): ToolEvent
+// is frozen (gates/L3.9 C4) at {tool,path,outcome} — no content field — so the digest/line_end
+// streamTask stamps onto the terminal result come from re-reading the SAME mirror-confined bytes
+// through the SAME real tool readFile's own mirror-side pane already uses (readMirrorFile), never a
+// second confinement algorithm. false if the re-read itself fails — the read tool call already
+// reported "ok", so this is not expected in practice; treated as "no ref" rather than aborting an
+// otherwise-successful task over a best-effort instrumentation path.
+func (e *codeEngine) readRefFromMirror(ctx context.Context, session *codeagent.Session, ws codeagent.Workspace, path string) (codeagent.Ref, bool) {
+	raw, err := e.readMirrorFile(ctx, session, ws, path)
+	if err != nil {
+		return codeagent.Ref{}, false
+	}
+	lines := 0
+	if len(raw) > 0 {
+		lines = len(strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n"))
+	}
+	sum := sha256.Sum256(raw)
+	return codeagent.Ref{Path: path, LineStart: 1, LineEnd: lines, Digest: hex.EncodeToString(sum[:])}, true
+}
+
+// appendCodeRef applies D-5's dedup/cap rule: first-read order, deduplicated on
+// (path, line_start, line_end), capped at codeMaxRefs — not exercised by G-CODEu's own one-read
+// fixture script (named as a hole in CONTRACT.md), implemented anyway per "own the contract, not just
+// the assertion."
+func appendCodeRef(refs []codeagent.Ref, ref codeagent.Ref) []codeagent.Ref {
+	if len(refs) >= codeMaxRefs {
+		return refs
+	}
+	for _, r := range refs {
+		if r.Path == ref.Path && r.LineStart == ref.LineStart && r.LineEnd == ref.LineEnd {
+			return refs
+		}
+	}
+	return append(refs, ref)
+}
+
+// wrapCodeToolsForCheckID builds an OUTER registry that intercepts "run_check" calls to capture the
+// check_id a dispatch actually requested (D-5): ToolEvent is frozen (gates/L3.9 C4) at
+// {tool,path,outcome} — no check_id field — so this reads it from the SAME args bytes the model's
+// call carries, before the call reaches the real handler, never from a second parse of anything the
+// handler produces. Every other tool passes straight through unchanged. Neither services/agent nor
+// services/codeagent is touched — this composes entirely from their existing exported API.
+func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*agent.ToolRegistry, error) {
+	outer := agent.NewToolRegistry()
+	for _, name := range inner.Names() {
+		tool, _ := inner.Lookup(name)
+		h := func(ctx context.Context, args []byte) ([]byte, error) {
+			return inner.Invoke(ctx, name, args)
+		}
+		if name == "run_check" {
+			h = func(ctx context.Context, args []byte) ([]byte, error) {
+				var a struct {
+					CheckID string `json:"check_id"`
+				}
+				if err := json.Unmarshal(args, &a); err == nil {
+					*lastCheckID = a.CheckID
+				}
+				return inner.Invoke(ctx, name, args)
+			}
+		}
+		wrapped, err := agent.NewTool(name, tool.Description(), h)
+		if err != nil {
+			return nil, err
+		}
+		if err := outer.Register(wrapped); err != nil {
+			return nil, err
+		}
+	}
+	return outer, nil
+}
+
 // apply is POST /v1/code/apply's substance (C6, the exact defect 24CODE-P3 names: an apply with no
 // staleness check). codeagent.Apply already performs the per-file staleness/outside-root/not-in-change-
 // set refusal (gates/L3.9 C6, frozen) — this wiring's own job is session identity (D-3) and minting the
@@ -633,7 +713,7 @@ func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, 
 			if rerr != nil {
 				return wireApplyResult{}, fmt.Errorf("apply: capturing written bytes for %q: %w", path, rerr)
 			}
-			data, rerr := os.ReadFile(target)
+			data, rerr := e.readWorkspaceFile(target)
 			if rerr != nil && !os.IsNotExist(rerr) {
 				return wireApplyResult{}, fmt.Errorf("apply: capturing written bytes for %q: %w", path, rerr)
 			}
@@ -700,7 +780,7 @@ func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
 		if err != nil {
 			return wireApplyResult{}, fmt.Errorf("revert: %w", err)
 		}
-		cur, err := os.ReadFile(target)
+		cur, err := e.readWorkspaceFile(target)
 		if err != nil && !os.IsNotExist(err) {
 			return wireApplyResult{}, fmt.Errorf("revert: reading %q: %w", path, err)
 		}
@@ -708,6 +788,20 @@ func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
 			refused = append(refused, wireApplyRefusal{Path: path, Reason: "stale"})
 		}
 	}
+
+	// Re-check the session this revert ran under is still the CURRENT one (24CODE-P14, G-CODEt — the
+	// same H-code-f/24CODE-P12 shape apply's own insert-step recheck already uses): the staleness
+	// read above, through readWorkspaceFile, may have PAUSED for arbitrarily long under a
+	// //go:build gate build (D-4) — a supersession (openWorkspace/closeSession) that lands while this
+	// revert sat paused mid-flight must stop its write from landing, never silently succeed once
+	// resumed.
+	e.mu.Lock()
+	superseded := e.session != session
+	e.mu.Unlock()
+	if superseded {
+		return wireApplyResult{}, fmt.Errorf("revert: the workspace session ended or was replaced while this revert was running")
+	}
+
 	if len(refused) > 0 {
 		return wireApplyResult{ApplyID: applyID, Applied: []string{}, Refused: refused}, nil
 	}
@@ -788,19 +882,33 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	sw.codeStage(stagePlanning)
 
 	var checks []codeagent.CheckSummary
+	var refs []codeagent.Ref
+	var lastCheckID string // set by wrapCodeToolsForCheckID just before a run_check dispatch (D-5)
 	emit := func(ev codeagent.ToolEvent) {
 		sw.codeStage(stageOf(ev.Tool))
 		sw.event("tool", ev)
-		if ev.Tool == "run_check" {
-			checks = append(checks, codeagent.NewCheckSummary(codeagent.CheckID(""), ev.Outcome, ev.Outcome))
+		switch ev.Tool {
+		case "run_check":
+			checks = append(checks, codeagent.NewCheckSummary(codeagent.CheckID(lastCheckID), ev.Outcome, ev.Outcome))
+		case "read":
+			if ev.Outcome == "ok" {
+				if ref, ok := e.readRefFromMirror(ctx, session, ws, ev.Path); ok {
+					refs = appendCodeRef(refs, ref)
+				}
+			}
 		}
 	}
 
-	reg := agent.NewToolRegistry()
+	inner := agent.NewToolRegistry()
 	mirror := session.Mirror()
 	changes := session.ChangeSet()
-	if err := codeagent.RegisterTools(reg, ws, mirror, changes, e.runner, e.limits, emit); err != nil {
+	if err := codeagent.RegisterTools(inner, ws, mirror, changes, e.runner, e.limits, emit); err != nil {
 		sw.event("error", map[string]string{"error": "code: wiring the tool registry: " + err.Error()})
+		return
+	}
+	reg, err := wrapCodeToolsForCheckID(inner, &lastCheckID)
+	if err != nil {
+		sw.event("error", map[string]string{"error": "code: wrapping the tool registry: " + err.Error()})
 		return
 	}
 
@@ -831,6 +939,7 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 		result.ChangeSet = &codeagent.ChangeSetView{ID: id, Files: files}
 	}
 	result.Checks = checks
+	result.Refs = refs
 
 	env, err := codeagent.NewEnvelope(e.newID(), e.now(),
 		envelope.Producer{Model: sess.Model.Name, Tier: sess.AttestedTier(), PromptVersion: e.prompt.Version,

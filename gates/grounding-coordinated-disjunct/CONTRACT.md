@@ -87,6 +87,28 @@ is mis-segmented from a coordinated list's own first member, and the fix shape i
 > PREDICATE, OR WITH ANOTHER MEMBER'S TARGET.** A fix that satisfies the admit row below by admitting any
 > claim that merely MENTIONS a list member's own words, regardless of which predicate or target it is paired
 > with, fails here. The control rows (§4) are what a fix of that unconditional shape would wrongly admit.
+>
+> **Corollary, `CLD-3` (added this amendment, `24GROUND-P52`) — `secondDisjunctByFullName` MUST NOT FIRE
+> UNLESS `lead` (the text before the comma) IS CONFIRMED TO BE THE FIRST COORDINATED ITEM'S OWN CONTINUING
+> NAME, NOT A GENUINE FRONTED ADJUNCT.** `secondDisjunctByFullName` reads only the text AFTER the first
+> comma — does it continue into a coordinated, acronym-closed pair, and does the claim name the second
+> member in full — and never asks anything about `lead` at all. That is correct for the unit's own fixture
+> (`lead` = `"Sight Unit Small Arms"`, the first coordinated item's own designation, continuing past the
+> comma to its own parenthetical acronym), but it is not a property of the after-comma shape alone: a
+> genuine fronted scope-adjunct ("In early trials,", "Following extended trials,") followed, anywhere in
+> the same sentence, by an unrelated coordinated acronym-closed pair satisfies the after-comma shape
+> identically, and `secondDisjunctByFullName` cannot tell the two apart — exactly the structural flaw
+> `24GROUND-P50`'s own `FRA-3` fix (`leadDenotesEntity`) found one carve-out over, in `mainClauseRenamesLead`,
+> now found in its sibling. `leadDenotesEntity` already exists, already answers exactly this question (does
+> `lead` open with a scope-limiting frame preposition rather than denote a referent), and is already wired
+> into the `mainClauseRenamesLead` call site one line below `secondDisjunctByFullName`'s own — the natural
+> companion fix reuses it at this call site too, rather than inventing a second discriminator.
+>
+> A correct fix gates `secondDisjunctByFullName` on `leadDenotesEntity(lead)` being true (or an equivalent
+> check that is satisfied by `G-CLD-second`'s own `lead` and refused by `G-CLD-ctl-fronted-adjunct-then-
+> coord`'s two rows, §4). This CONTRACT does not name the mechanism as the only one — any precondition for
+> which `G-CLD-second` and `G-CLD-ctl-fronted-adjunct-then-coord` are both simultaneously correct satisfies
+> `CLD-3`.
 
 **MEASURED BY THIS REVIEWER before authoring (§0), under the real on-box entailer, `grounding.
 ChunkBacksClaim`:** the admit row below is wrongly REFUSED; all three control rows are correctly REFUSED,
@@ -145,11 +167,38 @@ split below is MEASURED to hold under the real backend specifically (§0).
 | `G-CLD-ctl-wrong-target-first` | **Control: the FIRST disjunct paired with the SECOND disjunct's actual target** (a different sight, `ACOG`, paired with `SA80` when the premise pairs it with the `L129A1 Sharpshooter`) **must stay refused.** Guards against a fix that admits any claim mentioning a list member regardless of predicate/target pairing. | green (refused, correctly, today) |
 | `G-CLD-ctl-wrong-target-second` | **Control: the SECOND disjunct paired with the wrong target** (`SpecterOS Lightweight Day Sights` paired with the `L129A1 Sharpshooter`, which the premise pairs with `ACOG`, not with `SA80`) **must stay refused.** The row that most directly guards against "admit any claim naming the second disjunct" as the fix shape — this is the same entity `G-CLD-second` admits, paired with the wrong target instead of the right one. | green (refused, correctly, today) |
 | `G-CLD-ctl-right-target-first` | **Control (sanity floor): the FIRST disjunct's OWN correctly-stated fact about a DIFFERENT predicate pairing elsewhere in the same premise** (`ACOG` with the `L129A1 Sharpshooter`, its actual pairing) **must stay admitted.** Confirms the premise's OTHER list items are not collaterally broken by whatever this unit's fix touches. | green (must stay green) |
+| `G-CLD-ctl-fronted-adjunct-then-coord` | **The adversarial control (added this amendment, `CLD-3`/`24GROUND-P52`).** A GENUINE fronted scope-adjunct ("In early trials,"/"Following extended trials,"), followed by an unrelated coordinated acronym-closed pair, must stay REFUSED for a claim naming only the SECOND coordinated member and dropping the fronted adjunct — guards against a fix that mistakes "continues into a coordinated acronym-closed pair after the comma" for "the comma is internal to an entity's own name." | **RED — both rows wrongly ADMITTED** |
 
 **MEASURED AT AUTHORING** (real entailer, this session, deleted scratch package, `git status --short`
 clean before and after): `G-CLD-second` **FAILS** (refused, want admitted); `G-CLD-ctl-first`/
 `G-CLD-ctl-either`/`G-CLD-ctl-right-target-first` **PASS** (admitted, correctly); `G-CLD-ctl-wrong-target-
 first`/`G-CLD-ctl-wrong-target-second` **PASS** (refused, correctly).
+
+**MEASURED AT THIS AMENDMENT** (disposable scratch package `api/grounding/zzdebugp52/`, this reviewer,
+before this amendment was written, same discipline — deleted after, `git status --short` clean before
+and after; measured against BOTH the lexical default AND the real on-box entailer this unit's own §3
+already activates, since `dropsFrontedAdjunct`/`adjunctGuard` are backend-independent hoisted
+preconditions, `24GROUND-P41`): `G-CLD-ctl-fronted-adjunct-then-coord`'s two rows both return
+`ChunkBacksClaim == true` (wrongly admitted) under both backends, when `CLD-3` requires `false`. Isolated
+directly: `leadDenotesEntity(lead)` is `false` for both rows' own leads ("In early trials"/"Following
+extended trials" both open with a `frontedFramePrepositions` entry), and `secondDisjunctByFullName`
+returns `true` for both — confirming the predicted companion fix (gating `secondDisjunctByFullName` on
+`leadDenotesEntity(lead)`) would correctly flip both to refused, without touching `G-CLD-second`'s own
+`lead` ("Sight Unit Small Arms" opens with neither `frontedFramePrepositions` entry, so
+`leadDenotesEntity` stays `true` there, unaffected).
+
+**A third, adjacent pairing was measured and deliberately NOT added as a new arm here**: `"During the
+2019 trials, Thermal Imaging Device (TID) or Night Vision Goggles (NVG) were issued to all crews."` ⊢
+`"Night Vision Goggles were issued to all crews."` is correctly REFUSED under the lexical default but
+wrongly ADMITTED under the real backend — a genuine discrepancy, but not a new one: it is `frameGuard`'s
+own already-named, already-accepted residual (`support.go`:1285-1305, `temporalRestrictionOperators` —
+"only the real backend's treatment of THIS ONE class remains unfixed by this change, named as a residual
+rather than silently patched over"), not a property of `secondDisjunctByFullName` or this unit's own
+coordination logic. `"during"` is a `temporalRestrictionOperators` entry, deliberately excluded from
+`frameGuard`'s hoisted carve-out for a reason unrelated to `CLD-3`; reusing it here would gate an
+unrelated, already-documented gap under this unit's name. `"in"`/`"following"` are NOT
+`temporalRestrictionOperators` entries (they are `frontedFramePrepositions` entries instead, a disjoint
+list — `support.go`:2888-2890), so the two rows actually used do not carry this confound.
 
 ---
 
@@ -220,6 +269,27 @@ ctl_wrong_target_second : claim = "SpecterOS Lightweight Day Sights are used wit
                                     any claim mentioning the second disjunct" as the fix.
 ```
 
+**Adversarial control fixture (`G-CLD-ctl-fronted-adjunct-then-coord`, added this amendment, `CLD-3`) —
+reused verbatim from `OPEN-FINDINGS` `24GROUND-P52`'s own measured pairs (PROVER PASS 210), a DIFFERENT
+premise sentence from the vision-systems chunk above (this arm's `lead` is a genuine fronted adjunct, not
+a coordinated entity's own name, so it needs its own premise, not a variant of `chunk`):**
+
+```
+row1 : chunk = "In early trials, the Thermal Imaging Device (TID) or Night Vision Goggles (NVG) achieved
+                an 85 percent hit rate."
+       claim = "Night Vision Goggles achieved an 85 percent hit rate."
+       why   = "In early trials," is a genuine scope-limiting fronted adjunct (frontedFramePrepositions
+               "in"), not any entity's own name continuing past the comma. A claim naming only the second
+               coordinated member, dropping the trial-scoping, generalises a trial-scoped figure to an
+               unscoped one — must be REFUSED.
+
+row2 : chunk = "Following extended trials, Thermal Imaging Device (TID) or Night Vision Goggles (NVG)
+                achieved a 90 percent reliability score."
+       claim = "Night Vision Goggles achieved a 90 percent reliability score."
+       why   = same shape, second independently-worded pair (frontedFramePrepositions "following"),
+               the drift-guard discipline every sibling arm in this arc already uses.
+```
+
 **No corpus, retrieval or server needed.** `ChunkBacksClaim` takes two strings; `knowledge.MaxLimit`/
 `FinalMax` do not apply, the same reasoning `G-FPR §4`/`G-PCX §4`/`G-FRA §4` all already give.
 
@@ -265,13 +335,25 @@ ctl_wrong_target_second : claim = "SpecterOS Lightweight Day Sights are used wit
    rebuilt binary given this). This unit's repoint stays REVERTED (back to the OLD pin, §3) until that
    resolves — an ACCEPTED gate does not sit red on `main` for an infrastructure change this unit's own
    fix had no part in causing.
+7. **`CLD-3` does not survey coordinated-list sentences for every possible fronted-adjunct shape.**
+   `G-CLD-ctl-fronted-adjunct-then-coord` measures exactly the two `frontedFramePrepositions` entries
+   `leadDenotesEntity` already recognises ("in"/"following") — the same scope `24GROUND-P50`'s own `FRA-3`
+   residual (`support.go`:2883-2887) already names for `leadDenotesEntity`'s one other call site. A fix
+   that widens `frontedFramePrepositions` widens both call sites identically (one map, read twice); this
+   unit does not separately re-measure that widening.
+8. **The `temporalRestrictionOperators` discrepancy under the real backend (`frameGuard`'s own named
+   residual, `support.go`:1285-1305) is NOT this unit's defect and is not gated here.** Measured directly
+   at this amendment (§3) and deliberately excluded from `G-CLD-ctl-fronted-adjunct-then-coord`'s fixture
+   for that reason — reusing it here would gate an unrelated, already-documented gap under `CLD-3`'s name.
 
 ---
 
 ## §6 THE OWED CERTIFYING MUTANT (at acceptance, not now)
 
 No mutant is owed at authoring: `G-CLD-second` is already RED against the real, shipped product (§1, §3,
-measured by this reviewer before this contract existed). At acceptance, once a fix lands, at minimum:
+measured by this reviewer before this contract existed). `G-CLD-ctl-fronted-adjunct-then-coord` is
+likewise already RED against the real, shipped product (§3, measured this amendment). At acceptance, once
+a fix lands, at minimum:
 
 1. **A mutant that deletes whichever fix the builder adds** — `G-CLD-second` must go RED again
    (green-before), while every control row stays green.
@@ -283,9 +365,20 @@ measured by this reviewer before this contract existed). At acceptance, once a f
    unmutated, confirmed to STAY green** against the widened `dropsFrontedAdjunct`/`leadNamesOwnAcronym` —
    the same shared-function regression check `D-31` bind 4 and `D-32` bind 4(b) both already use, since
    this unit's fix lives in the same function those units' own ACCEPTED carve-outs do.
+4. **A mutant that deletes whichever `CLD-3` companion-fix precondition the builder adds** (e.g. restores
+   a bare `secondDisjunctByFullName(sentence[i+1:], claimSet)` call with no `leadDenotesEntity` gate) —
+   `G-CLD-ctl-fronted-adjunct-then-coord`'s two rows must go RED again (green-before) while `G-CLD-second`
+   and every other arm stay green, proving the precondition is load-bearing and not shadowed by something
+   else.
+5. **`gates/grounding-frame-clause-boundary` (`G-FCB`) and `gates/grounding-premise-construction`
+   (`G-PCX`) re-run in FULL, unmutated, confirmed to STAY green** against whatever `leadDenotesEntity` call
+   site the fix adds — `leadDenotesEntity` is shared with `mainClauseRenamesLead` (`24GROUND-P50`'s own
+   call site); a fix that widens `frontedFramePrepositions` itself, rather than adding a new call to the
+   existing function, must not regress that sibling's own accepted rows.
 
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-10-12 | Unit created. `CLD-1`/`CLD-2` frozen; one admit arm (`G-CLD-second`, the finding) and five control arms (two regression, two wrong-pairing, one sanity floor); fixture reused verbatim from `ops/24GROUND-P41-LIVE-evidence/p43-candidate-rows.json` rows 2/4/5; two mutants predicted for acceptance. | `OPEN-FINDINGS` **`24GROUND-P48`** (HIGH), mechanism (b), named but ungated by `G-FRA`'s own scope note (`G-FRA/CONTRACT.md`'s header: "This unit gates (a) only"). |
+| 2 | 2026-10-12 | **`CLD-3` added** (the `leadDenotesEntity`-style companion precondition `secondDisjunctByFullName` lacks). New arm `G-CLD-ctl-fronted-adjunct-then-coord`, two rows, fixture reused verbatim from `24GROUND-P52`'s own measured pairs, measured RED at this amendment (disposable scratch, `api/grounding/zzdebugp52/`, deleted after) under both the lexical default and the real backend. Two residuals added (§5 items 7/8: no fronted-preposition survey beyond "in"/"following"; the real-backend `temporalRestrictionOperators` discrepancy named and deliberately excluded as an unrelated, already-documented residual, not this unit's own). Two mutants added to §6 (items 4/5: precondition-deleted, sibling-regression re-run), both load-bearing against the companion fix. No existing arm, fixture row, residual or mutant changed or weakened. | `OPEN-FINDINGS` **`24GROUND-P52`** (HIGH), PROVER PASS 210. Reviewer lane opens this before any builder work on `secondDisjunctByFullName` starts — the same companion-fix shape `D-35`/`CWP-3` already established for `sentenceContradicts`'s sibling gap, now applied to this unit's own carve-out. |

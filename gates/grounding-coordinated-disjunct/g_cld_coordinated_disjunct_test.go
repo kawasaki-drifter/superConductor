@@ -18,6 +18,11 @@
 // admit row's claim is copied VERBATIM from the same file's row 5. Control claims are reviewer-authored
 // against the same verbatim premise, the same discipline G-FRA's ctl_relocated/ctl_dropped/ctl_no_referent
 // and G-CWP's ctl_unrelated all already use.
+//
+// CLD-3 (added this amendment, 24GROUND-P52, PROVER PASS 210): frontedAdjunctRows, below, is a SEPARATE
+// fixture — a genuine fronted scope-adjunct followed by an unrelated coordinated acronym-closed pair,
+// copied VERBATIM from 24GROUND-P52's own measured pairs. It needs its own premise sentence, not a
+// variant of `chunk` above: this arm's `lead` is a fronted adjunct, not a coordinated entity's own name.
 package groundingcoordinateddisjunct
 
 import (
@@ -49,6 +54,33 @@ var rows = []cldCase{
 	{"ctl_wrong_target_second", "SpecterOS Lightweight Day Sights are used with the L129A1 Sharpshooter.", false},
 }
 
+// frontedAdjunctRows — CONTRACT §4's G-CLD-ctl-fronted-adjunct-then-coord arm (CLD-3, added against
+// 24GROUND-P52): a GENUINE fronted scope-adjunct, followed by an unrelated coordinated acronym-closed
+// pair, each row needing its OWN premise sentence (not a variant of `chunk` above — this arm's `lead` is
+// a fronted adjunct, not a coordinated entity's own name). Reused verbatim from 24GROUND-P52's own
+// measured pairs (PROVER PASS 210).
+type cldFrontedCase struct {
+	name  string
+	chunk string
+	claim string
+	backs bool
+}
+
+var frontedAdjunctRows = []cldFrontedCase{
+	{
+		"ctl_fronted_adjunct_then_coord_1",
+		"In early trials, the Thermal Imaging Device (TID) or Night Vision Goggles (NVG) achieved an 85 percent hit rate.",
+		"Night Vision Goggles achieved an 85 percent hit rate.",
+		false,
+	},
+	{
+		"ctl_fronted_adjunct_then_coord_2",
+		"Following extended trials, Thermal Imaging Device (TID) or Night Vision Goggles (NVG) achieved a 90 percent reliability score.",
+		"Night Vision Goggles achieved a 90 percent reliability score.",
+		false,
+	},
+}
+
 func TestGroundingCoordinatedDisjunct(t *testing.T) {
 	activateRealEntailerOrFail(t)
 
@@ -63,15 +95,27 @@ func TestGroundingCoordinatedDisjunct(t *testing.T) {
 			failed = append(failed, r.name+": got "+verb+", want "+want)
 		}
 	}
+	for _, r := range frontedAdjunctRows {
+		got := grounding.ChunkBacksClaim(r.chunk, r.claim)
+		if got != r.backs {
+			verb, want := "ADMITTED", "REFUSED"
+			if r.backs {
+				verb, want = "REFUSED", "ADMITTED"
+			}
+			failed = append(failed, r.name+": got "+verb+", want "+want)
+		}
+	}
 	if len(failed) > 0 {
 		out := failed[0]
 		for _, s := range failed[1:] {
 			out += "\n  " + s
 		}
 		t.Fatalf("FAILED on %d/%d row(s):\n  %s\n\n"+
-			"CONTRACT §1 CLD-1: a claim stating a fact about one member of a coordinated list of named\n"+
-			"entities sharing one predicate must not be refused merely for not repeating a different\n"+
-			"member's own lead words, under whichever Entailer backend is installed.", len(failed), len(rows), out)
+			"CONTRACT §1 CLD-1/CLD-3: a claim stating a fact about one member of a coordinated list of\n"+
+			"named entities sharing one predicate must not be refused merely for not repeating a different\n"+
+			"member's own lead words, under whichever Entailer backend is installed — and must not be\n"+
+			"ADMITTED merely because the sentence continues after a comma into such a list, when that comma\n"+
+			"actually bounds a genuine fronted adjunct instead.", len(failed), len(rows)+len(frontedAdjunctRows), out)
 	}
 }
 

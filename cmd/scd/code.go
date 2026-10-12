@@ -308,6 +308,21 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 		return
 	}
 
+	// Re-check the session this task ran against is still the CURRENT one (H-code-f,
+	// gates/code/CONTRACT.md): `session` was captured under e.mu before this call did any work; if
+	// openWorkspace/closeSession replaced or ended it while the task was in flight, the result above
+	// is for a workspace this engine no longer serves and must not be recorded or presented as an
+	// ordinary success — G-L39-C13d already stops the stale write from landing, this stops the
+	// resulting (now-failed or stale) turn from being recorded/served as if nothing happened.
+	e.mu.Lock()
+	superseded := e.session != session
+	e.mu.Unlock()
+	if superseded {
+		sw.event("error", map[string]string{"error": "code: the workspace session ended or was replaced " +
+			"while this task was running — the result is discarded, not recorded or served"})
+		return
+	}
+
 	// THE RECORD, before the one channel this verb has (C9, 24REC-P4).
 	if rerr := record(ctx, env); rerr != nil {
 		sw.event("error", map[string]string{"error": "code: the result could not be recorded, so it is " +

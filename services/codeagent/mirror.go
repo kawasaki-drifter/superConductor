@@ -7,14 +7,23 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 )
 
 // Mirror is a per-session, appliance-owned copy of a Workspace. It takes its base directory from the
 // CALLER — exactly sandbox.WithWorkBase's shape, for the same reason: the caller (cmd/scd, a later
 // round) owns the run-dir tree that boot-sweep and zeroize already reach, and Mirror must land inside
 // it rather than inventing a second destroyable location.
+//
+// mu/closed are the generation state 24CODE-P4 found missing (CONTRACT §C13's amendment,
+// G-L39-C13d): WriteFile, Remove and Close all take mu, so whichever actually runs first is the one
+// that decides the mirror's end state — a write racing a Close either lands and is then swept by the
+// Close that follows it, or is refused outright by the Close that preceded it. Either order, nothing
+// written through a pre-Close handle survives.
 type Mirror struct {
-	root string // EvalSymlinks-resolved base, confined identically to a Workspace root
+	mu     sync.Mutex
+	root   string // EvalSymlinks-resolved base, confined identically to a Workspace root
+	closed bool
 }
 
 // NewMirror builds base as a copy of ws.Root(). base must be a caller-supplied, already-existing
@@ -62,7 +71,15 @@ func (m *Mirror) Root() string { return m.root }
 
 // WriteFile confines rel to Root() by the SAME rule as Workspace.Resolve (identity-walked, not
 // string-prefixed) and writes data there, creating any missing parent directories inside Root().
+// Refuses once Close has run (24CODE-P4, G-L39-C13d) — a handle obtained before Close must not be
+// able to resurrect content through it afterward, for a caller already holding the pointer, not only
+// for a caller that goes through Sessions again.
 func (m *Mirror) WriteFile(rel string, data []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return fmt.Errorf("codeagent: WriteFile: mirror is closed — the session has ended")
+	}
 	p, err := confine(m.root, rel)
 	if err != nil {
 		return fmt.Errorf("codeagent: WriteFile: %w", err)
@@ -76,8 +93,14 @@ func (m *Mirror) WriteFile(rel string, data []byte) error {
 	return nil
 }
 
-// Remove confines rel to Root() exactly as WriteFile does, then removes it.
+// Remove confines rel to Root() exactly as WriteFile does, then removes it. Refuses once Close has
+// run, same rule as WriteFile.
 func (m *Mirror) Remove(rel string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return fmt.Errorf("codeagent: Remove: mirror is closed — the session has ended")
+	}
 	p, err := confine(m.root, rel)
 	if err != nil {
 		return fmt.Errorf("codeagent: Remove: %w", err)
@@ -95,6 +118,9 @@ func (m *Mirror) Remove(rel string) error {
 // caller holding the base path can still observe "the session left nothing behind" without the
 // directory itself vanishing out from under it.
 func (m *Mirror) Close() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
 	entries, err := os.ReadDir(m.root)
 	if err != nil {
 		if os.IsNotExist(err) {

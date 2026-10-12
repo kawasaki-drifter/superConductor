@@ -233,3 +233,103 @@ func TestGL39C6e_NoToolReachesApply(t *testing.T) {
 		}
 	}
 }
+
+// identicalChangeSetFixture builds a SECOND, independent Workspace+Mirror+ChangeSet, in a fresh
+// temp tree, over the EXACT same paths/content/ops as changeSetFixture — so G-L39-C6f can compare two
+// instances that have never shared memory and assert their IDs converge anyway.
+func identicalChangeSetFixture(t *testing.T) (m *codeagent.Mirror, cs *codeagent.ChangeSet) {
+	t.Helper()
+	root := mustDir(t, "workspace2")
+	mustFile(t, root, "modify.py", []byte("print('original')\n"))
+	mustFile(t, root, "delete.py", []byte("print('will be deleted')\n"))
+	mustFile(t, root, "untouched.py", []byte("print('never touched')\n"))
+
+	ws, err := codeagent.NewWorkspace(root, nil)
+	if err != nil {
+		t.Fatalf("NewWorkspace: %v", err)
+	}
+	base := mustDir(t, "mirror2")
+	m, err = codeagent.NewMirror(ws, base, 1<<30)
+	if err != nil {
+		t.Fatalf("NewMirror: %v", err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	cs, err = codeagent.NewChangeSet(ws)
+	if err != nil {
+		t.Fatalf("NewChangeSet: %v", err)
+	}
+	if err := m.WriteFile("modify.py", []byte("print('changed')\n")); err != nil {
+		t.Fatalf("WriteFile(modify.py): %v", err)
+	}
+	if err := cs.Note(m, codeagent.OpModify, "modify.py"); err != nil {
+		t.Fatalf("Note(modify.py): %v", err)
+	}
+	if err := m.Remove("delete.py"); err != nil {
+		t.Fatalf("Remove(delete.py): %v", err)
+	}
+	if err := cs.Note(m, codeagent.OpDelete, "delete.py"); err != nil {
+		t.Fatalf("Note(delete.py): %v", err)
+	}
+	if err := m.WriteFile("created.py", []byte("print('brand new')\n")); err != nil {
+		t.Fatalf("WriteFile(created.py): %v", err)
+	}
+	if err := cs.Note(m, codeagent.OpCreate, "created.py"); err != nil {
+		t.Fatalf("Note(created.py): %v", err)
+	}
+	return m, cs
+}
+
+// G-L39-C6f — the change-set id is derived from Files(m)'s own bytes, never random/instance/time
+// scoped: same-instance repeatability is necessary but not sufficient (a per-instance random id
+// generated once and cached would also repeat) — the discriminating check is that a SECOND,
+// independently constructed ChangeSet over byte-identical content converges on the IDENTICAL id, and
+// that a further change to the bytes changes it.
+func TestGL39C6f_IDDerivedFromBytesNeverRandom(t *testing.T) {
+	_, m1, cs1, _ := changeSetFixture(t)
+
+	id1a, err := cs1.ID(m1)
+	if err != nil {
+		t.Fatalf("ID: %v", err)
+	}
+	id1b, err := cs1.ID(m1)
+	if err != nil {
+		t.Fatalf("ID (second call): %v", err)
+	}
+	if id1a != id1b {
+		t.Fatalf("G-L39-C6f FAILED: cs.ID(m) returned %q then %q for the SAME unchanged change-set — "+
+			"an id that is not a pure function of the bytes cannot bind what the operator approves to "+
+			"what Apply writes.", id1a, id1b)
+	}
+	if id1a == "" {
+		t.Fatal("G-L39-C6f FAILED: ID returned the empty string for a change-set with noted files.")
+	}
+
+	m2, cs2 := identicalChangeSetFixture(t)
+	id2, err := cs2.ID(m2)
+	if err != nil {
+		t.Fatalf("ID (second instance): %v", err)
+	}
+	if id1a != id2 {
+		t.Fatalf("G-L39-C6f FAILED: two INDEPENDENTLY CONSTRUCTED change-sets over byte-identical "+
+			"workspace content, mirror content and noted ops produced DIFFERENT ids (%q vs %q) — the id "+
+			"is keyed to something other than the bytes (a random value, a pointer, a timestamp), "+
+			"exactly what CONTRACT.md §C6's amended Forbidden list names.", id1a, id2)
+	}
+
+	// Now change cs1's bytes further (one more edit) and confirm the id moves.
+	if err := m1.WriteFile("untouched.py", []byte("print('no longer untouched')\n")); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	if err := cs1.Note(m1, codeagent.OpModify, "untouched.py"); err != nil {
+		t.Fatalf("Note: %v", err)
+	}
+	id1c, err := cs1.ID(m1)
+	if err != nil {
+		t.Fatalf("ID (after further change): %v", err)
+	}
+	if id1c == id1a {
+		t.Fatalf("G-L39-C6f FAILED: ID did not change after a further edit to the change-set's bytes "+
+			"(stuck at %q) — ID is memoized instead of recomputed from Files(m) on every call.", id1c)
+	}
+}

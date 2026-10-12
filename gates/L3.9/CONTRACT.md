@@ -465,6 +465,19 @@ func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord,
 // SECOND act (another apply, an operator's own edit, anything) touched the file since, and reverting
 // now would clobber THAT change, not undo this one.
 func Revert(ws Workspace, rec ApplyRecord) error
+
+// ID derives cs's change-set identifier from the CURRENT Files(m) set — the one the operator is shown
+// — never from a counter, a random generator or a timestamp: it is the sha256, hex-encoded, of each
+// ChangeFile's Path/Op/BaseDigest/NewDigest/Diff, concatenated in Files(m)'s own sort order (by Path,
+// already deterministic). Two calls with no intervening change to m return the IDENTICAL string; two
+// INDEPENDENTLY CONSTRUCTED ChangeSets over byte-identical workspaces/mirrors also converge on the
+// IDENTICAL string (the property a random or instance-scoped id could never have) — this is what
+// "change_set.id binds the bytes" (docs/design C6) means mechanically: the id the operator approves
+// names exactly the set of bytes Apply would write, not an opaque handle to this particular *ChangeSet
+// value. ID recomputes from Files(m) on every call (never cached from the first call), consistent with
+// Files itself always re-reading m's present content (§ above) — an id that went stale relative to a
+// later edit would let the operator approve a set of bytes that is no longer what Apply actually writes.
+func (cs *ChangeSet) ID(m *Mirror) (string, error)
 ```
 
 **Forbidden:** any `ToolHandler` built by `RegisterTools` (C4) that calls `Apply` or `Revert`, directly or
@@ -475,6 +488,14 @@ reason — confinement, not apply-reach — see the gate below for why that dist
 not merely declared); an `Apply` that writes a file before checking ITS OWN digest; an `Apply` that applies
 partially-stale bytes (re-reading `Files(m)` between the digest check and the write); a `Revert` that
 restores from the mirror's current content rather than `rec`'s captured pre-apply bytes.
+
+**Amended 2026-10-12, reason recorded (`24CODE-P3` item 2, the operator's own finding):** also forbidden —
+an `ID` that mixes in `time.Now`, `math/rand`, `crypto/rand`, a process-lifetime counter, or the `*ChangeSet`
+value's own pointer/address into the hash input (anything that makes two calls over IDENTICAL `Files(m)`
+output diverge, whether across calls on the SAME instance or across two DIFFERENT instances holding
+byte-identical content); an `ID` that hashes anything NOT already present in `Files(m)`'s own fields (so the
+id can drift from what `Apply` would actually write without `Files(m)` itself having changed); an `ID`
+memoized from the first call and never recomputed (stale relative to a later `Note`).
 
 **The gate (G-L39-C6, `//go:build gate`):**
 
@@ -493,6 +514,29 @@ restores from the mirror's current content rather than `rec`'s captured pre-appl
   stay byte-identical to pre-session for the WHOLE scripted run, however many tool calls it makes, until a
   DIRECT (non-tool) call to `Apply` is made by the test itself, standing in for the operator's HTTP act
   (`gates/code`'s C9, a later file in this round).
+- **G-L39-C6f (added this amendment, `24CODE-P3` item 2)** — `cs.ID(m)` called twice in a row with no
+  intervening change to `m` returns the SAME string both times; a SECOND, independently constructed
+  `ChangeSet`/`Mirror` pair built from byte-identical workspace content, with the identical sequence of
+  `Note` calls, returns the IDENTICAL string to the first pair's — proving the id is a function of the
+  bytes, not of which `*ChangeSet` instance, which process, or which wall-clock moment produced it; and
+  noting one further change to `m` (one more `Note`+`WriteFile`) changes the string. **Measured RED against
+  the accepted, unmodified code**: `ChangeSet` has no `ID` method today — `cmd/scd/code.go`'s
+  `streamTask` instead calls the generic `genID()` helper (`cmd/scd/verbs.go`) to stamp
+  `ChangeSetView.ID`, the SAME random-id generator every other verb's envelope `id` field uses — so today's
+  `change_set.id` is exactly the "random, never derived from the bytes" shape this gate exists to forbid,
+  confirmed by reading `cmd/scd/code.go`'s already-accepted source (not assumed from its absence). No
+  mutant written this round — `ID` does not exist yet, so there is nothing for a mutant to patch (same
+  reasoning `REVIEW-CODE-r7.md` recorded for `G-L39-C13d`); the gate does not compile until the builder adds
+  `ID`, which is the correct RED (`gates/README.md`: "a signature drift means the gate does not compile, and
+  that is red").
+
+**Not gated here, carried to `gates/code` (the half that needs the wire, 24CODE-P3 item 2's other half):**
+"an apply naming an id that is not the session's current change-set is refused" needs `POST /v1/code/apply`
+to exist (`gates/code/CONTRACT.md` does not yet have an apply route to carry this check — `24CODE-P3` item
+1) and a place to look up a change-set BY id, which is session/wire-level state this package does not hold
+(a `*ChangeSet` is addressed by the `Session` that owns it, never by its own `ID()` string, by design — `ID`
+exists to be COMPARED against a caller-supplied id, not to be a lookup key this package indexes). Recorded
+as a Hole below so it is not silently dropped once `/v1/code/apply` lands.
 
 ---
 
@@ -699,6 +743,11 @@ already-gated "`Close` itself leaves the mirror's directory non-empty" clause ab
    here so an acceptance mutant that corrupts `before` without changing any OBSERVABLE revert result would
    be the one mutation this file's gates cannot see; `gates/code` or acceptance-time review should re-check
    this specific gap before calling C6 done.
+5. **G-L39-C6f gates only the "derived from the bytes, never random" half of `24CODE-P3` item 2.** The
+   other half — "an apply naming an id that is not the session's current change-set is refused" — needs
+   `POST /v1/code/apply` to exist (`24CODE-P3` item 1, `gates/code`, not landed yet) and a session-level
+   place to compare a caller-supplied id against the session's current `ChangeSet.ID(m)`. Carried to
+   whichever round wires `/v1/code/apply`; named here so it is not silently dropped once that route lands.
 
 ## Change log
 
@@ -710,3 +759,4 @@ table, not the table's absence, is the honest state of a freshly-frozen contract
 | 2026-10-11 | **r3: added C4 (tools), C5 (untrusted content), C6 (change-set/apply), C8 (kind/class, amends `gates/L2.1`), C13 (session bound).** Not a reopening of C1/C2/C3/C7's frozen sections (unmoved) — a scheduled continuation per the r1 CONTRACT's own header, now that C4 exists for C3's bait to couple to. §Holes item 1 discharged (G-L39-C4e/C5c); items for C9–C12 moved to `gates/code/CONTRACT.md`, a new unit, same reasoning `gates/L1.2`/`gates/compute` already split on. | `BUILD-QUEUE.md` Q-L3.9's own stated order; `docs/design/L3.9-L5.8-code-surface.md` "Units and order," step 2. |
 | 2026-10-12 | **r4: reopened §C2's Forbidden list — the ONE amendment this prompt's §4 permits, "when the acceptance itself exposed a hole in the protocol."** Added `G-L39-C2f`/`G-L39-C2g`, the construction-time (read-escape-INTO-the-mirror) symlink direction `G-L39-C2e`'s write-escape-OUT-of-the-mirror gate cannot reach. Measured RED against the accepted `353ac8344` code before this amendment landed (confirms the regression is real, not hypothetical): a workspace symlink to an outside canary is dereferenced by `copyTree` and materializes verbatim inside the mirror as a plain file; a workspace symlink to a 10,000-byte outside file passes a 100-byte cap because `treeSize`'s `Lstat`-based sum measures the symlink, not the target `copyTree` actually reads. C1/C2a–e/C3/C7's already-accepted sections are unmoved. | `24CODE-P1` (prover, `AUDIT-FINDINGS-2026-10-12-CODE-L3.9-C2.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule (work the highest-severity actionable finding first). |
 | 2026-10-12 | **r7: reopened §C13's Forbidden list, same licence as r4.** Added `G-L39-C13d` — a `Mirror` handle captured before `Close` must not resurrect content through that handle after `Close`. Measured RED against the accepted, unmodified `mirror.go`/`session.go` before this amendment landed: `TestGL39C13d_WriteAfterCloseMustNotResurrect` fails, the write lands. No mutant written (RED gate, nothing to grade yet, same reasoning r4 recorded for G-L39-C2f/g). C1–C12's already-accepted sections, and C13a–c, are unmoved. The HTTP-wiring half of the same finding (the superseded task's terminal result still being served/recorded, `gates/code`'s C9) is recorded as a new Hole (`H-code-f`) in `gates/code/CONTRACT.md`, not gated here — see that file. | `24CODE-P4` (prover pass 1, `AUDIT-FINDINGS-2026-10-12-CODE-L39-C13-session-race.md`) — a HIGH, reviewer-lane, actionable OPEN finding against an already-accepted unit; `ops/conductor/ADDENDUM.md` §4 severity rule. |
+| 2026-10-12 | **r9: reopened §C6's Forbidden list, same licence as r4/r7.** Added `ID(m *Mirror) (string, error)` to `ChangeSet`'s signature and `G-L39-C6f` — the change-set id must be derived from `Files(m)`'s own fields (never random/time-based/instance-scoped), proven by cross-instance convergence over identical bytes, not just same-instance repeatability. Measured RED against the accepted, unmodified `changeset.go`/`cmd/scd/code.go`: `ChangeSet` has no `ID` method today, and the wire's `change_set.id` is stamped by `genID()` (`cmd/scd/verbs.go`) — the same generic random-id helper every other verb's envelope `id` uses, confirmed by reading the already-accepted `cmd/scd/code.go` source. No mutant written — `ID` does not exist, so the gate does not compile, which is the correct RED (same reasoning r7 recorded for `G-L39-C13d`, one step earlier: a signature gap rather than a behavior gap). The other half of the same finding item ("apply refuses a mismatched id") is recorded as a new Hole (§Holes item 5): it needs `POST /v1/code/apply` (`24CODE-P3` item 1, not landed), so it is `gates/code`'s to gate once that route exists, not this file's. C1–C12's already-accepted sections, and C6a–e, are unmoved. | `24CODE-P3` item 2 (filed by the operator's session hand, `OPEN-FINDINGS.md:398`) — a HIGH, reviewer-lane, actionable OPEN finding; `ops/conductor/ADDENDUM.md` §4 severity rule (the only actionable HIGH this round — `24CODE-P4`'s own gate/mutant side closed at r8, `H-code-f` reviewed and left OPEN there). |

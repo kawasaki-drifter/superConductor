@@ -115,6 +115,12 @@ workspace or close call waits for an in-flight apply or revert (one lock, no win
 shape of an apply and a revert so C9 can be gated on them (`H-code-g`); an act whose record append fails
 is undone before the error is answered.
 
+12 Oct 21:30: filed `24CODE-P17`. `b24` built `24CODE-P16` (one lock spans apply and revert; both are
+recorded), but the undo-on-failed-append path has never run and `streamTask` still releases its lock
+before the record append. Ruled a record lever in the gate build (pause and fail, by sentinel), which
+turns `H-code-b`, `H-code-k` and `H-code-l` into gates. Named this the last hardening row on L3.9 and
+ordered item 7, the L3.9 declaration and the `Q-L5.8` exam straight after it.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

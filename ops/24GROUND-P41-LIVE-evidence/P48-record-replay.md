@@ -1,4 +1,4 @@
-# The over-refusal measured on the appliance's own record (2026-10-12, 17:30–18:00)
+# The over-refusal measured on the appliance's own record (2026-10-12, about 17:15–17:30 BST; the ledger row's "18:00" is wrong, the commit time is right)
 
 Written by the session hand (operator's driver). No product code, no gate, no install. Development clone only.
 

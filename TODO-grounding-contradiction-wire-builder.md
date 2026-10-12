@@ -79,3 +79,20 @@ touch `ops/24RETR-P19-evidence/loadout-entail.json` or any gate test file (`gate
 **Next unblocked step is reviewer-lane:** hash the installed binary, fill `gates/entail-pin/
 loadout-entail.json`'s `bin.sha256`, repoint the four test files, re-run `G-BKP`/`G-FPR` in full to confirm
 no regression, then `G-CWP`'s own acceptance (CONTRACT §5 mutants).
+
+## Round 2026-10-12, post r268 (`CWP-3`, `D-35`'s companion fix) — DONE, builder side
+
+`REVIEW-r268` amended `CONTRACT.md` with `CWP-3` (the topical/entity-overlap precondition) and a new RED
+arm, `G-CWP-ctl-genericword`. Built the fix in `api/grounding/support.go`: `sentenceContradicts` now calls
+a new `sharesTopicalContent(sentence, claim)` precondition before consulting the Entailer at all, backed by
+a new named `genericVerbs` lexicon (closed class, not a one-word patch for "used" — CONTRACT §4 residual
+5's own warning). Full detail in `REPORT-G-CWP-builder.md`, committed `d3789c2f6`.
+
+**All four `G-CWP` arms now green** against the real pinned entailer — this is the first time the gate
+itself has been green since the unit was created at r260. Sibling gates (`G-BKP`, `G-FPR`, `G-CLD`,
+`G-DEC`) re-run unaffected. `G-CWP` has never been accepted: **the mutant pass (CONTRACT §5, items 1–4) is
+owed to the reviewer next**, not run by me.
+
+**No more builder-lane work was unblocked after this at session end**: `24GROUND-P52`'s own CONTRACT
+amendment and `L3.7`'s CONTRACT are both still reviewer-lane (`gates/L3.7/` does not exist yet). Checked
+directly before stopping.

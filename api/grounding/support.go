@@ -188,16 +188,17 @@ func markTruncated(ctx context.Context) {
 // fallback is decided one layer up, at the *WithFallback entry points, when the primary premise hit
 // ErrWouldTruncate and no distinct fallback premise was available to retry.
 //
-// THREE FURTHER VALUES beyond the docket's five are added here for the NATIVE per-sentence-decomposed path
-// (ChunkEntailmentScore) only — numeric-guard, denial-guard, redaction-guard. The docket's own evidence
-// (OPEN-FINDINGS 24RETR-P20) is about the CHALLENGER whole-chunk arm (WholeChunkEntailmentScore), which has
-// no sentence-scoped guards at all (WholeChunkEntailmentScore's own doc comment: "numericGuard/denialGuard
-// are NOT applied here") — for that path the five named values are a complete, exact mapping, one guard/
-// outcome to one reason. The native path's sentenceScore additionally runs numericGuard/denialGuard/
-// redactionGuard PER SENTENCE before ever reaching the Entailer; folding one of THOSE failures into
-// "non-entailment" would misreport that the Entailer ran when it did not, which this file's own standing
-// discipline (docs/00 §2: provenance classes never launder) rules out. Naming them honestly, rather than
-// silently absorbing them into the nearest named bucket, is worth three extra constants.
+// FIVE FURTHER VALUES beyond the docket's five are added here for the NATIVE per-sentence-decomposed path
+// (ChunkEntailmentScore) only — numeric-guard, denial-guard, redaction-guard, frame-guard, adjunct-guard.
+// The docket's own evidence (OPEN-FINDINGS 24RETR-P20) is about the CHALLENGER whole-chunk arm
+// (WholeChunkEntailmentScore), which has no sentence-scoped guards at all (WholeChunkEntailmentScore's own
+// doc comment: "numericGuard/denialGuard are NOT applied here") — for that path the five named values are
+// a complete, exact mapping, one guard/outcome to one reason. The native path's sentenceScore additionally
+// runs numericGuard/denialGuard/redactionGuard, and (24GROUND-P41) frameGuard/adjunctGuard, PER SENTENCE
+// before ever reaching the Entailer; folding one of THOSE failures into "non-entailment" would misreport
+// that the Entailer ran when it did not, which this file's own standing discipline (docs/00 §2: provenance
+// classes never launder) rules out. Naming them honestly, rather than silently absorbing them into the
+// nearest named bucket, is worth five extra constants.
 type zeroReason string
 
 const (
@@ -209,6 +210,8 @@ const (
 	zeroReasonNumericGuard        zeroReason = "numeric-guard"
 	zeroReasonDenialGuard         zeroReason = "denial-guard"
 	zeroReasonRedactionGuard      zeroReason = "redaction-guard"
+	zeroReasonFrameGuard          zeroReason = "frame-guard"
+	zeroReasonAdjunctGuard        zeroReason = "adjunct-guard"
 )
 
 // zeroReasonTracker is carried on ctx exactly the way truncationTracker (just above) already is — additive,
@@ -422,7 +425,7 @@ func (v Veto) factScore(ctx context.Context, sentence, claim string) float64 {
 	return minScore
 }
 
-// sentenceScore mirrors sentenceBacks exactly: the SAME three deterministic guards, in the SAME
+// sentenceScore mirrors sentenceBacks exactly: the SAME five deterministic guards, in the SAME
 // order, then the SAME Entailer call — returning the raw Entailment probability (0 if any guard
 // refuses, if the label is not Entailment, or if the Entailer errors) instead of thresholding it
 // here. The threshold is applied once, by the caller, against the ARGMAX across candidates
@@ -439,6 +442,16 @@ func (v Veto) sentenceScore(ctx context.Context, chunkText, claim string) float6
 	}
 	if !redactionGuard(chunkText, claim) {
 		markZeroReason(ctx, zeroReasonRedactionGuard, 0)
+		return 0
+	}
+	// 24GROUND-P41: same hoist as sentenceBacks above — deterministic, backend-independent, checked
+	// before the Entailer is ever consulted.
+	if !frameGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonFrameGuard, 0)
+		return 0
+	}
+	if !adjunctGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonAdjunctGuard, 0)
 		return 0
 	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
@@ -1057,6 +1070,14 @@ func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
 	if !redactionGuard(chunkText, claim) {
 		return false
 	}
+	// 24GROUND-P41: frame and adjunct preservation, deterministic and backend-independent, same call
+	// position as the three guards above. See frameGuard/adjunctGuard's own doc comments.
+	if !frameGuard(chunkText, claim) {
+		return false
+	}
+	if !adjunctGuard(chunkText, claim) {
+		return false
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
@@ -1243,6 +1264,75 @@ func redactionGuard(sentence, claim string) bool {
 		return true // claim asserts no figure; nothing here for a redaction to have replaced
 	}
 	return !redactionMarkerRe.MatchString(sentence)
+}
+
+// temporalRestrictionOperators is frameOperators' own TEMPORAL RESTRICTION section (its definition, just
+// above), carved out and named here because it is NOT hoisted into frameGuard below. Every other
+// frameOperators class (CONDITION, multi-word CONDITION/HEDGING, IRREALIS, ATTRIBUTION/EVIDENTIALITY,
+// DEONTIC) has no ordinary reading OTHER than frame-setting — "pending certification," "planned," "must"
+// do not also mean something else in ordinary prose. TEMPORAL RESTRICTION words are genuinely AMBIGUOUS:
+// frameOperators models the RESTRICTIVE reading ("the pump activates WHEN pressure exceeds threshold" —
+// does not hold outside that window), but the identical words equally carry a plain NARRATIVE-SEQUENCING
+// reading that entails both halves ("the alarm was reset BEFORE the reactor exceeded its limit" — asserts
+// both events happened). sentenceBacksClaim's own condition (4) has carried this ambiguity, unmeasured,
+// since 24GROUND-P14/P15 — inert everywhere except the lexical backend, because nothing before
+// 24GROUND-P41 made it reachable from any other Entailer. MEASURED, not hypothesised, carving it out:
+// gates/grounding-veto-denial-wrapper's accepted, mutant-certified G-DNW ctl-unrelated-marker row
+// ("...was reset before the reactor exceeded its thermal limit." ⊢ "The reactor exceeded its thermal
+// limit.") is exactly this narrative-sequencing shape, incidental to the denial axis G-DNW actually tests
+// — hoisting the FULL frameOperators table into a backend-independent guard (reachable from ANY Veto,
+// including G-DNW's own alwaysEntailer test double) reds that accepted gate. 24GROUND-P41's own measured
+// breakdown (gates/grounding-backend-parity/CONTRACT.md §4) never exercises this class — none of its
+// eleven refuse-rows use a TEMPORAL RESTRICTION operator — so excluding it here costs the finding nothing
+// measured. The lexical backend's own handling of this class is UNCHANGED (sentenceBacksClaim, condition
+// (4), still reads the full frameOperators map); only the real backend's treatment of THIS ONE class
+// remains unfixed by this change, named as a residual rather than silently patched over.
+var temporalRestrictionOperators = map[string]bool{
+	"when": true, "whenever": true, "while": true, "whilst": true, "until": true,
+	"till": true, "after": true, "before": true, "during": true, "temporarily": true,
+	"initially": true, "eventually": true,
+}
+
+// frameGuard reports whether claim carries every epistemic-frame operator (frameOperatorsIn) that sentence
+// uses, EXCLUDING the TEMPORAL RESTRICTION class (temporalRestrictionOperators, immediately above — see
+// its own doc comment for why) — 24GROUND-P41: this is sentenceBacksClaim's own condition (4) (see its doc
+// comment for the full reasoning), HOISTED to a deterministic, backend-independent guard instead of living
+// only inside the lexical stub's Entails implementation. BEFORE this change the frame check was reachable
+// ONLY from lexicalEntailer.Entails -> sentenceBacksClaim, so a real Entailer backend (installed via
+// UseEntailer) never saw it at all: a chunk's own hedge, condition or authority-marker was silently
+// invisible to the veto the moment the backend swapped away from the lexical stub, measured directly
+// (24GROUND-P41's own row: the SAME frozen (chunk, claim) pair, admitted under the real backend, refused
+// under the lexical one). Same call position and posture as numericGuard/denialGuard/redactionGuard above:
+// a deterministic precondition checked BEFORE the Entailer is ever consulted, so injection cannot loosen it
+// and no backend can bypass it (docs/00-PRODUCT.md:105, model-independent).
+func frameGuard(sentence, claim string) bool {
+	claimFrames := frameOperatorsIn(claim)
+	for op := range frameOperatorsIn(sentence) {
+		if temporalRestrictionOperators[op] {
+			continue
+		}
+		if !claimFrames[op] {
+			return false
+		}
+	}
+	return true
+}
+
+// adjunctGuard reports whether claim keeps the fronted and scope adjuncts sentence carries — conditions
+// (5) and (6) of sentenceBacksClaim (dropsFrontedAdjunct, dropsScopeAdjunct), hoisted for the identical
+// reason frameGuard above is: "the same property as (4) again," per those functions' own doc comments,
+// unreachable from a real Entailer backend before this change. contentTokens(claim) is computed once here
+// and passed to both — the same tokenisation dropsFrontedAdjunct/dropsScopeAdjunct already require of their
+// claimToks parameter.
+func adjunctGuard(sentence, claim string) bool {
+	claimToks := contentTokens(claim)
+	if dropsFrontedAdjunct(sentence, claimToks) {
+		return false
+	}
+	if dropsScopeAdjunct(sentence, claimToks) {
+		return false
+	}
+	return true
 }
 
 // ClaimEchoesRedactionMarker reports whether claim ITSELF contains a redaction placeholder
@@ -2266,6 +2356,16 @@ func listMarkerPrefix(s string) (string, bool) {
 // them: an OR over the paragraph means a claim need only find ONE sentence that both states it and shares
 // its frames, so a hedge in a neighbouring sentence can never refuse a claim the sentence beside it asserts
 // flatly. Pooling frames across a paragraph would refuse most of a real corpus.
+//
+// CONDITIONS (4)/(5)/(6) ARE ALSO ENFORCED UPSTREAM, FOR EVERY BACKEND, SINCE 24GROUND-P41: frameGuard and
+// adjunctGuard (above numericGuard/denialGuard/redactionGuard's own definitions) run in sentenceBacks and
+// sentenceScore BEFORE this function is ever reached, on every (chunkFact, claimFact) pair, regardless of
+// which Entailer is installed. This function's own copies of (4)/(5)/(6) are consequently redundant, not
+// load-bearing, on the path that reaches them (lexicalEntailer.Entails, this function's one caller) — kept
+// here rather than deleted because sentenceBacksClaim is the measured, frozen definition of the lexical
+// stub's OWN entailment approximation (conditions (1)-(3) still live only here), and splitting (4)/(5)/(6)
+// out of that definition while leaving (1)-(3) in it would make this function's six-condition doc comment
+// describe three conditions instead, for no behavioural gain under the lexical backend.
 func sentenceBacksClaim(chunkText, claim string) bool {
 	chunkToks := contentTokens(chunkText)
 	claimToks := contentTokens(claim)

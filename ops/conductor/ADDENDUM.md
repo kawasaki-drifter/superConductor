@@ -49,6 +49,21 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**PIN ADDED (operator word in chat, 2026-10-12 14:44: "pin L3.7"; written by the operator's session hand —
+the ORDER below is the session hand's call, his to overrule): `L3.7` — thread memory, "thread, not chat" —
+is the NEXT PRODUCT UNIT.** Spec and gate properties T1–T8: `docs/design/L3.7-thread.md`; unit row `docs/02`
+L3.7; queue entry `BUILD-QUEUE.md` Q-L3.7. It is no longer "queued behind Q-L3.6": nothing in T1–T8 depends
+on export, and the operator asked for this one. Order from here: (1) the grounding over-refusal work already
+in flight (`24GROUND-P45`/`P46`/`P47`/`P48`, `D-32`) keeps its place — an accepted gate is red on main and
+the dogfood build cannot take the `24GROUND-P41` hoist until it closes; (2) **`L3.7`** — reviewer authors
+`gates/L3.7` CONTRACT-first, T1–T8 red with their mutants (T2, the bait, is the one that matters: prior
+ANSWER text never enters the citable set or the premises); builder greens; mutant pass accepts; (3) then the
+order already pinned below (`24WALR-P3`, `R3-5` server half, `24ROSTER-P1`, `/v1/posture`, `24PERF-P1`).
+While (1) is waiting on a role or a ruling, the reviewer gates `L3.7` rather than idling (KEEP THE BUILDER
+FED, below). `/v1/ask` gaining an optional `thread` is a wire change: the `docs/07` row goes through the
+prepared-diff channel like every other. The Ask surface's scrolling thread view (L5.7 P13) is the session
+hand's once the verb exists — not the builder's, and not before.
+
 **PIN CONTINUED AGAIN (2026-10-11 night — operator's standing directive, repeated at 21:24: "do not pause
 to ask me questions — make the calls yourself and complete the app"; written by the operator's session hand,
 not read by him first, his to overrule): `24L38-P2` FIRST.** `918efef17` met X10 by concatenating claims;

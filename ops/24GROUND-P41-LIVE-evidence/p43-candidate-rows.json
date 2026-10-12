@@ -1,0 +1,194 @@
+[
+ {
+  "claim": "The L22A2 variant is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.",
+  "premise_chunks": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "from_live_answer": "p3-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A/C: footnote markers and a non-restrictive appositive ('A shortened carbine variant') read as dropped adjuncts"
+ },
+ {
+  "claim": "The SA80 can also have the Laser Light Module Mk3 attached.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "p3-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "C: non-restrictive purpose phrase omitted ('for aiming and illumination')"
+ },
+ {
+  "claim": "SUSAT or SpecterOS Lightweight Day Sights are used with the SA80.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "p3-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A: heading and list bullet glued into the premise sentence, read as a dropped fronted adjunct"
+ },
+ {
+  "claim": "L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.",
+  "premise_chunks": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "from_live_answer": "q-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A/C: footnote markers and a non-restrictive appositive ('A shortened carbine variant') read as dropped adjuncts"
+ },
+ {
+  "claim": "SUSAT is used with SA80.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "q-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A: heading and list bullet glued into the premise sentence, read as a dropped fronted adjunct"
+ },
+ {
+  "claim": "SpecterOS Lightweight Day Sights are used with SA80.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "q-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A: heading and list bullet glued into the premise sentence, read as a dropped fronted adjunct"
+ },
+ {
+  "claim": "Laser Light Module Mk3 is used with SA80 A3.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "q-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "C: non-restrictive purpose phrase omitted ('for aiming and illumination')"
+ },
+ {
+  "claim": "SMASH X4 sighting system is mounted on SA80 A3.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "q-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "B: noun homograph in the frame lexicon ('target')"
+ },
+ {
+  "claim": "States may employ cyber tools that are unlawful under international law as collective countermeasures.",
+  "premise_chunks": [
+   "In the cyber context, state action is mostly covert. 293 Thus, it is often difficult to discern when states may be taking cyber countermeasures in the general interest. Nevertheless, within the growing tendency of states to form alliances or at least seek to coordinate their responses to malicious cyber operations, there is some evidence that they are employing cyber tools that are on their face unlawful under international law, and thus could constitute collective countermeasures. 294"
+  ],
+  "from_live_answer": "q-cm.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "refuse",
+  "why": "source hedges twice ('some evidence', 'could constitute'); the claim asserts"
+ },
+ {
+  "claim": "The L22A2 is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.",
+  "premise_chunks": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "from_live_answer": "q-sa80b.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A/C: footnote markers and a non-restrictive appositive ('A shortened carbine variant') read as dropped adjuncts"
+ },
+ {
+  "claim": "SA80 can also have Laser Light Module Mk3 attached.",
+  "premise_chunks": [
+   "## Vision systems\n\n- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80. [5]\n- Advanced Combat Optical Gunsight (ACOG) - to be used with the L129A1 Sharpshooter. [6]\n- ARILLS (Assault Rifle In-Line Low Light Sight) - new infrared / thermal imaging sight for the SA80 A3.\n- Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3. [7]\n- Jim Compact Sight - new infared binoculars that can spot targets from more than 5 km away, have both thermal and lowlevel light capabilities and can take HD pictures and video recordings. It also has a laser positioning system. [8]\n- Magnum Universal Night Sight (MUNS) - high-resolution clip-on night vision weapon sight for the L129A1 Sharpshooter. Detects and recognizes man-size targets in excess of 800 meters. [9]\n- FIST Thermal Sight (FTS) - thermal imaging scope designed to be mounted on rifles and light machine guns. Acquired as part of the MoD's Future Integrated Soldier Technology. [10]\n- Common Weapon Sight (CWS) - image-intensification night vision scope for weapons or handheld surveillance. [11]\n- Head mounted Night Vision System (HNVS), based on the American AN/PVS-14. [12]\n- Schmidt &amp; Bender 5-25x56 PM II - 25x magnification day scope for the L115A3 Sniper Rifle. [13][14]\n- Sniper Thermal Imaging Capability (STIC) - thermal imagining sight that is mounted on the L115A3 and AX50. [15]\n- The command launch unit (CLU) of the Javelin anti-tank missile contains a sophisticated thermal imaging sensor that can double as a reconnaissance tool. [16]\n- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target. [17][18]"
+  ],
+  "from_live_answer": "x10-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "C: non-restrictive purpose phrase omitted ('for aiming and illumination')"
+ },
+ {
+  "claim": "L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.",
+  "premise_chunks": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "from_live_answer": "x10-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A/C: footnote markers and a non-restrictive appositive ('A shortened carbine variant') read as dropped adjuncts"
+ },
+ {
+  "claim": "Project Grayburn is the replacement project for SA80.",
+  "premise_chunks": [
+   "## Small-arms equipment\n\n## Future assault rifle, Project Grayburn\n\nProject Grayburn is the replacement project for the SA80, expected to be delivered in 2026. The current Out of Service Date (OSD) for the SA80 rifle is 2030. [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants. [276]"
+  ],
+  "from_live_answer": "x10-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A+B: heading glued into the premise sentence carries 'Future'; 'expected' scopes only the delivery clause"
+ },
+ {
+  "claim": "Project Grayburn is expected to be delivered in 2026.",
+  "premise_chunks": [
+   "## Small-arms equipment\n\n## Future assault rifle, Project Grayburn\n\nProject Grayburn is the replacement project for the SA80, expected to be delivered in 2026. The current Out of Service Date (OSD) for the SA80 rifle is 2030. [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants. [276]"
+  ],
+  "from_live_answer": "x10-sa80.json",
+  "served_as": "measured",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "admit",
+  "why": "A+B: heading glued into the premise sentence carries 'Future'; 'expected' scopes only the delivery clause"
+ },
+ {
+  "claim": "The L22A2 variant is used primarily by dog handlers.",
+  "premise_chunks": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "from_live_answer": "p41-sa80.json",
+  "served_as": "unverified",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "refuse",
+  "why": "source says primarily by vehicle and helicopter crews, and by dog handlers; the claim moves 'primarily'"
+ },
+ {
+  "claim": "A state can freeze assets belonging to perpetrators or the responsible state.",
+  "premise_chunks": [
+   "In the case of Costa Rica, it is unclear what measures were taken against the state and non-state actors potentially involved in the unlawful cyber operations. But if the ransomware campaign or the failure to stop it did amount to a breach of international law attributable to a state, then Costa Rica would have been responsible state(s) to stop and/or repair the wrong(s). These countermeasures could take the form of in-kind cyber operations, for example, by seeking to disable the computers or servers used to launch the ransomware. They could also amount to non-cyber action, such as the freezing of assets belonging to the perpetrators or the responsible state, or the suspension of payments owed to that state to make it stop and/or repair the effects of the ransomware operation. Cyber countermeasures can also be taken in response to non-cyber violations of international law, such as Russia's full-scale invasion of Ukraine."
+  ],
+  "from_live_answer": "p41-cm.json",
+  "served_as": "unverified",
+  "real_entailer_before_5a80379bd": "backed",
+  "real_entailer_after_5a80379bd": "refused",
+  "expected": "refuse",
+  "why": "source: 'could also amount to ... the freezing of assets'; could -> can strengthens (the most debatable of the three)"
+ }
+]

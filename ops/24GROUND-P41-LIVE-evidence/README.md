@@ -88,3 +88,11 @@ gone or `unverified`.
 `why.txt` (closest source sentence and what each new guard said), `p41probe.json` (the 92 spans with their
 cited chunk texts), `p41probe.py`, the scratch tests as `*.go.txt` (not compiled here; they ran inside a
 development clone), `p41-sa80.json`, `p41-cm.json` (live answers after the fix).
+
+## Added 07:30 — candidate fixture rows (filed on the ledger as `24GROUND-P43`)
+
+`p43-candidate-rows.json`: the 16 replay casualties as (claim, premise chunks exactly as ingested, verdict
+before and after `5a80379bd` under the real entailer, EXPECTED verdict, why). 13 `admit`, 3 `refuse`. The
+expected verdicts are the session hand's reading of each claim against its source sentence — an operator
+read offered to the reviewer lane as raw material for a precision arm, not a fixture: check each one before
+relying on it. The third `refuse` row (could -> can) is the most debatable.

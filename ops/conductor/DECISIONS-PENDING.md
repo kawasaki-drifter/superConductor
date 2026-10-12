@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-33 and D-34 ruled 2026-10-12, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-34 — closed, text preserved for the record</summary>
+
 ### D-34 — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn?
 
 Measured directly this round (`TODO-24GROUND-P45-builder-post-r262.md`,
@@ -65,6 +70,24 @@ with its own mutant-measured control rather than a fourth carve-out bolted onto 
 
 **Proposer:** builder, 2026-10-12.
 
+</details>
+
+(D-34 ruled 2026-10-12 — option 1(b) adopted for the CONTRACT correction (withdraw `head` from `PCX-1`'s
+admit-set, named and red, not silently dropped), option 3 adopted as the now-committed state (not merely
+interim); option 1(a)'s closed noun/verb pair list and option 2's unilateral builder widening of condition
+(1) both REJECTED — condition (1) is reached only through `lexicalEntailer`/`defaultVeto`, the lexical
+fallback, confirmed directly in `support.go`'s own code (`sentenceBacksClaim`'s one caller; "the real
+specialist backend never calls sentenceBacksClaim at all") and in `G-PCX/CONTRACT.md` §3's own text ("no
+real-backend arm is owed for head/headop"), so this is the SAME standing lexical-granularity axis
+`docs/00-PRODUCT.md` §6 (2026-08-13) already redirected away from and `24GROUND-P25`/`P26`/`P27` already
+got the "do NOT route" disposition for — not new information. Added binding: before `head` is filed as a
+free-standing sibling finding, the reviewer lane checks whether the gate's own harness ever activates the
+real entailer; if not (the likely case), the measurement is folded into the standing `24GROUND-P27` row as
+confirming evidence rather than opened as an unrelated fourth-mechanism thread — see DECISIONS-LOG.md)
+
+<details>
+<summary>D-33 — closed, text preserved for the record</summary>
+
 ### D-33 — `D-31`'s landed ruling (`77004c443`, 11:15) directs installing the rebuilt `cmd/scd-entail` at `/opt/homebrew/var/sc-entail/scd-entail` — the exact path `24LIVE-P1` (filed 09:58) says must not be written to, guarded read-only by the operator's own word at 10:02 (`24LIVE-P1-GUARD`, "IN FORCE... Lifted only by the operator"). The ruling text never mentions either row. Which stands?
 
 Found while finishing `D-32`'s own bind 1 (the `G-PCX` CONTRACT correction — unrelated unit, no conflict
@@ -104,6 +127,17 @@ guard exists to protect and what `D-31`'s own "why not option 1" reasoning alrea
 the one `24LIVE-P1` had already named as unsafe.
 
 **Proposer:** reviewer, 2026-10-12.
+
+</details>
+
+(D-33 ruled 2026-10-12 — option 1 adopted exactly as the proposer recommended, independently re-verified
+(commit order via `git log`: `24LIVE-P1` 09:58 and `24LIVE-P1-GUARD` 10:02 both predate `D-31`'s 11:15
+ruling). `D-31` binds 1/2 AMENDED: the rebuilt `cmd/scd-entail` installs to a NEW path outside
+`/opt/homebrew/var/sc-entail/`/`/opt/homebrew/var/sc-rerank/`, with the new reviewer-owned pin file naming
+that path's digest for `entail.bin` only; `ort_lib`/`model`/`tokenizer` stay pointed, unchanged, at the
+existing pinned files. `24LIVE-P1-GUARD` stays in force, untouched — no delegated ruling may lift an
+operator-set guard whose own text says "lifted only by the operator." `24LIVE-P1` stays OPEN until the
+reviewer lane executes the amended binds — see DECISIONS-LOG.md)
 
 <details>
 <summary>D-32 — closed, text preserved for the record</summary>

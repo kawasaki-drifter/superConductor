@@ -13,6 +13,136 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-34 — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 1(b) adopted for the CONTRACT correction, option 3 adopted as the committed interim
+state, option 1(a) (a closed noun/verb pair list patched into condition (1)) and option 2 (builder
+unilaterally widens condition (1)) both REJECTED — with one binding the proposer did not ask for: before
+`head` is re-filed as a free-standing sibling finding, the reviewer lane checks whether it is actually new
+information or a restatement of a standing, already-ruled one.**
+
+**Grounds — this builder's own measurement is sound, verified independently.** `sentenceBacksClaim` is
+called from exactly one place, `lexicalEntailer.Entails` (`api/grounding/support.go:787-799`), and the
+package's own doc comment states the consequence directly: *"the real specialist backend never calls
+sentenceBacksClaim at all"* (`support.go:1607-1608`, written for an unrelated fix, but naming the identical
+structural fact this D-item turns on). `defaultVeto` is a package var initialised to `NewLexicalVeto()`
+(`support.go:55-58`) and is swapped only by an explicit `UseEntailer()` call from a real backend
+(`cmd/scd/main.go`'s `activateEntail()`). `G-PCX`'s own CONTRACT §3 states, in its own words, that *"no
+real-backend arm is owed for head/headop — frameGuard/adjunctGuard are backend-independent preconditions
+checked before either Entailer backend is consulted"* — confirming the gate's own test design never
+exercises `head` against anything but the lexical default. So the builder did not stumble into an
+unrelated foundational check by accident: `head`'s own gate is, by its own CONTRACT's stated design, a
+lexical-veto-only arm, and condition (1)'s exact-token coverage is reached only because the lexical veto is
+what the harness (and the as-shipped, unprovisioned default) actually runs.
+
+**That is not a new defect. It is the standing one `docs/00-PRODUCT.md` §6 already ruled on, by name, on
+2026-08-13:** *"the lexical granularity axis... is the WRONG axis: its two walls... are coupled through the
+same bigram signal, so a lexical proxy structurally cannot reach :47's immutable zero... a synonym/tense/
+reorder paraphrase is rejected... `grounding.ChunkBacksClaim` is REDIRECTED off the bigram/adjacency axis
+onto a meaning-aware entailment check."* `head`'s refusal — claim verb `"used"` against premise noun
+`"use"`, a tense/part-of-speech paraphrase of the identical fact — is exactly the shape that ruling named
+unreachable by any lexical patch, not a fresh one. `OPEN-FINDINGS.md`'s own ledger already carries three
+siblings on this precise axis (`24GROUND-P25`/`P26`/`P27`), all SUPERSEDED 2026-08-16 with the explicit
+disposition *"do NOT route"* further lexical hardening — the fix named there is the meaning-aware redirect,
+not a bigger lexical exception table. A closed noun/verb pair list (option 1(a)) would be the fourth
+instance of the exact move that disposition forbids. Option 2 (builder widens condition (1) unilaterally)
+is rejected outright and for an independent reason: condition (1) is the exact-token membership test a
+dozen other ACCEPTED grounding gates (`G-SUP`, `G-FPR`, `G-BKP`, `G-FPP`, `G-FPS`, `G-CAS`, `G-DET`,
+`G-BNV`, …) anchor their own admit/refuse rows on staying exact — `docs/03-METHOD.md` §2 reserves changes
+of that blast radius to the reviewer, the builder cannot make this call alone, and the proposer agrees.
+
+**Why not simply adopt option 1(b) exactly as filed (a clean withdrawal plus a fresh, free-standing
+finding).** Considered against: this session's own conformance audit (`24CONF-P37`, the commit immediately
+preceding this one on `main`) measured that `just tripwire`'s deterministic subset contains *zero*
+`gates/grounding-*` lines — this whole family runs on reviewer/builder reading discipline, not mechanism,
+and `24GROUND-P27`'s own row already got buried under exactly that discipline gap once (r150 flagged it as
+"a live IMMUTABLE breach in the running default," unresolved, because `defaultVeto` is still
+`NewLexicalVeto()` today). Filing `head` as an unrelated, free-standing "fourth mechanism" finding — rather
+than as explicit new evidence for the standing one — would let the cross-reference lapse exactly the way
+institutional memory already lapses in this family: a future reviewer reads `head`'s new row, finds no
+link to `P27`, and re-derives the same "is the lexical axis even reachable in production" question from
+scratch a fifth time.
+
+**Binds:**
+1. **Reviewer lane** corrects `gates/grounding-premise-construction/CONTRACT.md` now (ordinary
+   pre-acceptance work, same CONTRACT `D-32` already reopened once this session) to rescope `PCX-1`'s
+   admit-set from three named rows to two: `foot` and `headop` are the unit's accepted admit-rows; `head`
+   is WITHDRAWN from this unit's admit-set, named and red, not silently dropped (`docs/03-METHOD.md` §5,
+   "deferrals name their revival condition"). This is option 3's own text, adopted now as the committed
+   state, not merely the interim one.
+2. **No lexical patch to `sentenceBacksClaim`'s condition (1)** — no closed noun/verb pair list, no
+   morphological-equivalence table, inside this unit or any other, on the strength of this finding alone.
+3. **Before `head`'s residual is filed as a new OPEN-FINDINGS row**, reviewer lane checks whether `G-PCX`'s
+   own test harness (or any harness this fixture is re-run under) ever calls `UseEntailer` with a real
+   backend. Two outcomes:
+   - **If not** (the likely case, per `CONTRACT.md` §3's own "no real-backend arm... backend-independent
+     preconditions" language, and per `defaultVeto`'s package-level initial value): this is NOT new
+     information. The reviewer appends `head`'s measurement as a pointer under the EXISTING
+     `24GROUND-P27` row (same shape `D-32`/`24GROUND-P45-CORRECTION` already used to fold confirming
+     measurement into a standing ruling without reopening it) rather than opening an unrelated row, so the
+     "defaultVeto is still lexical in the running product" thread stays one thread, not five.
+   - **If the real entailer IS active for this harness and `head` still refuses**, that is new: a gap in
+     the real NLI backend, not the lexical fallback, and is grounds for its own fresh finding against
+     `services/entail`/the real backend — scoped and gated as its own unit, not bolted onto `G-PCX`.
+4. **Interim and current state, unchanged by this ruling:** `PCX-1` stands as a 2-of-3 partial — `foot`/
+   `headop` green once their own named fixes land, `head` red and named — exactly as this round's commit
+   already leaves it.
+5. `TODO-24GROUND-P45-builder-post-r262.md` and `REPORT-24GROUND-P45-builder-post-r262.md` stand as the
+   evidentiary record; neither is deleted. `OPEN-FINDINGS.md:413`'s `24GROUND-P45` row gets a one-line
+   pointer to this ruling, in the same style as its existing `D-32` note, so a fresh context does not
+   re-attempt the condition-(1) patch bind 2 forecloses.
+
+### D-33 — `D-31`'s landed ruling (`77004c443`, 11:15) directs installing the rebuilt `cmd/scd-entail` at `/opt/homebrew/var/sc-entail/scd-entail` — the exact path `24LIVE-P1` (filed 09:58) says must not be written to, guarded read-only by the operator's own word at 10:02 (`24LIVE-P1-GUARD`, "IN FORCE... Lifted only by the operator"). The ruling text never mentions either row. Which stands? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 1 adopted, as the proposer recommended.** `D-31`'s binds 1 and 2 are AMENDED: the
+rebuilt `cmd/scd-entail` binary is installed at a NEW path outside `/opt/homebrew/var/sc-entail/` and
+`/opt/homebrew/var/sc-rerank/`, and the new reviewer-owned pin file (already directed by `D-31`) names that
+path and its digest for `entail.bin` only.
+
+**Grounds.** Independently re-verified, not merely accepted on the proposer's say: `git log` confirms
+`24LIVE-P1` (`f914eff80`, 09:58) and `24LIVE-P1-GUARD` (`0d39fc141`, 10:02) both predate `D-31`'s ruling
+commit (`77004c443`, 11:15) — the guard was already live in the tree when `D-31` was written, and `D-31`'s
+text does not weigh, cite, or acknowledge either row. `24LIVE-P1`'s own row, as filed, is addressed
+directly to this lane: *"ADJUDICATOR: amend D-31's bind (install path) before any lane executes it."*
+`24LIVE-P1-GUARD` records that the read-only mode on both directories was set *"on the operator's own word
+in chat"* and states plainly *"Lifted only by the operator"* — `CLAUDE.md`'s standing rulings and
+`ops/conductor/ADDENDUM.md` §2 (physical/live operator acts, reserved) both put that act outside any
+delegated ruling's reach. Option 2 (reconfirm `D-31` literally, implying the guard should lift) is
+therefore not available to a delegated ruling, exactly as the proposer states, and I do not adopt it.
+
+**Considered against adopting option 1.** `D-33`'s proposer is the reviewer lane — the same lane `D-31`
+binds — correcting its own prior ruling's install step a second time in one day on the same unit risks
+looking like the reviewer re-litigating its own assignment rather than a genuine fork, the "reviewer
+agreeing with himself" failure mode this role exists to interrupt (`docs/03-METHOD.md` §1). Weighed: the
+conflict here is not the reviewer disliking `D-31`'s own terms, it is the reviewer surfacing a collision
+with the OPERATOR's own standing word, set independently of this lane at 10:02, and every fact the
+correction rests on (commit order, the guard's existence and wording, the addressed instruction in
+`24LIVE-P1`'s own row) is independently verified above from the tree, not merely asserted by the proposer.
+The alternative to amending — holding `D-31` as literally ruled — would either require lifting an
+operator-only guard (foreclosed) or stalling the `G-CWP-neg`/`G-BKP`/`G-FPR` re-pin effort pending a park,
+against `docs/03-METHOD.md` §5's "never stall" where a fully in-delegation fix is already named in the
+tree. Adopting option 1 costs nothing new: `24LIVE-P1`'s own row named this exact remedy before `D-31` was
+ever ruled.
+
+**Binds:**
+1. `D-31` bind 1 ("`bin.sha256` set to the digest of the rebuilt binary once installed at the SAME path")
+   and bind 2 ("builder rebuilds `cmd/scd-entail`... installs it at the unchanged path") are AMENDED: the
+   install target is a path OUTSIDE `/opt/homebrew/var/sc-entail/` and `/opt/homebrew/var/sc-rerank/` — a
+   scratch or `gates/`-owned location, reviewer's to place. The new reviewer-owned pin file names that path
+   and its digest for `entail.bin`.
+2. `ort_lib`, `model`, `tokenizer` continue pointing, unchanged, at the existing pinned files under
+   `/opt/homebrew/var/sc-entail/` — read, never replaced, matching `D-31` bind 1's own original scope
+   (only `bin`'s digest was ever meant to change).
+3. `24LIVE-P1-GUARD` stays in force, untouched, exactly as the operator set it. No lane lifts it under this
+   ruling; the undo it names (`chmod -R u+w`, at a deploy window) is the operator's own act, not triggered
+   by this amendment.
+4. `D-31`'s remaining binds (re-run `G-BKP`/`G-FPR` in full, unmutated, and confirm they stay green against
+   the new pin before treating this as closed) are unchanged.
+5. `24LIVE-P1` stays OPEN until the reviewer lane actually executes bind 1 above; this ruling amends the
+   instruction, it does not itself perform the install or write the pin file. Once executed and measured,
+   the reviewer/builder lane closes `24LIVE-P1`'s Status, `delegated`, pointing at this ruling and the new
+   pin file's path. `24LIVE-P1-GUARD`'s row is a NOTE, not a finding, and is untouched by this ruling.
+
 ### D-32 — `gates/grounding-premise-construction`'s (`G-PCX`, `24GROUND-P45`) three admit-rows do not fail for the mechanism `CONTRACT.md` names (ingester-glued heading/bullet/footnote text misread by `frameGuard`/`adjunctGuard`); they fail inside `dropsFrontedAdjunct`/`dropsScopeAdjunct`/the lexical entailer's own bigram-order check — functions `gates/grounding-frame-precision` (G-FPR, ACCEPTED) and `grounding-scope-baseline-fronted` (G-SBLF, ACCEPTED) already drew precise, mutant-certified lines around. What should happen to this unit? — RULED 2026-10-12 (delegated)
 
 **Verdict: RULE — the substance of option 1 adopted, routed through a narrower channel than the proposer's

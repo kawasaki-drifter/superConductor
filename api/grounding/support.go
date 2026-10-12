@@ -2754,7 +2754,13 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	// must use that renaming. No pronoun, no multi-clause fronted segment, no form of renaming other
 	// than "a second NP immediately re-naming the subject" is read here — those are explicitly out of
 	// scope (CONTRACT.md §5 item 2) and would be over-claiming past what this fixture measures.
-	if mainClauseRenamesLead(sentence[i+1:], lead, claimSet) {
+	//
+	// FRA-3 (24GROUND-P50): the carve-out presupposes `lead` denotes a referent the main clause's own
+	// text can rename a second time — leadDenotesEntity, checked on the RAW text before the comma,
+	// because assertedTokens has already stripped the one signal that distinguishes a descriptive
+	// appositive ("A shortened carbine variant,") from a scope-limiting frame ("In early trials,"): the
+	// leading preposition. A frame has no referent for anything after it to rename, whatever noun follows.
+	if leadDenotesEntity(sentence[:i]) && mainClauseRenamesLead(sentence[i+1:], lead, claimSet) {
 		return false
 	}
 
@@ -2851,6 +2857,35 @@ func secondDisjunctByFullName(afterComma string, claimSet map[string]bool) bool 
 		}
 	}
 	return false
+}
+
+// frontedFramePrepositions open a SCOPE-LIMITING temporal frame rather than an entity-denoting appositive
+// NP — FRA-3 (24GROUND-P50, prover pass 209). "In early trials," and "Following extended trials," share
+// mainClauseRenamesLead's structural shape (short, comma-bounded, no shared vocabulary with the renaming
+// span) with a genuine appositive like "A shortened carbine variant," but introduce no referent at all: a
+// comma-set-off subject after a frame like this is the main clause's own ordinary subject, not a second
+// naming of anything the frame introduced. BOUNDED TO EXACTLY THE TWO PREPOSITIONS THIS UNIT'S OWN FIXTURE
+// MEASURES (CONTRACT.md §4's p50 rows) — other frame-introducing prepositions (temporalRestrictionOperators'
+// "during"/"after"/"before"/"while"/"when", scopeAdjunctHeads' "under"/"given"/"per") are UNMEASURED by
+// this fixture in the fronted-lead position specifically and are named here as a residual rather than
+// folded in on the strength of a resemblance.
+var frontedFramePrepositions = map[string]bool{
+	"in": true, "following": true,
+}
+
+// leadDenotesEntity reports whether `rawLead` (the sentence text before the fronted segment's own comma,
+// UNPROCESSED — assertedTokens has already discarded the one signal this needs, since the leading
+// preposition of a scope-limiting frame is a structural stopword) opens with something other than a
+// frontedFramePrepositions entry. FRA-3: mainClauseRenamesLead's carve-out presupposes `lead` denotes a
+// referent capable of being renamed a second time; a fronted segment that is itself a prepositional frame
+// denotes no such referent, whatever noun phrase follows the preposition.
+func leadDenotesEntity(rawLead string) bool {
+	fields := strings.Fields(rawLead)
+	if len(fields) == 0 {
+		return false
+	}
+	first := strings.ToLower(strings.Trim(fields[0], ".,;:!?()[]\"'"))
+	return !frontedFramePrepositions[first]
 }
 
 // mainClauseRenamesLead reports whether `afterComma` (the sentence text immediately following the fronted

@@ -2749,7 +2749,11 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	// apply, since the claim names the OTHER list member) has not dropped `lead` either: `lead` is never a
 	// fronted adjunct here, it is the FIRST coordinated item's own name, and whether a claim about a
 	// DIFFERENT item repeats it has no bearing on whether anything was dropped.
-	if secondDisjunctByFullName(sentence[i+1:], claimSet) {
+	// CLD-3 (24GROUND-P52): secondDisjunctByFullName presupposes `lead` denotes the first coordinated
+	// entity's own name, the same precondition FRA-3 already established for mainClauseRenamesLead below.
+	// Without it, a genuine fronted adjunct ("In early trials,") is mistaken for that entity's name, and a
+	// claim naming only the second coordinated member wrongly keeps admitting regardless of the frame.
+	if leadDenotesEntity(sentence[:i]) && secondDisjunctByFullName(sentence[i+1:], claimSet) {
 		return false
 	}
 

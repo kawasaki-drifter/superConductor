@@ -18,12 +18,17 @@ package main
 //     SAME real jail, and the SAME envelope/record/status wiring as production.
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,6 +37,7 @@ import (
 	"superconductor/core/capability"
 	"superconductor/services/agent"
 	"superconductor/services/codeagent"
+	"superconductor/services/guard"
 	"superconductor/services/router"
 	"superconductor/services/sandbox"
 )
@@ -58,10 +64,29 @@ type codeEngine struct {
 	now   func() time.Time
 	newID func() string
 
-	mu       sync.Mutex
-	sessions *codeagent.Sessions
-	ws       codeagent.Workspace
-	session  *codeagent.Session
+	mu        sync.Mutex
+	sessions  *codeagent.Sessions
+	ws        codeagent.Workspace
+	session   *codeagent.Session
+	sessionID string // D-3 (gates/code/CONTRACT.md Amendment 2026-10-12): minted at openWorkspace,
+	// cleared alongside the session it names. The one identity every one of the five routes below
+	// checks a request's `session`/`apply_id` against before acting.
+	applies map[string]codeApplyRecord // apply_id -> what was applied, same lifetime as the session
+}
+
+// codeApplyRecord pairs the package's codeagent.ApplyRecord with the bytes it ACTUALLY wrote, captured
+// immediately after Apply returns. services/codeagent.ApplyRecord's own doc comment (and
+// gates/L3.9/CONTRACT.md's Revert row) describe a byte-mismatch refusal — "refusing ... if the
+// workspace's current bytes at any applied path no longer match what Apply itself wrote" — that
+// Revert's own frozen implementation does not perform (it only os.Stats for existence, never compares
+// content: ApplyRecord's unexported `before` field is PRE-apply bytes only, with no "after" counterpart
+// to check against). Recorded as a HOLE for the reviewer against gates/L3.9 (not fixed there — frozen,
+// reviewer-owned); this wiring layer performs the equivalent check itself, BEFORE ever calling
+// codeagent.Revert, so G-CODEl's behavior ("a second concurrent edit after apply is itself refused") is
+// correct end to end regardless of which layer ends up owning the check permanently.
+type codeApplyRecord struct {
+	rec   codeagent.ApplyRecord
+	after map[string][]byte // path -> the exact bytes Apply wrote there (nil == Apply deleted it)
 }
 
 // --- the wire shapes (docs/07 "Code (L3.9/L5.8)") -----------------------------------------------------
@@ -106,7 +131,186 @@ func (s *sseWriter) codeStage(st codeStage) {
 	s.event("stage", map[string]string{"stage": string(st)})
 }
 
+// --- the five routes' wire shapes (docs/07 "Code (L3.9/L5.8)", gates/code/CONTRACT.md Amendment
+// 2026-10-12) ------------------------------------------------------------------------------------------
+
+// wireCodeStatus is GET /v1/code's response. Session is *string (never a plain string) because
+// docs/07 names it "null or the open session id" (D-3) — a plain string would collapse "no session"
+// to "" indistinguishably from a session literally named "".
+type wireCodeStatus struct {
+	Serving   bool               `json:"serving"`
+	Model     string             `json:"model"`
+	Workspace *wireCodeWorkspace `json:"workspace"`
+	Session   *string            `json:"session"`
+}
+
+// wireCheckResult is POST /v1/code/check's response — a computed envelope (docs/07), independent of
+// the Code envelope's own kind/class (it is never `code`/`inferred`: an operator-direct check is
+// `computation`/`computed`, the same class a sandboxed run always stamps, C7).
+type wireCheckResult struct {
+	ID       string       `json:"id"`
+	Time     time.Time    `json:"time"`
+	Kind     string       `json:"kind"`
+	Class    string       `json:"class"`
+	Producer wireProducer `json:"producer"`
+	CheckID  string       `json:"check_id"`
+	Outcome  string       `json:"outcome"`
+	Body     string       `json:"body"`
+}
+
+// wireCodeFile is GET /v1/code/file's response — the file pane (docs/07): paged, root-confined,
+// digest-identified content from either side of the apply boundary.
+type wireCodeFile struct {
+	Path   string   `json:"path"`
+	Side   string   `json:"side"`
+	Digest string   `json:"digest"`
+	From   int      `json:"from"`
+	Lines  []string `json:"lines"`
+}
+
+// wireApplyResult is POST /v1/code/apply's AND POST /v1/code/revert's response — docs/07: "the same
+// shape as apply." Refused mirrors codeagent.ApplyRefusal verbatim (gates/L3.9 C6, frozen) with the
+// wire's own lowercase field names — the HTTP layer's job is to carry that struct onto the wire
+// unchanged, never to invent a second reason set (CONTRACT.md Amendment 2026-10-12).
+type wireApplyResult struct {
+	ApplyID string             `json:"apply_id"`
+	Applied []string           `json:"applied"`
+	Refused []wireApplyRefusal `json:"refused"`
+}
+
+type wireApplyRefusal struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// wireCheckOutcome maps sandbox.Outcome's five-member closed set onto docs/07's three-member wire
+// enum (passed|failed|limit): OK is the only passing outcome; a resource-bound kill (Timeout/OOM) is
+// `limit`; a denied operation or a raised error is `failed` — neither is a resource bound, both are
+// the run ending badly rather than running out of budget.
+func wireCheckOutcome(o sandbox.Outcome) string {
+	switch o {
+	case sandbox.OK:
+		return "passed"
+	case sandbox.Timeout, sandbox.OOM:
+		return "limit"
+	default:
+		return "failed"
+	}
+}
+
+func nonNilStrings(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
+}
+
+func toWireRefusals(in []codeagent.ApplyRefusal) []wireApplyRefusal {
+	out := make([]wireApplyRefusal, 0, len(in))
+	for _, r := range in {
+		out = append(out, wireApplyRefusal{Path: r.Path, Reason: r.Reason})
+	}
+	return out
+}
+
 // --- handlers (run behind s.product; the per-run token is already checked) ----------------------------
+
+// handleCodeStatus is GET /v1/code (docs/07, S1: "what the Code surface may draw").
+func (s *server) handleCodeStatus(w http.ResponseWriter, r *http.Request) {
+	if s.codeAgent == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	writeJSON(w, s.codeAgent.status(r.Context()))
+}
+
+// handleCodeCheck is POST /v1/code/check — an operator-started check (C7), reaching the SAME real
+// jail run_check already proved contained, a second way in.
+func (s *server) handleCodeCheck(w http.ResponseWriter, r *http.Request) {
+	if s.codeAgent == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	var req struct {
+		Session string `json:"session"`
+		CheckID string `json:"check_id"`
+		Target  string `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "code: malformed request body (docs/07: {session, check_id, target?})", http.StatusBadRequest)
+		return
+	}
+	resp, err := s.codeAgent.runCheck(r.Context(), req.Session, req.CheckID, req.Target)
+	if err != nil {
+		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	writeJSON(w, resp)
+}
+
+// handleCodeFile is GET /v1/code/file — the file pane (C1, C2): root-confined, paged, never the whole
+// of a large file.
+func (s *server) handleCodeFile(w http.ResponseWriter, r *http.Request) {
+	if s.codeAgent == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	q := r.URL.Query()
+	from, _ := strconv.Atoi(q.Get("from"))
+	count, _ := strconv.Atoi(q.Get("count"))
+	resp, err := s.codeAgent.readFile(r.Context(), q.Get("session"), q.Get("path"), q.Get("side"), from, count)
+	if err != nil {
+		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	writeJSON(w, resp)
+}
+
+// handleCodeApply is POST /v1/code/apply — the operator's act (C6). Recorded before it answers is
+// H-code-g (gates/code/CONTRACT.md), named there as an open hole: the record's apply row shape is not
+// named anywhere in docs/ yet, so this does not yet append to the record.
+func (s *server) handleCodeApply(w http.ResponseWriter, r *http.Request) {
+	if s.codeAgent == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	var req struct {
+		Session   string   `json:"session"`
+		ChangeSet string   `json:"change_set"`
+		Files     []string `json:"files"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "code: malformed request body (docs/07: {session, change_set, files[]})", http.StatusBadRequest)
+		return
+	}
+	resp, err := s.codeAgent.apply(req.Session, req.Files)
+	if err != nil {
+		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	writeJSON(w, resp)
+}
+
+// handleCodeRevert is POST /v1/code/revert — undo an apply while the session is open (C6).
+func (s *server) handleCodeRevert(w http.ResponseWriter, r *http.Request) {
+	if s.codeAgent == nil {
+		s.handleVerbNotBuilt(w, r)
+		return
+	}
+	var req struct {
+		ApplyID string `json:"apply_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "code: malformed request body (docs/07: {apply_id})", http.StatusBadRequest)
+		return
+	}
+	resp, err := s.codeAgent.revert(req.ApplyID)
+	if err != nil {
+		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	writeJSON(w, resp)
+}
 
 func (s *server) handleCodeWorkspace(w http.ResponseWriter, r *http.Request) {
 	if s.codeAgent == nil {
@@ -163,6 +367,8 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 	if e.session != nil {
 		_ = e.sessions.Close(e.session)
 		e.session = nil
+		e.sessionID = ""
+		e.applies = nil
 	}
 
 	ws, err := codeagent.NewWorkspace(path, e.forbidden)
@@ -179,6 +385,8 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 	}
 	e.ws = ws
 	e.session = sess
+	e.sessionID = e.newID() // D-3: the one identity every one of the five routes refuses a stale request against
+	e.applies = map[string]codeApplyRecord{}
 
 	files, err := codeagent.DigestTree(sess.Mirror().Root())
 	if err != nil {
@@ -198,7 +406,264 @@ func (e *codeEngine) closeSession() {
 	if e.session != nil {
 		_ = e.sessions.Close(e.session)
 		e.session = nil
+		e.sessionID = ""
+		e.applies = nil
 	}
+}
+
+// checkSession returns the currently open session/workspace iff reqSession names the CURRENTLY open
+// one (D-3) — refusing a stale/wrong id independently of the e.mu race the session POINTER comparison
+// already covers (one more backstop on the session-race family H-code-f/G-L39-C13d name).
+func (e *codeEngine) checkSession(reqSession string) (*codeagent.Session, codeagent.Workspace, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.session == nil || e.sessionID == "" || reqSession == "" || reqSession != e.sessionID {
+		return nil, codeagent.Workspace{}, false
+	}
+	return e.session, e.ws, true
+}
+
+// status is GET /v1/code's substance (docs/07, S1). serving/model are probed by the same bind() every
+// task call makes — router.Serve is documented as "every Serve, never cached," so a repeated call here
+// costs a blob hash, not a generation, and the GET route must not report `serving:true` from a stale
+// memory of a past bind that may since have failed.
+func (e *codeEngine) status(ctx context.Context) wireCodeStatus {
+	e.mu.Lock()
+	session := e.session
+	ws := e.ws
+	sessionID := e.sessionID
+	e.mu.Unlock()
+
+	serving := false
+	model := ""
+	if _, sess, err := e.bind(ctx); err == nil {
+		serving = true
+		model = sess.Model.Name
+	}
+
+	var workspace *wireCodeWorkspace
+	var sessionPtr *string
+	if session != nil {
+		checks := []string{string(codeagent.PythonSyntax), string(codeagent.PythonUnittest), string(codeagent.PythonRun)}
+		var paths []string
+		if files, err := codeagent.DigestTree(session.Mirror().Root()); err == nil {
+			paths = make([]string, 0, len(files))
+			for rel := range files {
+				paths = append(paths, rel)
+			}
+		}
+		workspace = &wireCodeWorkspace{Root: ws.Root(), Files: paths, Checks: checks}
+		id := sessionID
+		sessionPtr = &id
+	}
+	return wireCodeStatus{Serving: serving, Model: model, Workspace: workspace, Session: sessionPtr}
+}
+
+// runCheck is POST /v1/code/check's substance (C7) — an operator-direct check through the SAME
+// RunCheck the tool-driven path already uses, a second door into the same real jail.
+func (e *codeEngine) runCheck(ctx context.Context, reqSession, checkID, target string) (wireCheckResult, error) {
+	session, _, ok := e.checkSession(reqSession)
+	if !ok {
+		return wireCheckResult{}, fmt.Errorf("no open session named %q — register a workspace first", reqSession)
+	}
+	res, err := codeagent.RunCheck(ctx, e.runner, codeagent.CheckID(checkID), session.Mirror(), target, e.limits)
+	if err != nil {
+		return wireCheckResult{}, err
+	}
+	env, err := envelope.New(e.newID(), e.now(), envelope.Computation, envelope.Computed,
+		envelope.Producer{Model: "codeagent.run_check", Tier: router.TierUnattested}, []byte(res.Stdout))
+	if err != nil {
+		return wireCheckResult{}, fmt.Errorf("stamping the computed check envelope: %w", err)
+	}
+	return wireCheckResult{
+		ID: env.ID, Time: env.Time, Kind: string(env.Kind), Class: string(env.Class),
+		Producer: wireProducer(env.Producer), CheckID: checkID, Outcome: wireCheckOutcome(res.Outcome), Body: res.Stdout,
+	}, nil
+}
+
+// readFile is GET /v1/code/file's substance — the file pane (C1, C2). The workspace side is read
+// directly, root-confined by the already-frozen Workspace.Resolve; the mirror side has no exported
+// read accessor in gates/L3.9 (its Mirror type exposes only Root/WriteFile/Remove/Close — frozen,
+// reviewer-owned), so it goes through the SAME real, already-gated `read` tool RegisterTools builds
+// (C4/C5), confined by that handler's own internal confine(), and recovered from the tool's
+// spotlight framing via guard.Unspotlight (the exact inverse of guard.Spotlight, exported for this).
+// Reusing the real tool rather than reimplementing mirror confinement here means there is exactly one
+// algorithm in the whole product that decides "is this ref inside the mirror" — the package's own, not
+// a second one grown at the wiring layer.
+func (e *codeEngine) readFile(ctx context.Context, reqSession, path, side string, from, count int) (wireCodeFile, error) {
+	session, ws, ok := e.checkSession(reqSession)
+	if !ok {
+		return wireCodeFile{}, fmt.Errorf("no open session named %q — register a workspace first", reqSession)
+	}
+
+	var content []byte
+	switch side {
+	case "workspace":
+		target, err := ws.Resolve(path)
+		if err != nil {
+			return wireCodeFile{}, fmt.Errorf("file: %w", err)
+		}
+		data, err := os.ReadFile(target)
+		if err != nil {
+			return wireCodeFile{}, fmt.Errorf("file: reading %q: %w", path, err)
+		}
+		content = data
+	case "mirror":
+		data, err := e.readMirrorFile(ctx, session, ws, path)
+		if err != nil {
+			return wireCodeFile{}, fmt.Errorf("file: %w", err)
+		}
+		content = data
+	default:
+		return wireCodeFile{}, fmt.Errorf(`file: side must be "workspace" or "mirror", got %q`, side)
+	}
+
+	sum := sha256.Sum256(content)
+	digest := hex.EncodeToString(sum[:])
+
+	lines := []string{}
+	if len(content) > 0 {
+		lines = strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
+	}
+	if from < 0 {
+		from = 0
+	}
+	if from > len(lines) {
+		from = len(lines)
+	}
+	end := len(lines)
+	if count > 0 && from+count < end {
+		end = from + count
+	}
+	return wireCodeFile{Path: path, Side: side, Digest: digest, From: from, Lines: lines[from:end]}, nil
+}
+
+// readMirrorFile drives the real, already-gated `read` tool (RegisterTools, C4/C5) over a throwaway
+// registry built just for this one call — the same construction streamTask makes per task turn, here
+// with a no-op emit (a file-pane read is not a tool call the operator asked the AGENT to make, so it
+// has no `tool` event to carry). Unspotlight recovers the exact bytes the real confine()'d read
+// returned, undoing the model-facing datamarking frame that a human-facing file pane must not show.
+func (e *codeEngine) readMirrorFile(ctx context.Context, session *codeagent.Session, ws codeagent.Workspace, path string) ([]byte, error) {
+	reg := agent.NewToolRegistry()
+	noop := func(codeagent.ToolEvent) {}
+	if err := codeagent.RegisterTools(reg, ws, session.Mirror(), session.ChangeSet(), e.runner, e.limits, noop); err != nil {
+		return nil, fmt.Errorf("wiring the read-only tool registry: %w", err)
+	}
+	args, err := json.Marshal(struct {
+		Path string `json:"path"`
+	}{Path: path})
+	if err != nil {
+		return nil, err
+	}
+	out, err := reg.Invoke(ctx, "read", args)
+	if err != nil {
+		return nil, err
+	}
+	var res struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		return nil, fmt.Errorf("decoding the read tool's result: %w", err)
+	}
+	raw, ok := guard.Unspotlight(res.Text)
+	if !ok {
+		return nil, fmt.Errorf("the read tool's spotlight framing did not parse")
+	}
+	return []byte(raw), nil
+}
+
+// apply is POST /v1/code/apply's substance (C6, the exact defect 24CODE-P3 names: an apply with no
+// staleness check). codeagent.Apply already performs the per-file staleness/outside-root/not-in-change-
+// set refusal (gates/L3.9 C6, frozen) — this wiring's own job is session identity (D-3) and minting the
+// apply_id that makes revert possible, plus capturing the bytes actually written (see codeApplyRecord)
+// so revert can enforce the staleness rule its own package does not yet implement.
+func (e *codeEngine) apply(reqSession string, files []string) (wireApplyResult, error) {
+	session, ws, ok := e.checkSession(reqSession)
+	if !ok {
+		return wireApplyResult{}, fmt.Errorf("no open session named %q — register a workspace first", reqSession)
+	}
+	mirror := session.Mirror()
+	changes := session.ChangeSet()
+
+	rec, err := codeagent.Apply(ws, changes, mirror, files)
+	if err != nil {
+		return wireApplyResult{}, fmt.Errorf("apply: %w", err)
+	}
+
+	applyID := ""
+	if len(rec.Applied) > 0 {
+		after := make(map[string][]byte, len(rec.Applied))
+		for _, path := range rec.Applied {
+			target, rerr := ws.Resolve(path)
+			if rerr != nil {
+				return wireApplyResult{}, fmt.Errorf("apply: capturing written bytes for %q: %w", path, rerr)
+			}
+			data, rerr := os.ReadFile(target)
+			if rerr != nil && !os.IsNotExist(rerr) {
+				return wireApplyResult{}, fmt.Errorf("apply: capturing written bytes for %q: %w", path, rerr)
+			}
+			after[path] = data // nil (IsNotExist) == this apply deleted the path
+		}
+		applyID = e.newID()
+		e.mu.Lock()
+		if e.applies == nil {
+			e.applies = map[string]codeApplyRecord{}
+		}
+		e.applies[applyID] = codeApplyRecord{rec: rec, after: after}
+		e.mu.Unlock()
+	}
+
+	return wireApplyResult{ApplyID: applyID, Applied: nonNilStrings(rec.Applied), Refused: toWireRefusals(rec.Refused)}, nil
+}
+
+// revert is POST /v1/code/revert's substance (C6). apply_id is its only lookup key (D-3); the lookup
+// itself scopes revert to the CURRENTLY open session, because e.applies is cleared whenever the
+// session changes (openWorkspace/closeSession) — an apply_id from an ended session is simply absent,
+// never resolvable (C13: "an ended session cannot be resumed").
+func (e *codeEngine) revert(applyID string) (wireApplyResult, error) {
+	e.mu.Lock()
+	ws := e.ws
+	session := e.session
+	capp, ok := e.applies[applyID]
+	e.mu.Unlock()
+	if session == nil {
+		return wireApplyResult{}, fmt.Errorf("no workspace session is open")
+	}
+	if !ok {
+		return wireApplyResult{}, fmt.Errorf("no open apply named %q", applyID)
+	}
+
+	// The staleness check codeagent.Revert's own doc comment names but its frozen implementation does
+	// not perform (see codeApplyRecord's doc) — all-or-nothing, matching Revert's own all-or-nothing
+	// design (gates/code CONTRACT.md Amendment 2026-10-12, "What these five gates CANNOT see"): if ANY
+	// applied path was touched since apply, the WHOLE revert is refused, touching nothing.
+	var refused []wireApplyRefusal
+	for _, path := range capp.rec.Applied {
+		target, err := ws.Resolve(path)
+		if err != nil {
+			return wireApplyResult{}, fmt.Errorf("revert: %w", err)
+		}
+		cur, err := os.ReadFile(target)
+		if err != nil && !os.IsNotExist(err) {
+			return wireApplyResult{}, fmt.Errorf("revert: reading %q: %w", path, err)
+		}
+		if !bytes.Equal(cur, capp.after[path]) {
+			refused = append(refused, wireApplyRefusal{Path: path, Reason: "stale"})
+		}
+	}
+	if len(refused) > 0 {
+		return wireApplyResult{ApplyID: applyID, Applied: []string{}, Refused: refused}, nil
+	}
+
+	if err := codeagent.Revert(ws, capp.rec); err != nil {
+		return wireApplyResult{}, fmt.Errorf("revert: %w", err)
+	}
+
+	e.mu.Lock()
+	delete(e.applies, applyID)
+	e.mu.Unlock()
+
+	return wireApplyResult{ApplyID: applyID, Applied: nonNilStrings(capp.rec.Applied), Refused: []wireApplyRefusal{}}, nil
 }
 
 // codeRootName mirrors computeRootName's reasoning: a FIXED, nameable directory under the run dir so a

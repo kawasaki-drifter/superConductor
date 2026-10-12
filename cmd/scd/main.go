@@ -1077,6 +1077,16 @@ func main() {
 	mux.HandleFunc("/v1/code/workspace", s.product(s.handleCodeWorkspace))
 	mux.HandleFunc("/v1/code/task", s.product(s.recordBacked(s.handleCodeTask)))
 	mux.HandleFunc("/v1/code/close", s.product(s.handleCodeClose))
+	// The five routes 24CODE-P3 item 1 names (gates/code/CONTRACT.md Amendment 2026-10-12, G-CODEh-l):
+	// status, an operator-direct check, the file pane, and the operator's own apply/revert act (C6).
+	// Not recordBacked — none of them yet append to the record (H-code-g: the record's apply/revert
+	// row shape is not named anywhere in docs/ yet; /v1/code/check is an operator-direct read, like
+	// /v1/code/workspace, never gated behind the append-only record either).
+	mux.HandleFunc("/v1/code", requireMethod(http.MethodGet, s.product(s.handleCodeStatus)))
+	mux.HandleFunc("/v1/code/check", s.product(s.handleCodeCheck))
+	mux.HandleFunc("/v1/code/file", requireMethod(http.MethodGet, s.product(s.handleCodeFile)))
+	mux.HandleFunc("/v1/code/apply", s.product(s.handleCodeApply))
+	mux.HandleFunc("/v1/code/revert", s.product(s.handleCodeRevert))
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
 	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))

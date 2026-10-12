@@ -15,6 +15,8 @@
 package code
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -820,19 +822,254 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEt (C9, D-3, Amendment round 8, 24CODE-P14 / 24CODE-P15 ruling 1) — revert's own unlocked
+	// write must never land after the session it ran under has been superseded. Uses the read-pause
+	// lever D-4 freezes (gates/code/CONTRACT.md): the gate-build `readWorkspaceFile` wrapper pauses
+	// INSIDE revert's own staleness-check read, only while the arm sentinel is present — a
+	// deterministic window, no timing sweep needed (unlike G-CODEq, which has no such lever for apply).
+	t.Run("GCODEt_revert_never_writes_after_its_session_is_superseded", func(t *testing.T) {
+		resetReadPauseSentinels(t, clone)
+		t.Cleanup(func() { resetReadPauseSentinels(t, clone) })
+
+		// Control first: a paused revert, resumed with no competing actor at all, must behave exactly
+		// like an ordinary unpaused revert — proves the lever itself does not perturb the honest path
+		// before either race branch below is trusted to mean anything.
+		controlRoot := t.TempDir()
+		if err := os.WriteFile(filepath.Join(controlRoot, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		controlApplyID, _ := applyOneEditAndGetApplyID(t, base, token, controlRoot)
+		armReadPause(t, clone)
+		controlCh := postJSONAsync(base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, controlApplyID))
+		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
+		writeReadResumeSentinel(t, clone)
+		controlRes := <-controlCh
+		if controlRes.err != nil {
+			t.Fatalf("G-CODEt FAILED (control): POST /v1/code/revert: %v", controlRes.err)
+		}
+		var controlResp wireApplyResult
+		if controlRes.resp.status != 200 || json.Unmarshal([]byte(controlRes.resp.body), &controlResp) != nil ||
+			len(controlResp.Applied) == 0 {
+			t.Fatalf("G-CODEt FAILED (control): an uncontested paused-then-resumed revert must still "+
+				"succeed ordinarily — status %d, body %s.", controlRes.resp.status, controlRes.resp.body)
+		}
+		gotControl, err := os.ReadFile(filepath.Join(controlRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(gotControl) != string(originalContent) {
+			t.Fatalf("G-CODEt FAILED (control): the uncontested revert did not restore the pre-apply "+
+				"bytes — got %q.", gotControl)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+
+		// The race: session A applies a real edit, then a PAUSED revert is raced against a DIFFERENT
+		// folder B superseding session A while the revert waits mid-flight.
+		resetReadPauseSentinels(t, clone)
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		applyID, appliedBytes := applyOneEditAndGetApplyID(t, base, token, folderA)
+
+		armReadPause(t, clone)
+		revertCh := postJSONAsync(base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, applyID))
+		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
+
+		folderB := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+
+		select {
+		case reopenRes := <-reopenCh:
+			// Branch (a): the reopen answered WHILE the revert was still paused — session A was
+			// superseded mid-flight. Resuming the revert must make it REFUSE, never silently succeed.
+			if reopenRes.err != nil {
+				t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace: %v", reopenRes.err)
+			}
+			if reopenRes.resp.status != 200 {
+				t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace returned %d (body: %s).",
+					reopenRes.resp.status, reopenRes.resp.body)
+			}
+			writeReadResumeSentinel(t, clone)
+			revertRes := <-revertCh
+			if revertRes.err != nil {
+				t.Fatalf("G-CODEt FAILED: POST /v1/code/revert: %v", revertRes.err)
+			}
+			var revertResp wireApplyResult
+			_ = json.Unmarshal([]byte(revertRes.resp.body), &revertResp)
+			if revertRes.resp.status == 200 && len(revertResp.Applied) > 0 {
+				t.Fatalf("G-CODEt FAILED: session A was superseded by a different folder WHILE revert was "+
+					"paused mid-flight, and the revert still reported success (Applied=%v) once resumed — "+
+					"it must refuse once the session it ran under is gone, not write silently. Response: %s",
+					revertResp.Applied, revertRes.resp.body)
+			}
+			got, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != string(appliedBytes) {
+				t.Fatalf("G-CODEt FAILED: a refused revert must leave folder A untouched (still the "+
+					"APPLIED bytes) — got %q, want the applied bytes %q.", got, appliedBytes)
+			}
+		case <-time.After(3 * time.Second):
+			// Branch (b): the reopen did NOT answer within the bound — the fix makes a supersession
+			// wait for the in-flight revert instead. Resuming the revert must let it complete
+			// normally, and the reopen must then itself complete.
+			writeReadResumeSentinel(t, clone)
+			revertRes := <-revertCh
+			if revertRes.err != nil {
+				t.Fatalf("G-CODEt FAILED: POST /v1/code/revert: %v", revertRes.err)
+			}
+			var revertResp wireApplyResult
+			if revertRes.resp.status != 200 || json.Unmarshal([]byte(revertRes.resp.body), &revertResp) != nil ||
+				len(revertResp.Applied) == 0 {
+				t.Fatalf("G-CODEt FAILED: a supersession that waited for the in-flight revert must let "+
+					"that revert complete normally — status %d, body %s.", revertRes.resp.status, revertRes.resp.body)
+			}
+			got, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != string(originalContent) {
+				t.Fatalf("G-CODEt FAILED: the revert that completed must have restored the pre-apply "+
+					"bytes — got %q.", got)
+			}
+			select {
+			case reopenRes := <-reopenCh:
+				if reopenRes.err != nil {
+					t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace: %v", reopenRes.err)
+				}
+				if reopenRes.resp.status != 200 {
+					t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace, having waited for "+
+						"the revert, returned %d (body: %s), want 200.", reopenRes.resp.status, reopenRes.resp.body)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatalf("G-CODEt FAILED: the superseding POST /v1/code/workspace never completed even " +
+					"after the revert it was waiting on finished.")
+			}
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	// G-CODEu (C8, Amendment round 8, 24CODE-P3 item 6 / 24CODE-P15 ruling 2) — refs[] and
+	// checks[].check_id carry REAL values, never a name pointing at nothing (docs/04 #3). Drives a
+	// SEPARATE fixture task (CODE_GATE_REFS, D-5) that reads a known file before checking it, then
+	// compares the result against this harness's OWN independent computation of the read bytes'
+	// digest/line count — and against the already-captured MAIN task's result (no `read` call,
+	// `python.run`) as the empty-refs / different-check_id control.
+	t.Run("GCODEu_refs_and_check_id_carry_real_values", func(t *testing.T) {
+		refsRoot := t.TempDir()
+		seeded := []byte("print('CODE_GATE_REFS')\nprint('second line')\n")
+		if err := os.WriteFile(filepath.Join(refsRoot, "a.py"), seeded, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, refsRoot))
+		if out.status != 200 {
+			t.Fatalf("G-CODEu setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+
+		refsEvents := postSSE(t, base, "/v1/code/task", token, `{"task":"CODE_GATE_REFS"}`)
+		refsResult := codeResultOf(t, refsEvents)
+
+		sum := sha256.Sum256(seeded)
+		wantDigest := hex.EncodeToString(sum[:])
+		wantLines := len(strings.Split(strings.TrimSuffix(string(seeded), "\n"), "\n"))
+
+		if len(refsResult.Refs) != 1 {
+			t.Fatalf("G-CODEu FAILED: a task that read exactly one file must produce exactly one ref, "+
+				"got %d: %+v", len(refsResult.Refs), refsResult.Refs)
+		}
+		ref := refsResult.Refs[0]
+		if ref.Path != "a.py" || ref.LineStart != 1 || ref.LineEnd != wantLines || ref.Digest != wantDigest {
+			t.Fatalf("G-CODEu FAILED: the ref does not name the file actually read — got %+v, want "+
+				"{path:a.py line_start:1 line_end:%d digest:%s}.", ref, wantLines, wantDigest)
+		}
+		if len(refsResult.Checks) == 0 || refsResult.Checks[0].CheckID != "python.syntax" {
+			t.Fatalf("G-CODEu FAILED: this task's own check call ran python.syntax — got checks=%+v.",
+				refsResult.Checks)
+		}
+
+		// Control: the MAIN task (captured at the top of TestCode) made no `read` call and ran
+		// python.run — its refs must be empty and its check_id must be the DIFFERENT id it actually
+		// requested, not the same hardcoded value this task's own check_id would otherwise collide with.
+		mainResult := codeResultOf(t, events)
+		if len(mainResult.Refs) != 0 {
+			t.Fatalf("G-CODEu FAILED (control): a task that made no `read` call must carry refs:[] — "+
+				"got %+v.", mainResult.Refs)
+		}
+		if len(mainResult.Checks) == 0 || mainResult.Checks[0].CheckID != "python.run" {
+			t.Fatalf("G-CODEu FAILED (control): the main task ran python.run — got checks=%+v.",
+				mainResult.Checks)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
+}
+
+// applyOneEditAndGetApplyID registers workspaceRoot as a fresh session, drives the ordinary fixture
+// task (edit a.py + run_check), applies the resulting change-set, and returns the apply_id plus the
+// bytes actually written to disk — the shared setup G-CODEt's control and race scenarios both need.
+func applyOneEditAndGetApplyID(t *testing.T, base, token, workspaceRoot string) (applyID string, appliedBytes []byte) {
+	t.Helper()
+	out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+	if out.status != 200 {
+		t.Fatalf("G-CODEt setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+	}
+	sessionID := *getCode(t, base, token).Session
+	events := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+	result := codeResultOf(t, events)
+	if result.Changes == nil {
+		t.Fatal("G-CODEt setup: the fixture task produced no change_set to apply.")
+	}
+	applyBody := fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, result.Changes.ID)
+	applyOut := postJSON(t, base, "/v1/code/apply", token, applyBody)
+	if applyOut.status != 200 {
+		t.Fatalf("G-CODEt setup: POST /v1/code/apply returned %d (body: %s).", applyOut.status, applyOut.body)
+	}
+	var applyResp wireApplyResult
+	if err := json.Unmarshal([]byte(applyOut.body), &applyResp); err != nil || applyResp.ApplyID == "" {
+		t.Fatalf("G-CODEt setup: apply did not mint a usable apply_id (body: %s).", applyOut.body)
+	}
+	data, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return applyResp.ApplyID, data
 }
 
 // --- wire shapes (docs/07 "Code (L3.9/L5.8)" — the Code envelope) ------------------------------------
 
 type wireCodeResult struct {
-	Kind     string         `json:"kind"`
-	Class    string         `json:"class"`
-	Session  string         `json:"session"`
-	Body     string         `json:"body"`
-	Changes  *wireChangeSet `json:"change_set"`
-	Finished bool           `json:"finished"`
-	Reason   string         `json:"reason"`
+	Kind     string             `json:"kind"`
+	Class    string             `json:"class"`
+	Session  string             `json:"session"`
+	Body     string             `json:"body"`
+	Refs     []wireRef          `json:"refs"`
+	Changes  *wireChangeSet     `json:"change_set"`
+	Checks   []wireCheckSummary `json:"checks"`
+	Finished bool               `json:"finished"`
+	Reason   string             `json:"reason"`
+}
+
+// wireRef/wireCheckSummary — decoded independently of codeagent.Ref/CheckSummary on purpose (this
+// gate asserts the WIRE shape, docs/07's `refs`/`checks`, not the package's internal type; G-CODEu,
+// Amendment round 8).
+type wireRef struct {
+	Path      string `json:"path"`
+	LineStart int    `json:"line_start"`
+	LineEnd   int    `json:"line_end"`
+	Digest    string `json:"digest"`
+}
+
+type wireCheckSummary struct {
+	CheckID string `json:"check_id"`
+	Outcome string `json:"outcome"`
+	Class   string `json:"class"`
+	Body    string `json:"body"`
 }
 
 // wireChangeSet/wireChangeFile — the change_set projection (docs/07), decoded independently of
@@ -1101,6 +1338,66 @@ func waitForPauseSentinel(t *testing.T, path string, bound time.Duration) {
 func writePauseResumeSentinel(t *testing.T, clone string) {
 	t.Helper()
 	if err := os.WriteFile(codeGateResumeSentinel(clone), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// --- G-CODEt (24CODE-P14, D-4) helpers: the read-pause lever ------------------------------------------
+//
+// A DIFFERENT mechanism from G-CODEp's above, by D-4's own design: G-CODEp pauses the MODEL's turn;
+// this pauses a specific `readWorkspaceFile` call inside `apply`/`revert` themselves, and only while
+// the arm sentinel is present — a real build (and every other subtest in this file) never arms it, so
+// never pauses. Three sentinels, not two: ARM (this harness sets it before the one call it wants to
+// catch), PAUSED (the wrapper's own signal that it is waiting), RESUME (this harness's release).
+
+const (
+	codeReadArmSentinel    = "code-gate-read-arm"
+	codeReadPausedSentinel = "code-gate-read-paused"
+	codeReadResumeSentinel = "code-gate-read-resume"
+	codeReadPauseBound     = 10 * time.Second
+)
+
+func codeGateReadArmPath(clone string) string    { return filepath.Join(clone, ".run", codeReadArmSentinel) }
+func codeGateReadPausedPath(clone string) string { return filepath.Join(clone, ".run", codeReadPausedSentinel) }
+func codeGateReadResumePath(clone string) string { return filepath.Join(clone, ".run", codeReadResumeSentinel) }
+
+// resetReadPauseSentinels clears all three sentinels — called before arming (so a stale PAUSED/RESUME
+// left by an earlier subtest cannot produce a false-positive) and on t.Cleanup (so the arm sentinel
+// never outlives this subtest and perturbs an unrelated later read).
+func resetReadPauseSentinels(t *testing.T, clone string) {
+	t.Helper()
+	_ = os.Remove(codeGateReadArmPath(clone))
+	_ = os.Remove(codeGateReadPausedPath(clone))
+	_ = os.Remove(codeGateReadResumePath(clone))
+}
+
+func armReadPause(t *testing.T, clone string) {
+	t.Helper()
+	if err := os.WriteFile(codeGateReadArmPath(clone), []byte("arm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitForReadPauseSentinel polls for the wrapper's own PAUSED sentinel, bounded, and fails the
+// SUBTEST (not the whole TestCode) on expiry — a pre-fix build has no `readWorkspaceFile` wrapper at
+// all, so this never appears, which is the correct starting RED (gates/README.md), not a hang.
+func waitForReadPauseSentinel(t *testing.T, clone string, bound time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(codeGateReadPausedPath(clone)); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("G-CODEt FAILED: sentinel %q never appeared within %s — the read-pause lever D-4 names "+
+		"never paused (or does not exist yet).\n(Until code_gate.go gains readWorkspaceFile's gate-build "+
+		"wrapper, this is correctly RED.)", codeGateReadPausedPath(clone), bound)
+}
+
+func writeReadResumeSentinel(t *testing.T, clone string) {
+	t.Helper()
+	if err := os.WriteFile(codeGateReadResumePath(clone), []byte("go"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

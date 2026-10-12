@@ -110,6 +110,25 @@ arc and touches neither other loop.
   corpus is expected to produce real classification marks. Documents ingested before that fix will not be
   backfilled by it.
 
+- **2026-10-12, reviewer round 5 (`REVIEW-EXP-r5.md`), `gates/L3.6` acceptance-reading decision.**
+  `gates/L3.6` is NOT fully accepted. E1 (confirm boundary, including envelope-binding), E2 (local-media
+  refusal), E5 (cross-gate domain separation) and E7 (record semantics) are accepted — real mutants
+  against the committed `services/export/export.go`, all RED, `sh scripts/mutants.sh --apply-all
+  gates/L3.6` passing for those five. **E3/E4/E6/E9 are NOT accepted**: no concrete `RenderFunc`
+  implementation exists anywhere in the tree (`export.go` only defines the type; `Shell` takes one as an
+  injected constructor argument and nothing in production code ever provides one) — `docs/02` L3.6's own
+  text ("Emits per export: PDF/A, appliance-rendered… footnoted citations… a provenance block") and the
+  addendum's explicit font/renderer paragraph both presuppose an actual in-bundle PDF/A writer exists;
+  without one, this unit cannot literally export anything yet. `gates/L3.6/g36e3469_renderfunc_contract_
+  test.go`'s own header already named this exact amendment ("at ACCEPTANCE… this file is AMENDED to ALSO
+  call `l36RenderFuncContractViolations` against [the real renderer]") — not yet actionable because the
+  renderer does not exist. **Do not treat this tree's L3.6 acceptance as "export produces a real
+  artifact" at merge time.** Next builder step: a concrete, in-bundle, deterministic `RenderFunc`
+  (embedding the `superConductor/Fonts/` faces already committed, no subprocess, no new `go.mod`
+  dependency, per the addendum) satisfying CONTRACT.md §4's E3/E4/E6/E9; then the reviewer amends
+  `g36e3469_renderfunc_contract_test.go` to also exercise it and writes `g-l36-e4-max-to-min` /
+  `g-l36-e3-unknown-dropped` (CONTRACT.md §5) against the real code.
+
 ## Coming home (reserved: the operator's word)
 
 Merge `surface/export` into `main` with the main loop stopped. Take `main`'s `BUILD-QUEUE.md` and

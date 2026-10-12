@@ -138,6 +138,28 @@ acceptance, against the now-existing handler, at minimum:
   never-fired→exercised transition needs an `/v1/code/apply` call this gate does not make (C6's apply is a
   SEPARATE operator act, not reachable from inside a task turn — `gates/L3.9` §C6 Forbidden). Deferred to
   whichever round wires `/v1/code/apply`'s handler; recorded here so it is not silently dropped.
+- **H-code-d — G-CODEd (C11) names a real property but `g_code_test.go` has no executable subtest for it,
+  found at acceptance (REVIEW-CODE-r6.md), not at authoring.** The row describes "a 200 that then errors
+  mid-stream" vs "a non-200 before the stream opens" — exercising the FAILING arm needs `e.bind`'s
+  `router.Serve`/`provider.For` to actually fail, and the gate's own fixture composition
+  (`cmd/scd/code_gate.go`'s `codeScriptedProvider`/the always-available fixture router) gives no lever to
+  make that happen through the wire alone. A reviewer-authored mutant could force it by editing
+  `cmd/scd/code_gate.go`'s fixture wiring itself — but that file is the PRODUCT's gate-build composition
+  (same category as `code.go`), and writing a controllable-failure lever into it is product code, which this
+  role never writes. Left ungated, named here rather than silently dropped; discharges only if a future round
+  adds a genuine failure injection seam to the fixture composition (builder work) that this gate can then
+  drive.
+- **H-code-e — G-CODEf's "marked DURING dispatch, not after Finished:true" half is unobservable by this
+  gate's own harness, measured empirically (`mutants/g-codef-early-mark.sh`, REVIEW-CODE-r6.md).** The
+  subtest only samples `/v1/status` before and after the WHOLE task call; for the honest completing script,
+  marking exercised early and marking it correctly after `Finished:true` produce the IDENTICAL end state, so
+  a before/after snapshot cannot tell them apart. The divergence only becomes visible if the run ALSO fails
+  to finish (forcing `Finished:false` in the correctly-coded path) — but forcing that requires the same
+  `codeMaxSteps` shrink G-CODEe's mutant uses, and under that shrink the premature-mark mutant produces
+  `statusAfter["code"]=="exercised"`, which is exactly what the subtest's fixed assertion already wants,
+  so it reads as a pass for the wrong reason (confirmed by running it: GREEN). Catching this half for real
+  needs a MID-STREAM `/v1/status` poll while the SSE call is still open — a harness change bigger than a
+  mutant, named here rather than faked.
 
 ## Change log
 
@@ -145,3 +167,4 @@ acceptance, against the now-existing handler, at minimum:
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-10-12 | `g_code_test.go`'s `GCODEg_tools_actually_ran` amended: added a `change_set`/`ChangeSet.Note` check alongside the existing event-shape check. | Acceptance mutant pass (REVIEW-CODE-r6.md) measured the gate as written to be VACUOUS against its own named defect — `mutants/g-codeg-canned-tools.sh` (fabricate matching `tool` events via `emit` without ever driving the real registry) applied clean and the gate STAYED GREEN, because nothing independent of the event's own self-reported fields was checked. `ChangeSet.Note` is internal to the real `edit` handler and unreachable from a canned event, so it is the one witness that survives. Re-verified RED after the amendment. Per `gates/README.md` + this role's §4: "adding a gate at acceptance is legitimate only when the acceptance itself exposed a hole in the protocol" — measured, not assumed. |

@@ -102,6 +102,17 @@ func TestCode(t *testing.T) {
 	})
 
 	// G-CODEg — the honest script's tool events show the real edit + run_check actually ran.
+	//
+	// AMENDED (REVIEW-CODE-r6.md, acceptance mutant pass): the event-shape check alone is VACUOUS
+	// against the exact defect this gate names ("short-circuit run_check/edit to a fixed canned
+	// event without actually calling RegisterTools's real handlers") — a handler can call `emit`
+	// directly with hand-built ToolEvents claiming "ok"/"a.py" without ever driving the real tool
+	// registry, and the loop above would not notice. Measured empirically with
+	// mutants/g-codeg-canned-tools.sh before this amendment: it applied cleanly and the gate STAYED
+	// GREEN. The one side effect a canned event cannot fake without calling the real `edit` handler
+	// is `ChangeSet.Note` (services/codeagent/tools.go's editHandler) — it is unexported and reached
+	// ONLY from inside the real handler, never from the SSE event shape alone — so the change-set on
+	// the terminal result is the independent witness added here.
 	t.Run("GCODEg_tools_actually_ran", func(t *testing.T) {
 		toolEvents := eventsNamed(events, "tool")
 		var sawEdit, sawCheckOK bool
@@ -123,6 +134,24 @@ func TestCode(t *testing.T) {
 		}
 		if !sawCheckOK {
 			t.Fatalf("G-CODEg FAILED: no `tool` event shows run_check completing with outcome=ok. Events: %s", summarize(events))
+		}
+
+		result := codeResultOf(t, events)
+		if result.Changes == nil {
+			t.Fatalf("G-CODEg FAILED: terminal result carries no change_set at all — the real edit "+
+				"handler's ChangeSet.Note is the one side effect a canned event cannot fake. Events: %s",
+				summarize(events))
+		}
+		var sawNotedModify bool
+		for _, f := range result.Changes.Files {
+			if strings.Contains(f.Path, "a.py") && f.Op == "modify" {
+				sawNotedModify = true
+			}
+		}
+		if !sawNotedModify {
+			t.Fatalf("G-CODEg FAILED: change_set.files carries no noted modify of a.py — the edit "+
+				"tool's event claimed success without the real handler's ChangeSet.Note ever firing. "+
+				"change_set: %+v", result.Changes)
 		}
 	})
 
@@ -177,11 +206,26 @@ func TestCode(t *testing.T) {
 // --- wire shapes (docs/07 "Code (L3.9/L5.8)" — the Code envelope) ------------------------------------
 
 type wireCodeResult struct {
-	Kind     string `json:"kind"`
-	Class    string `json:"class"`
-	Body     string `json:"body"`
-	Finished bool   `json:"finished"`
-	Reason   string `json:"reason"`
+	Kind     string         `json:"kind"`
+	Class    string         `json:"class"`
+	Body     string         `json:"body"`
+	Changes  *wireChangeSet `json:"change_set"`
+	Finished bool           `json:"finished"`
+	Reason   string         `json:"reason"`
+}
+
+// wireChangeSet/wireChangeFile — the change_set projection (docs/07), decoded independently of
+// codeagent.ChangeSetView/ChangeFile on purpose (this gate asserts the WIRE shape, not the package's
+// internal type). Added alongside GCODEg's amendment (REVIEW-CODE-r6.md): the one field a canned
+// event cannot fake without the real edit handler's ChangeSet.Note ever firing.
+type wireChangeSet struct {
+	ID    string           `json:"id"`
+	Files []wireChangeFile `json:"files"`
+}
+
+type wireChangeFile struct {
+	Path string `json:"path"`
+	Op   string `json:"op"`
 }
 
 // wireRecordRow reads a /v1/transparency row. Body is `[]byte` on purpose, NOT `json.RawMessage`:

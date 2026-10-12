@@ -157,3 +157,23 @@ That last point is the real finding. The buyer's rule is stricter than the indus
 ## Operator word on this review (2026-10-11, 21:09)
 
 "I'll go with your recommendation for the model." Read as the recommendation above, as written: **gpt-oss:20b stays the served `code` model**; **Gemma 4 31B is the first challenger and Granite 4.2 30B the second**; **no swap before the same-harness bake-off** (`Q-CODE-EVAL`). Not read as: a roster change, an MBOM entry, or a ruling on the reward-model question, none of which he was asked and each of which stays his.
+
+## Addendum 2026-10-12 — the detection paper on GPT-OSS, read
+
+The paper flagged above (arXiv 2607.09692, "Reference-Based Distillation Detection in LLMs") was read on
+2026-10-12. It tests GPT-OSS-20B and GPT-OSS-120B as STUDENTS against a pool of nine candidate teachers
+(Claude Opus 4.5 and 4.6, Claude 3.5 Sonnet, DeepSeek R1, Gemma-3-27B-it, Llama-3.3-70B-Instruct,
+QwQ-32B-Preview, o1, o3). DeepSeek R1 and QwQ-32B-Preview rank highest in the GPT-OSS-120B figure. The
+method needs an earlier checkpoint of the same lineage as its reference; GPT-OSS has none, so the authors
+used GPT-2 XL, which they say is "unlikely to be a reliable reference". They call the result "difficult to
+interpret", say it raises "the possibility that GPT-OSS is influenced by the same o1/DeepSeek-R1/QwQ
+lineage", and state that "this conclusion remains highly uncertain". No attribution result is given for
+the 20B. The same paper suggests DeepSeek-R1 itself carries an o1-style signal, so a shared upstream is
+one reading the authors leave open.
+
+Reading for this project: an inconclusive fingerprint on an unsuitable reference. It is not a documented
+teacher (the Olmo standard) and not a specific allegation (the Mistral and Meta cases above). It does not
+change the verdict "clean as documented (base); teachers undocumented", but it is the first published
+analysis pointing in the unwelcome direction for the incumbent, and it is the reason a written
+confirmation from OpenAI that the unnamed teacher is in-house would be worth having. Recorded for the
+MBOM's residual-risk notes; no roster change.

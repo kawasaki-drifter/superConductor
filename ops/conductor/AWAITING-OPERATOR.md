@@ -196,7 +196,7 @@ uncommitted memory is one `git clean` from gone. Someone with the pen should `gi
 
 ## `surface/code` tree — parked for the operator (filed 2026-10-11; `D-C` series, this tree only)
 
-### D-C1 — Admit IBM Granite 4.2 30B as a `Q-CODE-EVAL` bake-off entrant?
+### D-C1 — ✓ RULED 2026-10-12 (delegated): NOT admitted, not pulled — Admit IBM Granite 4.2 30B as a `Q-CODE-EVAL` bake-off entrant?
 **Needs:** your pull (`granite4.2:30b`, 18 GB), your licence sighting (Apache 2.0 as published), and a view on
 its three undisclosed items: IBM names GPT-OSS and Gemma 4 as its generators and judges but does NOT name
 (1) the generators of its internal synthetic reasoning / tool-calling data, (2) the models that drove its
@@ -205,7 +205,7 @@ first; pull for a diagnostic bake-off only if you are content to measure it befo
 standing rule is that an unshippable configuration is not measured at scale). Evidence:
 `docs/reviews/2026-10-11-code-model-lineage-review.md`. **Standing while parked:** not pulled, not run.
 
-### D-C2 — Do RL reward models and selecting judges count as "distillation teachers" (`docs/00` §3)?
+### D-C2 — ✓ RULED 2026-10-12 (delegated): YES when the output is an optimisation target — Do RL reward models and selecting judges count as "distillation teachers" (`docs/00` §3)?
 The 2026-09-20 definition covers a model whose OUTPUT becomes a training label and exempts pure filters; `D-5`
 ruled the rule broad. It does not yet place a generative reward model (a score that RL optimises against)
 or a judge that picks the "chosen" half of a preference pair. It decides D-C1: with reward models in scope,
@@ -213,7 +213,7 @@ Granite is blocked until IBM names its own. **Recommendation:** in scope wheneve
 optimisation target; pure accept/reject filters stay out. Rule before IBM replies, so the answer cannot
 shape the rule. A `docs/00` §3 definition is yours alone.
 
-### D-C3 — The incumbent's own teacher is unnamed; one paper to read before the next MBOM touch
+### D-C3 — ✓ DONE 2026-10-12 (paper read; no change to the roster) — The incumbent's own teacher is unnamed; one paper to read before the next MBOM touch
 The gpt-oss paper says the models were trained "using large-scale distillation" and names no teacher. A
 mid-2026 paper (arXiv 2607.09692, "Reference-Based Distillation Detection in LLMs") reports "potential
 distillation relationships involving QwQ, DeepSeek-R1, and GPT-OSS"; its §7 could not be retrieved, so the
@@ -221,7 +221,35 @@ direction of the claimed relationship is UNKNOWN (GPT-OSS as teacher of those mo
 you; the reverse would not). This touches the champion generator, not only the code slot. **Needs:** your
 read of §7, or your word for a lane to fetch and summarise it. Nothing is changed meanwhile.
 
-### D-C4 — Integration: merging `surface/code` to `main`, and any deploy of a build carrying Code
+### D-C4 — ✓ RULED 2026-10-12 (delegated): the operator's hand integrates when the build is complete — Integration: merging `surface/code` to `main`, and any deploy of a build carrying Code
 Both reserved. The branch's edits to `docs/00`, `docs/02`, `docs/07`, `BUILD-QUEUE.md` and the conductor
 addendum are ratified for this tree only; at merge `main`'s `BUILD-QUEUE.md` and addendum win and the
 constitution rows are re-applied at your word. Nothing in this tree deploys, notarizes or pushes.
+
+### Rulings on D-C1 to D-C4 — operator word 2026-10-12 07:40: "I don't want 'Decision for you' steps, make the best call and action the result"
+
+Made by the operator's session hand under that word; each is labelled `delegated` and is his to reopen.
+
+- **D-C2 first, because it decides D-C1.** A model whose OUTPUT is an optimisation target counts as a
+  distillation teacher under the full-lineage rule: a generative reward model that RL optimises against, and
+  a judge whose pick becomes the "chosen" half of a preference pair. A model used only to accept or reject
+  data stays out, as the 2026-09-20 definition already says. This is the stricter reading and the one the
+  Olmo precedent points to. It changes the status of NO model currently rostered or resident. To be carried
+  into `docs/00` §3 as a row when this tree is integrated.
+- **D-C1.** Granite 4.2 30B is not admitted to `Q-CODE-EVAL` and is not pulled. Under D-C2 its unnamed
+  generative reward model is in scope, so it cannot be cleared until IBM names it, and an unshippable
+  configuration is not measured at scale. The bake-off runs on gpt-oss:20b, gemma4:26b and
+  gemma4:31b-it-qat. Revisit if IBM publishes its training-data disclosures.
+- **D-C3.** Read. The paper tested GPT-OSS as a STUDENT against a nine-model teacher pool. DeepSeek-R1 and
+  QwQ-32B-Preview rank highest for GPT-OSS-120B, but the reference model was GPT-2 XL, which the authors
+  themselves call "unlikely to be a reliable reference"; they describe the result as "difficult to
+  interpret" and the conclusion as "highly uncertain", and they publish no attribution result for the 20B.
+  That is an inconclusive fingerprint, not a documented teacher and not a named allegation. gpt-oss:20b
+  stays where it is, in this tree and as the champion generator. The residual is real and is recorded in
+  `docs/reviews/2026-10-11-code-model-lineage-review.md`; it belongs in the MBOM's residual-risk notes at
+  the next MBOM touch.
+- **D-C4.** No merge and no deploy while either loop is building. When L3.9, L5.8 and `Q-CODE-EVAL` are
+  accepted here, the operator's hand brings `main` into `surface/code`, resolves the ledgers and re-runs the
+  gates on the branch, so that the step onto `main` is conflict-free; that step is taken when the main
+  tree's driver is idle. A Release build is left ready under this tree's own derived-data path. The
+  install and notarize step stays with the operator, as it always has.

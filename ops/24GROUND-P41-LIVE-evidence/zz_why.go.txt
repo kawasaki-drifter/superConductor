@@ -1,0 +1,80 @@
+package grounding
+
+// SCRATCH — development clone only, never committed. ZZWhy walks the same path as Veto.ChunkBacksClaim
+// (splitSentences -> factBacks -> splitClauseUnits on both sides -> sentenceBacks) and reports, for the
+// sentence that got furthest, the stage that stopped the claim fact that got least far.
+
+import (
+	"context"
+	"fmt"
+)
+
+func ZZWhy(chunkText, claim string) string {
+	ctx := context.Background()
+	v := defaultVeto
+	if !entityGuard(ctx, chunkText, claim) {
+		return "entity-guard"
+	}
+	if !claimContentFloor(claim) {
+		return "content-floor"
+	}
+	stage := func(unit, fact string) (int, string) {
+		if !numericGuard(unit, fact) {
+			return 1, "numeric"
+		}
+		if !denialGuard(unit, fact) {
+			return 2, "denial"
+		}
+		if !redactionGuard(unit, fact) {
+			return 3, "redaction"
+		}
+		if !frameGuard(unit, fact) {
+			return 4, "frame"
+		}
+		if !adjunctGuard(unit, fact) {
+			toks := contentTokens(fact)
+			return 5, fmt.Sprintf("adjunct(fronted=%v,scope=%v)", dropsFrontedAdjunct(unit, toks), dropsScopeAdjunct(unit, toks))
+		}
+		lab, prob, err := v.Entailer.Entails(ctx, unit, fact)
+		if err != nil {
+			return 6, "entailer-error:" + err.Error()
+		}
+		if lab == LabelEntailment && prob >= v.Threshold {
+			return 8, "pass"
+		}
+		return 6, fmt.Sprintf("entailer(label=%v,p=%.2f)", lab, prob)
+	}
+	// For each claim fact, take the production unit sharing the most content tokens with it, and say what
+	// each stage makes of THAT unit — including what the entailer would say if the guards were not there.
+	out := ""
+	for _, f := range splitClauseUnits(claim) {
+		ft := map[string]bool{}
+		for _, tok := range contentTokens(f) {
+			ft[tok] = true
+		}
+		best, bestN := "", -1
+		for _, sentence := range splitSentences(chunkText) {
+			for _, u := range splitClauseUnits(sentence) {
+				n := 0
+				for _, tok := range contentTokens(u) {
+					if ft[tok] {
+						n++
+					}
+				}
+				if n > bestN {
+					best, bestN = u, n
+				}
+			}
+		}
+		_, w := stage(best, f)
+		lab, prob, err := v.Entailer.Entails(ctx, best, f)
+		ent := fmt.Sprintf("entailer-alone(label=%v,p=%.2f,ok=%v)", lab, prob, err == nil && lab == LabelEntailment && prob >= v.Threshold)
+		out += fmt.Sprintf("%s ; %s ; overlap=%d/%d | FACT: %.90s | UNIT: %.200s || ", w, ent, bestN, len(ft), f, best)
+	}
+	for _, sentence := range splitSentences(chunkText) {
+		if v.sentenceContradicts(ctx, sentence, claim) {
+			out += fmt.Sprintf("CONTRADICTED-BY: %.80s", sentence)
+		}
+	}
+	return out
+}

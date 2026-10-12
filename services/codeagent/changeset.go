@@ -1,6 +1,7 @@
 package codeagent
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -195,6 +196,7 @@ type ApplyRecord struct {
 	Applied []string
 	Refused []ApplyRefusal
 	before  map[string][]byte // nil entry == the path did not exist before Apply wrote it (a create)
+	after   map[string][]byte // nil entry == Apply deleted the path (should not exist post-apply)
 }
 
 // Apply writes cs's selected files into ws, one file at a time, refusing a stale or
@@ -210,7 +212,7 @@ func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord,
 		byPath[f.Path] = f
 	}
 
-	rec := ApplyRecord{before: map[string][]byte{}}
+	rec := ApplyRecord{before: map[string][]byte{}, after: map[string][]byte{}}
 	for _, path := range paths {
 		f, ok := byPath[path]
 		if !ok {
@@ -252,6 +254,7 @@ func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord,
 			if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
 				return ApplyRecord{}, fmt.Errorf("codeagent: Apply(%q): removing: %w", path, err)
 			}
+			rec.after[path] = nil
 		} else {
 			mirrorPath, err := confine(m.root, path)
 			if err != nil {
@@ -264,6 +267,7 @@ func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord,
 			if err := atomicWrite(target, data); err != nil {
 				return ApplyRecord{}, fmt.Errorf("codeagent: Apply(%q): %w", path, err)
 			}
+			rec.after[path] = data
 		}
 		rec.Applied = append(rec.Applied, path)
 	}
@@ -274,15 +278,35 @@ func Apply(ws Workspace, cs *ChangeSet, m *Mirror, paths []string) (ApplyRecord,
 // (touching nothing) if the workspace's current bytes at any applied path no longer match what
 // Apply itself wrote.
 func Revert(ws Workspace, rec ApplyRecord) error {
-	// Verify every applied path is still exactly what Apply left before touching any of them —
-	// a second act since Apply must not be partially clobbered by this one.
+	// Verify every applied path is still EXACTLY what Apply left — byte-for-byte, or absent if
+	// Apply deleted it — before touching any of them. A second act since Apply (an operator's own
+	// edit, or a second apply) must make the whole call refuse rather than silently clobber the
+	// intervening edit (G-L39-C6g).
 	for _, path := range rec.Applied {
 		target, err := ws.Resolve(path)
 		if err != nil {
 			return fmt.Errorf("codeagent: Revert(%q): %w", path, err)
 		}
-		if _, err := os.Stat(target); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("codeagent: Revert(%q): %w", path, err)
+		after, hadAfter := rec.after[path]
+		curBytes, readErr := os.ReadFile(target)
+		exists := readErr == nil
+		if !exists && !os.IsNotExist(readErr) {
+			return fmt.Errorf("codeagent: Revert(%q): %w", path, readErr)
+		}
+		if after == nil && hadAfter {
+			if exists {
+				return fmt.Errorf("codeagent: Revert(%q): tampered: Apply deleted this path but it "+
+					"exists now", path)
+			}
+			continue
+		}
+		if !exists {
+			return fmt.Errorf("codeagent: Revert(%q): tampered: Apply wrote %d bytes here but the "+
+				"path is gone now", path, len(after))
+		}
+		if !bytes.Equal(curBytes, after) {
+			return fmt.Errorf("codeagent: Revert(%q): tampered: workspace bytes no longer match "+
+				"what Apply wrote here", path)
 		}
 	}
 	for _, path := range rec.Applied {

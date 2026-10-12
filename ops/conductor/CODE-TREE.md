@@ -91,6 +91,12 @@ SwiftUI in parallel, in rounds where it has no gated L3.9 work (four builder rou
 work" while the reviewer lane was the bottleneck); amended `24CODE-P3`'s bound and the `Q-L5.8` queue
 entry to match. The reviewer's wire-half exam and the LIVE acceptance are unchanged.
 
+12 Oct 11:45: filed `24CODE-P10` and amended `docs/07`'s workspace row. The reviewer had withdrawn
+`24CODE-P3` item 4 as `H-code-j` (an unfixed store registration is refused anyway, by the size cap, so
+the gate could not tell fixed from unfixed). Ruled: the `422` carries a closed `refusal` code, the
+forbidden set names the model store root and the app root explicitly, and the task result carries its
+session id. Standard order — reviewer gates, builder builds.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

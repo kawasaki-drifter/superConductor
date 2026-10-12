@@ -106,3 +106,40 @@ without re-opening `24GROUND-P41`.
 This is input for the reviewer, whose gate it is: re-measure `l38ComposeMeasuredTexts` and `wantRefused`
 at HEAD under the real backend. It also changes what the v1 bar's "`gates/L3.8` green" means in practice:
 that condition waits on a gate correction, not on a further grounding fix.
+
+## Addendum, 23:51 BST: after CWP-3 (`d3789c2f6`, accepted `4ca204582`), and which operator refuses each frame row
+
+Scores at `a316907a1` are unchanged: 11 of 13 and 3 of 3 on the original set; 7 of 46 supported admitted
+and 8 of 8 unsupported refused on the record; `gates/L3.8` X10d/X10i red for the reason given above. The
+record set has not moved in three accepted fixes (G-CLD, FRA-3, CWP-3) because none of them addresses its
+39 remaining rows.
+
+`zz_why.go.txt` now prints, for a row `frameGuard` refuses, the operators the guard itself requires
+(`frameOperatorsScoped` minus the temporal set) and does not find in the claim. Per row:
+`record-lost70-why-a316907a1.json` (`stage`, `missing_operators`, `adjunct_kind`).
+
+| Operator the guard requires | Supported rows | What the word is doing in the passage unit |
+|---|---|---|
+| `may` | 17, 19, 20, 21 | "...and to share information about threats they **may** face" — a different clause from the one the claim restates |
+| `may` | 43 | "funding ... **may** be as little as 1%"; the claim says "**might** be as low as 1%" |
+| `could` | 24, 26, 27, 28 | "v1's CV path — which **could** not convert to ANE" — past ability inside a relative clause |
+| `likely` | 7, 12 | "..., **likely** of a conventional layout ..., with up to four variants" — the hedge is on the layout, the claim takes the variants |
+| `can` | 42, 60 | "It **can** be months before incidents are detected so NCSC recommends ..." — the claim takes the recommendation |
+| `shall` | 52 | "The function of the Service **shall** be the protection of ..."; the claim says "is responsible for" |
+| `provided` | 55 | "the two types of warrant **provided** for by Part 7" — a verb, not "provided that" |
+| `approximately` | 64 | the unit's "approximately 36%" belongs to a figure the claim does not take; the claim's own figure reads "about 53%" in both |
+| `nearly` | 65 | "**nearly** £50 billion greater"; the claim says "**approximately** £50 billion greater" |
+| `future` | 69 | "secure the **future** of our nuclear deterrent" — a noun |
+
+Three shapes, then: (i) the operator is in the unit but governs something the claim does not take (`may` ×4,
+`likely`, `can`, `approximately`) — in some of these a comma does separate the two and the guard still fires; (ii) the word is on the operator
+list but is not acting as a frame here (`could` as past ability, `provided` as a verb, `future` as a noun);
+(iii) the claim keeps the hedge in other words (`may`→`might`, `nearly`→`approximately`, `shall be`→`is
+responsible for`).
+
+The 21 `adjunctGuard` rows split 10 fronted, 10 scope, 1 both. Fronted: the unit opens with a discourse or
+concession lead the claim rightly leaves out ("However, ...", "Despite the shock of this strike, ...",
+"And despite improvements, ...", "As set out in table 13.3, ..."), or with a named event or source that
+introduces the fact (rows 18, 32, 38, 70). Scope: the claim takes one fact from a unit that also carries a
+purpose, manner or source phrase about another ("for self-defence", "using a mix of remote and in-person
+activity", "under a set of arrangements between Huawei and HMG", "under the L135A1 ... designation").

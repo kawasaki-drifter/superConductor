@@ -7,6 +7,7 @@ package grounding
 import (
 	"context"
 	"fmt"
+	"sort"
 )
 
 func ZZWhy(chunkText, claim string) string {
@@ -29,7 +30,15 @@ func ZZWhy(chunkText, claim string) string {
 			return 3, "redaction"
 		}
 		if !frameGuard(unit, fact) {
-			return 4, "frame"
+			cf := frameOperatorsIn(fact)
+			var missing []string
+			for op := range frameOperatorsScoped(unit, fact) {
+				if !temporalRestrictionOperators[op] && !cf[op] {
+					missing = append(missing, op)
+				}
+			}
+			sort.Strings(missing)
+			return 4, fmt.Sprintf("frame(missing=%v)", missing)
 		}
 		if !adjunctGuard(unit, fact) {
 			toks := contentTokens(fact)

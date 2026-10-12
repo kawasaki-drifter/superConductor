@@ -1,0 +1,826 @@
+[
+ {
+  "n": 1,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "L22A2 is used by dog handlers.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=6/5 | FACT: L22A2 is used by dog handlers. | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 2,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "Inventory: 125,276 SA80 A2 rifles.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/5 | FACT: Inventory: 125,276 SA80 A2 rifles. | UNIT: [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 3,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "Inventory: 40,144 SA80 A3 rifles.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/5 | FACT: Inventory: 40,144 SA80 A3 rifles. | UNIT: [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 4,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "Project Grayburn is replacement project for SA80.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 5,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "New weapon system will consist of rifle using common lower receiver group.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 6,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "New weapon system will consist of rifle using variable upper receiver group based on role.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 7,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "New weapon system will have up to four variants.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[likely]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=7/7 | FACT: New weapon system will have up to four variants. | UNIT: [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with u || ",
+  "stage": "frame",
+  "missing_operators": [
+   "likely"
+  ]
+ },
+ {
+  "n": 8,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "L22A2 is a shortened carbine variant.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=5/5 | FACT: L22A2 is a shortened carbine variant. | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 9,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "Project Grayburn is the replacement project for the SA80.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 10,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "The new weapon system will consist of a rifle using a common lower receiver group.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 11,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "The new weapon system will have a variable upper receiver group based on role.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 12,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "The new weapon system will have up to four variants.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[likely]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: The new weapon system will have up to four variants. | UNIT: [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with u || ",
+  "stage": "frame",
+  "missing_operators": [
+   "likely"
+  ]
+ },
+ {
+  "n": 13,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "The L22A2 is used by dog handlers.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=6/5 | FACT: The L22A2 is used by dog handlers. | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 14,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-11",
+  "claim": "A state can take a countermeasure in cyberspace.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[generally]) ; entailer-alone(label=0,p=0.00,ok=false) ; overlap=5/6 | FACT: A state can take a countermeasure in cyberspace. | UNIT: - Under customary international law\u00a0- unwritten rules that are based on\u00a0the generally accepted practice of\u00a0states\u00a0- any state injured by\u00a0a\u00a0breach of\u00a0international law has the right to\u00a0take countermeas || ",
+  "stage": "frame",
+  "missing_operators": [
+   "generally"
+  ]
+ },
+ {
+  "n": 15,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-11",
+  "claim": "A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews and dog handlers.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=14/13 | FACT: A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews  | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 16,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC provides cybersecurity support to industry.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=1,p=0.51,ok=true) ; overlap=2/5 | FACT: The NCSC provides cybersecurity support to industry. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 17,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC engages with industry to better understand vulnerabilities in their systems.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=6/7 | FACT: The NCSC engages with industry to better understand vulnerabilities in their systems. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 18,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC shares information about threats they may face with industry.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=8/8 | FACT: The NCSC shares information about threats they may face with industry. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 19,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC's key tasks include engaging with industry.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=4/6 | FACT: The NCSC's key tasks include engaging with industry. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 20,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC's role includes defending the UK from cyber-attacks.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=4/6 | FACT: The NCSC's role includes defending the UK from cyber-attacks. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 21,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC is concerned about China's ambitions to steal IP.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=7/7 | FACT: The NCSC is concerned about China's ambitions to steal IP. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 22,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-22",
+  "claim": "M82A1 is mentioned.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=1/2 | FACT: M82A1 is mentioned. | UNIT: The British Army uses the M82A1 under the L135A1 Long Range Precision Anti-Structure (LRPAS) Rifle designation. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 23,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-22",
+  "claim": "L22A2 is mentioned.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=2/2 | FACT: L22A2 is mentioned. | UNIT: | SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56\u00d745mm NATO | Standard issue assault rifle, known as the SA80. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 24,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "ASR belongs on the ANE.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[could]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=4/3 | FACT: ASR belongs on the ANE. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and",
+  "stage": "frame",
+  "missing_operators": [
+   "could"
+  ]
+ },
+ {
+  "n": 25,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path could not convert to ANE.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=7/6 | FACT: v1's CV path could not convert to ANE. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 26,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path contended with the reason model.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[could]) ; entailer-alone(label=1,p=0.87,ok=true) ; overlap=6/6 | FACT: v1's CV path contended with the reason model. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and",
+  "stage": "frame",
+  "missing_operators": [
+   "could"
+  ]
+ },
+ {
+  "n": 27,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path is absent from v2 on resource grounds.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[could]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: v1's CV path is absent from v2 on resource grounds. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and",
+  "stage": "frame",
+  "missing_operators": [
+   "could"
+  ]
+ },
+ {
+  "n": 28,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path is absent from v2 on scope grounds.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[could]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: v1's CV path is absent from v2 on scope grounds. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and",
+  "stage": "frame",
+  "missing_operators": [
+   "could"
+  ]
+ },
+ {
+  "n": 29,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "China's aspirations are out to 2049.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[depending on]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=3/4 | FACT: China's aspirations are out to 2049. | UNIT: we are not thinking long-term enough about the threat that China poses, given its aspirations are out to 2049, 2039, 2025, depending on which of their documents you read and of course all of those are || ",
+  "stage": "frame",
+  "missing_operators": [
+   "depending",
+   "on"
+  ]
+ },
+ {
+  "n": 30,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "China's aspirations are out to 2039.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[depending on]) ; entailer-alone(label=1,p=0.91,ok=true) ; overlap=3/4 | FACT: China's aspirations are out to 2039. | UNIT: we are not thinking long-term enough about the threat that China poses, given its aspirations are out to 2049, 2039, 2025, depending on which of their documents you read and of course all of those are || ",
+  "stage": "frame",
+  "missing_operators": [
+   "depending",
+   "on"
+  ]
+ },
+ {
+  "n": 31,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "China's aspirations are out to 2025.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[depending on]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=3/4 | FACT: China's aspirations are out to 2025. | UNIT: we are not thinking long-term enough about the threat that China poses, given its aspirations are out to 2049, 2039, 2025, depending on which of their documents you read and of course all of those are || ",
+  "stage": "frame",
+  "missing_operators": [
+   "depending",
+   "on"
+  ]
+ },
+ {
+  "n": 32,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=10/10 | FACT: Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. | UNIT: Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 33,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Drone strikes can burst A2/AD security bubbles.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: Drone strikes can burst A2/AD security bubbles. | UNIT: Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 34,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Russia continues to invest in and test hypersonic missiles and underwater drones.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=8/8 | FACT: Russia continues to invest in and test hypersonic missiles and underwater drones. | UNIT: Despite the shock of this strike, Russia continues to invest in and test hypersonic missiles and underwater drones, alongside submarines and surface vessels. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 35,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Houthi rebels are flying Iranian-made 'Kamikaze drones' into surveillance radars.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=8/8 | FACT: Houthi rebels are flying Iranian-made 'Kamikaze drones' into surveillance radars. | UNIT: DefenseNews , 'Report: Houthi rebels flying Iranian-made 'Kamikaze drones' into surveillance radars' . || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 36,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-03",
+  "claim": "Table 1 in this paper covers nine NATO states' authorization mechanisms for offensive cyber operations.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[indicates]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=10/12 | FACT: Table 1 in this paper covers nine NATO states' authorization mechanisms for offensive cybe | UNIT: Table\u00a01\u00a0indicates that the nine NATO states investigated for this paper maintain authorization for offensive cyber operations at\u00a0the highest levels. || ",
+  "stage": "frame",
+  "missing_operators": [
+   "indicates"
+  ]
+ },
+ {
+  "n": 37,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-03",
+  "claim": "Approximately 6,000 reserves were mobilised for Operation TELIC in 2003.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=6/7 | FACT: Approximately 6,000 reserves were mobilised for Operation TELIC in 2003. | UNIT: However, even mobilising approximately 6,000 reserves for Operation TELIC in 2003 caused problems, with inadequate notice || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 38,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "In up to 80% of cases, lone actors broadcast their intent to carry out an attack.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=12/10 | FACT: In up to 80% of cases, lone actors broadcast their intent to carry out an attack. | UNIT: However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 39,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Applications for communications data (CD) increased by 31.5% from the end of 2020 (OCDA's first full year) to the end of 2024.",
+  "admitted_main": true,
+  "why_main": "",
+  "stage": "admitted"
+ },
+ {
+  "n": 40,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Records relating to interception warrants must be kept centrally retrievable for at least three years.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[should]) ; entailer-alone(label=1,p=0.91,ok=true) ; overlap=8/11 | FACT: Records relating to interception warrants must be kept centrally retrievable for at least  | UNIT: The following information relating to all warrants for interception should be centrally retrievable for at least three years: || ",
+  "stage": "frame",
+  "missing_operators": [
+   "should"
+  ]
+ },
+ {
+  "n": 41,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "Admin Corp splits its systems into at least three network zones: Business, Process, and Safety.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.56,ok=true) ; overlap=7/11 | FACT: Admin Corp splits its systems into at least three network zones: Business, Process, and Sa | UNIT: By using a zoned network approach and implementing effective monitoring, Admin Corp has made it much harder for an attacker who has gained access to the Business zone to traverse into the Process and  || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 42,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "NCSC recommends storing your most important logs for at least 6 months.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[can]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=11/10 | FACT: NCSC recommends storing your most important logs for at least 6 months. | UNIT: It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. || ",
+  "stage": "frame",
+  "missing_operators": [
+   "can"
+  ]
+ },
+ {
+  "n": 43,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "One government interviewee suggested that open source investigation funding might be as low as 1% relative to classified sources.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=17/15 | FACT: One government interviewee suggested that open source investigation funding might be as lo | UNIT: Assigning values to these questions is difficult, but one government interviewee suggested that funding for open source investigation may be as little as 1% relative to classified sources, while the p || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 44,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point C power station.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=12/15 | FACT: China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point  | UNIT: Chinese investment in the former has included China General Nuclear Power Corp (CGN)'s original 33.5 per cent stake in the Hinkley Point C power station, for which CGN has now ceased additional fundin || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 45,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The provided corpus context does not explicitly name any four states as having expressed support for 'general interest countermeasures' in cyberspace. The context discusses that some states have expressed support for general interest countermeasures in their national positions or statements, but it does not list or name four specific states.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[could]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=12/24 | FACT: The provided corpus context does not explicitly name any four states as having expressed s | UNIT: To\u00a0be sure, some states have expressed support for general interest countermeasures in\u00a0their national positions or\u00a0statements on\u00a0international law in\u00a0cyberspace, which, as\u00a0noted earlier, could be\u00a0evid || ",
+  "stage": "frame",
+  "missing_operators": [
+   "could"
+  ]
+ },
+ {
+  "n": 46,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=8/8 | FACT: There were 131 errors relating to surveillance, property interference, TEI, | UNIT: - 13.16 As set out in table 13.3, there were 131 errors relating to surveillance, property interference, TEI, || pass ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=7/7 | FACT: CHIS (including relevant sources) reported during 2023. | UNIT: CHIS (including relevant sources) reported during 2023. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 47,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "We are to ensure that we are quicker and better at everything we do than our competitors and adversaries, across the entire organisation, not just the tip of the spear components.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.78,ok=true) ; overlap=12/15 | FACT: We are to ensure that we are quicker and better at everything we do than our competitors a | UNIT: From the recruiter on\u00a0the high street, to the scientist in their laboratory, to the procurement teams at Defence Equipment and Support (DE&amp;S), and at every desk in every directorate across the who || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 48,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "150 mm",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=2/2 | FACT: 150 mm | UNIT: | NLAW | United Kingdom / Sweden | Anti-tank guided missile | 150 mm | Man-portable, short range fire-and-forget anti-tank guided missile system designed for non-expert use. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 49,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "BuzzFeed News published the results of an investigation that uncovered 14 deaths in the UK linked to Russian business figures and British individuals in 2017.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=12/13 | FACT: BuzzFeed News published the results of an investigation that uncovered 14 deaths in the UK | UNIT: On 15 June 2017, BuzzFeed News published the results of its investigation into 14 deaths in the UK of Russian business figures and British individuals linked to them. || pass ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=3/3 | FACT: British individuals in 2017. | UNIT: On 15 June 2017, BuzzFeed News published the results of its investigation into 14 deaths in the UK of Russian business figures and British individuals linked to them. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 50,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "UKIC reported 55 errors in 2021.",
+  "admitted_main": false,
+  "why_main": "numeric ; entailer-alone(label=0,p=0.34,ok=false) ; overlap=5/5 | FACT: UKIC reported 55 errors in 2021. | UNIT: - 18.3 In 2022, UKIC reported 238 relevant errors compared to the 158 reported in 2021. || ",
+  "stage": "numeric"
+ },
+ {
+  "n": 51,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "In 2021, IPCO carried out 450 inspections across all public authorities it oversees.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=10/11 | FACT: In 2021, IPCO carried out 450 inspections across all public authorities it oversees. | UNIT: IPCO carried out 450 inspections across all public authorities in 2021, using a mix of remote and in-person activity appropriate to the organisation under review. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 52,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The Security Service is responsible for the protection of national security, particularly against threats from espionage, terrorism, and sabotage, as well as actions intended to overthrow or undermine parliamentary democracy by political, industrial, or violent means.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[shall]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=21/24 | FACT: The Security Service is responsible for the protection of national security, particularly  | UNIT: - (2) The function of the Service shall be the protection of national security and, in particular, its protection against threats from espionage, terrorism and sabotage, from the activities of agents  || ",
+  "stage": "frame",
+  "missing_operators": [
+   "shall"
+  ]
+ },
+ {
+  "n": 53,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "A targeted warrant (equipment interference or interception) may be renewed during the 30-day renewal period that ends the day before the warrant would otherwise expire. This means the renewal adds up to six months of additional validity, starting from the day after the original expiry date.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=0,p=0.00,ok=false) ; overlap=7/30 | FACT: A targeted warrant (equipment interference or interception) may be renewed during the 30-d | UNIT: A Part 2 warrant may only be renewed in the last 30 days of the period for which it has effect (in the Act this is known as the 'renewal period'). || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 54,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "A low or no reasonable expectation of privacy for the individuals in the dataset is the legal yardstick that allows spy agencies to treat the dataset under the lighter-touch regime in the law, rather than the stricter one requiring individualized or category approval with higher privacy standards.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[may]) ; entailer-alone(label=0,p=0.00,ok=false) ; overlap=6/25 | FACT: A low or no reasonable expectation of privacy for the individuals in the dataset is the le | UNIT: It is therefore possible that datasets authorised under Part 7A may contain a relatively small amount of data in respect of which there is more than a low reasonable expectation of privacy. || ",
+  "stage": "frame",
+  "missing_operators": [
+   "may"
+  ]
+ },
+ {
+  "n": 55,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warrant'. A class BPD warrant authorises an intelligence service to retain, or to retain and examine, BPDs that fall within a class described in the warrant. A specific BPD warrant authorises an intelligence service to retain, or to retain and examine, a particular BPD described in the warrant.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[provided]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=34/20 | FACT: Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warran | UNIT: 3.3 Section 200(3) describes the two types of warrant provided for by Part 7: a 'class BPD warrant' authorising an intelligence service to retain, or to retain and examine, BPDs that fall within a cla || ",
+  "stage": "frame",
+  "missing_operators": [
+   "provided"
+  ]
+ },
+ {
+  "n": 56,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "NATO refers to the five reasons a rival might hold back from attacking as the 'five principles of deterrence.'",
+  "admitted_main": false,
+  "why_main": "frame(missing=[where]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=1/13 | FACT: NATO refers to the five reasons a rival might hold back from attacking as the 'five princi | UNIT: 2.20 Where the use of force by an enemy has crossed the threshold of armed conflict, NATO will employ its fighting power in defence. || ",
+  "stage": "frame",
+  "missing_operators": [
+   "where"
+  ]
+ },
+ {
+  "n": 57,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The patrol's evacuation timeline exceeded the planning guideline of two hours to damage control resuscitation or surgery.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.91,ok=true) ; overlap=7/12 | FACT: The patrol's evacuation timeline exceeded the planning guideline of two hours to damage co | UNIT: However, due to the geographical distance of the patrol, the time to reach the Role 2 exceeds the planning guideline of two hours to damage control resuscitation/ surgery. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 58,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The three categories of analytical confidence in the provided corpus context are 'measured', 'inferred', and 'ungrounded'. These are not explicitly named as the three buckets for finished assessments in the question, but the context discusses three categories of analytical confidence (measured, inferred, and ungrounded) which could correspond to the classification of assessments by recency or certainty.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=0,p=0.39,ok=false) ; overlap=4/25 | FACT: The three categories of analytical confidence in the provided corpus context are 'measured | UNIT: Analytical confidence is divided into three categories, each of which comprise different sets of criteria for evaluation. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 59,
+  "label": "not-supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The three ingredients of a unit's overall combat punch according to the land doctrine are conceptual, moral, and physical components of fighting power.",
+  "admitted_main": false,
+  "why_main": "entailer(label=0,p=0.00) ; entailer-alone(label=0,p=0.00,ok=false) ; overlap=4/16 | FACT: The three ingredients of a unit's overall combat punch according to the land doctrine are  | UNIT: Land doctrine has three tenets which together present a cohesive operational philosophy. || ",
+  "stage": "entailer"
+ },
+ {
+  "n": 60,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The NCSC recommends storing the most important logs for at least 6 months.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[can]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=10/9 | FACT: The NCSC recommends storing the most important logs for at least 6 months. | UNIT: It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. || ",
+  "stage": "frame",
+  "missing_operators": [
+   "can"
+  ]
+ },
+ {
+  "n": 61,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The researchers conducted 42 interviews with victims of ransomware attacks and subject matter experts as part of producing the ransomware report.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=12/14 | FACT: The researchers conducted 42 interviews with victims of ransomware attacks and subject mat | UNIT: - Semi-structured interviews : The primary dataset for the paper is based on 42 semi-structured interviews with victims of ransomware attacks and with subject matter experts from across the ransomware || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 62,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The average recruitment time for the Army Reserve is 209 days.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: The average recruitment time for the Army Reserve is 209 days. | UNIT: despite improvements, the average recruitment time for the Army Reserve is 209 days. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ },
+ {
+  "n": 63,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithuania in May 2025.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=13/13 | FACT: The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithu | UNIT: Germany, for instance, in May 2025 inaugurated its 45th Armoured Brigade (designated 'Brigade Litauen') as a permanently stationed force in Lithuania. || ",
+  "stage": "adjunct",
+  "adjunct_kind": "both"
+ },
+ {
+  "n": 64,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "About 53% of the over USD245.66 billion contracted since February 2022 went to European systems.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[approximately]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=10/12 | FACT: About 53% of the over USD245.66 billion contracted since February 2022 went to European sy | UNIT: Indeed, while some in Europe remain concerned by what they consider to be an overreliance on US defence equipment, IISS data shows that, of the over USD245.66bn contracted since February 2022, about 5 || ",
+  "stage": "frame",
+  "missing_operators": [
+   "approximately"
+  ]
+ },
+ {
+  "n": 65,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by London, with its GDP being comparable to that of Poland and approximately \u00a350 billion greater than the combined economic output of the UK's bottom five regions.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[nearly]) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=21/24 | FACT: The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by | UNIT: As the cartogram shows,the British economy is dominated by London, whose GDP is comparable to the economy of Poland, and nearly \u00a350 billion greater than the combined economic output of the UK's bottom || ",
+  "stage": "frame",
+  "missing_operators": [
+   "nearly"
+  ]
+ },
+ {
+  "n": 66,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=10/10 | FACT: The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010. | UNIT: 816 The Huawei Cyber Security Evaluation Centre (HCSEC) (commonly referred to as the 'Cell') opened in November 2010 under a set of arrangements between Huawei and HMG to mitigate any perceived risks  || ",
+  "stage": "adjunct",
+  "adjunct_kind": "scope"
+ },
+ {
+  "n": 67,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Four out of the five cyber operations conducted by Russia in Ukraine between 2014 and 2022 produced no measurable strategic value.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[according]) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=11/11 | FACT: Four out of the five cyber operations conducted by Russia in Ukraine between 2014 | UNIT: 41 For example, according to Maschmeyer, four out of the five cyber operations conducted by Russia in Ukraine between 2014 || pass ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=5/5 | FACT: 2022 produced no measurable strategic value. | UNIT: 2022 produced no measurable strategic value, || ",
+  "stage": "frame",
+  "missing_operators": [
+   "according"
+  ]
+ },
+ {
+  "n": 68,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The Committee's 2021/22 budget was not fully funded from the start of the year. At the beginning of the 2021/22 financial year, the Committee received only a partial allocation of \u00a31,550,000, which was insufficient to cover the full staffing and administrative costs. The full budget of \u00a31,834,000 was not immediately available at the start of the year; it was increased to this amount later in the year.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[once]) ; entailer-alone(label=0,p=0.00,ok=false) ; overlap=17/28 | FACT: The Committee's 2021/22 budget was not fully funded from the start of the year. At the beg | UNIT: At the beginning of the 2021/22 financial year, the Committee once again received only a partial allocation - insufficient to cover the full staffing and administrative running costs for the Committee || ",
+  "stage": "frame",
+  "missing_operators": [
+   "once"
+  ]
+ },
+ {
+  "n": 69,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "We will commit to \u00a315bn investment in the sovereign warhead programme this Parliament.",
+  "admitted_main": false,
+  "why_main": "frame(missing=[future]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=8/9 | FACT: We will commit to \u00a315bn investment in the sovereign warhead programme this Parliament. | UNIT: - We will secure the future of our nuclear deterrent, by committing to \u00a315bn investment in the sovereign warhead programme this Parliament and supporting over 9,000 jobs. || ",
+  "stage": "frame",
+  "missing_operators": [
+   "future"
+  ]
+ },
+ {
+  "n": 70,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack.",
+  "admitted_main": false,
+  "why_main": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=12/10 | FACT: In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack. | UNIT: However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful || ",
+  "stage": "adjunct",
+  "adjunct_kind": "fronted"
+ }
+]

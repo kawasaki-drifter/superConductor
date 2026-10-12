@@ -5,6 +5,11 @@
 # Replace Mirror.Close's body (services/codeagent/mirror.go) with a bare `return nil` — the
 # ended-session state TestGL39C2d_ClosedSessionLeavesNoMirror checks for never happens.
 #
+# Re-authored 24CODE-P4/REVIEW-CODE-r8 (ROTTED by b6's G-L39-C13d fix: Close gained `mu.Lock()`/
+# `defer mu.Unlock()`/`closed = true` ahead of the ReadDir the old anchor started on). Updated to
+# match the current body; still neuters exactly the removal loop, nothing in the closed/lock state
+# G-L39-C13d added.
+#
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply gates/L3.9/mutants/m-c2-no-close.sh   (gate, deterministic)
 set -eu
 
@@ -24,6 +29,9 @@ python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
 anchor = '''func (m *Mirror) Close() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
 	entries, err := os.ReadDir(m.root)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -39,6 +47,9 @@ anchor = '''func (m *Mirror) Close() error {
 	return nil
 }'''
 replacement = '''func (m *Mirror) Close() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
 	return nil // MUTANT m-c2-no-close: no-op, leaves mirror contents behind
 }'''
 with open(path) as f:

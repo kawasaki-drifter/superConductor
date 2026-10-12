@@ -41,7 +41,7 @@ typographic hyphens, quotes and spaces the generator emits (U+2011 etc.) to ASCI
 
 ## Why "frame guard only" is not simply the answer
 
-Run against the gates in the same clone (`variant-gates.log` in `/private/tmp/sc-dev`, summarised):
+Run against the gates in the same clone (`variant-gates.log` beside this file, summarised):
 
 | gate | main | frame guard only |
 |---|---|---|

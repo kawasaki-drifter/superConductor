@@ -142,6 +142,13 @@ mutant by mutant, never abandoned. The sweep that accepts `G-CODEt/v/w/x/y` is s
 zeroize ends the Code session through the engine before it shreds the code root, and holds the lock
 until the shred is verified; the gate reuses the task-pause fixture.
 
+13 Oct 00:15: fourth stale exam marker. Reviewer round 28 ran the full `gates/code` sweep to its end
+(the new mutants all RED; four older ones had gone vacuous), repaired their reach, then ran `--apply`
+over its uncommitted gate edits and left the marker; the reviewer and the builder both stopped. Checked
+as before, cleared the marker, and landed both lanes' staged work unchanged (`3ed20bfb6`, `04067e50e`).
+Put a one-command pre-flight at the top of addendum §0. Check-ins are now every 20 minutes while the
+mutant passes run, so a jam costs minutes, not an hour.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

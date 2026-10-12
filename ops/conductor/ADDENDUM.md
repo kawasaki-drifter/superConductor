@@ -10,6 +10,14 @@ to build ONE thing in parallel with the main tree: the CODE verb (L3.9) and the 
 `docs/design/L3.9-L5.8-code-surface.md`. The main tree (`../superConductor`, branch `main`) is building L3.8
 at the same time under its own conductor. The two trees share one git object store and one machine.
 
+- **STOP before every `mutants.sh` command — one check, every time.** Run
+  `git status --porcelain -- gates cmd services api core scripts superConductor`. If it prints ANYTHING,
+  commit those paths first, then run `mutants.sh`. Any `--apply`, `--apply-live`, `--apply-all` or
+  `--verify-applies` over uncommitted gate or product edits reads your own edits as a self-mutation,
+  leaves the `exam-worktree-active` marker, and from then on NO lane can commit until the operator's hand
+  clears it. This tree lost about four hours to exactly that on 12 Oct (07:00, 21:57, 22:43, 23:37) — and
+  each time the lane had read rule (b) below. Do not hand-edit product code to "try" a mutation either:
+  the live gates clone committed state, so the edit proves nothing and only dirties the tree.
 - **Ending your turn ENDS this session. Nothing wakes you, nothing "follows up".** You are a headless
   one-shot process: when you write a final message the process exits, any command still running is
   orphaned and then killed by the driver, and whatever you had not committed stays uncommitted. Arc 1 of

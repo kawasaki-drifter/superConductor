@@ -1,0 +1,22 @@
+#!/bin/sh
+# The qualifier-word-guard-only variant over the appliance's record. Development clone only; support.go restored.
+set -u
+R=/private/tmp/sc-dev/repo
+E=/Users/dave/code/ai-root/superConductor/ops/24GROUND-P41-LIVE-evidence
+cd "$R" || exit 1
+git checkout -q -- . 2>/dev/null
+git log --oneline -1
+mkdir -p zzscratch
+sed -e 's#"/private/tmp/sc-dev/p41probe.json"#"/private/tmp/sc-dev/record/recprobe.json"#' "$E/p41replay_test.go.txt" > zzscratch/p41replay_test.go
+python3 - <<'EOF'
+import pathlib
+p = pathlib.Path("/private/tmp/sc-dev/repo/api/grounding/support.go")
+s = p.read_text()
+old = "if !adjunctGuard(chunkText, claim) {"
+print("adjunct call sites:", s.count(old))
+p.write_text(s.replace(old, "if false && !adjunctGuard(chunkText, claim) {"))
+EOF
+(CGO_ENABLED=1 go test -count=1 -timeout 20m -v -run TestZZP41Replay ./zzscratch/ 2>&1 | grep -v '^=== \|^--- \|^PASS' > /private/tmp/sc-dev/record/rec-frameonly.txt); tail -1 /private/tmp/sc-dev/record/rec-frameonly.txt
+git checkout -q -- api/grounding/support.go; rm -rf zzscratch
+git status --short | head -3
+echo RECVARIANT-DONE

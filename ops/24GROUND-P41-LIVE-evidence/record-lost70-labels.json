@@ -1,0 +1,492 @@
+[
+ {
+  "n": 1,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "L22A2 is used by dog handlers."
+ },
+ {
+  "n": 2,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "Inventory: 125,276 SA80 A2 rifles."
+ },
+ {
+  "n": 3,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "Inventory: 40,144 SA80 A3 rifles."
+ },
+ {
+  "n": 4,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "Project Grayburn is replacement project for SA80."
+ },
+ {
+  "n": 5,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "New weapon system will consist of rifle using common lower receiver group."
+ },
+ {
+  "n": 6,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "New weapon system will consist of rifle using variable upper receiver group based on role."
+ },
+ {
+  "n": 7,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "New weapon system will have up to four variants."
+ },
+ {
+  "n": 8,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "L22A2 is a shortened carbine variant."
+ },
+ {
+  "n": 9,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "Project Grayburn is the replacement project for the SA80."
+ },
+ {
+  "n": 10,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "The new weapon system will consist of a rifle using a common lower receiver group."
+ },
+ {
+  "n": 11,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "The new weapon system will have a variable upper receiver group based on role."
+ },
+ {
+  "n": 12,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-12",
+  "claim": "The new weapon system will have up to four variants."
+ },
+ {
+  "n": 13,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-12",
+  "claim": "The L22A2 is used by dog handlers."
+ },
+ {
+  "n": 14,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-11",
+  "claim": "A state can take a countermeasure in cyberspace."
+ },
+ {
+  "n": 15,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-11",
+  "claim": "A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews and dog handlers."
+ },
+ {
+  "n": 16,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC provides cybersecurity support to industry."
+ },
+ {
+  "n": 17,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC engages with industry to better understand vulnerabilities in their systems."
+ },
+ {
+  "n": 18,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC shares information about threats they may face with industry."
+ },
+ {
+  "n": 19,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC's key tasks include engaging with industry."
+ },
+ {
+  "n": 20,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC's role includes defending the UK from cyber-attacks."
+ },
+ {
+  "n": 21,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-10-11",
+  "claim": "The NCSC is concerned about China's ambitions to steal IP."
+ },
+ {
+  "n": 22,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-22",
+  "claim": "M82A1 is mentioned."
+ },
+ {
+  "n": 23,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-22",
+  "claim": "L22A2 is mentioned."
+ },
+ {
+  "n": 24,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "ASR belongs on the ANE."
+ },
+ {
+  "n": 25,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path could not convert to ANE."
+ },
+ {
+  "n": 26,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path contended with the reason model."
+ },
+ {
+  "n": 27,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path is absent from v2 on resource grounds."
+ },
+ {
+  "n": 28,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "v1's CV path is absent from v2 on scope grounds."
+ },
+ {
+  "n": 29,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "China's aspirations are out to 2049."
+ },
+ {
+  "n": 30,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "China's aspirations are out to 2039."
+ },
+ {
+  "n": 31,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-10",
+  "claim": "China's aspirations are out to 2025."
+ },
+ {
+  "n": 32,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles."
+ },
+ {
+  "n": 33,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Drone strikes can burst A2/AD security bubbles."
+ },
+ {
+  "n": 34,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Russia continues to invest in and test hypersonic missiles and underwater drones."
+ },
+ {
+  "n": 35,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-10",
+  "claim": "Houthi rebels are flying Iranian-made 'Kamikaze drones' into surveillance radars."
+ },
+ {
+  "n": 36,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-03",
+  "claim": "Table 1 in this paper covers nine NATO states' authorization mechanisms for offensive cyber operations."
+ },
+ {
+  "n": 37,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-03",
+  "claim": "Approximately 6,000 reserves were mobilised for Operation TELIC in 2003."
+ },
+ {
+  "n": 38,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "In up to 80% of cases, lone actors broadcast their intent to carry out an attack."
+ },
+ {
+  "n": 39,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Applications for communications data (CD) increased by 31.5% from the end of 2020 (OCDA's first full year) to the end of 2024."
+ },
+ {
+  "n": 40,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Records relating to interception warrants must be kept centrally retrievable for at least three years."
+ },
+ {
+  "n": 41,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "Admin Corp splits its systems into at least three network zones: Business, Process, and Safety."
+ },
+ {
+  "n": 42,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "NCSC recommends storing your most important logs for at least 6 months."
+ },
+ {
+  "n": 43,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "One government interviewee suggested that open source investigation funding might be as low as 1% relative to classified sources."
+ },
+ {
+  "n": 44,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point C power station."
+ },
+ {
+  "n": 45,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The provided corpus context does not explicitly name any four states as having expressed support for 'general interest countermeasures' in cyberspace. The context discusses that some states have expressed support for general interest countermeasures in their national positions or statements, but it does not list or name four specific states."
+ },
+ {
+  "n": 46,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023."
+ },
+ {
+  "n": 47,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "We are to ensure that we are quicker and better at everything we do than our competitors and adversaries, across the entire organisation, not just the tip of the spear components."
+ },
+ {
+  "n": 48,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "150 mm"
+ },
+ {
+  "n": 49,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "BuzzFeed News published the results of an investigation that uncovered 14 deaths in the UK linked to Russian business figures and British individuals in 2017."
+ },
+ {
+  "n": 50,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "UKIC reported 55 errors in 2021."
+ },
+ {
+  "n": 51,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "In 2021, IPCO carried out 450 inspections across all public authorities it oversees."
+ },
+ {
+  "n": 52,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The Security Service is responsible for the protection of national security, particularly against threats from espionage, terrorism, and sabotage, as well as actions intended to overthrow or undermine parliamentary democracy by political, industrial, or violent means."
+ },
+ {
+  "n": 53,
+  "label": "debatable",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "A targeted warrant (equipment interference or interception) may be renewed during the 30-day renewal period that ends the day before the warrant would otherwise expire. This means the renewal adds up to six months of additional validity, starting from the day after the original expiry date."
+ },
+ {
+  "n": 54,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "A low or no reasonable expectation of privacy for the individuals in the dataset is the legal yardstick that allows spy agencies to treat the dataset under the lighter-touch regime in the law, rather than the stricter one requiring individualized or category approval with higher privacy standards."
+ },
+ {
+  "n": 55,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warrant'. A class BPD warrant authorises an intelligence service to retain, or to retain and examine, BPDs that fall within a class described in the warrant. A specific BPD warrant authorises an intelligence service to retain, or to retain and examine, a particular BPD described in the warrant."
+ },
+ {
+  "n": 56,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "NATO refers to the five reasons a rival might hold back from attacking as the 'five principles of deterrence.'"
+ },
+ {
+  "n": 57,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The patrol's evacuation timeline exceeded the planning guideline of two hours to damage control resuscitation or surgery."
+ },
+ {
+  "n": 58,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The three categories of analytical confidence in the provided corpus context are 'measured', 'inferred', and 'ungrounded'. These are not explicitly named as the three buckets for finished assessments in the question, but the context discusses three categories of analytical confidence (measured, inferred, and ungrounded) which could correspond to the classification of assessments by recency or certainty."
+ },
+ {
+  "n": 59,
+  "label": "not-supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The three ingredients of a unit's overall combat punch according to the land doctrine are conceptual, moral, and physical components of fighting power."
+ },
+ {
+  "n": 60,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The NCSC recommends storing the most important logs for at least 6 months."
+ },
+ {
+  "n": 61,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The researchers conducted 42 interviews with victims of ransomware attacks and subject matter experts as part of producing the ransomware report."
+ },
+ {
+  "n": 62,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The average recruitment time for the Army Reserve is 209 days."
+ },
+ {
+  "n": 63,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithuania in May 2025."
+ },
+ {
+  "n": 64,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "About 53% of the over USD245.66 billion contracted since February 2022 went to European systems."
+ },
+ {
+  "n": 65,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by London, with its GDP being comparable to that of Poland and approximately \u00a350 billion greater than the combined economic output of the UK's bottom five regions."
+ },
+ {
+  "n": 66,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010."
+ },
+ {
+  "n": 67,
+  "label": "debatable",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "Four out of the five cyber operations conducted by Russia in Ukraine between 2014 and 2022 produced no measurable strategic value."
+ },
+ {
+  "n": 68,
+  "label": "not-supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "The Committee's 2021/22 budget was not fully funded from the start of the year. At the beginning of the 2021/22 financial year, the Committee received only a partial allocation of \u00a31,550,000, which was insufficient to cover the full staffing and administrative costs. The full budget of \u00a31,834,000 was not immediately available at the start of the year; it was increased to this amount later in the year."
+ },
+ {
+  "n": 69,
+  "label": "supported",
+  "frame_only_admits": false,
+  "recorded": "cited:2026-09-02",
+  "claim": "We will commit to \u00a315bn investment in the sovereign warhead programme this Parliament."
+ },
+ {
+  "n": 70,
+  "label": "supported",
+  "frame_only_admits": true,
+  "recorded": "cited:2026-09-02",
+  "claim": "In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack."
+ }
+]

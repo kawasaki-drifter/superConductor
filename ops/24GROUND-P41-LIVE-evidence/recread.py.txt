@@ -1,0 +1,23 @@
+"""Read-only GET /v1/transparency from the INSTALLED appliance. Saves the body; prints shape only. Never prints the token."""
+import json, os, sys, urllib.request, collections
+RUN = os.path.expanduser("~/Library/Application Support/superConductor/run")
+addr = open(RUN + "/address").read().strip()
+tok = open(RUN + "/token").read().strip()
+req = urllib.request.Request(addr + "/v1/transparency", headers={"Authorization": "Bearer " + tok})
+body = urllib.request.urlopen(req, timeout=60).read()
+open("/private/tmp/sc-dev/record/transparency.json", "wb").write(body)
+d = json.loads(body)
+print("entries:", len(d), "bytes:", len(body))
+def shape(v, depth=0, pre=""):
+    if depth > 4: return
+    if isinstance(v, dict):
+        for k, x in v.items():
+            t = type(x).__name__
+            n = len(x) if isinstance(x, (list, dict, str)) else x
+            print("%s%s: %s (%s)" % (pre, k, t, n if not isinstance(x, str) else "len %d" % n))
+            shape(x, depth + 1, pre + "  ")
+    elif isinstance(v, list) and v:
+        shape(v[0], depth + 1, pre + "- ")
+kinds = collections.Counter(json.dumps(sorted(e.keys())) for e in d)
+for k, n in kinds.most_common(5): print(n, k)
+if d: shape(d[-1])

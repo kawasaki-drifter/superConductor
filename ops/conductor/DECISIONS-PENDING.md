@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(No items open — D-30 ruled 2026-10-12, see DECISIONS-LOG.md.)
+
+<details>
+<summary>D-30 — closed, text preserved for the record</summary>
+
 ### D-30 — `cmd/scd/verbs.go`'s `servedOnly()` (B7, `ops/DEPLOY-WINDOW-RECORD-2026-09-10.md`) strips every `class=ungrounded` claim's TEXT from the served wire; `gates/grounding-projection`'s `G-PRJ-w` and `gates/grounding-frame-class`'s `G-FRC-w` (both accepted BEFORE B7 landed) require exactly the opposite for a downgraded frame-strip claim. Both are RED on HEAD, unmutated, right now. Which invariant yields?
 
 Measured directly (`go test -tags gate -run 'TestGroundingProjection/GPRJw'`/`'TestGroundingFrameClass/GFRCw'`,
@@ -49,6 +54,14 @@ distinction to `Claims[]` closes the gap B7 opened without reopening B7's own fi
 wire-visible field two already-accepted gates assert against, so it is not the reviewer's to pick alone.
 
 **Proposer:** reviewer, 2026-10-12.
+
+</details>
+
+(D-30 ruled 2026-10-12 — the substance of option 1 adopted, corrected to route through the `docs/07`
+prepared-diff channel `D-15` already established for wire-shape growth rather than built directly by the
+reviewer; option 2 rejected outright on `24CONF-P35`'s own permanent-vacuity finding; option 3 retained
+only as the honest interim state. Blast radius corrected to three arms (`G-PRJ-w`, `G-PRJ-a`, `G-FRC-w`)
+per `24CONF-P35` — see DECISIONS-LOG.md)
 
 <details>
 <summary>D-29 — closed, text preserved for the record</summary>

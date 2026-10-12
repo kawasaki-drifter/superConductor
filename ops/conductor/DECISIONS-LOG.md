@@ -13,6 +13,81 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### D-30 — `cmd/scd/verbs.go`'s `servedOnly()` (B7) strips every `class=ungrounded` claim's TEXT from the served wire; `gates/grounding-projection`'s `G-PRJ-w`/`G-PRJ-a` and `gates/grounding-frame-class`'s `G-FRC-w` (all accepted BEFORE B7 landed) require exactly the opposite for a downgraded frame-strip claim. Both are RED on HEAD, unmutated, right now. Which invariant yields? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — the substance of option 1 adopted, but NOT as the proposer literally described it.**
+The proposer framed option 1 as reviewer-lane work ("extend L3.8's X8 `unverified`-state handling... down
+to the base `Claims[]` field"). That framing is corrected before adoption: inventing a new disposition on
+the served wire is not the reviewer's or builder's to do directly, full stop — `docs/07-APP-API.md`'s own
+header is explicit ("the reviewer and builder are forbidden from inventing the product API"), and `D-15`
+is direct, on-point precedent: additive, read-only, obviously-safe-looking wire growth for L5.7 was still
+routed through a `docs/07` amendment staged as a prepared diff for the operator to commit, not built ahead
+of that channel. `gates/L3.8/CONTRACT.md:330` already flags that X8's `summary`/`body`/`unverified` wire
+shape itself owes docs/07 its own prepared diff and has not landed one yet — so the very mechanism option 1
+proposes reusing is itself an unlanded wire-shape addition. Stacking a second ad hoc extension onto an
+already-unlanded one, by two different lanes, at two different layers, is the seam mandate's own warning
+(`docs/03-METHOD.md` §3) in miniature: two correct-alone pieces whose join nobody gated.
+
+**Consideration against adopting option 1 at all, weighed:** the proposer's own measured fact is that
+`servedOnly`'s strip is B7's *deliberate, documented* fix for a real, previously-shipped laundering defect
+(a verifier-refused, never-cited sentence rendered as if answered — `ops/DEPLOY-WINDOW-RECORD-2026-09-10.md`).
+Reopening any part of B7's behaviour risks re-admitting that exact defect if the new disposition is scoped
+even slightly wrong (e.g. if it also catches a claim that was never cited at all). This is why the bind below
+scopes the new disposition narrowly — to claims that DID carry an attempted citation and were downgraded by
+a frame/projection rule — and leaves `servedOnly`'s treatment of genuinely never-cited, model-asserted claims
+completely untouched. B7 is not reopened; a gap next to it is named and closed through the correct channel.
+
+**Option 2 rejected.** Weakening `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`'s FROZEN CONTRACT §2 ("downgrade, never
+delete, never refuse... the witness must still reach the operator AS TEXT") to count-only visibility
+reverses an explicit, twice-recorded anti-laundering protection with no new grounds beyond "B7 did something
+else later" — `docs/03-METHOD.md`'s own rule is to fix a gate and record why, not to retrofit the CONTRACT
+to match an unrelated unit's later, narrower fix. It is also measurably worse than it looks: `24CONF-P35`
+(prover pass 204, filed alongside this item) found that option 2 would not merely leave `G-PRJ-a` where it
+is today — `claimsWithText` can only search SERVED claims, so ratifying that the witness is never served
+makes `G-PRJ-a`'s own assertion **permanently vacuous**, not RED-until-fixed. That is `docs/04` #9's shape
+(a gate that cannot fail) created by the *ruling*, which is disqualifying on its own.
+
+**Option 3 rejected as a final disposition, though its bookkeeping function is preserved below.** Leaving
+three already-accepted gates permanently RED with no plan violates `docs/03-METHOD.md` §4's convergence
+rule and the standing "never stall" discipline — a red gate needs a named remediation, not an indefinite
+park. It is retained only as the honest INTERIM state while the correct channel (below) is worked, which is
+not the same as accepting it as the resolution.
+
+**Binds:**
+1. **Blast radius corrected per `24CONF-P35`:** three arms, not two — `gates/grounding-projection`'s
+   `G-PRJ-w` AND `G-PRJ-a` (both key on the same served-text premise, `G-PRJ-a`'s own in-code comment says
+   so), plus `gates/grounding-frame-class`'s `G-FRC-w`. `gfrc-a/b/c/e/r` are unaffected and stay as they are.
+2. **`gates/grounding-projection/CONTRACT.md` §2 and `gates/grounding-frame-class/CONTRACT.md` §2 stay
+   FROZEN, unedited.** The anti-refusal floor they state is correct; nothing here authorizes a reviewer edit
+   to either file's §2.
+3. **Reviewer lane stages ONE prepared diff** under `ops/conductor/prepared-diffs/` — a `docs/07-APP-API.md`
+   §4 amendment (or folded into whatever diff finally lands X8's own still-owed wire-shape amendment,
+   `gates/L3.8/CONTRACT.md:330` — one coherent diff is preferred over two that both touch "claims the
+   product could not fully vouch for") — adding a disposition, distinct from the closed `measured |
+   inferred | computed | ungrounded` class set, for exactly one narrow case: a claim that carried an
+   attempted citation (model-supplied or product-upgrade) and was downgraded by a frame/projection rule.
+   That claim keeps its text visible on the wire. A claim the model never attempted to cite — B7's actual,
+   correctly-fixed target — is NOT given this disposition and keeps being stripped by `servedOnly` exactly
+   as today. Named minimally, mirroring X8's own `unverified` span state (`services/agent/explain.go`) by
+   shape, not by requiring the two to share a literal field. Written for the operator to commit, same
+   channel `D-15`/`D-20`/`D-23`/`R3-4` already used.
+4. **Until that diff is committed and the builder implements against it:** `G-PRJ-w`, `G-PRJ-a`, and
+   `G-FRC-w` stay honestly RED. This is not reviewer-fixable and not builder work in the meantime — it is
+   blocked on the named channel in bind 3, which is itself unblocked, ordinary reviewer-lane work (staging
+   the diff) with one operator-reserved step (the commit). `OPEN-FINDINGS.md`'s `24CONF-P34`/`24CONF-P35`
+   rows are updated accordingly (below).
+5. **B7's `servedOnly` is not reopened.** Its treatment of never-cited, model-asserted claims is untouched;
+   this ruling closes a gap next to B7's fix, not a reversal of it.
+
+**Delegated; reopens at operator word.**
+
+(D-30 ruled 2026-10-12 — the substance of option 1 adopted, corrected to route through the `docs/07`
+prepared-diff channel `D-15` already established for wire-shape growth, rather than built directly by the
+reviewer as the proposer's literal text suggested; option 2 rejected outright on `24CONF-P35`'s own
+permanent-vacuity finding, not merely weighed against; option 3 retained only as the honest interim state,
+not the resolution. Blast radius corrected to three arms (`G-PRJ-w`, `G-PRJ-a`, `G-FRC-w`) per `24CONF-P35`
+— see DECISIONS-LOG.md)
+
 ### D-29 — `gates/L3.8` X10(f)/(j)'s frozen honest-merge canary text cannot certify under the LEXICAL veto the gate's own harness actually exercises (no entailer active); should the harness activate the NLI entailer, or should CONTRACT.md's §2a frozen reply change? — RULED 2026-10-11 (delegated)
 
 **Verdict: RULE — Option 1, narrowly scoped to this unit's own harness, AGAINST the proposer's stated

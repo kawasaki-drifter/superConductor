@@ -1,15 +1,24 @@
 //go:build gate
 
 // Gate unit gates/grounding-premise-construction (G-PCX) — a claim that asserts nothing the cited sentence
-// does not also assert must not be refused solely because the ingester glued a markdown heading, a
-// list-bullet marker, or a footnote/citation marker onto that sentence with no sentence boundary between
-// them. OPEN-FINDINGS 24GROUND-P45 (HIGH); docs/00-PRODUCT.md §2-§3; gates/grounding-premise-construction/
-// CONTRACT.md.
+// does not also assert must not be refused by a gap in dropsFrontedAdjunct (a full designation immediately
+// followed by its own parenthetical acronym), dropsScopeAdjunct (a fronted "for X" stating the sole use of
+// the subject rather than merely elaborating it), or admitsBlockRelocation (an appositive clause-order
+// flip), on premise text shaped the way the real ingester actually produces it. OPEN-FINDINGS 24GROUND-P45
+// (HIGH); docs/00-PRODUCT.md §2-§3; gates/grounding-premise-construction/CONTRACT.md.
 //
-// Read api/grounding/support.go's splitSentences/isTableRowBoundary/frameGuard/adjunctGuard/
-// dropsFrontedAdjunct before authoring (CONTRACT §0 names this and why it is unavoidable for this finding
-// specifically, the same reason gates/grounding-frame-precision's own §0 gives). No arm below names a
-// function: every row is put to grounding.ChunkBacksClaim, the package's one exported entry point.
+// CORRECTED under D-32 (ops/conductor/DECISIONS-LOG.md, 2026-10-12): this unit originally named ONE
+// mechanism (splitSentences gluing markdown/footnote material onto a sentence, misread by
+// frameGuard/adjunctGuard) for all three rows. The builder measured that false for every row
+// (REPORT-24GROUND-P45-builder.md) — splitLines already isolates the glued material before
+// frameGuard/adjunctGuard ever run. CONTRACT.md §0 has the full correction; this comment states only the
+// conclusion.
+//
+// Read api/grounding/support.go's splitLines/frameGuard/adjunctGuard/dropsFrontedAdjunct/
+// dropsScopeAdjunct/sentenceBacksClaim's condition (3)/admitsBlockRelocation before authoring (CONTRACT §0
+// names this and why it is unavoidable for this finding specifically, the same reason
+// gates/grounding-frame-precision's own §0 gives). No arm below names a function: every row is put to
+// grounding.ChunkBacksClaim, the package's one exported entry point.
 //
 // Every premise chunk is copied VERBATIM from ops/24GROUND-P41-LIVE-evidence/p43-candidate-rows.json (rows
 // 0, 4, 13, 14 of that file) — the ingester's actual real output for real documents, never a hand-built
@@ -30,8 +39,9 @@ type pcxCase struct {
 }
 
 // admitRows — CONTRACT §4's rows: the finding. Each claim asserts a strict subset of what its cited
-// sentence asserts, once the ingester's own glued heading/bullet/footnote material is set aside; none of
-// them must be refused.
+// sentence asserts; none of them must be refused. "head" is dropsFrontedAdjunct's full-designation/
+// acronym gap, "headop" is dropsScopeAdjunct's fronted essential-restriction gap, "foot" is
+// admitsBlockRelocation's appositive-order-flip gap (CONTRACT §0) — three distinct mechanisms, not one.
 var admitRows = []pcxCase{
 	{
 		name:  "head",
@@ -42,7 +52,7 @@ var admitRows = []pcxCase{
 	{
 		name:  "foot",
 		chunk: "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |",
-		claim: "The L22A2 variant is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.",
+		claim: "The L22A2 variant is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.",
 		backs: true,
 	},
 	{
@@ -53,10 +63,10 @@ var admitRows = []pcxCase{
 	},
 }
 
-// controlRows — CONTRACT §4's "⊬" row: the IDENTICAL footnote-marker-glued table-row premise as "foot"
-// above, but the claim itself reassigns the source's "primarily" to the wrong group — must stay REFUSED.
-// Proves a fix cannot pass by admitting anything cited from a chunk shaped like "foot"; it must still
-// isolate the actual sentence and check the claim against it.
+// controlRows — CONTRACT §4's "⊬" row: the IDENTICAL table-row premise as "foot" above, but the claim
+// itself reassigns the source's "primarily" to the wrong group — must stay REFUSED. Proves a fix for
+// "foot" cannot be "treat any reordering of this chunk's tokens as a relocation"; admitsBlockRelocation
+// must keep refusing a reorder that drops an argument and reassigns the predicate.
 var controlRows = []pcxCase{
 	{
 		name:  "ctl_moved_primarily",
@@ -93,10 +103,11 @@ func census(t *testing.T, arm string, rows []pcxCase) {
 	if len(failed) > 0 {
 		t.Fatalf("%s FAILED on %d/%d row(s):\n  %s\n\n"+
 			"CONTRACT §1 PCX-1: a claim that asserts nothing the cited sentence does not also assert must\n"+
-			"not be refused solely because the ingester glued a heading, bullet marker or footnote marker\n"+
-			"onto that sentence with no sentence boundary between them. PCX-2: the control row must keep\n"+
-			"failing — a fix that admits everything cited from a chunk shaped like it, rather than\n"+
-			"correctly isolating the sentence, has not fixed this property, it has defeated it.",
+			"not be refused by dropsFrontedAdjunct's full-designation/acronym gap, dropsScopeAdjunct's fronted\n"+
+			"essential-restriction gap, or admitsBlockRelocation's appositive-order-flip gap. PCX-2: the\n"+
+			"control row must keep failing — a fix that widens a guard's discriminator unconditionally,\n"+
+			"rather than drawing the same correct distinction its sibling units already certified for their\n"+
+			"own trigger shapes, has not fixed this property, it has defeated it.",
 			arm, len(failed), len(rows), joinLines(failed))
 	}
 }
@@ -111,8 +122,9 @@ func joinLines(ss []string) string {
 
 func TestGroundingPremiseConstruction(t *testing.T) {
 	// G-PCX-head / G-PCX-foot / G-PCX-headop / G-PCX-ctl, under whatever defaultVeto starts as (the
-	// lexical fallback). CONTRACT §3: no real-backend arm is owed — splitSentences produces the glued
-	// segment, and frameGuard/adjunctGuard read it, entirely before either Entailer backend is consulted,
-	// so this cannot vary by backend.
+	// lexical fallback). CONTRACT §3: no real-backend arm is owed for head/headop — frameGuard/adjunctGuard
+	// are backend-independent preconditions checked before either Entailer backend is consulted. foot is
+	// different and UNMEASURED on the real backend (CONTRACT §3/§5 item 2) — admitsBlockRelocation is
+	// reached only through the lexical backend's own sentenceBacksClaim.
 	census(t, "G-PCX-lex", allRows())
 }

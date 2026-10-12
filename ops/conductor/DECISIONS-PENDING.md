@@ -5,7 +5,45 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none open)
+### D-33 — `D-31`'s landed ruling (`77004c443`, 11:15) directs installing the rebuilt `cmd/scd-entail` at `/opt/homebrew/var/sc-entail/scd-entail` — the exact path `24LIVE-P1` (filed 09:58) says must not be written to, guarded read-only by the operator's own word at 10:02 (`24LIVE-P1-GUARD`, "IN FORCE... Lifted only by the operator"). The ruling text never mentions either row. Which stands?
+
+Found while finishing `D-32`'s own bind 1 (the `G-PCX` CONTRACT correction — unrelated unit, no conflict
+there). Checked commit order directly: `24LIVE-P1` (`f914eff80`, 09:58) and the guard-set commit
+(`0d39fc141`, 10:02) both predate `D-31`'s ruling commit (`77004c443`, 11:15) — so the information was
+already in the tree when `D-31` was ruled, not filed concurrently with it the way `24GROUND-P45-CORRECTION`
+was with `D-32`. `grep -rn "24LIVE-P1" ops/conductor/DECISIONS-LOG.md ops/conductor/DECISIONS-PENDING.md`
+returns nothing — the ruling does not weigh, override, or even acknowledge the guard it directs a lane to
+write through. `D-31` bind 2 is builder-lane ("rebuilds `cmd/scd-entail`... and installs it at the unchanged
+path") and bind 1 is reviewer-lane ("sets `bin.sha256` to the digest of the rebuilt binary once installed at
+the SAME path") — as ruled, carrying out either literally means writing to a `chmod -R a-w`'d directory,
+which will fail loudly (not silently corrupt anything — the guard is still in force and I have not touched
+either pinned directory), but the ruling itself is wrong on its face until amended, and no lane should
+attempt bind 1/2 until it is.
+
+**Options:**
+1. Adjudicator amends `D-31` binds 1/2 to install the rebuilt binary to a NEW path OUTSIDE
+   `/opt/homebrew/var/sc-entail/` (a scratch or `gates/`-owned location — `24LIVE-P1`'s own row already
+   names this exact remedy) and pins THAT path's digest for `bin` in the new reviewer-owned pin file,
+   leaving `ort_lib`/`model`/`tokenizer` pointing unchanged at the existing pinned files (read, not
+   replaced, per `D-31`'s own bind 1 language). `24LIVE-P1-GUARD` stays in force, untouched, exactly as the
+   operator set it.
+2. Adjudicator reconfirms `D-31` as literally ruled and holds that the guard should be lifted to carry it
+   out — `24LIVE-P1-GUARD`'s own text states it is "Lifted only by the operator," so this option is not
+   available to any delegated ruling; recorded for completeness, not a real option under the standing
+   rails.
+3. Park to the operator outright — the guard and the finding are both already the operator's own word, so
+   amending around them without checking is itself the layered-ruling risk `24GROUND-P45`'s own history
+   (`24GROUND-P45-CORRECTION`) just measured once this session.
+
+**Recommendation:** option 1. It costs nothing new — `24LIVE-P1`'s own row already specified this exact
+fix before `D-31` was ruled, so adopting it is not a fresh design choice, only noticing the row was there.
+It keeps `D-31`'s actual intent (measure `24GROUND-P44`'s fix against `G-CWP`/`G-BKP`/`G-FPR`) fully intact
+while leaving the operator's installed, dogfooded appliance's pinned binary untouched, which is what the
+guard exists to protect and what `D-31`'s own "why not option 1" reasoning already assumed was true
+("nothing about that step needed operator access") — it did not realize the "that step" it described was
+the one `24LIVE-P1` had already named as unsafe.
+
+**Proposer:** reviewer, 2026-10-12.
 
 <details>
 <summary>D-32 — closed, text preserved for the record</summary>

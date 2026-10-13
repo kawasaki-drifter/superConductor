@@ -120,3 +120,10 @@ this is new scope; each line is an S-clause or a wire shape that already exists.
       ratio of each text/background token pair it uses, computed from the token values. Fix any target
       under 24 pt and any body-text pair under 4.5:1. (`REPORT-CODE-b32.md`)
 - [x] `xcodebuild` Release with `-derivedDataPath "$PWD/build/dd"`: BUILD SUCCEEDED, stated in the report.
+
+## Round 3 — audit only, no code change (`REPORT-CODE-b36.md`)
+
+`24CODE-P27`/`24CODE-P28` (`G-CODEaf`/`G-CODEag`, accepted `r36`/`r37`) were audited against the Round 2
+client: `CodeClient.swift`'s refusal decode and `CodeView.swift`'s `anyActionRunning` gating are both
+generic across all eight routes (never endpoint-specific), so both amendments were already covered by
+construction. No Swift file changed. `xcodebuild` Release re-verified `** BUILD SUCCEEDED **`.

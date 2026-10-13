@@ -176,3 +176,11 @@ Replays at `4ac70d9f3`: unchanged. Original set 11 of 13 and 3 of 3; record 8 of
 over-admission (a condition-class operator exempted by the trailing-clause rule) and was not aimed at the 38.
 `gates/grounding-frame-precision` is green at this commit; `gates/L3.8` X10d/X10i red as before. The 22
 adjunct-guard rows still have no gate.
+
+## Addendum, 19:52 on 13 Oct BST: after the `downgrade_reason` wiring (`e466f1949`, D-30 bind 3) and its acceptance
+
+Replays at `8def1211d`: unchanged. Original set 11 of 13 and 3 of 3; record 8 of 46 supported admitted, 8 of
+8 unsupported refused; 203 of 343. The candidate set (`P53-candidate-rows.md`): 0 of 38 admit rows admitted,
+0 of 14 controls admitted — also unchanged. The wiring stamps WHY a claim was downgraded onto the wire; it
+does not change what is admitted. `gates/L3.8` X10d/X10i red as before. Builder round 10 (`8def1211d`) ended
+"no unblocked work": no `24GROUND-P53` mechanism has been gated yet.

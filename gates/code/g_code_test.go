@@ -2042,6 +2042,101 @@ func TestCode(t *testing.T) {
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})
 
+	// GCODEad (third direction, D-10, 24CODE-P24) — added at acceptance (REVIEW-CODE-r33.md): the
+	// gate table above names "check-in-flight" and "task-in-flight," but D-10's own mechanism
+	// (runCheck's check-and-set briefly takes actMu, the SAME idiom streamTask's own check-and-set
+	// already uses, per CONTRACT.md's amendment text) depends on a THIRD direction neither named
+	// half exercises — apply/revert hold actMu for their WHOLE body (D-6), so a check must not be
+	// able to start (set checkRunning and proceed into the real sandbox) while one is mid-flight,
+	// symmetric to G-CODEz's own "apply_in_flight_blocks_a_new_task_from_starting". Reuses the SAME
+	// deterministic presence/absence construction that subtest already proved sound against a real
+	// wrong-mutex defect (REVIEW-CODE-r30.md): D-4's read-pause lever pauses apply AFTER it has
+	// written (holding actMu for its whole body throughout), and the check's own `ad-check-paused`
+	// sentinel is a pure in-process file write with no subprocess — its ABSENCE for 2s while apply
+	// sits paused is evidence runCheck's check-and-set was excluded by apply's actMu hold, not a
+	// race against unrelated sandbox-exec spawn overhead. Tests the apply direction only — revert
+	// holds the identical mutex for its identical whole body (D-6), so proving exclusion at any point
+	// within apply's held span is the same "mutual exclusion is all-or-nothing across the duration a
+	// lock is held" argument CONTRACT.md's G-CODEz amendment already uses to justify not duplicating
+	// this subtest for revert.
+	t.Run("GCODEad_apply_in_flight_blocks_a_new_check_from_starting", func(t *testing.T) {
+		resetReadPauseSentinels(t, clone)
+		t.Cleanup(func() { resetReadPauseSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sessionID, changeSetID := setupCodeChangeSet(t, base, token, folderA)
+
+		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		_ = os.Remove(pausedPath)
+		_ = os.Remove(resumePath)
+
+		armReadPause(t, clone)
+		applyCh := postJSONAsync(base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSetID))
+		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
+
+		checkCh := postJSONAsync(base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.run","target":%q}`, sessionID, codeADPauseScript))
+
+		// While the apply sits paused (holding actMu for its whole body, D-6), the check must not
+		// even REACH its own pause point within this bound — proof runCheck's own check-and-set
+		// never got past the actMu hold, not merely that the sandboxed script is running slowly. 2s
+		// is ample headroom: writing the PAUSED marker is the first thing ad_pause_check.py does,
+		// before any wall-clock work, so an UNEXCLUDED check needs only milliseconds to reach it.
+		absenceDeadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(absenceDeadline) {
+			if _, err := os.Stat(pausedPath); err == nil {
+				writeReadResumeSentinel(t, clone)
+				<-applyCh
+				_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+				<-checkCh
+				t.Fatalf("G-CODEad FAILED (24CODE-P24, apply direction): the check's own pause " +
+					"sentinel appeared while an apply was still paused mid-flight — runCheck's own " +
+					"check-and-set was not excluded by the in-flight apply's actMu hold.")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+
+		writeReadResumeSentinel(t, clone)
+		applyRes := <-applyCh
+		if applyRes.err != nil {
+			t.Fatalf("G-CODEad FAILED: POST /v1/code/apply: %v", applyRes.err)
+		}
+		var applyResp wireApplyResult
+		if applyRes.resp.status != 200 || json.Unmarshal([]byte(applyRes.resp.body), &applyResp) != nil || applyResp.ApplyID == "" {
+			t.Fatalf("G-CODEad FAILED: the paused apply, once resumed, must still succeed ordinarily "+
+				"— status %d, body %s.", applyRes.resp.status, applyRes.resp.body)
+		}
+
+		// NOW that apply has released actMu, the check must be able to proceed.
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		checkRes := <-checkCh
+		if checkRes.err != nil {
+			t.Fatalf("G-CODEad FAILED: the check that waited for the in-flight apply: %v", checkRes.err)
+		}
+		if checkRes.resp.status != 200 {
+			t.Fatalf("G-CODEad FAILED: the check that waited for the in-flight apply to finish must "+
+				"then run ordinarily, got %d (body: %s).", checkRes.resp.status, checkRes.resp.body)
+		}
+		var checkResp wireCheckResult
+		if err := json.Unmarshal([]byte(checkRes.resp.body), &checkResp); err != nil || checkResp.Outcome != "passed" {
+			t.Fatalf("G-CODEad FAILED: the resumed check did not report outcome=\"passed\" (body: %s).",
+				checkRes.resp.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 

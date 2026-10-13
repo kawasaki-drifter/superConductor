@@ -16,9 +16,12 @@
 # the claim against itself), wrongly treating the pronoun as resolved to the claim's own subject ("the
 # seal") rather than its true antecedent ("the mounting bracket") -- the overlap precondition wrongly
 # passes and the Entailer is consulted on ("It cracked during the stress test.", "The seal holds under
-# load."), which this reviewer measured directly (disposable scratch, api/grounding/zzdebugcwp54b/,
-# deleted after, same §0 discipline) argmaxes Contradiction at prob=0.9931, so the chunk flips to wrongly
-# REFUSED. G-CWP-pronoun stays green -- both its rows' trailing pronoun sentences ALSO wrongly resolve to
+# load."). This mutant's own run against the real backend IS the measurement (no prior scratch-package
+# number is claimed here) -- CONTRACT.md §4 item 7 already names a same-subject, no-pronoun pair
+# ("The widget passed inspection."/"The widget failed to ship on time.") that argmaxes Contradiction at
+# prob≈0.999 despite not actually contradicting, so this structurally analogous pair wrongly poisoning
+# under the mutated fallback is consistent with that already-measured residual, not a new claim about the
+# model. G-CWP-pronoun stays green -- both its rows' trailing pronoun sentences ALSO wrongly resolve to
 # the claim under this mutant, but the claim-against-itself comparison is still true (the naive mechanism
 # doesn't change whether the precondition passes, only what it wrongly resolves to), so the Entailer is
 # still consulted on the same (sentence, claim) pair the shipped fix already sends it, with the same

@@ -96,6 +96,15 @@ type codeEngine struct {
 	// the first has not yet committed — the "one writer at a time" exclusion 24CODE-P22 ruled.
 	taskRunning bool
 
+	// checkRunning is D-10 (gates/code/CONTRACT.md Amendment round 13, 24CODE-P24 ruling): the
+	// exclusion's fourth member, same mechanism as taskRunning, not a fourth one. runCheck sets it
+	// (check-and-set under actMu, refusing errCodeTaskRunning/errCodeCheckRunning immediately if either
+	// is already set) before the real sandboxed run and clears it via defer when the run ends — never
+	// held for the run's whole duration under actMu itself (that would make apply/revert/streamTask
+	// block for as long as the check runs; 24CODE-P24 ruled refuse, not wait). apply/revert/streamTask's
+	// own existing taskRunning checks gain a sibling check against this flag, in both directions.
+	checkRunning bool
+
 	mu        sync.Mutex
 	sessions  *codeagent.Sessions
 	ws        codeagent.Workspace
@@ -347,6 +356,14 @@ func (s *server) handleCodeCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.codeAgent.runCheck(r.Context(), req.Session, req.CheckID, req.Target)
 	if err != nil {
+		if errors.Is(err, errCodeTaskRunning) {
+			writeCodeTaskRunningRefusal(w)
+			return
+		}
+		if errors.Is(err, errCodeCheckRunning) {
+			writeCodeCheckRunningRefusal(w)
+			return
+		}
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
@@ -394,6 +411,10 @@ func (s *server) handleCodeApply(w http.ResponseWriter, r *http.Request) {
 			writeCodeTaskRunningRefusal(w)
 			return
 		}
+		if errors.Is(err, errCodeCheckRunning) {
+			writeCodeCheckRunningRefusal(w)
+			return
+		}
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
@@ -417,6 +438,10 @@ func (s *server) handleCodeRevert(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, errCodeTaskRunning) {
 			writeCodeTaskRunningRefusal(w)
+			return
+		}
+		if errors.Is(err, errCodeCheckRunning) {
+			writeCodeCheckRunningRefusal(w)
 			return
 		}
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
@@ -482,6 +507,16 @@ func writeCodeTaskRunningRefusal(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusConflict)
 	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: errCodeTaskRunning.Error(), Refusal: "task-running"})
+}
+
+// writeCodeCheckRunningRefusal is D-10's (gates/code/CONTRACT.md Amendment round 13, 24CODE-P24) 409
+// for /v1/code/task, /v1/code/apply, /v1/code/revert and a second /v1/code/check while an operator-
+// started check is in flight. Reuses wireWorkspaceRefusal's {error, refusal} shape, same as
+// writeCodeTaskRunningRefusal.
+func writeCodeCheckRunningRefusal(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusConflict)
+	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: errCodeCheckRunning.Error(), Refusal: "check-running"})
 }
 
 func (s *server) handleCodeTask(w http.ResponseWriter, r *http.Request) {
@@ -618,6 +653,28 @@ func (e *codeEngine) status(ctx context.Context) wireCodeStatus {
 // runCheck is POST /v1/code/check's substance (C7) — an operator-direct check through the SAME
 // RunCheck the tool-driven path already uses, a second door into the same real jail.
 func (e *codeEngine) runCheck(ctx context.Context, reqSession, checkID, target string) (wireCheckResult, error) {
+	// D-10 (24CODE-P24): check-and-set under actMu, before checkSession or the real sandboxed run —
+	// the same fast-refusal shape streamTask's own top uses for e.taskRunning, restated for the fourth
+	// member of the exclusion. Held only long enough to flip the flag, never for the run's whole
+	// duration (that would make apply/revert/streamTask block for as long as the check runs; 24CODE-P24
+	// ruled refuse, not wait) — the deferred clear below acquires actMu again, briefly, at the end.
+	e.actMu.Lock()
+	if e.taskRunning {
+		e.actMu.Unlock()
+		return wireCheckResult{}, errCodeTaskRunning
+	}
+	if e.checkRunning {
+		e.actMu.Unlock()
+		return wireCheckResult{}, errCodeCheckRunning
+	}
+	e.checkRunning = true
+	e.actMu.Unlock()
+	defer func() {
+		e.actMu.Lock()
+		e.checkRunning = false
+		e.actMu.Unlock()
+	}()
+
 	session, _, ok := e.checkSession(reqSession)
 	if !ok {
 		return wireCheckResult{}, fmt.Errorf("no open session named %q — register a workspace first", reqSession)
@@ -807,6 +864,11 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*a
 // never a string compare, so apply's/revert's own "%w" wrap does not break the match.
 var errCodeTaskRunning = errors.New("code: a task is running for this session — only one writer at a time")
 
+// errCodeCheckRunning is D-10 (gates/code/CONTRACT.md Amendment round 13, 24CODE-P24): the sentinel
+// runCheck/apply/revert/streamTask return when the in-flight check flag is already set. Matched via
+// errors.Is, never a string compare, same discipline errCodeTaskRunning's own doc comment states.
+var errCodeCheckRunning = errors.New("code: a check is running for this session — only one writer at a time")
+
 // apply is POST /v1/code/apply's substance (C6, the exact defect 24CODE-P3 names: an apply with no
 // staleness check). codeagent.Apply already performs the per-file staleness/outside-root/not-in-change-
 // set refusal (gates/L3.9 C6, frozen) — this wiring's own job is session identity (D-3) and minting the
@@ -818,6 +880,9 @@ func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, 
 
 	if e.taskRunning { // D-8 (24CODE-P22 ruling (iii)): refused before the session/change-set-id check.
 		return wireApplyResult{}, errCodeTaskRunning
+	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		return wireApplyResult{}, errCodeCheckRunning
 	}
 
 	session, ws, ok := e.checkSession(reqSession)
@@ -964,6 +1029,9 @@ func (e *codeEngine) revert(ctx context.Context, applyID string) (wireApplyResul
 
 	if e.taskRunning { // D-8 (24CODE-P22 ruling (iii)): refused before the apply lookup/staleness check.
 		return wireApplyResult{}, errCodeTaskRunning
+	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		return wireApplyResult{}, errCodeCheckRunning
 	}
 
 	e.mu.Lock()
@@ -1136,6 +1204,11 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	if e.taskRunning {
 		e.actMu.Unlock()
 		writeCodeTaskRunningRefusal(w)
+		return
+	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		e.actMu.Unlock()
+		writeCodeCheckRunningRefusal(w)
 		return
 	}
 	e.taskRunning = true

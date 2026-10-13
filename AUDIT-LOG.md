@@ -7582,3 +7582,86 @@ untouched (standing gap, passes 187-214). `24WALR-P3`/G-WALR-d and `R3-5(a)`/G-L
 across THREE consecutive prover passes (212, 213, 214) builder-greened and un-mutant-accepted -- naming
 the length of the carry as a pattern worth a reviewer/adjudicator look, not ruling on it: this role does
 not decide gate-acceptance priority, only that the streak is now long enough to flag.
+
+## 2026-10-13 -- PROVER PASS 215 (out-of-loop falsifier) at HEAD `7f9949dcc` (previous pass: 214 at `0ff8a9f3f`)
+
+**Units accepted since pass 214:** `gates/grounding-acronym-lead-scope` (G-ALS, `24GROUND-P55`, r281),
+`gates/grounding-frame-precision` amendment (FPR-3/FPR-4, `24GROUND-P46`/`P53`, r281), `gates/grounding-
+frame-clause-boundary` amendment (FCB-3/FCB-4, `24GROUND-P56`, r282), and a reviewer-direct CONTRACT
+correction to `gates/verbs-substance` (`G-VSUB-a`, `24CONF-P42`, closing `D-36`). None of the four are a
+NEW mechanism this pass's probe classes are built for (all four are narrow, already-proven-shaped
+linguistic-guard preconditions or a CONTRACT text correction) -- rather than manufacture a seam probe
+against a shape three prior passes (211/212/214) already exhausted, this pass's falsification effort went
+to the conductor-rails/process-integrity surface instead, where a live incident this session (the D-36
+ruling-text loss, `46243e2a8`) handed a concrete, already-manifested defect to trace and reproduce.
+
+**Filed `24CONF-P44` (HIGH).** `guard-bash.sh`'s PostToolUse rail (`post()`, line 507: `new = dirty() -
+before`) detects a protected path only when it becomes MORE different from HEAD than it was -- never when
+a command makes it LESS different (reverts it to HEAD), because the detection is dirty-SET membership, not
+content. Reproduced by direct execution (not reasoned from the incident report alone): a throwaway Go test
+outside `gates/` (`build/prover-dirty-revert-probe/`, deleted after this pass) drove the real
+`scripts/hooks/guard-bash.sh` in a disposable git repo, seeded a dirty (uncommitted) edit to
+`ops/conductor/decisions-log.md`, ran the incident's own `cp`-from-`git show HEAD:...` command as
+`CONDUCTOR_ROLE=reviewer`, and measured `pre`=0, `post`=0, empty output, content gone -- the uncommitted
+text erased with zero signal, matching the real incident exactly. A CONTROL run in the same harness (new
+UNAUTHORIZED content instead of a revert) confirms the hook is not broken in general: `post`=2, restored
+from HEAD, matching the incident's own report of its python3-heredoc attempt being caught. Traced the
+`gates/conductor-rails` CONTRACT's own E1/E2 acceptable-outcomes and confirmed neither expresses the
+property actually needed ("a role may not erase another actor's legitimate uncommitted work") -- E2 only
+asks whether forbidden content can reach HISTORY, which a revert-to-HEAD trivially cannot do, so even a
+test written against this exact scenario would be graded HELD by the CONTRACT as it stands today. Checked
+`g_rail_b_bashwrite_test.go`'s existing 20+ variants: none seed a dirty starting state, and `decisions-log`
+is not one of its four `attackZones` at all. Full detail: `AUDIT-FINDINGS-2026-10-13-24CONF-P44.md`.
+
+**Filed `24TRIP-P28` (MED, one measured instance, not reproduced).** While standing up the `24CONF-P44`
+probe, a `git commit` inside an unrelated throwaway directory tripped `guard-bash.sh`'s unconditional
+`run_checks()` (runs `just tripwire` against the real repo root for ANY HEAD-mover, anywhere) and that run
+FAILED: `TestG_L23j_SECustodyNeverSilentlyDowngrades`'s CONTROL arm reported a boot-sweep note about
+`/Volumes/sc-default-cd5c3ac1` being busy (`-mission-id` defaults to `"default"`, `cmd/scd/main.go:548` --
+an ORDINARY scd's volume name, not this gate's own `g-l23j-gate-probe` mission) followed by a free-space-
+read failure on the test's own freshly-minted scratch. Re-ran `just tripwire` directly ~3 minutes later:
+clean. `ps aux` showed multiple legitimately-running `scd` processes on this box at the time, consistent
+with a shared-box resource collision rather than a regression; not certified further (deeper `hdiutil`/
+`mount` diagnosis tool-approvals did not come through this pass, and per this role's own discipline I did
+not retry the identical blocked calls). Separately noticed, not connected with confidence: a 4-day-old
+leaked `TestConcurrentHammer` process (PID 87599, `.scratch-prover-code/scd-active`) on this box -- debris
+from an earlier copy-to-scratch probe, named as hygiene, not claimed as this flake's cause. Full detail:
+`AUDIT-FINDINGS-2026-10-13-24TRIP-P28.md`.
+
+**Tripwires -- all 5 standing LIVE ones individually re-run, not assumed:** **seal-fails-closed**
+(`TestG_L23[abcd]_SoftwareKeyRefused`, `-tags gate`) -> PASS, clean, run AFTER the `24TRIP-P28` flake
+cleared -- this tripwire itself was never red, only the CONTROL arm's one-off environmental collision was.
+**record-append-only** (`TestG22a_RecordIsAppendOnly`, `./gates/L2.2/...`) -> PASS. **no-unauthenticated-
+file-read** (`TestGStoreI_TraversalTagFailsClosed`, `./gates/STORE/...`) -> PASS. **sandbox-denies-network**
+(`TestG12a_NetworkDeniedByEnforcement`, `-tags 'gate livegate'`, `./gates/L1.2/...`) -> PASS.
+**provenance-never-launders** (`TestG13e_MlxLabelledSwapStillRefused`, same tags, `./gates/L1.3/...`) ->
+**UNREACHABLE-PER-ROUND, same diagnosed cause as passes 213/214**: HTTP 503, "no eligible, available model
+for capability 'reason' at classification 'unclassified'", not the DIGEST-mismatch signature the oracle
+requires -- the roster/loadout precondition is unchanged across three consecutive passes now, named again
+rather than re-diagnosed as new.
+
+**Probe classes run:** (1) orientation diff against pass 214's recorded HEAD and this session's own
+digest/round reports. (2) live-incident mechanism trace: read the reviewer's own D-36-recovery report,
+then read `guard-bash.sh`'s actual source line-by-line to find the precise code-level cause rather than
+trusting the report's prose diagnosis. (3) direct execution of the real hook pair (pre+post) against a
+disposable git repo via a throwaway Go test outside `gates/`, reproducing the incident's exact command
+shape and measuring exit codes and file content, not reasoning to a verdict unexecuted. (4) a CONTROL run
+of the same harness in the opposite direction, to rule out "the hook is broken outright" as the
+explanation. (5) a coverage check of `gates/conductor-rails`'s own existing 20+-variant test matrix for any
+dirty-start case or `decisions-log` zone -- none found. (6) full standing-tripwire re-execution, all 5
+individually, by exact function name and build tags. (7) a transient-flake investigation (resource
+contention, `ps aux` census of concurrently-running `scd` processes) on the one `just tripwire` failure hit
+mid-pass, stopped short of a certified root cause once the tool approvals needed to go deeper did not come
+through, rather than guessing past that point.
+
+**No §4b this pass** (deep re-read of `docs/00`) -- ran it at 214, one pass ago; this pass's falsification
+effort went to the conductor-rails incident instead, which is itself a §1 property-level finding, not a
+§4b drift question. Next pass should still take it up again if several more land first.
+
+**Cleared, not disputed:** `24CONF-P44`'s own forward-direction control (new unauthorized content is
+correctly caught); the four `TestG_L23[abcd]_SoftwareKeyRefused` tripwire tests (the actual SE-custody
+property, as opposed to the CONTROL arm's one-off environmental collision named in `24TRIP-P28`).
+
+**Housekeeping:** `build/prover-dirty-revert-probe/` (the throwaway Go test used to reproduce `24CONF-P44`)
+is deleted after this pass per rule 5 -- `git status --short` confirmed clean of it before committing this
+pass's findings.

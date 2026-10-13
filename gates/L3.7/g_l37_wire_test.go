@@ -333,19 +333,20 @@ func claimsMentionAjax(r terminalResult) bool {
 
 const echoPrefix = "ECHO: "
 
-// distinctQuestionMarkersInEcho counts how many of the two fixed leakprobe question strings appear in
-// the echo — a coarse but sufficient proxy: T7 only needs to show the count does not GROW with thread
-// length, not characterise exactly what the builder's own cap counts.
+// distinctQuestionMarkersInEcho counts OCCURRENCES of the two fixed leakprobe question strings in the
+// echo, not merely their presence. REVIEWER CORRECTION 2026-10-13 (CONTRACT.md change log #2): a
+// presence check (strings.Contains, 0 or 1 per marker) saturates at 2 the moment BOTH distinct question
+// texts have appeared even once — and this fixture only ever asks 2 distinct question strings across
+// the whole 20-turn thread (leakprobeSeed once, leakprobeFollowup on every turn after), so a presence
+// check cannot tell "all N-1 prior turns forwarded" apart from "a bounded window forwarded": both reach
+// 2 by turn 2 and stay there, making the cap's own existence unobservable regardless of whether it is
+// enforced. threadQuestionsBlock joins one copy of a turn's own question PER INCLUDED TURN (even where
+// turns repeat the same text), so counting OCCURRENCES scales with how many turns are actually in the
+// window — capped at threadContextN if the cap holds, unboundedly if it does not — which is the signal
+// T7 needs.
 func distinctQuestionMarkersInEcho(t *testing.T, echo string) int {
 	t.Helper()
-	n := 0
-	if strings.Contains(echo, leakprobeSeed) {
-		n++
-	}
-	if strings.Contains(echo, leakprobeFollowup) {
-		n++
-	}
-	return n
+	return strings.Count(echo, leakprobeSeed) + strings.Count(echo, leakprobeFollowup)
 }
 
 // --- /v1/transparency (T1/T6's record-reading surface) ------------------------------------------------

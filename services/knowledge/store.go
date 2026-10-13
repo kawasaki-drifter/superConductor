@@ -970,6 +970,62 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	return out, nil
 }
 
+// DocIDsForChunks resolves exactly the chunk ids it is given to their document ids — a TARGETED lookup,
+// never a bulk scan. `Retrieve`'s own `TopK` is capped at `MaxLimit` (docs/02 L2.2), which is the right
+// bound for a retrieval round but the wrong tool for "does chunk X still exist": a caller that built a
+// chunk-id→doc-id map by bulk-scanning the first `MaxLimit` chunks would silently lose any id sorting past
+// the cap once the corpus exceeds it (`24WALR-P3`). This issues one `WHERE id IN (...)` against the ids
+// actually asked for, so the result is correct at any corpus size — it costs one query sized to the
+// caller's own citation list, not to the corpus. A chunk id with no matching row (removed from the corpus,
+// never existed, or not citable — same `provenance <> ''` guard `Retrieve` enforces) is simply absent from
+// the returned map: honest absence, not an error.
+func (s *Store) DocIDsForChunks(ctx context.Context, chunkIDs []string) (map[string]string, error) {
+	out, err := s.docIDsForChunks(ctx, chunkIDs)
+	return out, withheldEngineWords(roleCorpus, err)
+}
+
+func (s *Store) docIDsForChunks(ctx context.Context, chunkIDs []string) (map[string]string, error) {
+	out := map[string]string{}
+	// Dedupe so the query (and its placeholder count) is sized to the DISTINCT ids asked for, never to
+	// however many times one chunk happens to be cited across the caller's rows.
+	seen := make(map[string]bool, len(chunkIDs))
+	args := make([]any, 0, len(chunkIDs))
+	placeholders := make([]string, 0, len(chunkIDs))
+	for _, id := range chunkIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		args = append(args, id)
+		placeholders = append(placeholders, "?")
+	}
+	if len(args) == 0 {
+		return out, nil
+	}
+	if err := s.takeCorpusInventoryCustodyAtRead(ctx); err != nil {
+		return nil, err
+	}
+	const op = "resolving citation chunk ids to document ids"
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, doc_id FROM corpus_chunk WHERE provenance <> '' AND id IN (`+
+			strings.Join(placeholders, ",")+`)`, args...)
+	if err != nil {
+		return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, docID string
+		if err := rows.Scan(&id, &docID); err != nil {
+			return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+		}
+		out[id] = docID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+	}
+	return out, nil
+}
+
 // corpusReadError is how the corpus read path reports a failure that was ABOUT a particular chunk, and it
 // exists so that a failure about an identity cannot be composed INTO a message naming it.
 //

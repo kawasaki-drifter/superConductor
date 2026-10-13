@@ -225,7 +225,7 @@ type wireSpan struct {
 // toWireSpans maps agent.Span (services/agent/explain.go) to the wire shape, resolving each citation's
 // doc_id/section/store from infoByID — the SAME per-citation resolution toWireClaims already uses,
 // built from the admitted set this ask/report round retrieved (CONTRACT.md §0/X4: ask-time, scale-
-// independent, NOT routed through worthalook.go's separately-broken chunkDocIDs).
+// independent, NOT routed through worthalook.go's own later, targeted resolveWorthALookDocID).
 func toWireSpans(spans []agent.Span, infoByID map[string]citationInfo) []wireSpan {
 	out := make([]wireSpan, len(spans))
 	for i, s := range spans {

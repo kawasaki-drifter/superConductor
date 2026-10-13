@@ -765,7 +765,8 @@ func TestCode(t *testing.T) {
 			t.Skipf("G-CODEm precondition not met: the resolved model store root %q does not exist on "+
 				"this box (%v) — nothing to refuse.", storeRoot, err)
 		}
-		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, storeRoot))
+		out := postJSON(t, base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, storeRoot, sessionID))
 		if out.status != 422 {
 			t.Fatalf("G-CODEm FAILED: POST /v1/code/workspace with the model store root (%q) returned "+
 				"%d, want 422 (body: %s).\n(Until the forbidden set names the store root this is "+
@@ -970,7 +971,14 @@ func TestCode(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
 					t.Fatal(err)
 				}
-				out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+				openBody := fmt.Sprintf(`{"path":%q}`, workspaceRoot)
+				if cur := currentCodeSession(t, base, token); cur != "" {
+					// Trial 1 only: a session can be left open by an earlier t.Run (G-CODEp's own
+					// subtests do not all close explicitly) — name it so this setup is not itself
+					// refused once openWorkspace's identity check is total (D-C4).
+					openBody = fmt.Sprintf(`{"path":%q,"supersedes":%q}`, workspaceRoot, cur)
+				}
+				out := postJSON(t, base, "/v1/code/workspace", token, openBody)
 				if out.status != 200 {
 					t.Fatalf("G-CODEq trial %d setup: POST /v1/code/workspace returned %d (body: %s).",
 						trial, out.status, out.body)
@@ -989,7 +997,8 @@ func TestCode(t *testing.T) {
 
 				applyCh := postJSONAsync(base, "/v1/code/apply", token, applyBody)
 				time.Sleep(delay)
-				reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+				reopenCh := postJSONAsync(base, "/v1/code/workspace", token,
+					fmt.Sprintf(`{"path":%q,"supersedes":%q}`, workspaceRoot, firstSessionID))
 				applyRes := <-applyCh
 				reopenRes := <-reopenCh
 
@@ -1104,7 +1113,9 @@ func TestCode(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		sessionToSupersede := currentCodeSession(t, base, token) // session A, still open: the revert above hasn't changed it
+		reopenCh := postJSONAsync(base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionToSupersede))
 
 		// TIGHTENED (24CODE-P16 ruling 1): the operator ruled the branch below — "supersession answers,
 		// revert then refuses" — "no longer a pass." apply and revert must hold one lock from their
@@ -1217,7 +1228,8 @@ func TestCode(t *testing.T) {
 		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
 
 		folderB := t.TempDir()
-		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		reopenCh := postJSONAsync(base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionA))
 
 		select {
 		case reopenRes := <-reopenCh:
@@ -1592,7 +1604,9 @@ func TestCode(t *testing.T) {
 		waitForRecordPauseSentinel(t, clone, codeRecordPauseBound)
 
 		folderB := t.TempDir()
-		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		sessionToSupersede := currentCodeSession(t, base, token)
+		reopenCh := postJSONAsync(base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionToSupersede))
 
 		select {
 		case reopenRes := <-reopenCh:
@@ -2173,7 +2187,8 @@ func TestCode(t *testing.T) {
 		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
 
 		folderB := t.TempDir()
-		switchDuring := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		switchDuring := postJSON(t, base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionID))
 		if switchDuring.status != 409 {
 			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
 			<-checkCh
@@ -2224,7 +2239,8 @@ func TestCode(t *testing.T) {
 				checkRes.resp.body)
 		}
 
-		switchAfter := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		switchAfter := postJSON(t, base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionID))
 		if switchAfter.status != 200 {
 			t.Fatalf("G-CODEaf FAILED: a workspace switch after the check ended returned %d, want 200 "+
 				"(body: %s) — the in-flight flag must clear once the check is done, not stick.",
@@ -2348,7 +2364,9 @@ func TestCode(t *testing.T) {
 		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
 
 		folderB := t.TempDir()
-		switchCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		sessionToSupersede := currentCodeSession(t, base, token)
+		switchCh := postJSONAsync(base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionToSupersede))
 
 		select {
 		case switchRes := <-switchCh:
@@ -2599,7 +2617,9 @@ func TestCode(t *testing.T) {
 		waitForAhAnnouncePauseSentinel(t, runDir, codeAhAnnouncePauseBound)
 
 		folderB := t.TempDir()
-		switchCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		sessionToSupersede := currentCodeSession(t, base, token)
+		switchCh := postJSONAsync(base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionToSupersede))
 		select {
 		case switchRes := <-switchCh:
 			writeAhAnnounceResumeSentinel(t, runDir)
@@ -2853,6 +2873,12 @@ func TestCode(t *testing.T) {
 		waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
 
 		folderB := t.TempDir()
+		// D-C4 (ops/conductor/DECISIONS-LOG.md): the switch-wins branch below reads session B's mirror
+		// for a.py (the same file folderA already carries) — without this write, folderB never has one,
+		// so that branch's own GET fails on a missing file, not on what the branch is actually testing.
+		if err := os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
 		closeCh := postJSONAsync(base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
 		switchCh := postJSONAsync(base, "/v1/code/workspace", token,
 			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionA))
@@ -3206,6 +3232,19 @@ func getCode(t *testing.T, base, token string) wireCodeStatus {
 		t.Fatalf("GET /v1/code: response is not valid JSON: %v\nbody: %s", err, r.body)
 	}
 	return out
+}
+
+// currentCodeSession returns the currently open session id, or "" if none is open — queried live
+// (D-C4, DECISIONS-LOG.md) rather than tracked by the caller, so a workspace switch sent from a point
+// in this file that does not already hold the session id in a named variable can still correctly name
+// it in `supersedes`, the shape every real client sends while a session is open.
+func currentCodeSession(t *testing.T, base, token string) string {
+	t.Helper()
+	code := getCode(t, base, token)
+	if code.Session == nil {
+		return ""
+	}
+	return *code.Session
 }
 
 func codeResultOf(t *testing.T, events []sseEvent) wireCodeResult {
@@ -4271,7 +4310,12 @@ func TestGCodeagZeroize(t *testing.T) {
 // state independent of any earlier t.Run.
 func registerFreshCodeWorkspace(t *testing.T, base, token string) {
 	t.Helper()
-	out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, t.TempDir()))
+	path := t.TempDir()
+	body := fmt.Sprintf(`{"path":%q}`, path)
+	if cur := currentCodeSession(t, base, token); cur != "" {
+		body = fmt.Sprintf(`{"path":%q,"supersedes":%q}`, path, cur)
+	}
+	out := postJSON(t, base, "/v1/code/workspace", token, body)
 	if out.status != 200 {
 		t.Fatalf("G-CODEp setup: POST /v1/code/workspace (fresh dir) returned %d, want 200 (body: %s).",
 			out.status, out.body)

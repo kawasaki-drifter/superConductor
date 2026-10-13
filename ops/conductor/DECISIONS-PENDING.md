@@ -5,43 +5,16 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-C1 — `24CODE-P23`: close the mirror's second writer (`runCheck`) by extending the task-exclusion
-flag to cover it, or by making apply/revert work from one frozen snapshot of the noted bytes?
-
-The prover's pass eight (`AUDIT-FINDINGS-2026-10-13-CODE-check-unguarded-mirror-writer.md`,
-`24CODE-P23`, HIGH) falsified `24CODE-P22`'s own closing premise: `runCheck`/`handleCodeCheck`
-(`POST /v1/code/check`) write anywhere in the mirror (by design — `gates/L3.9`'s already-accepted,
-frozen `G-L39-C7d`) and take no part in `G-CODEz`'s `taskRunning`/`actMu` exclusion, so a check run to
-completion between apply's change-set-id check and its write can land a write under an id the operator
-already approved — the same C6 property breach `24CODE-P21` first measured, through a different path.
-Gating the property needs a committed mechanism first: the two shapes answer the wire differently (one
-makes a concurrent check/apply/revert wait-or-refuse each other; the other lets both proceed and
-resolves the collision silently at apply's own write), so a gate written before this is decided would
-either presuppose the ruling or be too weak to assert anything concrete — the same reasoning the
-prover's own §5 gives.
-
-**Options:**
-1. Extend the `actMu`/`e.taskRunning` exclusion family (D-6/D-8/D-9) to treat an in-flight check as a
-   fourth participant: `runCheck`/`handleCodeCheck` take the same mutex/flag apply/revert/streamTask
-   already serialize against. Reuses an already-accepted, already-mutant-verified mechanism and stays
-   inside `cmd/scd/code.go`'s wiring layer, the same scope every `24CODE-P*` ruling in this file has
-   kept to. Needs a wire-shape answer this ruling should also supply: does a check in flight make an
-   apply/revert WAIT, or REFUSE (409, matching `errCodeTaskRunning`'s own shape)? Does an apply/revert
-   in flight refuse or wait a concurrent check the same way?
-2. Change apply/revert to read the noted files' bytes ONCE, at the change-set-id check, and write from
-   that frozen snapshot rather than re-deriving `codeagent.Apply`'s inputs from a second, independent
-   live read — the alternative `24CODE-P22`'s own ruling named and set aside as "a change to a frozen,
-   package-gated signature" (`codeagent.Apply`/`ChangeSet`, `gates/L3.9`, frozen, reviewer-owned
-   elsewhere). No wait, no refusal — a concurrent check's write is simply superseded by apply's own
-   snapshot-sourced write for any path apply also touches. Reopens a frozen cross-package signature
-   this tree's queue has not scoped reviewer time against.
-
-**Recommendation:** option 1 — same family as D-6/D-8/D-9, no frozen `gates/L3.9` signature reopened,
-and the wire-shape question (what `/v1/code/check` answers while an apply/revert/task is in flight, and
-the reverse) can be named as part of this same ruling rather than a second D-item, the same "restate the
-mechanism, don't invent a second one" discipline `gates/code/CONTRACT.md`'s own D-items already follow.
-
-**Proposer:** reviewer, 2026-10-13 (round r32).
+(D-C1 [`surface/code`, `24CODE-P23`] ruled 2026-10-13 04:50 by the operator's session hand — option 1, the
+proposer's own recommendation, and the wire-shape answer it asked for: REFUSE, never wait. The ruling had
+already been filed as `OPEN-FINDINGS.md` `24CODE-P24` (`44f5dcee8`, 04:05) while the proposer's round was
+running, so the two crossed. A session does one of task · check · apply · revert at a time: a check in
+flight makes task, apply, revert and a second check answer `409` `refusal: "check-running"`; a task in
+flight makes `POST /v1/code/check` answer `409` `task-running`; a check cannot start while an apply or
+revert holds `actMu`. `docs/07` is amended to match. Option 2 (apply from a frozen snapshot) is not
+taken: it reopens a frozen `gates/L3.9` signature. The gate and its lever are in the `24CODE-P24` row.
+This item is numbered D-C1 by its proposer and is unrelated to `AWAITING-OPERATOR.md`'s D-C1 — see
+DECISIONS-LOG.md)
 
 (D-28 ruled 2026-10-11 — a refined option 2 adopted, AGAINST the proposer's own recommendation (option
 3): the harness seeds the fixture rows directly into the sqlite file by raw SQL before/alongside boot —

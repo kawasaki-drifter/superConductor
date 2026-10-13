@@ -1790,3 +1790,15 @@ The exemption does not depend on that.
 **Scope:** rules A05 only. It does not clear `TestA04_NoFakeControls` (builder-owned) or the derived G12
 red (unverified whether it clears with A04). No OPEN-FINDINGS row concerns A05; none edited.
 Predecessor rulings: none (the log was empty). `delegated`; reopens at operator word.
+
+## D-C1 [`surface/code`] — `24CODE-P23`'s fix shape — ruled 2026-10-13 04:50, operator's session hand
+
+**Question (reviewer, round r32):** close the mirror's second writer (`runCheck`) by extending the
+task-exclusion flag, or by making apply/revert work from one frozen snapshot?
+
+**Ruling:** option 1, refuse not wait — exactly as `OPEN-FINDINGS.md` `24CODE-P24` states (filed 04:05 in
+`44f5dcee8`, before this item was seen; the two crossed). `409 check-running` / `409 task-running`;
+`docs/07` amended. Option 2 is not taken: it reopens `codeagent.Apply`'s frozen, package-gated signature.
+
+**Bound to:** reviewer (gate per `24CODE-P24`), then builder. Under the operator's word of 2026-10-12
+07:40. Reopens at the operator's word.

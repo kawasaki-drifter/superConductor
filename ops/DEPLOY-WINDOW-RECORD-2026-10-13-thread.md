@@ -47,3 +47,11 @@ The appliance was down for 1 minute 44 seconds.
 
 ## Rollback
 `~/ops-backup/superConductor.app.20261013-0744` (yesterday's inventory build) with `store.20261013-0744`.
+
+## 07:52 — LIVE read by the operator: thread memory FAILED on this corpus
+"What is the SA80?" answered; the follow-up "What is replacing it?" (asked twice) returned a deliberate
+refusal. The wire half works (one thread id across the three record entries). The passages half does not:
+the thread's cited chunks are looked up in a 1,000-chunk snapshot of a 44,954-passage corpus and silently
+dropped. Filed as `24THREAD-P1` (HIGH). The development read before the install was on a 1,243-passage
+corpus, which hid it. Nothing was rolled back: a bare follow-up behaves as it did before thread memory
+existed; the rest of the build is as described above.

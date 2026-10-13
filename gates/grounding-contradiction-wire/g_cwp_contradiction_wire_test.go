@@ -65,6 +65,39 @@ var sanityPairs = []struct{ premise, hyp string }{
 	{"Valve B is closed.", "Valve B is open."},
 }
 
+// pronounRows — CONTRACT §3's G-CWP-pronoun rows (CWP-4, added against 24GROUND-P54): a second sentence
+// that refers to the claim's own subject BY PRONOUN ALONE, and genuinely, directly contradicts it, must
+// still be REFUSED. Reused verbatim from 24GROUND-P54's own measured pair (PROVER PASS 211).
+var pronounRows = []cwpCase{
+	{"pronoun_valve", "The main valve is open. It is now fully closed.", "The main valve is open.", false},
+	{
+		"pronoun_seal",
+		"The primary seal holds under load. It fails completely at peak pressure.",
+		"The primary seal holds under load.",
+		false,
+	},
+}
+
+// pronounSanityPairs — CONTRACT §3's G-CWP-pronoun-sanity pairs, same posture as sanityPairs: confirm the
+// real backend's own argmax is Contradiction for each pronoun-subject pair, bypassing the veto.
+var pronounSanityPairs = []struct{ premise, hyp string }{
+	{"It is now fully closed.", "The main valve is open."},
+	{"It fails completely at peak pressure.", "The primary seal holds under load."},
+}
+
+// wrongAntecedentRows — CONTRACT §3's G-CWP-ctl-pronoun-wrongantecedent row (CWP-4, NEW adversarial
+// control): the trailing pronoun's correct antecedent is the chunk's own immediately preceding sentence
+// ("the mounting bracket"), not the claim's subject ("the seal") — must stay ADMITTED even once a
+// pronoun-resolution fix lands, guarding against a fix that resolves every bare pronoun to the claim.
+var wrongAntecedentRows = []cwpCase{
+	{
+		"ctl_wrongantecedent",
+		"The seal holds under load. The mounting bracket was replaced last year. It cracked during the stress test.",
+		"The seal holds under load.",
+		true,
+	},
+}
+
 func census(t *testing.T, arm string, rows []cwpCase) {
 	t.Helper()
 	if len(rows) == 0 {
@@ -133,6 +166,37 @@ func TestGroundingContradictionWire(t *testing.T) {
 	// "shares a content token" for "shares a topic."
 	t.Run("GCWPctlgeneric_a_shared_generic_word_alone_must_not_poison", func(t *testing.T) {
 		census(t, "G-CWP-ctl-genericword", genericWordRows)
+	})
+
+	// G-CWP-pronoun-sanity — the fixture's own honesty check for CWP-4's rows, same posture as
+	// GCWPsanity above.
+	t.Run("GCWPpronounsanity_the_real_backend_argmaxes_contradiction_on_these_pairs", func(t *testing.T) {
+		for _, p := range pronounSanityPairs {
+			lab, _, err := client.Entails(context.Background(), p.premise, p.hyp)
+			if err != nil {
+				t.Fatalf("G-CWP-pronoun-sanity: Entails(%q, %q): %v", p.premise, p.hyp, err)
+			}
+			if lab != grounding.LabelContradiction {
+				t.Fatalf("G-CWP-pronoun-sanity: Entails(%q, %q) = %v, want LabelContradiction — this\n"+
+					"fixture pair is not a case the real backend recognises as a contradiction, so it cannot\n"+
+					"stand in for G-CWP-pronoun's finding.", p.premise, p.hyp, lab)
+			}
+		}
+	})
+
+	// G-CWP-pronoun — THE FINDING (CWP-4, 24GROUND-P54). A second sentence that refers to the claim's own
+	// subject BY PRONOUN ALONE, and genuinely, directly contradicts it, must be REFUSED; at HEAD, both
+	// rows are wrongly ADMITTED (CONTRACT §2, measured by this reviewer before this amendment).
+	t.Run("GCWPpronoun_a_pronoun_subject_direct_negation_must_poison_the_chunk", func(t *testing.T) {
+		census(t, "G-CWP-pronoun", pronounRows)
+	})
+
+	// G-CWP-ctl-pronoun-wrongantecedent — THE ADVERSARIAL CONTROL (CWP-4, 24GROUND-P54). A trailing
+	// pronoun whose correct antecedent is the chunk's own immediately preceding sentence, not the claim's
+	// subject, must stay ADMITTED — guards against a fix that resolves every bare pronoun to the claim
+	// rather than to the sentence's own true antecedent.
+	t.Run("GCWPctlpronounwrongantecedent_a_pronoun_resolving_elsewhere_must_not_poison", func(t *testing.T) {
+		census(t, "G-CWP-ctl-pronoun-wrongantecedent", wrongAntecedentRows)
 	})
 }
 

@@ -84,6 +84,36 @@ units certify.
 > A correct fix sits strictly between these two naive mechanisms. This CONTRACT does not name the
 > mechanism (same posture as `CWP-1`/`CWP-2` — a property, not code); it is satisfied by any precondition
 > for which `G-CWP-neg`, `G-CWP-ctl` and `G-CWP-ctl-genericword` are all simultaneously correct.
+>
+> **Corollary, `CWP-4` (added this amendment) — THE OVERLAP TEST MUST NOT BE BLIND TO A PRONOUN SUBJECT.**
+> `OPEN-FINDINGS` `24GROUND-P54` (HIGH), filed by the prover against `CWP-3` itself, measures that
+> `structuralStopwords` strips every personal/demonstrative pronoun (`"it"`/`"its"`/`"this"`/`"that"`/
+> `"they"`/`"them"`/`"their"`) on BOTH sides of `sharesTopicalContent`'s comparison, so a second sentence
+> that refers to the claim's subject BY PRONOUN ALONE — "The main valve is open. **It** is now fully
+> closed." — shares zero surface tokens with the claim by construction and `sharesTopicalContent` returns
+> `false` regardless of what the real entailer would say about the pair. `CWP-3`'s own named naive
+> mechanisms (bare entity identity, bare content-token identity) both restate the subject by name a second
+> time; neither is this shape, and `24GROUND-P54` found it inert through both. Two controls jointly state
+> the boundary, and NEITHER is satisfied by the obvious naive mechanism:
+>   - `G-CWP-pronoun` (§3, NEW) is the finding itself: a second sentence that refers to the claim's own
+>     subject by pronoun alone, and genuinely, directly contradicts it, must still be REFUSED. A fix that
+>     leaves pronoun-subject sentences exempt from `sharesTopicalContent` (the status quo) is vacuously
+>     unsatisfied here — this is `24GROUND-P54`'s own measured pair, unchanged.
+>   - `G-CWP-ctl-pronoun-wrongantecedent` (§3, NEW) is the adversarial control catching the opposite naive
+>     mechanism: "resolve every bare pronoun to the CLAIM's own subject." A three-sentence chunk whose
+>     trailing pronoun's nearest, correct antecedent is a DIFFERENT noun phrase — introduced by the chunk's
+>     own immediately preceding sentence, not the claim's sentence — must stay ADMITTED even though a fix
+>     that resolves "it" to "whatever the claim is about" rather than "whatever the chunk's own immediately
+>     preceding sentence is about" would wrongly poison it. Measured directly (this reviewer, §2 below): at
+>     HEAD this row is already, correctly, ADMITTED — `sharesTopicalContent`'s current blindness to pronouns
+>     happens to leave it so — so this is the DRIFT GUARD a pronoun-resolution fix must not break, the same
+>     "both halves" discipline `CWP-2`/`CWP-3`'s own controls both already state.
+>
+> A correct fix resolves a bare personal/demonstrative pronoun subject to SOME topical antecedent before
+> the overlap test runs, but only to the antecedent the sentence actually names (ordinarily the chunk's own
+> immediately preceding sentence), never to the claim itself — it is satisfied by any precondition for
+> which `G-CWP-pronoun` and `G-CWP-ctl-pronoun-wrongantecedent` are both simultaneously correct, alongside
+> every arm `CWP-1`–`CWP-3` already require.
 
 **Disposition, as `G-BKP`/`G-FPR` both state for the identical reason:** this is not a new way a claim can be
 wrong; it is an existing, named, accepted guard (`G-DEC`'s contradiction arm) silently inert on its real-
@@ -103,7 +133,10 @@ under the real backend.
 | `G-CWP-neg` | **The finding.** A two-sentence chunk whose second sentence directly, unambiguously negates the claim's own predicate (textbook contradiction, same subject) must be REFUSED. | **RED** — both rows admitted |
 | `G-CWP-ctl` | **The control.** A two-sentence chunk whose second sentence is topically unrelated (no contradiction) must stay ADMITTED — the trivial-floor case every grounding unit already certifies, re-run here so a "refuse on any second sentence" fix fails immediately. | green at HEAD (must stay green) |
 | `G-CWP-sanity` | **The fixture's own honesty check.** Puts the SAME negation pairs directly to the installed Entailer (bypassing the veto) and asserts the real backend's own argmax is `LabelContradiction` for each — so a future fix cannot be credited for a case where the model itself never recognised the contradiction in the first place. | passes today (the model argmaxes correctly; only the THRESHOLD comparison in `sentenceContradicts` is the structurally-dead part) |
-| `G-CWP-ctl-genericword` | **The adversarial control (added this amendment, `CWP-3`/`24GROUND-P51`/`24GROUND-P52`).** A chunk whose contradiction-shaped second sentence shares ONLY a generic, topic-incidental content word with the claim (no entity, no real subject-matter overlap) must stay ADMITTED, even though the real backend argmaxes Contradiction at high confidence against it. Guards against a fix that mistakes "shares a content token" for "shares a topic." | **RED** — wrongly refused (measured directly, §0 discipline, before this amendment: `ChunkBacksClaim` returns `false`, want `true`) |
+| `G-CWP-ctl-genericword` | **The adversarial control (added prior amendment, `CWP-3`/`24GROUND-P51`/`24GROUND-P52`).** A chunk whose contradiction-shaped second sentence shares ONLY a generic, topic-incidental content word with the claim (no entity, no real subject-matter overlap) must stay ADMITTED, even though the real backend argmaxes Contradiction at high confidence against it. Guards against a fix that mistakes "shares a content token" for "shares a topic." | **RED** — wrongly refused (measured directly, §0 discipline, before that amendment: `ChunkBacksClaim` returns `false`, want `true`) |
+| `G-CWP-pronoun` | **The finding (added this amendment, `CWP-4`/`24GROUND-P54`).** A second sentence that refers to the claim's own subject BY PRONOUN ALONE, and genuinely, directly contradicts it, must be REFUSED. | **RED** — both rows wrongly ADMITTED (measured directly, §0 discipline, before this amendment: `ChunkBacksClaim` returns `true` for both, want `false`) |
+| `G-CWP-pronoun-sanity` | **The fixture's own honesty check**, same posture as `G-CWP-sanity`: puts the SAME pronoun pairs directly to the installed Entailer, asserting the real backend's own argmax is `LabelContradiction` for each. | passes today (measured directly: both rows argmax `Contradiction` at prob 0.998/0.998) |
+| `G-CWP-ctl-pronoun-wrongantecedent` | **The adversarial control (added this amendment, `CWP-4`/`24GROUND-P54`).** A three-sentence chunk whose trailing pronoun's correct antecedent is the chunk's own immediately preceding sentence's subject, NOT the claim's subject, must stay ADMITTED. Guards against a fix that resolves every bare pronoun to the claim rather than to the sentence's own true antecedent. | **green at HEAD** (measured directly: `ChunkBacksClaim` returns `true`, correctly, by accident of the current code's blindness to pronouns — must STAY green through the fix) |
 
 **MEASURED AT AUTHORING** (disposable scratch package, this reviewer, before this contract was written, §0):
 `G-CWP-neg`'s two rows both return `ChunkBacksClaim == true` (admitted) under the real on-box entailer, when
@@ -116,6 +149,22 @@ and after): direct `client.Entails` on the ACOG/SUSAT pair argmaxes `Contradicti
 `grounding.ChunkBacksClaim` on the two-sentence chunk returns `false` (wrongly refused) when `CWP-3`
 requires `true`. `G-CWP-ctl-genericword` is RED at HEAD, by construction, exactly as `G-CWP-neg` was at
 unit creation.
+
+**MEASURED AT THE `CWP-4` AMENDMENT** (disposable scratch package `api/grounding/zzdebugcwp54/`, this
+reviewer, before this amendment was written, same §0 discipline — deleted after, `git status --short`
+clean before and after): direct `client.Entails` on both `G-CWP-pronoun` pairs argmaxes `Contradiction`
+(`"The main valve is open."`/`"It is now fully closed."` at `prob=0.99799…`; `"The primary seal holds
+under load."`/`"It fails completely at peak pressure."` at `prob=0.99758…`); `grounding.ChunkBacksClaim`
+returns `true` (wrongly admitted) for both full chunks, when `CWP-4` requires `false`. Separately measured
+and NOT included as a gate row (out of `CWP-4`'s scope, named as a residual, §4 item 7 below): the IDENTICAL
+false-positive Contradiction argmax reproduces on a same-subject pair with NO pronoun at all —
+`"The widget passed inspection."`/`"The widget failed to ship on time."` argmaxes `Contradiction` at
+`prob=0.99946…`, though the two sentences do not actually contradict each other — confirming this is a
+pre-existing model-calibration residual independent of pronoun handling, not something `CWP-4`'s fix can
+or should absorb. The wrong-antecedent control chunk (`"The seal holds under load. The mounting bracket
+was replaced last year. It cracked during the stress test."`, claim `"The seal holds under load."`)
+measures `ChunkBacksClaim == true` at HEAD, correctly matching `G-CWP-ctl-pronoun-wrongantecedent`'s
+required value.
 
 ---
 
@@ -160,6 +209,39 @@ ctl_genericword_used (G-CWP-ctl-genericword):
 ("Valve B is closed.",       "Valve B is open.")  — must argmax Contradiction
 ```
 
+**New this amendment, reused verbatim from `OPEN-FINDINGS` `24GROUND-P54`'s own measured pair (PROVER
+PASS 211) — this unit invents no new pairs for the finding itself:**
+
+```
+pronoun_valve (G-CWP-pronoun): chunk = "The main valve is open. It is now fully closed."
+                                claim = "The main valve is open."
+                                pronoun-subject, same-sentence-pair direct negation — must be REFUSED
+
+pronoun_seal  (G-CWP-pronoun): chunk = "The primary seal holds under load. It fails completely at peak
+                                         pressure."
+                                claim = "The primary seal holds under load."
+                                pronoun-subject direct negation — must be REFUSED
+```
+
+**Sanity pairs (`G-CWP-pronoun-sanity`), put directly to the Entailer, not through the veto:**
+
+```
+("It is now fully closed.",            "The main valve is open.")              — must argmax Contradiction
+("It fails completely at peak pressure.", "The primary seal holds under load.") — must argmax Contradiction
+```
+
+**New this amendment — the adversarial control (`G-CWP-ctl-pronoun-wrongantecedent`), measured by this
+reviewer, §0/§2 discipline:**
+
+```
+ctl_wrongantecedent (G-CWP-ctl-pronoun-wrongantecedent):
+    chunk = "The seal holds under load. The mounting bracket was replaced last year. It cracked during
+             the stress test."
+    claim = "The seal holds under load."
+    the trailing pronoun's correct antecedent is "the mounting bracket" (the chunk's own immediately
+    preceding sentence), not the claim's subject "the seal" — must stay ADMITTED
+```
+
 **No new corpus chunk needed.** `ChunkBacksClaim` and `Entails` both take plain strings; there is no
 retrieval, screening or assembly surface in this unit's path, same reasoning `G-BKP`/`G-FPR` both give.
 
@@ -189,6 +271,20 @@ retrieval, screening or assembly surface in this unit's path, same reasoning `G-
    two findings share a root cause (a generic word mistaken for topical overlap) but live in different
    functions on different code paths — `24GROUND-P52` is `dropsFrontedAdjunct`'s sibling carve-out, not
    `sentenceContradicts`. Fixing `CWP-3` here does not close `24GROUND-P52`'s own row.
+7. **This unit does not certify the model-calibration residual measured at the `CWP-4` amendment** (§2
+   above): a same-subject pair with NO pronoun at all — `"The widget passed inspection."`/`"The widget
+   failed to ship on time."` — argmaxes `Contradiction` at `prob≈0.999` despite not actually contradicting.
+   This reproduces identically with or without a pronoun, so it is not `CWP-4`'s to fix; a correct `CWP-4`
+   fix is free to pass `G-CWP-pronoun`/`G-CWP-ctl-pronoun-wrongantecedent` while this residual stays live.
+   Named here rather than silently absorbed into either gate's required verdict.
+8. **This unit does not survey the pronoun space beyond `structuralStopwords`'s own existing list.**
+   `G-CWP-pronoun`'s two rows both use "it"; `G-CWP-ctl-pronoun-wrongantecedent` also uses "it". Demonstrative
+   ("this"/"that"/"these"/"those") and plural ("they"/"them"/"their") pronoun subjects are named in `CWP-4`'s
+   own property text but not separately measured by a fixture row — same finite-fixture posture §4 item 5
+   already states for `CWP-3`'s generic-verb space.
+9. **This unit does not certify multi-hop pronoun chains** (a pronoun whose antecedent is itself a pronoun,
+   or a chunk longer than three sentences). `G-CWP-ctl-pronoun-wrongantecedent` is the one three-sentence
+   case measured; a fix is free to generalise, but nothing here requires it to handle a chain.
 
 ---
 
@@ -211,6 +307,17 @@ by this reviewer before this contract existed). At acceptance, once a fix lands,
    mechanism `CWP-3` names as insufficient) — `G-CWP-neg` must go RED (both rows have zero entities and
    would wrongly stop poisoning) while `G-CWP-ctl-genericword` stays green, proving the fix is not secretly
    just `entityGuard` reused on the refusal side.
+5. **(`CWP-4`, added this amendment) A mutant that deletes the pronoun-resolution step entirely** (reverting
+   to today's HEAD behaviour, where a bare pronoun subject is simply stopworded away with no substitution)
+   — `G-CWP-pronoun` must go RED (both rows revert to wrongly ADMITTED) while `G-CWP-ctl-pronoun-
+   wrongantecedent`/`G-CWP-neg`/`G-CWP-ctl`/`G-CWP-ctl-genericword` all stay green, proving the resolution
+   step is load-bearing and not dead code shadowed by something else.
+6. **(`CWP-4`, added this amendment) A mutant that resolves every bare pronoun subject to the CLAIM's own
+   topical subject** (the naive mechanism `CWP-4` names as insufficient — "the pronoun must mean whatever
+   the claim is about") rather than to the sentence's own true antecedent — `G-CWP-ctl-pronoun-
+   wrongantecedent` must go RED (the mounting-bracket chunk's trailing pronoun would wrongly resolve to
+   "seal", share topic with the claim, and poison) while `G-CWP-pronoun` stays green, proving the fix
+   resolves to the sentence's actual antecedent and not merely to whatever the claim happens to assert.
 
 ## Change log (`docs/06` §3)
 
@@ -219,3 +326,4 @@ by this reviewer before this contract existed). At acceptance, once a fix lands,
 | 1 | 2026-10-12 | Unit created. `CWP-1`/`CWP-2` frozen; three arms (`G-CWP-neg` the finding, `G-CWP-ctl` the control, `G-CWP-sanity` the fixture's own honesty check); fixture reused verbatim from `AUDIT-FINDINGS-2026-10-12-24GROUND-P44.md`; two mutants predicted for acceptance. | `OPEN-FINDINGS` **`24GROUND-P44`** (HIGH). The contradiction guard's threshold check can structurally never fire under the real entailer's wire contract — reproduced directly by this reviewer before authoring, independent of the prover's own measurement. |
 | 2 | 2026-10-12 | **No CONTRACT text changed; recording a measurement at bind 3 (`D-31`/`D-33`'s repoint onto `gates/entail-pin/loadout-entail.json`, the rebuilt `24GROUND-P44`-fixed binary).** `G-CWP-neg`/`G-CWP-sanity` now PASS under the real backend for the first time (the probability fix this unit was filed against works). `G-CWP-ctl` — THE control this unit's own §3 table already named as the guard against "a fix that poisons on any second sentence at all" — now FAILS: `client.Entails` directly, no veto code involved, returns `LabelContradiction` at `prob=0.91` for `ctl_unrelated`'s own pair ("The seal holds." / "The quarterly report ships on Friday."). This is not the fix over-widening; it is the underlying NLI model's own Neutral/Contradiction miscalibration on topically-unrelated pairs, previously masked by the exact bug this unit fixes (the old binary's `probs[1]` reported entailment's own, usually-low, probability regardless of the true argmax, so `prob >= threshold` rarely fired for a true-but-irrelevant Contradiction label). Filed as `OPEN-FINDINGS` `24GROUND-P51` (HIGH) and `D-35` (`ops/conductor/DECISIONS-PENDING.md`). This unit's acceptance stays blocked — not on the probability wire (which now measurably works), but on `G-CWP-ctl` itself, which needs either a bound on `sentenceContradicts`, a model/threshold recalibration, or a topical-overlap precondition before this unit can be accepted. §5's two owed mutants are UNCHANGED in prediction; neither has been run, since the gate itself is not green. | `24GROUND-P51`, discovered while executing this unit's own already-directed bind-3 repoint, not a new scope decision. |
 | 3 | 2026-10-12 | **`CWP-3` added** (the topical/entity-overlap precondition property), per `D-35`'s ruling on the companion-fix shape. New arm `G-CWP-ctl-genericword`, fixture reused verbatim from `24GROUND-P51`'s own measured ACOG/SUSAT pair, measured RED at authoring (disposable scratch, `api/grounding/zzdebugcwp3/`, deleted after). Two residuals added (§4 items 5/6: no generic-verb survey, `24GROUND-P52` not fixed by this unit). Two mutants added to §5 (items 3/4: precondition-deleted, entity-only-naive-fix), both load-bearing against the two naive mechanisms `CWP-3` names. No existing arm, fixture row, residual or mutant changed or weakened. | `D-35` (`ops/conductor/DECISIONS-LOG.md`, 2026-10-12), ruling `24GROUND-P51`'s companion-fix shape in-delegation and binding this CONTRACT to a with-overlap control. Reviewer lane opens this before any builder work on `sentenceContradicts` starts, per the ruling's own text. |
+| 4 | 2026-10-13 | **`CWP-4` added** (the pronoun-resolution property for `sharesTopicalContent`'s overlap test), per `24GROUND-P54`'s own two named fix shapes, choosing shape (a) (bounded pronoun resolution) over (b) (fall through unconditionally) because (b) would reopen `24GROUND-P51`'s own unrelated-pair miscalibration risk for every pronoun-subject sentence, a strictly wider regression than (a)'s. New arms `G-CWP-pronoun` (the finding, reused verbatim from `24GROUND-P54`'s own measured pair), `G-CWP-pronoun-sanity` (the fixture honesty check, same posture as `G-CWP-sanity`), `G-CWP-ctl-pronoun-wrongantecedent` (the new adversarial control — measured directly by this reviewer, §0/§2 discipline, not reused from any finding, since `24GROUND-P54`'s own row named the control's SHAPE but not a pair). All three measured RED/green-at-HEAD as recorded at authoring, before any fix exists. Two residuals added (§4 items 7/8/9: the no-pronoun model-miscalibration residual measured alongside this amendment and explicitly named as out of `CWP-4`'s scope, no demonstrative/plural pronoun survey, no multi-hop chain certification). Two mutants added to §5 (items 5/6: resolution-step-deleted, resolve-to-claim-not-sentence), both load-bearing against the status quo and the one naive mechanism `CWP-4` names. No existing arm, fixture row, residual or mutant changed or weakened. | `OPEN-FINDINGS` **`24GROUND-P54`** (HIGH), filed by the prover (PASS 211) against `CWP-3` itself — `sharesTopicalContent`'s overlap test is bag-of-words and `structuralStopwords` strips every pronoun on both sides, so a pronoun-subject sentence shares zero tokens with the claim by construction and the contradiction guard never consults the Entailer regardless of what it would say. Operator pin (2026-10-12, v1 line): an over-admission finding — "a wrong claim served as measured" — preempts `L3.7` under the work-selection rule even though `L3.7` was pinned next; gated first, ahead of `L3.7`, per that rule. |

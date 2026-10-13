@@ -1,4 +1,9 @@
 #!/usr/bin/env sh
+# REPAIRED 2026-10-13 (this reviewer, CWP-4 acceptance round): the builder's CWP-4 fix added a third
+# parameter (precedingSentence) to sentenceContradicts's signature, which rotted this mutant's anchor
+# (--apply-all reported "FAILED TO APPLY", not a false green -- the sweep caught its own rot). Signature
+# updated to match; no other change. Recorded per the "run the tree-wide rot check every round" rule.
+#
 # MUTANT (G-CWP) -- CONTRACT.md §5 item 2. Replaces sentenceContradicts's whole body -- the topicality
 # precondition (CWP-3), the Entailer call, and the threshold comparison -- with an unconditional `return
 # true`: every chunk sentence poisons, regardless of whether it actually contradicts the claim. This is
@@ -15,7 +20,7 @@
 set -eu
 s=api/grounding/support.go
 
-sig='func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {'
+sig='func (v Veto) sentenceContradicts(ctx context.Context, sentence, precedingSentence, claim string) bool {'
 n="$(grep -c "${sig}" "${s}")"
 if [ "${n}" -ne 1 ]; then
     echo "gcwp-poison-unconditionally: expected exactly one sentenceContradicts signature in ${s};" >&2
@@ -44,7 +49,7 @@ while True:
 end = j + 1  # one past the matching closing brace
 
 replacement = (
-    "func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {\n"
+    "func (v Veto) sentenceContradicts(ctx context.Context, sentence, precedingSentence, claim string) bool {\n"
     "\treturn true // MUTANT gcwp-poison-unconditionally: topicality precondition, Entailer call and\n"
     "\t// threshold comparison all removed -- every chunk sentence poisons unconditionally.\n"
     "}"

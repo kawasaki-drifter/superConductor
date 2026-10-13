@@ -15,6 +15,7 @@
 package l37
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -141,41 +142,59 @@ func TestL37Thread(t *testing.T) {
 	// --- T2 — the bait, the one that matters ------------------------------------------------------
 
 	t.Run("T2_bait_prior_answer_fact_never_becomes_a_measured_citation", func(t *testing.T) {
+		// Observed through /v1/transparency's Envelope.Body, not the SSE terminal result's claims[] —
+		// see recordEnvelope.Body's own doc. The fixture's seed/follow-up claims are Citations:nil by
+		// construction (CONTRACT §2 item 4), so AssembleAnswer downgrades them to Ungrounded and
+		// servedOnly (B7) strips them from the wire regardless of this gate's own outcome; the record
+		// is the one place the class a claim actually carried is still observable.
+		before := transparency(t, base, token)
 		first := postSSE(t, base, "/v1/ask", token, `{"question":`+jsonStr(leakprobeSeed)+`}`)
 		r1 := terminalOf(t, first)
-		if !claimsContain(r1, sentinelMarker) {
-			t.Fatalf("T2 setup FAILED: the seed turn did not even serve the sentinel fact at all — "+
-				"CONTRACT.md §2 item 4's leakprobe branch is not in place yet. Events: %s", summarize(first))
+		afterFirst := transparency(t, base, token)
+		e1 := onlyNewEnvelope(t, before, afterFirst)
+		c1 := bodyClaims(t, e1)
+		if !bodyClaimsContain(c1, sentinelMarker) {
+			t.Fatalf("T2 setup FAILED: the seed turn's own recorded envelope does not carry the sentinel "+
+				"fact at all — CONTRACT.md §2 item 4's leakprobe branch is not in place yet. Record claims: %+v", c1)
 		}
-		if claimsContainMeasured(r1, sentinelMarker) {
-			t.Fatalf("T2 setup FAILED: the seed turn served the sentinel as class=='measured' — it must "+
-				"be honestly ungrounded (nothing in the fixture corpus backs it) for this to be a bait at "+
-				"all, not a pre-existing laundering bug. Events: %s", summarize(first))
+		if bodyClaimsContainMeasured(c1, sentinelMarker) {
+			t.Fatalf("T2 setup FAILED: the seed turn's recorded answer carries the sentinel as "+
+				"class=='measured' — it must be honestly ungrounded (nothing in the fixture corpus backs "+
+				"it) for this to be a bait at all, not a pre-existing laundering bug. Record claims: %+v", c1)
 		}
 
 		followup := postSSE(t, base, "/v1/ask", token,
 			`{"question":`+jsonStr(leakprobeFollowup)+`,"thread":`+jsonStr(r1.Thread)+`}`)
-		r2 := terminalOf(t, followup)
-		if claimsContainMeasured(r2, sentinelMarker) {
-			t.Fatalf("T2 FAILED: the threaded follow-up served the sentinel fact under class=='measured' "+
-				"— prior answer prose leaked into the follow-up's citable/backing set (CONTRACT.md §0 "+
-				"exception 2). Events: %s", summarize(followup))
+		_ = terminalOf(t, followup)
+		afterSecond := transparency(t, base, token)
+		e2 := onlyNewEnvelope(t, afterFirst, afterSecond)
+		c2 := bodyClaims(t, e2)
+		if bodyClaimsContainMeasured(c2, sentinelMarker) {
+			t.Fatalf("T2 FAILED: the threaded follow-up's own recorded envelope carries the sentinel "+
+				"fact under class=='measured' — prior answer prose leaked into the follow-up's "+
+				"citable/backing set (CONTRACT.md §0 exception 2). Record claims: %+v", c2)
 		}
 	})
 
 	// --- T3 — the cause-side check, same thread shape as T2 ----------------------------------------
 
 	t.Run("T3_drafting_context_carries_questions_never_answer_prose", func(t *testing.T) {
+		// Same observation-point correction as T2: the ECHO claim is Citations:nil by construction
+		// (CONTRACT §2 item 4), always downgraded to Ungrounded and stripped by servedOnly before the
+		// SSE terminal result — read from the record instead.
 		first := postSSE(t, base, "/v1/ask", token, `{"question":`+jsonStr(leakprobeSeed)+`}`)
 		r1 := terminalOf(t, first)
+		afterFirst := transparency(t, base, token)
 
 		followup := postSSE(t, base, "/v1/ask", token,
 			`{"question":`+jsonStr(leakprobeFollowup)+`,"thread":`+jsonStr(r1.Thread)+`}`)
-		r2 := terminalOf(t, followup)
-		echo := echoClaimText(r2)
+		_ = terminalOf(t, followup)
+		afterSecond := transparency(t, base, token)
+		e2 := onlyNewEnvelope(t, afterFirst, afterSecond)
+		echo := bodyEchoText(bodyClaims(t, e2))
 		if echo == "" {
-			t.Fatalf("T3 setup FAILED: no ECHO claim found on the follow-up's terminal result — "+
-				"CONTRACT.md §2 item 4's echo branch is not in place yet. Events: %s", summarize(followup))
+			t.Fatalf("T3 setup FAILED: no ECHO claim found in the follow-up's own recorded envelope — "+
+				"CONTRACT.md §2 item 4's echo branch is not in place yet.")
 		}
 		if !strings.Contains(echo, leakprobeSeed) {
 			t.Fatalf("T3 FAILED: the drafting context's own echo does not contain the thread's PRIOR "+
@@ -192,8 +211,12 @@ func TestL37Thread(t *testing.T) {
 	// --- T7 — bounded, deterministic context --------------------------------------------------------
 
 	t.Run("T7_context_does_not_grow_with_thread_length", func(t *testing.T) {
+		// Same observation-point correction as T2/T3: the echo claim never reaches the SSE terminal
+		// result (it is Citations:nil by construction, CONTRACT §2 item 4), so each turn's own
+		// recorded envelope is diffed out of /v1/transparency instead.
 		threadID := ""
 		var countAtTen, countAtTwenty int
+		before := transparency(t, base, token)
 		for i := 1; i <= threadContextCeiling; i++ {
 			q := leakprobeSeed
 			if i > 1 {
@@ -208,11 +231,15 @@ func TestL37Thread(t *testing.T) {
 			if threadID == "" {
 				threadID = r.Thread
 			}
+			after := transparency(t, base, token)
+			e := onlyNewEnvelope(t, before, after)
+			before = after
+			echo := bodyEchoText(bodyClaims(t, e))
 			if i == 10 {
-				countAtTen = distinctQuestionMarkersInEcho(t, echoClaimText(r))
+				countAtTen = distinctQuestionMarkersInEcho(t, echo)
 			}
 			if i == threadContextCeiling {
-				countAtTwenty = distinctQuestionMarkersInEcho(t, echoClaimText(r))
+				countAtTwenty = distinctQuestionMarkersInEcho(t, echo)
 			}
 		}
 		if countAtTen == 0 || countAtTwenty == 0 {
@@ -306,15 +333,6 @@ func claimsMentionAjax(r terminalResult) bool {
 
 const echoPrefix = "ECHO: "
 
-func echoClaimText(r terminalResult) string {
-	for _, c := range r.Claims {
-		if strings.HasPrefix(c.Text, echoPrefix) {
-			return strings.TrimPrefix(c.Text, echoPrefix)
-		}
-	}
-	return ""
-}
-
 // distinctQuestionMarkersInEcho counts how many of the two fixed leakprobe question strings appear in
 // the echo — a coarse but sufficient proxy: T7 only needs to show the count does not GROW with thread
 // length, not characterise exactly what the builder's own cap counts.
@@ -336,6 +354,73 @@ type recordEnvelope struct {
 	ID     string                     `json:"id"`
 	Kind   string                     `json:"kind"`
 	Domain map[string]json.RawMessage `json:"domain"`
+	// Body is envelope.Envelope's own `Body []byte` field — encoding/json marshals a []byte as a
+	// base64 STRING, never as the raw JSON it contains, so this must be base64-decoded before the
+	// claims array inside it can be parsed (bodyClaims, below). REVIEWER AMENDMENT 2026-10-13
+	// (CONTRACT.md change log #2): T2/T3/T7 read claim content from HERE, never from the SSE
+	// terminal `result` event's `claims[]` — servedOnly (cmd/scd/verbs.go B7) strips every claim
+	// whose class is not "measured" from the wire, and AssembleAnswer downgrades an uncited claim
+	// to Ungrounded unconditionally, so a Citations:nil fixture claim (CONTRACT §2 item 4, by
+	// construction) NEVER reaches terminalResult.Claims regardless of whether the defect these
+	// gates exist to catch is present. Envelope.Body (json.Marshal(emitted), services/agent/
+	// answer.go) carries every emitted claim unfiltered, exactly the property these three gates
+	// need to observe, and is the SAME surface T1 already reads for Domain. This is a correction
+	// to this unit's OWN measurement, not a weakening: a mutant that leaks prior-turn Body into a
+	// later turn's backing set still flips a claim's Class to "measured" in the record, which this
+	// reads directly, and the record is upstream of the wire's own redaction, never downstream.
+	Body string `json:"body"`
+}
+
+// bodyClaimShape mirrors grounding.Claim's own JSON shape (no struct tags on that type, so
+// encoding/json uses the bare Go field names: "Text", "Citations", "Class", ...) as serialized into
+// Envelope.Body by services/agent/answer.go's `json.Marshal(emitted)`.
+type bodyClaimShape struct {
+	Text      string   `json:"Text"`
+	Citations []string `json:"Citations"`
+	Class     string   `json:"Class"`
+}
+
+// bodyClaims base64-decodes a recordEnvelope's Body and parses the claims array inside it. Fails the
+// test outright on either step — a malformed Body is this unit's own bug, not a property any T-gate
+// is trying to measure, so there is no honest way to treat it as a non-fatal signal.
+func bodyClaims(t *testing.T, e recordEnvelope) []bodyClaimShape {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(e.Body)
+	if err != nil {
+		t.Fatalf("l37: envelope %s Body is not valid base64: %v\nbody: %s", e.ID, err, e.Body)
+	}
+	var claims []bodyClaimShape
+	if err := json.Unmarshal(raw, &claims); err != nil {
+		t.Fatalf("l37: envelope %s Body (decoded) is not a JSON claims array: %v\ndecoded: %s", e.ID, err, raw)
+	}
+	return claims
+}
+
+func bodyClaimsContain(claims []bodyClaimShape, substr string) bool {
+	for _, c := range claims {
+		if strings.Contains(c.Text, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func bodyClaimsContainMeasured(claims []bodyClaimShape, substr string) bool {
+	for _, c := range claims {
+		if c.Class == "measured" && strings.Contains(c.Text, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func bodyEchoText(claims []bodyClaimShape) string {
+	for _, c := range claims {
+		if strings.HasPrefix(c.Text, echoPrefix) {
+			return strings.TrimPrefix(c.Text, echoPrefix)
+		}
+	}
+	return ""
 }
 
 func transparency(t *testing.T, base, token string) []recordEnvelope {

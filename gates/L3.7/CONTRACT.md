@@ -95,6 +95,43 @@ fixture echo keyword (§3) rather than a new debug endpoint, for the same no-new
 | **T7 — bounded, deterministic context** | A thread built past a generous ceiling (20 turns, chosen to exceed any plausible `N` the builder might pick) does NOT cause every one of those 20 prior questions to reach the drafting call — observed via the SAME fixture echo T3 uses: the echoed input contains at most some FIXED, turn-count-independent number of prior questions (this CONTRACT does not freeze the exact `N`; it freezes that growing the thread from 10 to 20 turns does not grow the echoed count, proving a cap exists and is enforced, not merely "whatever fit this one fixture"). |
 | **T8 — the dispatcher sees the thread** | A document-shaped first turn ("Write a report describing what the corpus establishes about the appliance.", `gates/ask-dispatch`'s own fixture string, reused verbatim) is served `kind=="report"`. A second turn in the SAME thread, "Add a section about faults to that." — alone, with no thread, an ordinary ambiguous request that `classifyAskKind` has no document/calculation signal for and must default to `kind=="answer"` (`gates/ask-dispatch`'s own conservative-default floor, G-DISP-c) — must be served `kind=="report"` instead, BECAUSE the thread's immediately preceding turn was a report. CONTROL: the identical second-turn text with NO thread stays `kind=="answer"` (`gates/ask-dispatch`'s G-DISP-c/G-DISP-f are this unit's regression floor, re-run unmutated, §6 item 5). |
 
+**REVIEWER AMENDMENT 2026-10-13 (change log #2): T2/T3/T7 are observed via `/v1/transparency`'s
+`Envelope.Body`, never the SSE terminal `result` event's `claims[]`.** Found by the builder
+(`REPORT-L3.7-builder.md`, `b9b8354dd`), verified directly against shipped code before amending: §2 item
+4's own fixture requires the seed/follow-up/echo claims to carry `Citations: nil` by construction — and
+`AssembleAnswer` (`services/agent/answer.go` property 2) unconditionally downgrades any uncited claim to
+`Ungrounded`, after which `servedOnly` (`cmd/scd/verbs.go` B7, an ACCEPTED, named-defect-closing invariant
+this unit must never weaken) strips every non-`measured` claim from the wire. So T2/T3/T7's own fixture
+claims structurally CANNOT reach `terminalResult.Claims`, regardless of whether the leak these gates exist
+to catch is present — the symptom ("no ECHO claim found", "the seed turn did not even serve the sentinel")
+was this unit's own measurement defect, not evidence the mechanism was unbuilt. `Envelope.Body` is
+`json.Marshal(emitted)` (`services/agent/answer.go:133`) — every emitted claim, class and all, unfiltered
+by `servedOnly` — and is the SAME surface T1 already reads for `Domain`; T1's own precedent is what this
+amendment generalises. This is a correction to this unit's own observation point, not a weakening: the
+record is strictly upstream of the wire's redaction, so a mutant that leaks prior-`Body` text into a later
+turn's backing set still flips a claim's `Class` to `measured` in the record, and this reads that directly.
+Measured immediately after the correction, against the builder's own HEAD (`b9b8354dd`), no further
+product change: **all 8 properties (T1,T2,T3,T4,T5,T6,T7,T8) are GREEN** — the builder's thread-memory
+implementation (`resolveThreadContext`/`threadDomain`/`threadChunks`/`classifyAskKind`'s `priorKind`
+branch) was already correct; only the exam's own observation point was unreachable by construction. §5's
+owed mutant pass below is run against this corrected harness.
+
+**REVIEWER AMENDMENT 2026-10-13 (change log #2, continued): §5 item 5's regression-discipline bar is
+"no NEW regression `caused by this unit's own fixture/product change", not "every named sibling gate is
+green at acceptance time."** Independently re-run at acceptance: `gates/compute` green (unaffected).
+`gates/ask-dispatch` (all 5 subtests) and `gates/verbs-substance` (`G-VSUB-a`) are RED — confirmed, by
+tracing each failure to a root cause strictly predating this unit's own work (`8e8a5951d`, L3.8's
+`wireAnswer.Body []wireSpan` with no `omitempty`, breaking `ask-dispatch`'s own `terminalResult.Body
+string` fixture type; and B7's `servedOnly`, already the diagnosed cause of `D-30`'s bound
+`G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` collision, of which `G-VSUB-a` is a fourth, previously-unnamed arm) —
+neither failure shape depends on anything §2's fixture additions (the Ajax sentence, the leakprobe/echo
+branches) touch, and both are independently filed (`24CONF-P40`, `D-30`) rather than silently absorbed
+here. `gates/grounding-frame-class`'s `G-FRC-w` is RED for the identical, already-`D-30`-bound reason —
+not a new finding. This unit's own fixture corpus/scripted-model changes did not create or worsen any of
+the three; this amendment records that the bar is met in the sense §5 item 5 actually intends (a
+regression sweep CAUSED BY this unit), not in the literal "stays green" text, which presumed a baseline
+that was not in fact all-green at the unit's own starting commit.
+
 **RUN at authoring time against HEAD (`7fb4fc60a`), ACTUALLY EXECUTED, not assumed:**
 
 ```
@@ -290,8 +327,29 @@ at minimum:
    envelope path (a side file, a process-memory cache consulted on a cache-miss from the sealed store) —
    T5 must go RED (the data survives the simulated destruction that kills everything else).
 
+   **REVIEWER AMENDMENT 2026-10-13 (change log #2): this mutant is UNREALIZABLE against T5 as scoped —
+   measured, not assumed.** `gates/L3.7/g_l37_store_test.go` (package `l37`) imports only
+   `superconductor/api/envelope` and `superconductor/services/knowledge` — confirmed directly, read in
+   full, nothing from `cmd/scd` is imported or reachable. T5a/T5b construct their own fixture envelopes
+   directly via `envelope.New`/`Store.Append`, never through `resolveThreadContext`/`threadDomain`
+   (`cmd/scd/verbs.go`), so no mutation of THOSE functions — a side-channel cache added to either,
+   probed directly this round and reverted — can move T5's own verdict in either direction; T5 cannot
+   observe `cmd/scd` at all. Confirmed by direct probe: a dummy side-channel `var` wired into
+   `resolveThreadContext` was added to `cmd/scd/verbs.go`, `CGO_ENABLED=1 go build ./cmd/scd/...`
+   confirmed it compiles, then reverted (no `gates/L3.7` test was run against it — there was nothing to
+   run; this package cannot see `cmd/scd`). This is the same shape as `D-34`'s "a CONTRACT's own named
+   mutant can be unrealizable — measure and say so, never fake it": T5/T6 test a GENERIC property of
+   `services/knowledge.Store` (already noted above as true independent of thread-specific code), and
+   the ACTUAL guarantee that `cmd/scd` introduces no side channel is a property of `cmd/scd`'s own
+   source — verified here by direct reading (`resolveThreadContext`, `threadDomain`, `threadChunks`
+   touch nothing but `Store.Query`/`Store.Append` and local values; no package-level var, no file write,
+   no cache) — not something a `services/knowledge`-level gate can mechanically enforce going forward.
+   **Not required for acceptance; recorded as a HOLE** (a future reviewer tempted to re-derive this mutant
+   should read this note first rather than re-measuring the same unreachability).
+
 ## Change log (`docs/06` §3)
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
 | 1 | 2026-10-13 | Unit created. T1–T8 frozen (`docs/design/L3.7-thread.md`); three mechanism exceptions named (§0: `Domain` placement in `cmd/scd`, the never-read-Body invariant, a fixed finite cap); fixture requirements for T2/T3/T4/T7/T8 frozen (§2-§3), including the sanctioned "extend a sentence, not a chunk" fixture-corpus change and its required regression re-run (§2 item 5, §5 item 5); wire shape staged as a prepared diff (`ops/conductor/prepared-diffs/L3.7-docs07-thread-field.md`), not applied directly, per `docs/07`'s own header rule. Six mutants predicted for acceptance. | Operator pin, 2026-10-12 ("pin L3.7" — `L3.7` is the next product unit, worked ahead of `Q-L3.6`'s queue position) and `docs/02-DELIVERABLES.md` L3.7. |
+| 2 | 2026-10-13 | T2/T3/T7 retargeted from the SSE terminal `result` event's `claims[]` to `/v1/transparency`'s `Envelope.Body`, generalising T1's own precedent (§1 note after the T-table); §5 item 5 reworded from "stays green" to "no new regression caused by this unit" and the two pre-existing, independently-filed/bound failures (`gates/ask-dispatch`, `gates/verbs-substance`) named rather than silently absorbed; §5 item 6 (T5's side-channel mutant) recorded as UNREALIZABLE against T5's own scope, measured by direct probe, not required for acceptance. All 8 properties GREEN after the retarget, builder's implementation unchanged — the defect was in this unit's own exam, not in the product (`REPORT-L3.7-builder.md`'s own diagnosis, independently verified before amending). | Builder correctly identified, at `b9b8354dd`, that T2/T3/T7 could not reach their own fixture's claims through `servedOnly` (B7) + `AssembleAnswer`'s unconditional uncited-claim downgrade — both ACCEPTED invariants, correctly left untouched — and recommended exactly this retarget, citing T1's own existing use of `/v1/transparency`. Reviewer's call per `docs/03-METHOD.md` (gate is reviewer-owned; builder reports, never edits `gates/`). |

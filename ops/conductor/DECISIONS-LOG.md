@@ -1815,3 +1815,19 @@ check-running`) is accepted as the reviewer gated it.
 
 **Bound to:** reviewer (gate per `24CODE-P28`), then builder. Under the operator's word of 2026-10-12
 07:40. Reopens at the operator's word.
+
+## D-C3 [`surface/code`] — `G-CODEai`'s missing-supersedes subtest vs six frozen `TestCode` subtests — ruled 2026-10-13 23:06, operator's session hand
+
+**Question (builder, round b46):** the reviewer's `G-CODEai` subtest refuses a bare `{path}` workspace switch
+while a session is open; six frozen subtests (`GCODEq`, `GCODEt`, `GCODEv`, `GCODEaa`, `GCODEag`, `GCODEah`)
+send that shape and expect `200`. Which gives way?
+
+**Ruling:** option 2. The six fixtures pass `supersedes` naming the session they supersede, as every real
+client will after `TODO-L5.8.md` Round 4; the new subtest stays. The rule is total or it is not a rule:
+`24CODE-P34` is what a partial identity discipline looks like. The fixtures' request shape changes; the
+properties they certify and the product mutants behind them do not; the operator's full sweep re-verifies
+all of them after the round. Builder: the product already answers `422` for the open-and-absent case per
+`d1c61a5b7`'s own report; leave it so.
+
+**Bound to:** reviewer (six fixture amendments + the subtest as written), then the operator's hand (sweep).
+Under the operator's word of 2026-10-12 07:40. Reopens at the operator's word.

@@ -233,6 +233,11 @@ with a concurrent arm on the existing pause lever. The bake-off run waits again.
 consecutive prover passes each finding one real defect in the ending paths; the hand notes it and does
 not change the method.
 
+13 Oct 23:06: ruled D-C3 (builder): the six frozen `TestCode` fixtures that switch workspace bare while a
+session is open are amended to name the session in `supersedes`; the reviewer's missing-supersedes subtest
+stays. Option 2 over the proposer's option 1 — the identity rule is total. `24CODE-P35`'s product fix is
+built (`d1c61a5b7`) and answers `422` for that case already.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

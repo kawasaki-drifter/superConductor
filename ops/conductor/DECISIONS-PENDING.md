@@ -5,50 +5,14 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-C3 [`surface/code`] — `G-CODEai`'s "missing-supersedes-while-open" gate contradicts six frozen `TestCode` subtests for the identical request shape
-
-`gates/code/CONTRACT.md` line 1321 (round 19, `REVIEW-CODE-r48.md` §3, self-admittedly added BEYOND
-`24CODE-P35`'s five named scenarios) requires: a `POST /v1/code/workspace` switch sent while a session
-is open, WITHOUT naming it in `supersedes`, must be refused `422`. But `gates/code/g_code_test.go`
-already contains six FROZEN, previously-accepted `TestCode` subtests that send the IDENTICAL shape — a
-bare `{"path":...}` with no `supersedes` field — while a session is open, and require `200`:
-`GCODEq_revert_never_executes_a_superseded_sessions_apply` (line 992), `GCODEt_revert_never_writes_...`
-(line 1107), `GCODEv_apply_never_races_...` (line 1220), `GCODEaa_task_record_blocks_a_concurrent_...`
-(line 1595), `GCODEag_task_check_in_flight_workspace_switch_waits_for_the_jail` (line 2351), and
-`GCODEah_workspace_switch_cannot_slip_in_...` (line 2602). No deterministic handler can answer the same
-request both `422` and `200` — this is not a design ambiguity to interpret around, it is two frozen
-assertions that cannot both hold.
-
-Built `cmd/scd/code.go` (committed `d1c61a5b7`) to satisfy `24CODE-P35`'s own five named scenarios (a)
-control, (b) stale close refused, (c) switch-then-stale-close refused, (d) supersedes-with-none-open
-refused, (e) the concurrent race resolved by identity — all five pass, verified against the real
-handler, all 51 pre-existing `TestCode` subtests still pass, `TestCodeZeroize`/`TestGCodeagZeroize`
-unaffected. Left the sixth, self-added subtest (`GCODEai_workspace_switch_refuses_missing_supersedes_
-while_open`) honestly RED rather than silently satisfying it at the cost of the six frozen subtests
-above, or silently dropping its own requirement to make the suite green.
-
-**Options:**
-1. Reviewer removes/narrows the missing-supersedes subtest — the ruling's own five scenarios never asked
-   for it, so this returns `G-CODEai` to exactly what `24CODE-P35` named and leaves the "workspace
-   ignores `supersedes` entirely" mutant class uncovered by a dedicated positive assertion (though (c)
-   and (d) together still catch a handler that ignores the field in the direction each one exercises:
-   (c) catches "doesn't honor a present-and-correct value", (d) catches "doesn't honor a present value
-   with nothing open" — only the open+absent cell stays unobserved).
-2. Reviewer amends the six frozen subtests to pass `supersedes` explicitly (naming the session they are
-   in fact superseding) — makes the new rule total, but requires reopening and re-verifying RED/GREEN
-   history on gates spanning `24CODE-P16` through `24CODE-P33` (rounds 9-47), a much larger surface than
-   this one amendment.
-3. Keep both: scope the missing-supersedes refusal to a narrower trigger the reviewer names explicitly
-   (e.g., only when the request also sets some other marker distinguishing "interactive switch" from
-   "the six races' own superseding reopen") — no such marker exists in `docs/07`'s frozen wire shape
-   today, so this would itself be a new wire amendment, not a interpretation of the existing one.
-
-**Recommendation:** option 1 — the six frozen subtests encode measured, hard-won concurrency properties
-(`24CODE-P12`/`P16`/`P17`/`P28`/`P32`/`P33`'s own races); the missing-supersedes subtest encodes a mutant-
-coverage nicety the ruling itself never asked for. Narrowing one newly-added assertion is smaller and
-safer than touching six gates that certify real, previously-measured defects.
-
-**Proposer:** builder, 2026-10-13.
+(D-C3 [`surface/code`, `24CODE-P35`] ruled 2026-10-13 23:06 by the operator's session hand — OPTION 2, not
+the proposer's recommendation. The rule is the ruling's own wire text, not only its five scenarios: while a
+session is open, a workspace switch must name it in `supersedes` or it is refused. A rule that leaves the
+open-and-absent cell unobserved is the partial identity discipline that produced `24CODE-P34` in the first
+place (`24CODE-P12` covered five routes and left two). The reviewer amends the six frozen subtests to pass
+`supersedes` naming the session they in fact supersede — a change to the fixtures' request shape, not to the
+properties they certify or the product mutants that certify them; the operator's full sweep after this
+round re-verifies every mutant at once. The missing-supersedes subtest stays. See DECISIONS-LOG.md)
 
 (D-C2 [`surface/code`, `24CODE-P27`] ruled 2026-10-13 by the operator's session hand — NO: a running
 task does not make `POST /v1/code/workspace` or `POST /v1/code/close` answer `409`. `G-CODEp` stands;

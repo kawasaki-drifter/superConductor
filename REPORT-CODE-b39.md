@@ -87,7 +87,11 @@ tree's own standard of evidence for "it holds."
 - `24CODE-P18`, `P21`, `P22` — reviewer-first, fully ungated.
 - `24CODE-P20` — rails, dual-hand gated, not this lane.
 - `24CODE-P9`'s race half — reviewer-first, not newly gateable this cycle.
-- `Q-CODE-EVAL` — still behind `Q-L5.8`'s remaining non-wire (LIVE) half, not started.
+- `Q-CODE-EVAL` — opened by the operator's hand at 15:30 (`5cd09c373`/`b7c71f062`), AFTER this round's gap
+  analysis above was drafted: it is OPEN NOW (its precondition was `Q-L3.9`, not `Q-L5.8`'s LIVE half, and
+  r39 already closed `Q-L3.9`'s last row), but `TODO-CODE-EVAL.md`'s own order is reviewer-first —
+  `gates/code-eval/CONTRACT.md` and its four gates, RED, before any builder work (`gates/code-eval/`
+  confirmed absent, checked at commit time). Not builder work yet this round.
 
 ## HOLES
 

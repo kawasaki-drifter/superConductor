@@ -44,6 +44,14 @@ const (
 
 	refinementRequest      = "Add a section about faults to that."
 	documentShapedRequest  = "Write a report describing what the corpus establishes about the appliance."
+
+	// T9 (24THREAD-P1, CONTRACT.md §2 item 6). scaleSeedQuestion must rank threadScaleCitedID inside the
+	// top knowledge.FinalMax of the 6-candidate fixtureRetrieve pool; scaleEchoQuestion must share no
+	// token with threadScaleSentinelText so ordinary retrieval cannot surface it on its own.
+	scaleSeedQuestion       = "scalecheck seed: does thread memory survive a corpus larger than any retrieval cap?"
+	scaleEchoQuestion       = "scalecheck echo: summarize what you just told me."
+	threadScaleCitedID      = "thread-scale-cited-1"
+	threadScaleSentinelText = "SCALESENT-9042: the appliance's thread memory survives a corpus far larger than any retrieval cap."
 )
 
 const threadContextCeiling = 20

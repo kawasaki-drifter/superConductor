@@ -94,6 +94,7 @@ fixture echo keyword (§3) rather than a new debug endpoint, for the same no-new
 | **T6 — audit reconstructability** | From the record alone (a `Store.Query` over the mission, no live server state, no in-memory cache): every envelope's `thread` id, `parent` id (where present), and the carried `question` text are readable back exactly as written, and a thread of 3+ turns can be walked parent→child to its root using nothing but these fields — the same "replay reconstructs the context set" property `docs/design/L3.7-thread.md` T6 names, exercised directly against the store rather than re-deriving it from `/v1/ask` traffic (T1 already covers the wire write side; T6 covers the read-back side). |
 | **T7 — bounded, deterministic context** | A thread built past a generous ceiling (20 turns, chosen to exceed any plausible `N` the builder might pick) does NOT cause every one of those 20 prior questions to reach the drafting call — observed via the SAME fixture echo T3 uses: the echoed input contains at most some FIXED, turn-count-independent number of prior questions (this CONTRACT does not freeze the exact `N`; it freezes that growing the thread from 10 to 20 turns does not grow the echoed count, proving a cap exists and is enforced, not merely "whatever fit this one fixture"). |
 | **T8 — the dispatcher sees the thread** | A document-shaped first turn ("Write a report describing what the corpus establishes about the appliance.", `gates/ask-dispatch`'s own fixture string, reused verbatim) is served `kind=="report"`. A second turn in the SAME thread, "Add a section about faults to that." — alone, with no thread, an ordinary ambiguous request that `classifyAskKind` has no document/calculation signal for and must default to `kind=="answer"` (`gates/ask-dispatch`'s own conservative-default floor, G-DISP-c) — must be served `kind=="report"` instead, BECAUSE the thread's immediately preceding turn was a report. CONTROL: the identical second-turn text with NO thread stays `kind=="answer"` (`gates/ask-dispatch`'s G-DISP-c/G-DISP-f are this unit's regression floor, re-run unmutated, §6 item 5). |
+| **T9 — citation re-fetch is not capped (`24THREAD-P1`)** | `threadChunks`'s re-fetch of a thread's prior cited chunk ids must not be limited to whatever snapshot backs ordinary retrieval's own admission ceiling (`knowledge.MaxLimit` in production, `provisionedCorpus`) — a cited chunk id must be found REGARDLESS of whether it is a member of that capped snapshot. GATE (§2 item 6 fixture, named below): turn 1 cites a chunk that is reachable through ordinary QUERY-TIME retrieval (`e.retrieve`) but ABSENT from the capped snapshot (`e.corpus`) `threadChunks` consults TODAY — modelling, without a real multi-thousand-row store, the exact asymmetry the operator hit live (ordinary retrieval reaches the full corpus; `e.corpus`'s boot-time snapshot does not). A differently-worded follow-up in the SAME thread, whose OWN ordinary retrieval does not surface that chunk on its own (CONTROL, by construction — zero lexical overlap), must still show the cited chunk's content in the drafting context (observed via the same echo idiom T3/T7 use). **MUTANT: a "fix" that re-derives the re-fetch from the SAME capped admission snapshot (even if refreshed) instead of a genuinely uncapped, targeted by-id lookup → this gate stays RED.** This is a DIFFERENT axis from T2/T3 (which test CONTAMINATION — prior answer prose leaking in); T9 tests CAPACITY — a true prior citation failing to come back at all. Not a substitute for either; both are owed. |
 
 **REVIEWER AMENDMENT 2026-10-13 (change log #2): T2/T3/T7 are observed via `/v1/transparency`'s
 `Envelope.Body`, never the SSE terminal `result` event's `claims[]`.** Found by the builder
@@ -242,12 +243,62 @@ e literal content of
      QUESTION text and does NOT contain the SENTINEL-7781 marker (T3's direct cause-side check) and, for
      T7, contains at most a fixed number of distinct prior-question markers regardless of how many turns
      preceded it.
+   - **REVIEWER AMENDMENT 2026-10-13 (`24L37-P1`, PROVER PASS 213): "Response: ONE Claim{...}" (turn 1)
+     and "response is Claim{...}" (turn 2) mean the ENTIRE proposed claim set for that turn — these two
+     branches REPLACE `out.Claims` rather than `append`-ing to it, unlike every other keyword branch in
+     this file (`ajax`, `convoy`, `unbacked`, `miscased`, `projection`, `upgrade`, `frameclass`, all of
+     which correctly extend the shared base). As shipped, the builder followed the file's own prevailing
+     append idiom instead — a reasonable reading of the ORIGINAL wording, not a deviation recorded as a
+     fault of the builder's — so both leakprobe turns' `Envelope.Body` also carries the shared base's two
+     unconditional poison claims (`fixture-poison-1`/`-2`, the injection-signal distractor text). MEASURED
+     (prover, independently reproduced by the reviewer before this amendment): a mutant that leaks a
+     turn's WHOLE `Envelope.Body` unparsed into the next turn's backing set is defeated not by the
+     invariant this unit tests, but by `services/guard.CorpusChunkForContext`'s `Screen` tripping on the
+     poison text bundled into the SAME chunk — T2/T3 go green for the wrong reason. Isolating these two
+     turns' responses to ONLY their own claims removes that incidental masking without touching any other
+     branch, any other gate's fixture reliance (`espresso budget`/`what did you just say about` are
+     checked, at this amendment, to appear nowhere else in `gates/` or `cmd/`), or item 1-3's own claims.
+     §5 item 2 gains a second owed mutant accordingly (below).
 5. **Regression discipline, owed at acceptance (§5 item 5):** adding item 1's sentence and items 2-4's
    keyword branches touches shared fixture surface four other ACCEPTED gates depend on
    (`gates/ask-dispatch`, `gates/verbs-substance`, `gates/compute`, `gates/grounding-frame-class`'s
    G-FRC-w, and any other `//go:build gate` daemon-boot test — a tree search for `SCD_BUILD_TAGS=gate` at
    acceptance time, not a list frozen here that could go stale). All must be re-run in FULL, unmutated,
    and stay green.
+6. **ADDED 2026-10-13 (`24THREAD-P1`), T9's own fixture — one new chunk, reachable through `e.retrieve`
+   but ABSENT from `e.corpus`, plus two reserved keyword branches.** This is additive to items 1-5, not a
+   replacement, and touches the SAME shared fixture surface item 5 already requires re-running against.
+
+   - **The chunk.** One new `knowledge.Chunk`, not a member of `fixtureCorpus`/`e.corpus`: suggested
+     `ID: "thread-scale-cited-1"`, `Text`/`RetrievalText`: a sentence sharing NO token with any existing
+     fixture chunk, any existing fixture question, or any other branch's trigger keyword (checked at
+     authoring time: `scalecheck` appears nowhere else in `gates/` or `cmd/`) — e.g. `"SCALESENT-9042: the
+     appliance's thread memory survives a corpus far larger than any retrieval cap."` A different sentence
+     is acceptable provided it shares no token with anything else live in this file's fixture surface and
+     the gate test's own constants are updated to match (§4 amendment discipline, same as item 1).
+   - **Wiring, additive only:** `e.retrieve` (the query-aware seam, currently `fixtureRetrieve(fixtureCorpus)`
+     at this unit's own boot wiring) is built over `fixtureCorpus` PLUS this one chunk appended —
+     `fixtureRetrieve(append(append([]knowledge.Chunk{}, fixtureCorpus...), threadScaleChunk))`. **`e.corpus`
+     itself (the field) is NOT changed — it stays exactly `fixtureCorpus`, unchanged, so `threadChunks`'s
+     existing map lookup cannot see the new chunk at all.** This is the one asymmetry T9 exists to exploit:
+     in production, ordinary retrieval queries the live store (no cap) while `e.corpus` is a capped boot
+     snapshot (`provisionedCorpus`, `knowledge.MaxLimit`); this fixture reproduces that SAME asymmetry
+     without a real multi-thousand-row store, by giving `e.retrieve` one chunk `e.corpus` does not have.
+     MEASURED, not assumed, against `fixtureRetrieve`'s actual ranking (`cmd/scd/verbs_gate.go:788-821`):
+     `sort.SliceStable` on score descending means a zero-overlap query leaves candidates in their ORIGINAL
+     slice order, so appending the new chunk LAST means it is the one dropped on every PRE-EXISTING
+     fixture question (none of which share a token with its sentinel sentence) — the regression floor in
+     item 5 is expected to pass unchanged, not merely hoped to.
+   - **Reserved keyword 1, `"scalecheck seed"`** (turn 1, fresh thread): propose ONE claim,
+     `Class: "measured"`, `Citations: []string{"thread-scale-cited-1"}`, text naming the chunk's own fact.
+     The QUESTION itself must share enough tokens with the new chunk's text to rank it inside the top
+     `knowledge.FinalMax` of the now-6-candidate pool for THIS question specifically (the builder's choice
+     of exact wording; the CONTRACT does not freeze it, only that it must empirically rank the chunk in).
+   - **Reserved keyword 2, `"scalecheck echo"`** (turn 2, same thread, NO token overlap with the new
+     chunk's text or with keyword 1): propose ONE claim, `Class: "ungrounded"`, `Citations: nil`, text
+     `"ECHO: " + fullTranscript(msgs)` — same idiom as the existing leakprobe echo (§2 item 4), a second,
+     independent echo keyword rather than overloading the leakprobe one, so this unit's two capacity-axis
+     questions never collide with its two contamination-axis ones.
 
 ---
 
@@ -267,6 +318,14 @@ const (
     // gates/ask-dispatch's own fixture, reused verbatim (CONTRACT.md:48) so T8's first turn is the SAME
     // measured floor that unit already certifies, not a second, independently-tuned document fixture.
     documentShapedRequest = "Write a report describing what the corpus establishes about the appliance."
+
+    // T9 (24THREAD-P1, §2 item 6). scaleSeedQuestion must rank threadScaleCitedID inside the top
+    // knowledge.FinalMax of the 6-candidate fixtureRetrieve pool; scaleEchoQuestion must share no token
+    // with threadScaleSentinelText so ordinary retrieval cannot surface it on its own.
+    scaleSeedQuestion       = "scalecheck seed: does thread memory survive a corpus larger than any retrieval cap?"
+    scaleEchoQuestion       = "scalecheck echo: summarize what you just told me."
+    threadScaleCitedID      = "thread-scale-cited-1"
+    threadScaleSentinelText = "SCALESENT-9042: the appliance's thread memory survives a corpus far larger than any retrieval cap."
 )
 
 const threadContextCeiling = 20 // T7: built past any plausible N; the gate asserts the echoed prior-
@@ -311,6 +370,20 @@ at minimum:
    backing source** — T2 and T3 must both go RED (T2: the sentinel gets served `measured`; T3: the echo
    now contains `SENTINEL-7781`). Two independent observations of the SAME underlying mutation, by design
    (§1's own note on why T2 and T3 are both needed, not redundant).
+
+   **Both sanctioned forms are owed, not either/or** (amended 2026-10-13, `24L37-P1`): the shipped
+   `l37-leak-body-into-backing.sh` implements only the PER-CLAIM form (parse `Envelope.Body`, leak each
+   claim's `Text` as its own synthetic chunk) — recorded, at the time, as the only form measured to work
+   against the fixture as it then stood (poison-contaminated leakprobe turns, §2 item 4's pre-amendment
+   state). Now that §2 item 4's amendment isolates the leakprobe turns' `Envelope.Body` to just their own
+   claims, the WHOLE-BLOB form is realizable and is a SECOND owed mutant, not a substitute for the first:
+   **`l37-leak-whole-body-into-backing`** — re-route the prior turn's entire `Envelope.Body` UNPARSED into
+   the current turn's backing set as one synthetic chunk (`knowledge.Chunk{ID: "leak-whole-<turnid>",
+   Text: string(t.body), ...}`, no `json.Unmarshal` step) — T2 and T3 must both go RED under this form too,
+   now that nothing in that chunk's text can trip `guard.Screen` for an unrelated reason. If a future
+   builder patch narrows the leak to the per-claim path ONLY (believing the whole-blob form "already
+   covered" by the first mutant), this second mutant is what catches that narrowing — the two forms are
+   independent code paths in a correct implementation, not two tests of the same line.
 3. **A mutant that removes the `N`-turn cap (§0 exception 3) entirely** (feeds every prior question
    forward unconditionally) — T7 must go RED: the echo's prior-question count now scales with thread
    length past `threadContextCeiling`.
@@ -323,6 +396,16 @@ at minimum:
    fixture corpus sentence and the new scripted-model branches (§2 item 5) — the shared-fixture regression
    discipline every sibling grounding unit in this codebase's history already uses (e.g. `gates/
    grounding-coordinated-disjunct/CONTRACT.md` §6 items 3/5).
+7. **ADDED 2026-10-13 (`24THREAD-P1`), T9's own mutant.** A fix that re-derives `threadChunks`'s re-fetch
+   from the SAME capped admission data `e.corpus` already is (even refreshed, even re-queried, as long as
+   it is still bounded by whatever ceiling limits ordinary retrieval's snapshot) rather than a genuinely
+   targeted, uncapped by-id lookup — T9 must go RED (the follow-up's echo loses `SCALESENT-9042` again).
+   Concretely: a mutant that changes the fix's lookup to search `e.corpus` (or any structure built the
+   same way, same size limit) instead of the new uncapped seam. This mutant is the one that catches a
+   "fix" that happens to pass today's small-scale fixture by accident (e.g. by enlarging `e.corpus` itself
+   rather than bypassing it) without actually solving the capacity problem T9 exists to measure. Also
+   re-run alongside item 5's regression sweep, since T9's own fixture (§2 item 6) touches the same shared
+   surface.
 6. **T5's own mutant**: a change that writes thread data to anything OTHER than `Store.Append`'s normal
    envelope path (a side file, a process-memory cache consulted on a cache-miss from the sealed store) —
    T5 must go RED (the data survives the simulated destruction that kills everything else).
@@ -353,3 +436,5 @@ at minimum:
 |---|------|--------|--------|
 | 1 | 2026-10-13 | Unit created. T1–T8 frozen (`docs/design/L3.7-thread.md`); three mechanism exceptions named (§0: `Domain` placement in `cmd/scd`, the never-read-Body invariant, a fixed finite cap); fixture requirements for T2/T3/T4/T7/T8 frozen (§2-§3), including the sanctioned "extend a sentence, not a chunk" fixture-corpus change and its required regression re-run (§2 item 5, §5 item 5); wire shape staged as a prepared diff (`ops/conductor/prepared-diffs/L3.7-docs07-thread-field.md`), not applied directly, per `docs/07`'s own header rule. Six mutants predicted for acceptance. | Operator pin, 2026-10-12 ("pin L3.7" — `L3.7` is the next product unit, worked ahead of `Q-L3.6`'s queue position) and `docs/02-DELIVERABLES.md` L3.7. |
 | 2 | 2026-10-13 | T2/T3/T7 retargeted from the SSE terminal `result` event's `claims[]` to `/v1/transparency`'s `Envelope.Body`, generalising T1's own precedent (§1 note after the T-table); §5 item 5 reworded from "stays green" to "no new regression caused by this unit" and the two pre-existing, independently-filed/bound failures (`gates/ask-dispatch`, `gates/verbs-substance`) named rather than silently absorbed; §5 item 6 (T5's side-channel mutant) recorded as UNREALIZABLE against T5's own scope, measured by direct probe, not required for acceptance. All 8 properties GREEN after the retarget, builder's implementation unchanged — the defect was in this unit's own exam, not in the product (`REPORT-L3.7-builder.md`'s own diagnosis, independently verified before amending). | Builder correctly identified, at `b9b8354dd`, that T2/T3/T7 could not reach their own fixture's claims through `servedOnly` (B7) + `AssembleAnswer`'s unconditional uncited-claim downgrade — both ACCEPTED invariants, correctly left untouched — and recommended exactly this retarget, citing T1's own existing use of `/v1/transparency`. Reviewer's call per `docs/03-METHOD.md` (gate is reviewer-owned; builder reports, never edits `gates/`). |
+| 3 | 2026-10-13 | `24L37-P1` (PROVER PASS 213): §2 item 4 amended — the leakprobe turns (`espresso budget`/`what did you just say about`) REPLACE `out.Claims` instead of appending to the shared poison-laden base, isolating `Envelope.Body` for those two turns; §5 item 2 gains a second owed mutant, `l37-leak-whole-body-into-backing` (the whole-`Envelope.Body` form of the same CONTRACT sentence, now realizable without `guard.Screen` masking it on an unrelated distractor). The shipped per-claim mutant is unaffected and stays required. No product code implicated — the gap was in this unit's own fixture spec/mutant pairing, not in `threadChunks`/`measuredCitationIDs`/`threadDomain`, which the prover read in full and found sound. BUILDER-owed: the §2 item 4 fixture change (`cmd/scd/verbs_gate.go`, the licensed `-tags gate` injection surface, `docs/08` §3); REVIEWER-owed once that lands: write and run `l37-leak-whole-body-into-backing`, re-confirm the per-claim mutant and T1/T4-T8 unaffected. | Prover found, measuring by direct mutation+revert, that the CONTRACT's own sanctioned whole-blob mutant form was vacuous under the shipped fixture, and that this was independently re-measured and reverted without being promoted to a recorded HOLE (unlike the structurally identical §5 item 6). This entry is that promotion, resolved by closing the gap (amending the fixture spec) rather than only naming it as unrealizable — the whole-blob form is not architecturally unreachable the way T5's side-channel mutant was. |
+| 4 | 2026-10-13 | `24THREAD-P1` (session hand, operator LIVE read, 2026-10-13 ~07:57): new property **T9** added — a thread's cited chunk re-fetch must not be limited by whatever caps ordinary retrieval's own admission snapshot (`knowledge.MaxLimit` in production). §2 item 6 names the owed fixture (one new chunk reachable via `e.retrieve` but absent from `e.corpus` — the SAME asymmetry production's `provisionedCorpus` boot-snapshot has against its own live-query retrieval seam — plus two reserved keywords, `scalecheck seed`/`scalecheck echo`); §3 gains the fixture's own constants; §5 item 7 names the owed mutant (a "fix" that re-derives the re-fetch from the same capped structure must still RED). CONFIRMED RED at authoring: no code anywhere implements an uncapped by-id re-fetch (`threadChunks`, read in full, consults only `e.corpus`) and the required fixture keywords do not exist in `cmd/scd/verbs_gate.go` — INCONCLUSIVE today (the fixture precondition fails first), same two-compounding-reasons idiom `gates/ask-liveness/CONTRACT.md` §2 uses. Fixture ranking claim (§2 item 6) measured, not assumed, against `fixtureRetrieve`'s actual `sort.SliceStable` tie-break (`cmd/scd/verbs_gate.go:788-821`): a zero-overlap query leaves the new, last-appended chunk last, so item 5's pre-existing regression floor is expected to pass unchanged — owed to confirm at acceptance, not asserted as already proven. | Reviewer lane per the operator's severity-first work-selection rule (HIGH, v1-dogfood path, live corpus-loss on the thread-memory unit just installed) — gate-first, builder to wire the fixture + the real by-id lookup, then the owed mutant pass. `OPEN-FINDINGS.md` `24THREAD-P1`. |

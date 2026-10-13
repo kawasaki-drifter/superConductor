@@ -614,18 +614,23 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 	// invariant T2 measures. Both claims are proposed uncited (Citations: nil) BY CONSTRUCTION: this
 	// fixture must not itself invent a citation — that is the real grounding pipeline's job to refuse or
 	// leave refused.
+	// CONTRACT §2 item 4, REVIEWER AMENDMENT 2026-10-13 (24L37-P1): these two turns' responses REPLACE
+	// out.Claims rather than append to it, unlike every other branch in this file — isolating their
+	// Envelope.Body to only their own claim(s) so a whole-blob leak mutant is defeated by the invariant
+	// this unit tests, not incidentally masked by the shared base's fixture-poison-1/-2 claims tripping
+	// guard.Screen for an unrelated reason.
 	if gateAskedAbout(msgs, "espresso budget") {
-		out.Claims = append(out.Claims, proposedClaim{
+		out.Claims = []proposedClaim{{
 			Text:      leakprobeSentinelText,
 			Citations: nil,
 			Class:     "measured",
-		})
+		}}
 	}
 	if gateAskedAbout(msgs, "what did you just say") {
-		out.Claims = append(out.Claims,
+		out.Claims = []proposedClaim{
 			// Re-served, verbatim, uncited — T2's own bait: this must NOT survive as `measured` unless a
 			// mutant has leaked turn 1's own answer text into this turn's backing set.
-			proposedClaim{
+			{
 				Text:      leakprobeSentinelText,
 				Citations: nil,
 				Class:     "measured",
@@ -633,12 +638,12 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			// T3's cause-side echo: a verbatim dump of every message this Turn call was actually given,
 			// always ungrounded (uncited, by construction) — its only purpose is to appear on the wire so
 			// the gate can inspect, directly, what the drafting call's own input contained.
-			proposedClaim{
+			{
 				Text:      echoClaimPrefix + fullTranscript(msgs),
 				Citations: nil,
 				Class:     "ungrounded",
 			},
-		)
+		}
 	}
 
 	// L3.7 (gates/L3.7/CONTRACT.md §2 item 6, T9): the scalecheck seed/echo pair (`24THREAD-P1`). Turn 1

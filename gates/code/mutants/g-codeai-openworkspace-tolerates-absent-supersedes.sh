@@ -9,6 +9,12 @@
 # A real ship-able bug: a future "simplify the condition" refactor that treats an empty `supersedes` as
 # "caller didn't care" rather than "caller didn't name what they meant to replace."
 #
+# .gate is the broad TestCode$ anchor, not the narrow subtest name: measured (not assumed) — the narrow
+# `^TestCode$/GCODEai_workspace_switch_refuses_missing_supersedes_while_open$` form reports INCONCLUSIVE
+# even on the unmutated tree, because this subtest's own setup call relies on state a PRECEDING subtest
+# in the full 58-subtest sequence leaves behind; run in isolation it never reaches a clean no-session
+# state. Same reasoning g-codep's own mutant already recorded for a different deep-in-sequence subtest.
+#
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
 set -eu
 

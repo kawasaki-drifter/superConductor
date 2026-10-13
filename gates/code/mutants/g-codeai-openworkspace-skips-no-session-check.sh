@@ -9,6 +9,11 @@
 # `24CODE-P35` scenario (d) GCODEai_d exists to catch (a caller's own stale id/race leftover sailing
 # through unobserved because no CURRENT session happened to be open to conflict with it).
 #
+# .gate is the broad TestCode$ anchor, not the narrow subtest name: measured (not assumed) — the narrow
+# form reports INCONCLUSIVE even on the unmutated tree, because GCODEai_d's own no-session-open
+# precondition depends on state a PRECEDING subtest in the full 58-subtest sequence leaves behind; run
+# in isolation it never reaches that state. Same reasoning as the sibling mutant above.
+#
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
 set -eu
 

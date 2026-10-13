@@ -1008,14 +1008,18 @@ func main() {
 			// Unconditional for the same reason as the fifth half: the root is derived, not configured.
 			shredHalves = append(shredHalves, knowledge.CodeMirrorHalf(codeRoot(*runDir)))
 			// `24CODE-P19` (D-11): end any open Code session FIRST, before the shred's own walk runs.
-			// `closeSession` closes the session's Mirror (`m.closed = true`, its root emptied) under the
-			// SAME actMu a task mid-turn holds no lock across (the fixture's own pause is a bare
-			// sleep-poll) — so a write that was going to land in that Mirror after this point now refuses
-			// (`Mirror.WriteFile`'s own closed check) instead of recreating what the shred below removes.
-			// nil-checked: a production boot with no CODE loadout never wires `s.codeAgent` at all.
+			// `endSessionForZeroize` closes the session's Mirror (`m.closed = true`, its root emptied)
+			// under the SAME actMu a task mid-turn holds no lock across — so a write that was going to
+			// land in that Mirror after this point now refuses (`Mirror.WriteFile`'s own closed check)
+			// instead of recreating what the shred below removes. `24CODE-P28` (G-CODEag): unlike the
+			// ordinary HTTP close (which refuses outright on an operator-direct check in flight, G-CODEaf,
+			// frozen), zeroize cannot simply refuse — it WAITS for either an operator-direct check or a
+			// task's own run_check already in flight to exit (bounded by the jail's own wall limit) before
+			// tearing the session down, never racing or skipping it. nil-checked: a production boot with
+			// no CODE loadout never wires `s.codeAgent` at all.
 			shredEffect := func() error {
 				if s.codeAgent != nil {
-					s.codeAgent.closeSession()
+					s.codeAgent.endSessionForZeroize()
 				}
 				return cryptoshred.Shred(shredHalves...)
 			}

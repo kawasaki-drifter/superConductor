@@ -105,6 +105,31 @@ type codeEngine struct {
 	// own existing taskRunning checks gain a sibling check against this flag, in both directions.
 	checkRunning bool
 
+	// checkDone is runCheck's own done-channel sibling to checkRunning: created (under actMu) when
+	// checkRunning is set true, closed when runCheck's own defer clears it. G-CODEaf's own ordinary
+	// close/openWorkspace keep refusing on checkRunning outright (frozen) and never read this; only the
+	// zeroize ending path below (G-CODEag, 24CODE-P28) needs a channel to WAIT on rather than refuse.
+	checkDone chan struct{}
+
+	// taskCheckRunning/taskCheckDone (G-CODEag, 24CODE-P28, D-C2) are checkRunning/checkDone's sibling
+	// for a TASK's own run_check tool call: true, with a fresh channel, only around the real sandboxed
+	// subprocess runTaskCheck drives — not the whole task turn's span, which taskRunning above already
+	// covers. Set/cleared under actMu by runTaskCheck itself. Lets an ending closer (closeSession,
+	// openWorkspace, the zeroize path) WAIT for that real subprocess to exit rather than refusing it
+	// (refusing would reopen G-CODEp, which requires close/a new workspace to succeed while a task sits
+	// paused) or racing it (24CODE-P27's own hazard one level down).
+	taskCheckRunning bool
+	taskCheckDone    chan struct{}
+
+	// endingDone (G-CODEag, 24CODE-P28) is non-nil for exactly as long as a closer is between marking
+	// this session ending and finishing its own teardown. runTaskCheck, once the real subprocess it
+	// wrapped exits, waits on this (if set) before returning control to the agent loop — so the loop's
+	// NEXT step (another tool call, or streamTask's own superseded re-check) never races the teardown
+	// it is ending into; by the time it runs, the teardown has already landed. Closers release actMu
+	// while THEY wait on taskCheckDone/checkDone (the named hazard: the finishing jail's own wrapper
+	// needs actMu to clear its own flag) and only re-acquire it to finish and signal this.
+	endingDone chan struct{}
+
 	mu        sync.Mutex
 	sessions  *codeagent.Sessions
 	ws        codeagent.Workspace
@@ -560,17 +585,45 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 // open — "registering a new folder closes any open session" (docs/07).
 func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
-	// D-10 (24CODE-P27, G-CODEaf): a check's real sandboxed subprocess writes mirror.Root() directly,
-	// bypassing Mirror's own mu/closed guard entirely — superseding the session while it runs would
-	// orphan the directory it is still writing into. Refuse, not wait (24CODE-P24's own choice for the
-	// same flag). Scoped to checkRunning only, not taskRunning (D-C2): a task's writes are always
-	// Mirror-mediated, so G-CODEp's own frozen subtests require this call to SUCCEED, discarding the
-	// superseded task's result safely, while a task sits paused.
+	// D-10 (24CODE-P27, G-CODEaf): an OPERATOR-DIRECT check's real sandboxed subprocess writes
+	// mirror.Root() directly, bypassing Mirror's own mu/closed guard entirely — superseding the session
+	// while it runs would orphan the directory it is still writing into. Refuse, not wait (24CODE-P24's
+	// own choice for the same flag) — frozen, unchanged by G-CODEag below.
 	if e.checkRunning {
 		e.actMu.Unlock()
 		return wireCodeWorkspace{}, errCodeCheckRunning
 	}
+	// G-CODEag (24CODE-P28, D-C2): a TASK's own run_check tool call is a jailed, mirror-writing
+	// subprocess exactly like an operator-direct check, but refusing it would reopen G-CODEp (close/a
+	// new workspace must SUCCEED while a task sits paused). The ruling's answer is WAIT: mark the
+	// session ending (so runTaskCheck refuses any further jailed run for it, see its own doc comment),
+	// release actMu while we wait — the finishing jail's own runTaskCheck needs actMu to clear
+	// taskCheckRunning, so holding it here would deadlock — then re-acquire it once the real subprocess
+	// has exited (bounded by the jail's own wall limit, so this cannot hang) before touching the mirror.
+	var endingDone chan struct{}
+	if e.taskCheckRunning {
+		endingDone = make(chan struct{})
+		e.endingDone = endingDone
+		taskDone := e.taskCheckDone
+		e.actMu.Unlock()
+
+		select {
+		case <-taskDone:
+		case <-time.After(e.endingWaitBound()):
+		}
+
+		e.actMu.Lock()
+	}
 	defer e.actMu.Unlock()
+	if endingDone != nil {
+		// Registered AFTER the actMu-unlock defer above, so it fires BEFORE it (LIFO) — the field write
+		// stays under actMu, and runTaskCheck's own wait (if any) only wakes once this whole call,
+		// including the new session now live below, has fully landed.
+		defer func() {
+			e.endingDone = nil
+			close(endingDone)
+		}()
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -612,18 +665,37 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 
 func (e *codeEngine) closeSession() error {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before ending its session.
-	// D-10 (24CODE-P27, G-CODEaf): same refusal as openWorkspace above — a check's real subprocess is
-	// still writing directly into the mirror this call is about to remove. Scoped to checkRunning only,
-	// not taskRunning (D-C2) — see openWorkspace's own comment for the argument. A caller that must end
-	// the session unconditionally regardless of a running check (the zeroize shred effect, main.go) is
-	// unaffected: checkRunning and taskRunning are mutually exclusive (runCheck/streamTask each refuse if
-	// the other is already set), so a check running here means no task is paused, and the zeroize boot
-	// sweep destroys codeRoot() wholesale either way.
+	// D-10 (24CODE-P27, G-CODEaf): same refusal as openWorkspace above — an OPERATOR-DIRECT check's
+	// real subprocess is still writing directly into the mirror this call is about to remove. Frozen,
+	// unchanged by G-CODEag below. A caller that must end the session unconditionally regardless of a
+	// running check (the zeroize shred effect, main.go) calls endSessionForZeroize instead, not this.
 	if e.checkRunning {
 		e.actMu.Unlock()
 		return errCodeCheckRunning
 	}
+	// G-CODEag (24CODE-P28, D-C2): see openWorkspace's own comment for the full argument — a task's own
+	// run_check is waited out, not refused or raced, bounded by the jail's wall limit.
+	var endingDone chan struct{}
+	if e.taskCheckRunning {
+		endingDone = make(chan struct{})
+		e.endingDone = endingDone
+		taskDone := e.taskCheckDone
+		e.actMu.Unlock()
+
+		select {
+		case <-taskDone:
+		case <-time.After(e.endingWaitBound()):
+		}
+
+		e.actMu.Lock()
+	}
 	defer e.actMu.Unlock()
+	if endingDone != nil {
+		defer func() {
+			e.endingDone = nil
+			close(endingDone)
+		}()
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.session != nil {
@@ -633,6 +705,65 @@ func (e *codeEngine) closeSession() error {
 		e.applies = nil
 	}
 	return nil
+}
+
+// endSessionForZeroize is the zeroize shred path's own ending call (main.go's shredEffect, D-11,
+// 24CODE-P19/24CODE-P28) — the SAME wait-don't-refuse-or-race property closeSession observes for a
+// task's own check, extended to an OPERATOR-DIRECT check too: zeroize must complete regardless, so it
+// cannot answer the ordinary route's refusal (errCodeCheckRunning, G-CODEaf, frozen) — it waits for
+// whichever real subprocess is in flight (bounded by the jail's own wall limit), then tears the
+// session down exactly like closeSession. No error to return: there is nothing left to report to once
+// the root is about to be shredded wholesale either way.
+func (e *codeEngine) endSessionForZeroize() {
+	e.actMu.Lock()
+	var endingDone chan struct{}
+	if e.checkRunning || e.taskCheckRunning {
+		endingDone = make(chan struct{})
+		e.endingDone = endingDone
+		opDone := e.checkDone
+		taskDone := e.taskCheckDone
+		e.actMu.Unlock()
+
+		bound := e.endingWaitBound()
+		if opDone != nil {
+			select {
+			case <-opDone:
+			case <-time.After(bound):
+			}
+		}
+		if taskDone != nil {
+			select {
+			case <-taskDone:
+			case <-time.After(bound):
+			}
+		}
+
+		e.actMu.Lock()
+	}
+	defer e.actMu.Unlock()
+	if endingDone != nil {
+		defer func() {
+			e.endingDone = nil
+			close(endingDone)
+		}()
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.session != nil {
+		_ = e.sessions.Close(e.session)
+		e.session = nil
+		e.sessionID = ""
+		e.applies = nil
+	}
+}
+
+// endingWaitBound bounds how long an ending closer (closeSession, openWorkspace, endSessionForZeroize)
+// waits for a real jailed subprocess already in flight to exit, and how long that subprocess's own
+// wrapper (runTaskCheck) waits, in turn, for the closer's own teardown to land before returning
+// control to the agent loop — both the SAME sandbox wall-clock limit (C7, codeLimits.Wall) plus
+// headroom for the HTTP round trip, so neither side can hang past it (G-CODEag, 24CODE-P28).
+func (e *codeEngine) endingWaitBound() time.Duration {
+	return e.limits.Wall + 2*time.Second
 }
 
 // checkSession returns the currently open session/workspace iff reqSession names the CURRENTLY open
@@ -701,11 +832,15 @@ func (e *codeEngine) runCheck(ctx context.Context, reqSession, checkID, target s
 		return wireCheckResult{}, errCodeCheckRunning
 	}
 	e.checkRunning = true
+	done := make(chan struct{})
+	e.checkDone = done
 	e.actMu.Unlock()
 	defer func() {
 		e.actMu.Lock()
 		e.checkRunning = false
+		e.checkDone = nil
 		e.actMu.Unlock()
+		close(done) // G-CODEag, 24CODE-P28: lets endSessionForZeroize wait on this rather than refuse it.
 	}()
 
 	session, _, ok := e.checkSession(reqSession)
@@ -857,13 +992,63 @@ func appendCodeRef(refs []codeagent.Ref, ref codeagent.Ref) []codeagent.Ref {
 	return append(refs, ref)
 }
 
+// runTaskCheck is G-CODEag's own wrapper (24CODE-P28) around a task's own run_check tool call — the
+// SAME real jailed subprocess an operator-direct check drives (services/codeagent.RunCheck), but
+// dispatched from inside the agent loop rather than through runCheck's own HTTP door. Refuses before
+// ever calling invoke if session has already been superseded (closed or replaced) — this single check
+// covers both a call arriving after supersession has already landed AND, via the hand-off at the
+// bottom, a SECOND call from the SAME task issued right after an in-flight close/workspace-switch
+// marked the session ending and has since finished tearing it down (24CODE-P28's own "no new jailed
+// run once ending has begun" clause): that second call is never reached until the first call's own
+// wait below has resolved, by which point the closer's teardown has already landed, so this refuses it
+// before invoke ever runs — exactly "never reach the real sandbox at all." While invoke runs,
+// taskCheckRunning/taskCheckDone let an ending closer WAIT for it rather than racing or refusing it
+// (D-C2's own ruling: refuse is wrong for a task's own check). After invoke returns, if a closer is
+// mid-ending (endingDone != nil), this blocks until that closer's own teardown has fully landed —
+// bounded by the same jail wall limit — so the agent loop's NEXT step (another tool call, or
+// streamTask's own superseded re-check) never races the teardown it is about to run into.
+func (e *codeEngine) runTaskCheck(session *codeagent.Session, invoke func() ([]byte, error)) ([]byte, error) {
+	e.mu.Lock()
+	superseded := e.session != session
+	e.mu.Unlock()
+	if superseded {
+		return nil, fmt.Errorf("code: the workspace session ended or was replaced — refusing a new jailed run")
+	}
+
+	e.actMu.Lock()
+	done := make(chan struct{})
+	e.taskCheckRunning = true
+	e.taskCheckDone = done
+	e.actMu.Unlock()
+
+	result, err := invoke()
+
+	e.actMu.Lock()
+	e.taskCheckRunning = false
+	e.taskCheckDone = nil
+	ending := e.endingDone
+	e.actMu.Unlock()
+	close(done)
+
+	if ending != nil {
+		select {
+		case <-ending:
+		case <-time.After(e.endingWaitBound()):
+		}
+	}
+
+	return result, err
+}
+
 // wrapCodeToolsForCheckID builds an OUTER registry that intercepts "run_check" calls to capture the
 // check_id a dispatch actually requested (D-5): ToolEvent is frozen (gates/L3.9 C4) at
 // {tool,path,outcome} — no check_id field — so this reads it from the SAME args bytes the model's
 // call carries, before the call reaches the real handler, never from a second parse of anything the
-// handler produces. Every other tool passes straight through unchanged. Neither services/agent nor
-// services/codeagent is touched — this composes entirely from their existing exported API.
-func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*agent.ToolRegistry, error) {
+// handler produces. It ALSO routes "run_check" through e.runTaskCheck (G-CODEag, 24CODE-P28) so an
+// ending closer can observe and wait out this task's own jailed subprocess. Every other tool passes
+// straight through unchanged. Neither services/agent nor services/codeagent is touched — this composes
+// entirely from their existing exported API.
+func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string, e *codeEngine, session *codeagent.Session) (*agent.ToolRegistry, error) {
 	outer := agent.NewToolRegistry()
 	for _, name := range inner.Names() {
 		tool, _ := inner.Lookup(name)
@@ -878,7 +1063,9 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*a
 				if err := json.Unmarshal(args, &a); err == nil {
 					*lastCheckID = a.CheckID
 				}
-				return inner.Invoke(ctx, name, args)
+				return e.runTaskCheck(session, func() ([]byte, error) {
+					return inner.Invoke(ctx, name, args)
+				})
 			}
 		}
 		wrapped, err := agent.NewTool(name, tool.Description(), h)
@@ -1313,7 +1500,7 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 		sw.event("error", map[string]string{"error": "code: wiring the tool registry: " + err.Error()})
 		return
 	}
-	reg, err := wrapCodeToolsForCheckID(inner, &lastCheckID)
+	reg, err := wrapCodeToolsForCheckID(inner, &lastCheckID, e, session)
 	if err != nil {
 		sw.event("error", map[string]string{"error": "code: wrapping the tool registry: " + err.Error()})
 		return

@@ -61,6 +61,16 @@ const (
 // unchanged.
 const codeRefsMarker = "CODE_GATE_REFS"
 
+// codeADTaskCheckMarker and codeADTaskDoubleCheckMarker are G-CODEag's own fixture-only task texts
+// (gates/code/CONTRACT.md Amendment round 17, 24CODE-P28) — the same family as codePauseMarker above
+// (gate-build-only, H-code-f/D-2's own restriction applies identically). Values match
+// gates/code/g_code_test.go's own copy of the same two constants exactly — two separate packages, no
+// shared identifier, matched purely by string value.
+const (
+	codeADTaskCheckMarker       = "CODE_GATE_AD_TASK_CHECK"
+	codeADTaskDoubleCheckMarker = "CODE_GATE_AD_TASK_DOUBLE_CHECK"
+)
+
 // --- D-4 (gates/code/CONTRACT.md Amendment round 8, 24CODE-P14/24CODE-P15 ruling 1): the gate-build
 // read-pause lever. A DIFFERENT mechanism from codePauseMarker's above: that one pauses the MODEL's
 // turn; this pauses one specific file read inside apply's/revert's own staleness-check call, only
@@ -182,6 +192,41 @@ func (m codeScriptedModel) Turn(ctx context.Context, transcript []agent.Message)
 			}}, nil
 		default:
 			return agent.Step{Final: "CODE_GATE_REFS_DONE"}, nil
+		}
+	}
+	// codeADTaskCheckMarker/codeADTaskDoubleCheckMarker (G-CODEag, 24CODE-P28, gates/code/CONTRACT.md
+	// Amendment round 17): turn 1 is a SINGLE `run_check` against the shared G-CODEad fixture script
+	// (not "a.py" — a task's own jailed subprocess, pausable exactly like an operator-direct check).
+	// The double-check marker resumes that first call into a SECOND, ordinary `run_check` (against
+	// "a.py") before finalizing — the one shape that can observe whether a NEW jailed run is refused
+	// once the session has been marked ending, as distinct from the first, already-in-flight one merely
+	// being waited out (codeAD* names/strings mirror gates/code/g_code_test.go's own copy — two
+	// separate packages, matched by value, the same convention codePauseMarker already uses).
+	if strings.HasSuffix(transcript[0].Content, "Task: "+codeADTaskCheckMarker) {
+		switch len(transcript) {
+		case 1:
+			return agent.Step{ToolCall: &agent.ToolCall{
+				Name: "run_check",
+				Args: []byte(`{"check_id":"python.run","script":"ad_pause_check.py"}`),
+			}}, nil
+		default:
+			return agent.Step{Final: "CODE_GATE_AD_TASK_CHECK_DONE"}, nil
+		}
+	}
+	if strings.HasSuffix(transcript[0].Content, "Task: "+codeADTaskDoubleCheckMarker) {
+		switch len(transcript) {
+		case 1:
+			return agent.Step{ToolCall: &agent.ToolCall{
+				Name: "run_check",
+				Args: []byte(`{"check_id":"python.run","script":"ad_pause_check.py"}`),
+			}}, nil
+		case 3:
+			return agent.Step{ToolCall: &agent.ToolCall{
+				Name: "run_check",
+				Args: []byte(`{"check_id":"python.syntax","script":"a.py"}`),
+			}}, nil
+		default:
+			return agent.Step{Final: "CODE_GATE_AD_TASK_DOUBLE_CHECK_DONE"}, nil
 		}
 	}
 	switch len(transcript) {

@@ -41,7 +41,21 @@ doesn't care either way since it only measures the single, non-retried fixture q
 
 ## STATUS
 
-(fill in as build proceeds)
+- `CGO_ENABLED=1 go build ./...` and `-tags gate` — both clean.
+- `sh scripts/citations.sh --check` — violations=0.
+- `sh scripts/lineage.sh --check` — violations=0.
+- `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/` — ok.
+- `go test -tags gate -run TestGLIVEa -v ./gates/ask-liveness/` — GREEN after committing (`f36a4f745`):
+  `TestGLIVEa_LivenessDuringDraftingStage` PASS (17.40s). Unit done; mutant pass (CONTRACT.md §5) is
+  reviewer-lane.
+- Regression sweep: `gates/worthalook-resolve`, `gates/L3.7`, `gates/record-wiring` all green.
+  `gates/verbs-substance`'s `G-VSUB-a` fails, but investigated and confirmed PRE-EXISTING and already
+  filed (`OPEN-FINDINGS.md` `24CONF-P40`, filed by the conformance auditor 2026-10-13, before this
+  session touched anything) — `servedOnly` (B7, 2026-09-10) strips non-`measured` claims from the wire's
+  `Claims[]` array by design, and `G-VSUB-a` still asserts the array must contain an `ungrounded` entry.
+  Confirmed unrelated to this unit: `withLiveness`/the "glacial" fixture touch neither `servedOnly` nor
+  claim classing, and the question used ("gate substance probe") never matches `gateAskedAbout(msgs,
+  "glacial")`. Not fixed here — `gates/` is reviewer-owned and `24CONF-P40` already routes it.
 
 ## HOLES
 

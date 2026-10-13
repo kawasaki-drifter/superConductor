@@ -79,6 +79,17 @@ type codeEngine struct {
 	// every one of these four functions, never the reverse, so the two mutexes never deadlock.
 	actMu sync.Mutex
 
+	// taskRunning is D-8 (gates/code/CONTRACT.md Amendment round 11, 24CODE-P22 ruling (iii)): set and
+	// cleared under actMu only. apply/revert check it at the top of their actMu-held span and refuse
+	// errCodeTaskRunning immediately if set, never reaching the change-set-id check or the write.
+	// streamTask does not hold actMu for its whole body (a task runs for minutes; D-6 already refuses
+	// to make apply/revert wait that long) — instead it acquires actMu twice, briefly: once at the very
+	// top to check-and-set this flag (refusing the same way if already set), once more on every exit
+	// path (via defer) to clear it. Because the three actors' checks and the two mutations all happen
+	// under the SAME mutex, whichever reaches actMu first wins and the other two cannot observe a state
+	// the first has not yet committed — the "one writer at a time" exclusion 24CODE-P22 ruled.
+	taskRunning bool
+
 	mu        sync.Mutex
 	sessions  *codeagent.Sessions
 	ws        codeagent.Workspace
@@ -373,6 +384,10 @@ func (s *server) handleCodeApply(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.codeAgent.apply(r.Context(), req.Session, req.ChangeSet, req.Files, s.recordEnvelope)
 	if err != nil {
+		if errors.Is(err, errCodeTaskRunning) {
+			writeCodeTaskRunningRefusal(w)
+			return
+		}
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
@@ -394,6 +409,10 @@ func (s *server) handleCodeRevert(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.codeAgent.revert(r.Context(), req.ApplyID, s.recordEnvelope)
 	if err != nil {
+		if errors.Is(err, errCodeTaskRunning) {
+			writeCodeTaskRunningRefusal(w)
+			return
+		}
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
@@ -447,6 +466,16 @@ func writeCodeWorkspaceRefusal(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: "code: " + err.Error(), Refusal: refusal})
+}
+
+// writeCodeTaskRunningRefusal is the 409 docs/07's "one writer at a time" amendment names for
+// /v1/code/task, /v1/code/apply and /v1/code/revert while a task is in flight (D-8). Reuses
+// wireWorkspaceRefusal's {error, refusal} shape verbatim (docs/07 names it as the same shape) rather
+// than inventing a parallel type.
+func writeCodeTaskRunningRefusal(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusConflict)
+	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: errCodeTaskRunning.Error(), Refusal: "task-running"})
 }
 
 func (s *server) handleCodeTask(w http.ResponseWriter, r *http.Request) {
@@ -767,6 +796,11 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*a
 	return outer, nil
 }
 
+// errCodeTaskRunning is D-8 (gates/code/CONTRACT.md Amendment round 11): the sentinel apply and
+// revert return when the in-flight task flag is already set. The handlers match it via errors.Is,
+// never a string compare, so apply's/revert's own "%w" wrap does not break the match.
+var errCodeTaskRunning = errors.New("code: a task is running for this session — only one writer at a time")
+
 // apply is POST /v1/code/apply's substance (C6, the exact defect 24CODE-P3 names: an apply with no
 // staleness check). codeagent.Apply already performs the per-file staleness/outside-root/not-in-change-
 // set refusal (gates/L3.9 C6, frozen) — this wiring's own job is session identity (D-3) and minting the
@@ -775,6 +809,10 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string) (*a
 func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, files []string, record recordFunc) (wireApplyResult, error) {
 	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
 	defer e.actMu.Unlock()
+
+	if e.taskRunning { // D-8 (24CODE-P22 ruling (iii)): refused before the session/change-set-id check.
+		return wireApplyResult{}, errCodeTaskRunning
+	}
 
 	session, ws, ok := e.checkSession(reqSession)
 	if !ok {
@@ -907,6 +945,10 @@ func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, 
 func (e *codeEngine) revert(ctx context.Context, applyID string, record recordFunc) (wireApplyResult, error) {
 	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
 	defer e.actMu.Unlock()
+
+	if e.taskRunning { // D-8 (24CODE-P22 ruling (iii)): refused before the apply lookup/staleness check.
+		return wireApplyResult{}, errCodeTaskRunning
+	}
 
 	e.mu.Lock()
 	ws := e.ws
@@ -1044,6 +1086,27 @@ func (e *codeEngine) bind(ctx context.Context) (agent.Model, router.Session, err
 // that fails serves nothing, the same ordering compute.go's own streamComputation already follows.
 func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task string, record recordFunc) {
 	ctx := r.Context()
+
+	// D-8 (24CODE-P22 ruling (iii)): check-and-set the in-flight flag under actMu, before anything
+	// else. Blocking here (rather than failing fast) is deliberate on the SECOND leg — apply/revert
+	// hold actMu for their whole body (D-6), so an in-flight apply/revert simply makes this Lock wait
+	// until it releases, which is how 24CODE-P21's race closes: this task cannot even start running
+	// until the apply/revert that could have landed in its window has already finished. The FIRST leg
+	// (another task already running) is a fast refusal: streamTask only holds actMu briefly, so this
+	// Lock is never held long by a sibling task — only by its own check/clear.
+	e.actMu.Lock()
+	if e.taskRunning {
+		e.actMu.Unlock()
+		writeCodeTaskRunningRefusal(w)
+		return
+	}
+	e.taskRunning = true
+	e.actMu.Unlock()
+	defer func() {
+		e.actMu.Lock()
+		e.taskRunning = false
+		e.actMu.Unlock()
+	}()
 
 	e.mu.Lock()
 	session := e.session

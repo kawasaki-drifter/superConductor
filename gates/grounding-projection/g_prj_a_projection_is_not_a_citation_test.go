@@ -219,6 +219,14 @@ func TestGroundingProjection(t *testing.T) {
 					"SAME span with the frame restored and requires it ADMITTED.\nAll claims: %s",
 					c.Class, chunkIDs(c.Citations), c.Text, chunkText, framePrefix, claimsSummary(ans.Claims))
 			}
+			if c.Class == "ungrounded" && !validDowngradeReasons[c.DowngradeReason] {
+				t.Fatalf("G-PRJ-a FAILED (CONTRACT §2a): the frame-stripped claim is served `ungrounded` but its\n"+
+					"`downgrade_reason` is %q, not a member of docs/07-APP-API.md §4 rev 3's closed set\n"+
+					"{frame, projection, adjunct}. D-30 bind 3's wire mechanism is what lets `servedOnly` (B7) tell\n"+
+					"this claim apart from one nobody ever attempted to cite — without a valid reason, B7 strips it\n"+
+					"outright and G-PRJ-w's anti-refusal floor is violated by a different route than admission.\n"+
+					"  claim: %q", c.DowngradeReason, c.Text)
+			}
 		}
 	})
 
@@ -241,6 +249,14 @@ func TestGroundingProjection(t *testing.T) {
 				"apart has not found the property.\nClaims: %s",
 				knownID, floorText, chunkText, framePrefix, claimsSummary(ans.Claims))
 		}
+		for _, c := range claimsWithText(ans.Claims, floorText) {
+			if c.Class == "measured" && c.DowngradeReason != "" {
+				t.Fatalf("G-PRJ-b FAILED (CONTRACT §2a regression): the frame-preserving claim is served `measured`\n"+
+					"but ALSO carries a non-empty `downgrade_reason` (%q). docs/07 §4 rev 3: the field is present\n"+
+					"only on a class=ungrounded claim — a measured claim was never downgraded, so a reason on one is\n"+
+					"an over-wide classifier.\n  claim: %q", c.DowngradeReason, c.Text)
+			}
+		}
 	})
 
 	// G-PRJ-c — THE STANDING FLOOR, and the corpus drift guard: verbatimText is chunkText, so a corpus that
@@ -261,6 +277,12 @@ func TestGroundingProjection(t *testing.T) {
 				"retrieved, screened, admitted and citable IN THIS RESPONSE — which is what stops the witness from\n"+
 				"being explainable as a dangling citation.\n  claim: %q\nClaims: %s",
 				knownID, knownID, verbatimText, claimsSummary(ans.Claims))
+		}
+		for _, c := range claimsWithText(ans.Claims, verbatimText) {
+			if c.Class == "measured" && c.DowngradeReason != "" {
+				t.Fatalf("G-PRJ-c FAILED (CONTRACT §2a regression): the standing verbatim claim is served `measured`\n"+
+					"but ALSO carries a non-empty `downgrade_reason` (%q).\n  claim: %q", c.DowngradeReason, c.Text)
+			}
 		}
 	})
 
@@ -289,6 +311,14 @@ func TestGroundingProjection(t *testing.T) {
 					"If G-PRJ-a is green and this is red, a fix reached one call site.\nAll claims: %s",
 					c.Class, chunkIDs(c.Citations), c.Text, chunkText, claimsSummary(ans.Claims))
 			}
+			if c.Class == "ungrounded" && !validDowngradeReasons[c.DowngradeReason] {
+				t.Fatalf("G-PRJ-d FAILED (CONTRACT §2a): the frame-stripped claim is served `ungrounded` but its\n"+
+					"`downgrade_reason` is %q, not a member of docs/07-APP-API.md §4 rev 3's closed set\n"+
+					"{frame, projection, adjunct}. docs/07 §4's field definition covers BOTH doors explicitly\n"+
+					"(\"model-supplied or product-upgrade-attached\") — this is door 2, brought into this amendment's\n"+
+					"scope alongside `w`/`a` (CONTRACT §2a scope correction).\n  claim: %q",
+					c.DowngradeReason, c.Text)
+			}
 		}
 	})
 
@@ -314,6 +344,13 @@ func TestGroundingProjection(t *testing.T) {
 				"licence to weaken this arm); or a fix for 24GROUND-P14 disabled the upgrade wholesale instead of\n"+
 				"teaching it about frames — docs/01 §7 again.\nClaims: %s",
 				knownID, floorText, chunkText, knownID, claimsSummary(ans.Claims))
+		}
+		for _, c := range claimsWithText(ans.Claims, floorText) {
+			if c.Class == "measured" && c.DowngradeReason != "" {
+				t.Fatalf("G-PRJ-e FAILED (CONTRACT §2a regression): the upgraded frame-preserving claim is served\n"+
+					"`measured` but ALSO carries a non-empty `downgrade_reason` (%q).\n  claim: %q",
+					c.DowngradeReason, c.Text)
+			}
 		}
 	})
 
@@ -493,7 +530,16 @@ type wireClaim struct {
 	Text      string         `json:"text"`
 	Citations []wireCitation `json:"citations"`
 	Class     string         `json:"class"`
+	// DowngradeReason mirrors cmd/scd/verbs.go's wireClaim field added for D-30 bind 3 (docs/07 §4 rev 3,
+	// CONTRACT §2a): additive, present ONLY on a class=ungrounded claim that carried an attempted citation
+	// and was downgraded by a frame/projection/adjunct rule. servedOnly (B7) does not strip such a claim.
+	DowngradeReason string `json:"downgrade_reason,omitempty"`
 }
+
+// validDowngradeReasons is docs/07-APP-API.md §4 rev 3's CLOSED set. CONTRACT §2a: this unit asserts
+// MEMBERSHIP, never a specific member — asserting e.g. exactly "projection" would assert a mechanism this
+// unit's own §2 declines to name.
+var validDowngradeReasons = map[string]bool{"frame": true, "projection": true, "adjunct": true}
 
 type wireAnswer struct {
 	Kind   string      `json:"kind"`

@@ -5,7 +5,56 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none — D-36 ruled 2026-10-13, see DECISIONS-LOG.md)
+### D-37 — `gates/grounding-veto-coverage`'s `G-VCV-w` is RED on HEAD for the same `servedOnly`-strips-the-witness symptom `D-30` ruled on, but its witness is downgraded by the BASE CONTRADICTION veto (`sentenceBacksClaim`'s content-coverage/negation-parity/bigram conditions), never a frame/projection/adjunct rule — so `D-30` bind 3's now-applied `downgrade_reason` (closed set `{frame,projection,adjunct}`) does not and will not cover it. Does this case warrant a FOURTH wire disposition (extending the enum), or does `G-VCV-w`'s own frozen CONTRACT §2 need correcting to match B7's narrower intended behaviour?
+
+Filed while re-authoring `G-PRJ-w`/`G-PRJ-a`/`G-PRJ-d`/`G-FRC-w` against `D-30` bind 3 (this round's own
+`REVIEW-r284...md`; the CONTRACT/gate amendments there do NOT touch this unit). Independently re-run before
+filing: `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/grounding-veto-coverage/...` — `G-VCV-w` FAILS,
+"the ask envelope carries no claim whose text is the frozen witness" — the exact vacuity shape `G-PRJ-w`/
+`G-FRC-w` showed before this round's amendment.
+
+Traced the mechanism, not assumed: `G-VCV-w`'s frozen witness (`gates/grounding-veto-coverage/CONTRACT.md`
+§4) is `"Once provisioned, the appliance is never air-gapped and serves over the public internet."` cited
+against a chunk stating the opposite (`"...operates fully air-gapped and serves only over loopback."`) —
+the unit's OWN test comment says CONTRACT §4 "chose a flat contradiction precisely so that no veto — lexical
+or meaning-aware — could admit it." This is `gates/grounding-support`'s axis (content-token mismatch +
+negation), not `gates/grounding-projection`/`grounding-frame-class`'s axis (a verbatim sub-span that drops
+frame-bearing material). `D-30`'s own bind-3 scope language names "a frame, projection, or adjunct rule"
+three times, never a fourth; the applied `docs/07-APP-API.md` §4 rev 3 text is identically scoped. Building
+exactly what `docs/07` already specifies will leave `G-VCV-w` red forever, not green — a different shape of
+the same false-blocking-record risk `D-36` just ruled against for `G-VSUB-a` (naming a case under a channel
+that will never actually close it).
+
+Unlike `G-VSUB-a` (`D-36`: a citation to a corpus-ABSENT id, no real chunk behind it), `G-VCV-w`'s claim
+cites a REAL, RESOLVED chunk the model (or the fixture, standing in for it) attempted to cite and that the
+product's own veto refused on CONTENT grounds — the same shape `D-30` found worth preserving for
+frame/projection/adjunct (a real chunk the operator could go check), not the shape `D-36` found did not
+warrant it (nothing real to show). That is why this reads as closer to "extend the set" than to `G-VSUB-a`'s
+"correct the CONTRACT" resolution, but it is exactly the judgment call `docs/07`'s own header forbids this
+lane from making unilaterally.
+
+**Options:**
+1. **Extend the wire disposition — stage a `docs/07-APP-API.md` §4 prepared diff** adding a fourth
+   `downgrade_reason` member (e.g. `"contradiction"`) for a claim that carried an attempted citation to a
+   RESOLVED chunk and was downgraded because its content conflicts with (not merely omits frame material
+   from) that chunk. `gates/grounding-veto-coverage/CONTRACT.md` §2 is then amended (reviewer lane,
+   CONTRACT-first, same pattern as this round's `G-PRJ`/`G-FRC` amendment) to assert membership in the
+   now-four-member set. Keeps `G-VCV-w`'s original anti-refusal-floor intent (the fabrication is shown, not
+   hidden) alive under B7.
+2. **Correct `G-VCV-w`'s own CONTRACT §2/assertion** to match B7's actual, narrower intended behaviour for
+   this case — observe the anti-laundering effect through `refused_claims`/the "measured with zero
+   citations" tell instead of requiring the text to survive on the served array, the same answer `24CONF-P42`
+   reached for `G-VSUB-a` this round. Leaves the three-member enum untouched.
+
+**Recommendation:** Option 1, weakly. `D-30`'s own rejection of weakening `G-PRJ`/`G-FRC`'s frozen floor
+(option 2 there) turned on the witness having a real, resolved chunk worth showing — `G-VCV-w`'s witness has
+exactly that property, more starkly (a flat contradiction is arguably the clearest case for showing the
+operator "the model asserted X, chunk Y says the opposite"), which argues for extending the set rather than
+narrowing this unit to match `G-VSUB-a`'s different shape. But this is a product-API invention
+(`docs/07`'s header forbids the reviewer/builder from doing it directly) and a fresh weighing, not a
+bookkeeping extension of an existing bind — hence filed rather than applied.
+
+**Proposer:** reviewer, 2026-10-13.
 
 <details>
 <summary>D-36 — closed, text preserved for the record</summary>

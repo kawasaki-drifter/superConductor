@@ -149,6 +149,14 @@ def cmd_prep_workspace(args, root):
 # --- the attach-mode run: real wire, no spawn (CONTRACT.md §1) ------------------------------------
 
 
+# Every request this driver makes is to its own loopback instance (scd) or to a local Ollama --
+# never proxied, "whatever the environment says" (TODO-CODE-EVAL.md's 2026-10-13 16:15 amendment).
+# Built once, used for every call below, instead of trusting ambient http_proxy/https_proxy/
+# no_proxy to happen to exempt 127.0.0.1 (urllib honours them like curl and Go's transport do,
+# and does NOT exempt loopback on its own).
+NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def http_json(base, path, token, method="GET", body=None, stream=False):
     """POSTs/GETs path against base with the per-run bearer token. Returns (status, resp) where
     resp is an open, UNREAD http.client.HTTPResponse when stream=True and the call succeeded (the
@@ -166,7 +174,7 @@ def http_json(base, path, token, method="GET", body=None, stream=False):
     if token:
         req.add_header("Authorization", "Bearer " + token)
     try:
-        resp = urllib.request.urlopen(req)
+        resp = NO_PROXY_OPENER.open(req)
     except urllib.error.HTTPError as e:
         if stream:
             return e.code, None
@@ -275,6 +283,42 @@ def resolve_listener_pid(base):
         return None
 
 
+class TaskWatchdog:
+    """The real-run mode's ten-minute-per-task bound (TODO-CODE-EVAL.md's 2026-10-13 16:15
+    amendment: "a single task run that exceeds ten minutes is stopped and recorded as `error`
+    with that reason"). Not used by the gate-driven --model CLI path (no CONTRACT-frozen flag
+    carries a per-task timeout, and the gate's scripted shapes finish in well under a second).
+    Closing the still-open SSE response from another thread is what actually interrupts a
+    blocked read -- the socket closing out from under http.client raises there, same as any
+    other connection failure, which run_one_task below distinguishes by this flag rather than by
+    guessing at exception text.
+    """
+
+    def __init__(self, resp_holder, timeout_s):
+        self.resp_holder = resp_holder
+        self.timeout_s = timeout_s
+        self.timed_out = False
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self._thread.start()
+
+    def _run(self):
+        if self._stop.wait(self.timeout_s):
+            return
+        self.timed_out = True
+        resp = self.resp_holder.get("resp")
+        if resp is not None:
+            try:
+                resp.close()
+            except Exception:
+                pass
+
+    def cancel(self):
+        self._stop.set()
+
+
 def detect_loop(tool_events, terminal):
     """TODO-CODE-EVAL.md item 5's two triggers, both implemented: the same tool+target 3 or more
     times (ToolEvent carries no raw args, CONTRACT.md §2 -- tool name + path is this driver's own
@@ -292,7 +336,8 @@ def detect_loop(tool_events, terminal):
     return repeated or starved
 
 
-def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, listener_pid, sample_interval_s):
+def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, listener_pid,
+                  sample_interval_s, task_timeout_s=None):
     scratch = tempfile.mkdtemp(prefix="codeeval-run-")
     prep_workspace_into(task_dir, scratch)
 
@@ -319,6 +364,11 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
             terminal = "refused" if task_status in (409, 422) else "error"
         else:
             resp = stream_or_body
+            resp_holder = {"resp": resp}
+            watchdog = TaskWatchdog(resp_holder, task_timeout_s) if task_timeout_s else None
+            if watchdog:
+                watchdog.start()
+            timed_out = False
             try:
                 for name, data in sse_events(resp):
                     if name == "tool":
@@ -327,10 +377,23 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
                         result = json.loads(data)
                     elif name == "error":
                         reason = json.loads(data).get("error", "")
+            except Exception as e:
+                if watchdog is not None and watchdog.timed_out:
+                    timed_out = True
+                    reason = "exceeded %ds task timeout" % task_timeout_s
+                else:
+                    reason = "driver: consuming the SSE stream: %s" % e
             finally:
-                resp.close()
+                if watchdog:
+                    watchdog.cancel()
+                try:
+                    resp.close()
+                except Exception:
+                    pass
 
-            if reason:
+            if timed_out:
+                terminal = "error"
+            elif reason:
                 terminal = "error"
             elif result is None:
                 terminal = "error"
@@ -401,7 +464,216 @@ def cmd_run(args, root):
     return 0
 
 
+# --- the real run: no arguments, this driver boots its own three entrants (TODO-CODE-EVAL.md's
+# 2026-10-13 16:15 amendment -- gates/code-eval/CONTRACT.md §5 explicitly left this to the
+# operator's hand, and the hand ruled the no-argument mode IS the real run, written by the
+# builder). scripts/eval-run.sh invokes this file with NO arguments at all; that is the only
+# signal main() uses to choose this path, so every one of the three CONTRACT-frozen entry points
+# above is completely unaffected by anything below. ---------------------------------------------
+
+ENTRANTS = ["gpt-oss:20b", "gemma4:26b", "gemma4:31b-it-qat"]  # eval/registry.json's own order
+RUNS_PER_TASK = 5  # TODO-CODE-EVAL.md item 4: "at least" five
+REAL_RUN_TASK_TIMEOUT_S = 600
+REAL_RUN_BOOT_TIMEOUT_S = 30
+
+
+def boot_failure_row(tag, note):
+    """Shape for an entrant that never got far enough to run a single task (TODO-CODE-EVAL.md:
+    "An entrant that fails to boot or bind is written as a row saying so"). CONTRACT.md §2 freezes
+    the per-task row; this is deliberately NOT one (task=None would violate "exactly these keys"
+    read as a per-task row) -- it carries every §2 key anyway, filled with honest placeholders, plus
+    one extra `note` key naming what happened, since nothing downstream should choke parsing a row
+    that is JSON and merely has one more key than the common case.
+    """
+    return {
+        "task": "_boot_failure", "model": tag, "run": None, "seed": None,
+        "success": False, "terminal": "error",
+        "steps": 0, "tool_calls": 0, "schema_valid_tool_calls": 0, "loop": False,
+        "wall_clock_s": 0.0, "peak_rss_bytes": 1, "sample_interval_s": 1.0,
+        "note": note,
+    }
+
+
+def wait_for_scd_boot(run_dir, proc, timeout_s):
+    """Mirrors gates/code-eval's own bootWithLoadout helper: poll run_dir/{address,token}, bounded,
+    bailing early if the process has already exited. address already carries the scheme
+    (cmd/scd/main.go: `addr := "http://" + ln.Addr().String()`)."""
+    addr_path = os.path.join(run_dir, "address")
+    tok_path = os.path.join(run_dir, "token")
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return None, None
+        if os.path.exists(addr_path) and os.path.exists(tok_path):
+            with open(addr_path, "r", encoding="utf-8") as f:
+                addr = f.read().strip()
+            with open(tok_path, "r", encoding="utf-8") as f:
+                tok = f.read().strip()
+            if addr and tok:
+                return addr, tok
+        time.sleep(0.2)
+    return None, None
+
+
+def stop_process(proc, bound_s=15):
+    """Confirmed-exit discipline (CLAUDE.md: a fixed sleep races a process that is still mid-seal) --
+    terminate, poll until actually gone, SIGKILL only as the bounded last resort."""
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    deadline = time.time() + bound_s
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return
+        time.sleep(0.2)
+    proc.kill()
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+
+
+def unload_model(tag):
+    """Best-effort: asks Ollama to drop tag from memory before the next entrant boots, so peak
+    memory is per-model (TODO-CODE-EVAL.md). A failure here is not this driver's to treat as fatal --
+    the next entrant's own boot/serve checks are what actually gate correctness."""
+    host = os.environ.get("OLLAMA_HOST", "127.0.0.1:11434")
+    if not host.startswith("http"):
+        host = "http://" + host
+    try:
+        req = urllib.request.Request(
+            host.rstrip("/") + "/api/generate",
+            data=json.dumps({"model": tag, "keep_alive": 0}).encode("utf-8"),
+            method="POST",
+        )
+        req.add_header("Content-Type", "application/json")
+        NO_PROXY_OPENER.open(req, timeout=30).close()
+    except Exception:
+        pass
+
+
+def run_entrant(clone_dir, bin_path, tag, tasks_root, manifest_path, task_ids):
+    run_dir = tempfile.mkdtemp(prefix="codeeval-rundir-")
+    proc = None
+    logf = None
+    try:
+        prov = subprocess.run(
+            ["bash", os.path.join(clone_dir, "scripts", "provision-loadout.sh"),
+             tag, "code-eval", "T2", "gguf", "code"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=clone_dir, text=True,
+        )
+        if prov.returncode != 0 or not prov.stdout.strip():
+            return [boot_failure_row(tag, "provisioning failed: " + prov.stderr.strip())]
+        loadout_path = os.path.join(run_dir, "loadout.json")
+        with open(loadout_path, "w", encoding="utf-8") as f:
+            f.write(prov.stdout)
+
+        logf = open(os.path.join(run_dir, "scd.log"), "w", encoding="utf-8")
+        env = dict(os.environ)
+        env["SC_LOADOUT"] = loadout_path
+        env["SC_CODEEVAL_MODEL"] = tag
+        proc = subprocess.Popen([bin_path, "--run-dir", run_dir], cwd=clone_dir, env=env,
+                                 stdout=logf, stderr=logf)
+
+        base, token = wait_for_scd_boot(run_dir, proc, REAL_RUN_BOOT_TIMEOUT_S)
+        if base is None:
+            return [boot_failure_row(tag, "scd did not come up within %ds" % REAL_RUN_BOOT_TIMEOUT_S)]
+
+        models_status, models_body = http_json(base, "/v1/code/_codeeval_models", token, method="GET")
+        if models_status != 200 or (models_body or {}).get("code") != tag:
+            return [boot_failure_row(tag, "codeeval override did not report %r for `code` "
+                                           "(status=%s body=%r)" % (tag, models_status, models_body))]
+
+        status_status, status_body = http_json(base, "/v1/code", token, method="GET")
+        if status_status != 200 or not (status_body or {}).get("serving"):
+            return [boot_failure_row(tag, "GET /v1/code did not report serving "
+                                           "(status=%s body=%r)" % (status_status, status_body))]
+
+        listener_pid = resolve_listener_pid(base)
+        rows = []
+        for tid in task_ids:
+            task_dir = os.path.join(tasks_root, tid)
+            for run_idx in range(RUNS_PER_TASK):
+                rows.append(run_one_task(
+                    clone_dir, task_dir, tid, tag, run_idx, run_idx, base, token,
+                    listener_pid, 0.2, task_timeout_s=REAL_RUN_TASK_TIMEOUT_S,
+                ))
+        return rows
+    finally:
+        if proc is not None:
+            stop_process(proc)
+        if logf is not None:
+            logf.close()
+        unload_model(tag)
+        shutil.rmtree(run_dir, ignore_errors=True)
+
+
+def print_summary(rows):
+    by_model = {}
+    for r in rows:
+        by_model.setdefault(r.get("model"), []).append(r)
+    print("\n=== code-bakeoff-v1 summary ===")
+    for model in ENTRANTS:
+        model_rows = [r for r in by_model.get(model, []) if r.get("task") != "_boot_failure"]
+        boot_notes = [r["note"] for r in by_model.get(model, []) if r.get("task") == "_boot_failure"]
+        if not model_rows:
+            print("%-22s NEVER SERVED A TASK -- %s" % (model, "; ".join(boot_notes) or "no rows at all"))
+            continue
+        by_task = {}
+        for r in model_rows:
+            by_task.setdefault(r["task"], []).append(r)
+        solved = sum(1 for trs in by_task.values() if sum(1 for r in trs if r["success"]) * 2 > len(trs))
+        wall = [r["wall_clock_s"] for r in model_rows]
+        mem = [r["peak_rss_bytes"] for r in model_rows]
+        loops = sum(1 for r in model_rows if r["loop"])
+        invalid_calls = sum(max(0, r["tool_calls"] - r["schema_valid_tool_calls"]) for r in model_rows)
+        print("%-22s solved=%d/%d  mean_wall=%.2fs  worst_wall=%.2fs  peak_mem=%dB  loop_runs=%d  "
+              "invalid_tool_calls=%d" % (
+                  model, solved, len(by_task),
+                  sum(wall) / len(wall) if wall else 0.0, max(wall) if wall else 0.0,
+                  max(mem) if mem else 0, loops, invalid_calls))
+
+
+def cmd_real_run(root):
+    """No arguments at all: this driver's own run, booting each of ENTRANTS in turn (TODO-CODE-
+    EVAL.md's 2026-10-13 16:15 amendment). Works in a clean clone of HEAD, not the working tree
+    (the same discipline gates/D0's G0.1 clean-clone gate holds the product to), building scd there
+    with -tags codeeval -- a tag this driver's own gate (G-CEVAL-a) already proves is absent from
+    every other build."""
+    print("code-bakeoff-v1: no arguments given -- this is the real run", file=sys.stderr)
+    clone_dir = tempfile.mkdtemp(prefix="codeeval-clone-")
+    try:
+        subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", root, clone_dir], check=True)
+        bin_path = os.path.join(clone_dir, "scd-codeeval")
+        build_env = dict(os.environ)
+        build_env["CGO_ENABLED"] = "1"
+        subprocess.run(["go", "build", "-tags", "codeeval", "-o", bin_path, "./cmd/scd"],
+                        cwd=clone_dir, env=build_env, check=True)
+
+        tasks_root = default_tasks_root(clone_dir)
+        manifest_path = default_manifest(clone_dir)
+        task_ids = load_manifest(manifest_path)
+
+        rows = []
+        for tag in ENTRANTS:
+            print("code-bakeoff-v1: entrant %s" % tag, file=sys.stderr)
+            rows.extend(run_entrant(clone_dir, bin_path, tag, tasks_root, manifest_path, task_ids))
+
+        for row in rows:
+            print(json.dumps(row))
+        print_summary(rows)
+        return 0
+    finally:
+        shutil.rmtree(clone_dir, ignore_errors=True)
+
+
 def main():
+    if len(sys.argv) == 1:
+        # The registered script's no-argument mode IS the real run (TODO-CODE-EVAL.md's 2026-10-13
+        # 16:15 amendment) -- scripts/eval-run.sh invokes it exactly this way. Checked before
+        # argparse ever runs, so nothing below changes any of the three frozen, flagged entry points.
+        return cmd_real_run(repo_root())
+
     p = argparse.ArgumentParser(description="code-bakeoff-v1 driver (Q-CODE-EVAL)")
     p.add_argument("--selfcheck", action="store_true")
     p.add_argument("--prep-workspace", action="store_true", dest="prep_workspace")

@@ -54,9 +54,16 @@ fi
 #    `butInLexicon`-style helpers elsewhere in this unit already use, so the mutation cannot land in the
 #    wrong table merely because its text occurs earlier in the file).
 perl -0pi -e 's/(var frameOperators = map\[string\]bool\{(?:(?!\n\}\n).)*?)\t"pending": true, "barring": true, "where": true, "wherever": true,\n/${1}/s' "${s}"
-# (ii) the syntactic half, back out of the veto. The function itself SURVIVES (unused), so the RED is the
-#      veto's behaviour and not a compile error.
+# (ii) the syntactic half, back out of the veto — BOTH call sites. Deleting only the INLINE call (as
+#      this mutant originally did) is now VACUOUS: 24GROUND-P41's hoisted `adjunctGuard` ALSO calls
+#      `dropsFrontedAdjunct(sentence, claimToks)`, upstream of `sentenceBacksClaim`, so it still refused
+#      this witness regardless of what happened to the inline copy — measured, not assumed, the same
+#      vacuity `gates/grounding-projection/mutants/gprj-a-readmit-the-projection.sh` found and fixed the
+#      same way this round. Neutralising the SHARED function itself (return false unconditionally) hits
+#      both layers with one mutation; the inline call site is deleted too, so a RED cannot be mistaken
+#      for a compile error either way.
 perl -0pi -e 's/\tif dropsFrontedAdjunct\(chunkText, claimToks\) \{\n\t\treturn false\n\t\}\n\n//' "${s}"
+perl -pi -e 's/^func dropsFrontedAdjunct\(sentence string, claimToks \[\]string\) bool \{$/func dropsFrontedAdjunct(sentence string, claimToks []string) bool {\n\treturn false \/\/ MUTANT gfrc-a: a fronted adjunct is never dropped/' "${s}"
 
 if [ "$(grep -c '^	"pending": true, "barring": true, "where": true, "wherever": true,$' "${s}" || true)" -ge "${nrow}" ]; then
     echo "gfrc-a-readmit-the-condition-class: the P15(a) lexicon row still occurs ${nrow}+ times (was" >&2
@@ -73,9 +80,15 @@ if grep -q 'if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}"; then
     echo "gfrc-a-readmit-the-condition-class: the condition-(5) guard survived — mutation did not apply." >&2
     exit 1
 fi
+if ! grep -q 'return false // MUTANT gfrc-a' "${s}"; then
+    echo "gfrc-a-readmit-the-condition-class: dropsFrontedAdjunct's hoisted call site (adjunctGuard) was" >&2
+    echo "        not neutralised — mutation did not apply, so the RED could not attribute to the" >&2
+    echo "        CONDITION class alone (adjunctGuard would still refuse upstream)." >&2
+    exit 1
+fi
 if ! grep -q '^func dropsFrontedAdjunct(' "${s}"; then
-    echo "gfrc-a-readmit-the-condition-class: dropsFrontedAdjunct was deleted as well. It must SURVIVE" >&2
-    echo "        unused, so the RED is the veto's behaviour and not a compile error." >&2
+    echo "gfrc-a-readmit-the-condition-class: dropsFrontedAdjunct's own declaration was deleted. It must" >&2
+    echo "        SURVIVE, so the RED is the veto's behaviour and not a compile error." >&2
     exit 1
 fi
 if ! grep -q '"subject to": true' "${s}"; then

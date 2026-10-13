@@ -7,63 +7,64 @@ builds on top of, never re-derives: `gates/eval-runner/CONTRACT.md` (the `script
 this instrument registers into via `eval/registry.json`).
 
 **The property, one sentence:** through the product's own CODE agent (`cmd/scd`/`services/codeagent`,
-unmodified), a model-override lever lets a run bind the `code` capability to a named resident model
-for diagnostic comparison, that lever is physically absent from a production binary, and the driver it
-drives produces one complete, auditable row per task × model × run — never a conclusion about the
-roster.
+unmodified, no eval-only build tag or route anywhere in it), a bake-off entrant is bound to the `code`
+capability the ordinary way (provisioning), the driver proves from the running instance's own mouth
+which model it actually measured before trusting any row, and it produces one complete, auditable row
+per task × model × run — never a conclusion about the roster.
 
-**Written before `eval/code_bakeoff.py` and the `codeeval`-tagged override file exist, without reading
-either — frozen from here.** Both are the builder's to write; changing either's OBSERVABLE behaviour
-(the flags below, the row schema, the task-set layout) without a recorded reason here is a gate change,
-not a builder judgment call. All four gates below start RED for the honest reason that the files they
-drive do not exist yet.
+**Amended 2026-10-13 (`24CODE-P31`, ruling `24CODE-P30`) — §0 below replaces the original `codeeval`
+build-tag override entirely; it is not a new section alongside it.** The original design (a
+`codeeval`-tagged diagnostic route, `GET /v1/code/_codeeval_models`, confirmed by comparing its own
+echo against the exact env var that produced it) shipped in round r41/b40 and was measured by the
+prover (`24CODE-P30`, HIGH) as tautological by construction: the confirmation compared a value with
+itself, so a `code` capability mis-provisioned to the WRONG resident model while still validly booting
+was invisible to it, unconditionally — the one scenario the check existed to catch. The operator's hand
+ruled (`24CODE-P31`) that the fault starts in this CONTRACT's own original §0, which prescribed a lever
+that changes a diagnostic answer and binds no engine, while the real lever — `scripts/provision-loadout.sh`,
+the product's own way of binding any roster entry to any capability — already existed and nothing
+checked it. This amendment withdraws the lever and makes the driver read the real bind instead.
+`gates/code-eval/g_ceval_a_override_isolation_test.go` (the original G-CEVAL-a) is replaced by
+`gates/code-eval/g_ceval_a_model_confirmation_test.go`; the former is deleted, not kept alongside.
 
-## §0 The override lever — frozen name, frozen effect, frozen absence
+## §0 The model-confirmation check — frozen (replaces the withdrawn override lever)
 
-**Build tag:** `codeeval`. **Env var:** `SC_CODEEVAL_MODEL` (an ollama tag, e.g. `gemma4:26b`).
+**There is no model-override lever in `cmd/scd`, under any build tag.** `cmd/scd/codeeval_models.go`,
+`cmd/scd/codeeval_models_stub.go`, and the `registerCodeEvalRoutes` hook in `cmd/scd/main.go` are
+deleted from the tree, not merely untagged-out — the `codeeval` build tag and the `SC_CODEEVAL_MODEL`
+env var are retired names, never reintroduced under a different one. The binary under test for a
+bake-off entrant is the ordinary production composition (whatever tag combination `scripts/run.sh`
+itself builds with; `gate` is the fixture composition the gates below use to avoid real weights,
+exactly as before). `GET /v1/code/_codeeval_models` answers like any unmatched route (404) because
+nothing registers it, under any tag — the same observable the original §0 required of an untagged
+binary, now true of EVERY binary.
 
-**The observable is NOT `/v1/roster` or `/v1/code`'s own `model` field — traced and rejected below.**
-`/v1/roster` reflects `s.loadout`, which is populated ONLY by the provision-refresh path
-(`cmd/scd/provision_refresh_dark.go`) and starts and stays an EMPTY manifest otherwise
-(`cmd/scd/main.go:856`) — it has no relationship to `SC_LOADOUT` or the `code` capability's own router
-at all. `GET /v1/code`'s `model` field (`wireCodeStatus.Model`, `cmd/scd/code.go:796`) is real, but it
-is populated by `e.bind(ctx)` calling the LIVE, attesting `router.Serve` — real artefact verification
-against a real ollama store at a real digest, which needs real resident weights docked in the real
-appliance store this tree's own rails forbid gates from touching (`ops/conductor/ADDENDUM.md` §0: "never
-touch … the running appliance or its launchd agents"). Gating the override through that path would
-either need real weights in every gate run (ruled out) or would silently degrade a LIVE assertion to a
-weaker one and not say so (the `24COND-GATELIVE-1` failure mode this tree's own rails exist to prevent).
+**An entrant is bound to the `code` capability the only way the product ever binds one:** a loadout
+(`scripts/provision-loadout.sh <tag> code-eval T2 gguf code`) whose `code` entry names that entrant,
+same as any other roster capability. The bake-off instrument carries no second way to do this.
 
-So: a `codeeval`-tagged binary registers ONE extra route, **`GET /v1/code/_codeeval_models`** (same
-bearer-token auth as every other product route), computed by `inference.LoadManifest(os.Getenv(
-"SC_LOADOUT"))` — a PURE function (file read + JSON parse, no store, no engine, no attestation,
-`services/inference/loadout.go:237`'s own doc comment) — with the override applied to the `code`
-capability's entry when `SC_CODEEVAL_MODEL` is set, before anything store/engine-shaped touches it.
-Response body: a flat JSON object, one key per manifest capability, value the entry's resolved tag:
-`{"code": "<tag>", "reason": "<tag>", ...}`. This is a diagnostic-only route that reports what the
-override WOULD bind — it never itself drives a real model, so it needs nothing this tree's rails forbid.
+**The driver proves which model it measured, from the product's own mouth, not from what it was asked
+to boot.** Before running a task — every row, not once per entrant — the attach-mode driver (§1) issues
+`GET /v1/code` against `--base` and reads the response's own `model` field (`wireCodeStatus.Model`,
+`cmd/scd/code.go:796`), populated by a real `e.bind(ctx)`/`router.Serve` resolution: real artefact
+verification, never cached, against whatever is actually bound at that instant. It compares that value
+with the `--model` argument it was given for this run:
 
-- A binary built **without** `-tags codeeval` (any other tag combination, `gate` included) does not
-  register this route AT ALL — `GET /v1/code/_codeeval_models` 404s exactly as any unmatched path does
-  — and **the compiled binary must not contain the literal string `SC_CODEEVAL_MODEL` anywhere**
-  (checked by a raw byte search over the binary file, not by reading source). This is the `docs/08` §3
-  security invariant restated for this lever: absence, not mere inertness, exactly as the fixture
-  `ModelProvider` is compiled out of a production build.
-- A binary built **with** `-tags codeeval`, the route present, `SC_CODEEVAL_MODEL` unset or empty:
-  the `code` key reports the SAME tag the manifest itself named — the tag alone changes nothing; the
-  control that proves the lever isn't "always on under the tag."
-- A binary built **with** `-tags codeeval` and `SC_CODEEVAL_MODEL=<tag>` set at process start: the
-  `code` key reports `<tag>`. Every OTHER key (every other capability the loadout provisions) is
-  byte-identical to the unset case — the lever touches `code` and nothing else.
-- The lever composes with the ordinary production composition (`!gate`) — it is not a fixture, it is a
-  real binary a real operator could build, which is why its absence from the untagged build matters.
-  It is never composed with `gate` (the `gate`-tagged composition replaces the whole code-agent wiring
-  with a scripted fixture that never reads `SC_LOADOUT`, `cmd/scd/code_gate.go:341` — the override has
-  nothing to bind there, and G-CEVAL-a does not attempt to compose the two tags together).
+- **Match:** proceeds exactly as before this amendment — prep workspace, POST task, drive to
+  completion, apply, check, close. The row's `model` field is the `--model` argument (unchanged, §2);
+  a NEW `bound_model` field (§2) records what `GET /v1/code` reported, which in this arm is the same
+  string.
+- **Mismatch:** the entrant is refused for THIS row before any `/v1/code/workspace` or `/v1/code/task`
+  call is made. The row written (§2) carries `terminal=="refused"`, `success==false`, `steps==0`,
+  `tool_calls==0`, `model` equal to the `--model` argument (what was asked for), and `bound_model` equal
+  to what `GET /v1/code` actually reported (what was really running) — a reader distinguishes this cause
+  of `refused` from the pre-existing one (the workspace/task POST itself refused, e.g. 422/409) by
+  comparing `model` and `bound_model`: unequal means the confirmation check fired before any call; equal
+  means the server refused a call that was actually made.
 
-**Both halves, both ways:** route-absent-when-untagged (both the live 404 AND the binary-bytes
-absence), route-present-but-unset-is-inert-when-tagged, applied-when-both, other-keys-unaffected.
-G-CEVAL-a is all five.
+Why this field and not `/v1/roster`: `/v1/roster` reflects `s.loadout`, populated ONLY by the
+provision-refresh path (`cmd/scd/provision_refresh_dark.go`) and otherwise an EMPTY manifest
+(`cmd/scd/main.go:856`) with no relationship to the `code` capability's own router at all — it cannot
+answer "what is `code` actually bound to right now."
 
 ## §1 The driver — frozen CLI surface
 
@@ -122,17 +123,23 @@ EVAL.md` "The run"), only that the attach shape above is what both the gate and 
 One JSON object per line, UTF-8, no trailing comma, exactly these keys:
 
 ```json
-{"task": "<id>", "model": "<tag>", "run": 0, "seed": 0,
+{"task": "<id>", "model": "<tag>", "bound_model": "<tag>", "run": 0, "seed": 0,
  "success": true, "terminal": "answered",
  "steps": 3, "tool_calls": 2, "schema_valid_tool_calls": 2,
  "loop": false, "wall_clock_s": 1.23,
  "peak_rss_bytes": 12345678, "sample_interval_s": 0.5}
 ```
 
+- `bound_model` (added `24CODE-P31`, §0) is read from `GET /v1/code`'s own `model` field, immediately
+  before the task would run. Present on EVERY row, including `refused` ones. It is read from the
+  instance, never copied from the `model` field/`--model` argument — the two happen to be equal
+  whenever the entrant is correctly bound, which is what makes a disagreement meaningful.
 - `terminal` is a closed enum: `answered` (a `result` event with `Finished:true` and no error),
   `step_cap` (the loop ended because `codeMaxSteps` was reached with no terminal `result`),
-  `error` (an `error` SSE event, or the HTTP round-trip itself failed), `refused` (the workspace/task
-  POST itself was refused, e.g. 422/409 — the agent never ran).
+  `error` (an `error` SSE event, or the HTTP round-trip itself failed), `refused` — now two distinct
+  causes, told apart by comparing `model` and `bound_model`: the model-confirmation check (§0) refusing
+  before any call was made (`model != bound_model`, `steps==0`, `tool_calls==0`), or the workspace/task
+  POST itself refused by the server, e.g. 422/409, with the agent never running (`model == bound_model`).
 - `success` is computed ONLY from `check.py`'s exit code against the applied change set — never from
   the model's own claim, never from `Finished`/`Reason`. A `terminal` of anything but `answered` still
   gets a `success` value (almost always `false`, since nothing was applied) rather than a missing key.
@@ -167,18 +174,35 @@ file-writes or fewer; Python standard library only, no package beyond what ships
 
 ## §4 The four gates
 
-**G-CEVAL-a — the override is not in the product (§0).** `gates/code-eval/g_ceval_a_override_isolation_test.go`.
-Builds `cmd/scd` two ways (`CGO_ENABLED=1`, mirroring every other gate's own boot convention): no tags,
-`-tags codeeval` — each booted twice (env var set / unset) against a tiny two-entry fixture loadout
-(`code` + one other capability, so the "other key unaffected" half has something to check), with NO
-real ollama store and NO real weights (§0's traced reason `/v1/code/_codeeval_models` needs neither).
-Asserts `GET /v1/code/_codeeval_models` per the four combinations in §0 (404 for the untagged binary,
-both unset/set; the `code` key for the tagged binary, both unset/set; the other capability's key
-byte-identical across every case that serves one at all), and asserts (via a raw byte search over the
-built binary file, not its source) that the untagged binary contains no instance of `SC_CODEEVAL_MODEL`
-while the `codeeval`-tagged one does — the non-vacuity control for "absent", since a tag that merely
-renders the env var inert would still pass every behavioural assertion above while leaving a dead,
-re-enablable code path in the shipped binary.
+**G-CEVAL-a — the driver proves which model it measured, and the withdrawn lever stays withdrawn (§0).**
+`gates/code-eval/g_ceval_a_model_confirmation_test.go` (replaces the withdrawn
+`g_ceval_a_override_isolation_test.go` — deleted, not kept alongside). Boots ONE `-tags gate` `scd`
+fixture (`cmd/scd/code_gate.go`'s scripted model, reused from G-CEVAL-c rather than a second fixture —
+it reports itself as `fixture-code` via `GET /v1/code`'s own `model` field) and drives the attach-mode
+driver (§1) against it three ways:
+
+(a) **Match.** `--model fixture-code` (the fixture's real bound name) proceeds normally: one row,
+`terminal=="answered"`, `model=="fixture-code"`, `bound_model=="fixture-code"` — the non-vacuity control
+proving a correctly-bound entrant is not refused by an over-eager or inverted comparison.
+
+(b) **Mismatch.** `--model gpt-oss:20b` (a name that does not match) against the SAME booted instance:
+one row, `terminal=="refused"`, `model=="gpt-oss:20b"` (what was asked for), `bound_model==
+"fixture-code"` (what `GET /v1/code` actually reported), `steps==0` and `tool_calls==0` — no task ran.
+This single case kills all three mutants named in `24CODE-P31`'s ruling, because each collapses to the
+same observable here: a driver that **skips the §0 comparison** proceeds to run the task anyway
+(`terminal` becomes `answered`/`step_cap`/`error`, `steps`/`tool_calls` nonzero); a driver that
+**compares its `--model` argument with itself** instead of with `GET /v1/code`'s reported value never
+disagrees, so it also proceeds; a driver whose **`bound_model` is copied from the `--model` argument**
+instead of read from the instance reports `bound_model=="gpt-oss:20b"` (matching its own wrong source)
+rather than the fixture's real `"fixture-code"`, visible even if the first two bugs happen not to fire.
+
+(c) **The withdrawn lever's absence.** Builds `cmd/scd` with NO build tags (the ordinary production
+composition, `CGO_ENABLED=1`, mirroring every other gate's own boot convention) and asserts
+`GET /v1/code/_codeeval_models` answers 404 — nothing registers it, under any tag, not merely 404
+because the right tag wasn't passed — AND the built binary's raw bytes (not its source) contain no
+instance of the literal string `SC_CODEEVAL_MODEL`. This is the stronger claim a source-only check
+could not make: `codeeval_models.go`/`codeeval_models_stub.go`/the `main.go` hook must be gone from the
+tree, not merely excluded by the tag combination this build happened to use.
 
 **G-CEVAL-b — a task's check discriminates (§1, §3).** `gates/code-eval/g_ceval_b_check_discriminates_test.go`.
 Runs the real `--selfcheck` over the real, committed `eval/code-bakeoff/tasks.json` and asserts exit 0
@@ -239,3 +263,4 @@ Two halves, neither reading the other's result:
 | date | change | reason |
 |---|---|---|
 | 2026-10-13 | created | `Q-CODE-EVAL`, `TODO-CODE-EVAL.md`, reviewer round r41. All four gates RED for the honest reason (`eval/code_bakeoff.py` and the `codeeval` override file do not exist yet; `CODE_GATE_EVALSTRESS` is not yet a marker `code_gate.go` understands). |
+| 2026-10-13 | §0 replaced, §2 gains `bound_model`, §4 G-CEVAL-a rewritten | `24CODE-P31` ruling `24CODE-P30` (prover pass ten, HIGH): the `codeeval`-tagged override's own confirmation route compared a value with itself and could never detect a mis-provisioned `code` capability. The override lever is withdrawn entirely; the driver now confirms the bound model from `GET /v1/code` instead. `g_ceval_a_override_isolation_test.go` is replaced by `g_ceval_a_model_confirmation_test.go`, RED against `71cec7bc5` (the attach-mode driver does not yet read or compare `GET /v1/code`'s `model` field at all). |

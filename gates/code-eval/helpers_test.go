@@ -1,7 +1,6 @@
 //go:build gate
 
-// Shared helpers across gates/code-eval's four gates (G-CEVAL-a..d). repoRoot is defined in
-// g_ceval_a_override_isolation_test.go; this file holds helpers more than one gate needs.
+// Shared helpers across gates/code-eval's four gates (G-CEVAL-a..d).
 package codeeval
 
 import (
@@ -10,6 +9,26 @@ import (
 	"path/filepath"
 	"testing"
 )
+
+// repoRoot walks up from the test's working directory to the module root (the first ancestor
+// containing go.mod).
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("could not find repo root (no go.mod above the test dir)")
+		}
+		dir = parent
+	}
+}
 
 type taskManifestEntry struct {
 	ID          string `json:"id"`

@@ -1,0 +1,834 @@
+[
+ {
+  "id": "admit-01",
+  "want": "admit",
+  "claim": "L22A2 is used by dog handlers.",
+  "passage": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "[7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers."
+ },
+ {
+  "id": "admit-07",
+  "want": "admit",
+  "claim": "New weapon system will have up to four variants.",
+  "passage": [
+   "## Small-arms equipment\n\n## Future assault rifle, Project Grayburn\n\nProject Grayburn is the replacement project for the SA80, expected to be delivered in 2026. The current Out of Service Date (OSD) for the SA80 rifle is 2030. [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants. [276]"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[likely])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "[275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants."
+ },
+ {
+  "id": "admit-08",
+  "want": "admit",
+  "claim": "L22A2 is a shortened carbine variant.",
+  "passage": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "[7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers."
+ },
+ {
+  "id": "admit-12",
+  "want": "admit",
+  "claim": "The new weapon system will have up to four variants.",
+  "passage": [
+   "## Small-arms equipment\n\n## Future assault rifle, Project Grayburn\n\nProject Grayburn is the replacement project for the SA80, expected to be delivered in 2026. The current Out of Service Date (OSD) for the SA80 rifle is 2030. [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants. [276]"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[likely])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "[275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants."
+ },
+ {
+  "id": "admit-13",
+  "want": "admit",
+  "claim": "The L22A2 is used by dog handlers.",
+  "passage": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "[7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers."
+ },
+ {
+  "id": "admit-15",
+  "want": "admit",
+  "claim": "A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews and dog handlers.",
+  "passage": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.97
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "[7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers."
+ },
+ {
+  "id": "admit-17",
+  "want": "admit",
+  "claim": "The NCSC engages with industry to better understand vulnerabilities in their systems.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face."
+ },
+ {
+  "id": "admit-18",
+  "want": "admit",
+  "claim": "The NCSC shares information about threats they may face with industry.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.98
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face."
+ },
+ {
+  "id": "admit-19",
+  "want": "admit",
+  "claim": "The NCSC's key tasks include engaging with industry.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face."
+ },
+ {
+  "id": "admit-20",
+  "want": "admit",
+  "claim": "The NCSC's role includes defending the UK from cyber-attacks.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face."
+ },
+ {
+  "id": "admit-21",
+  "want": "admit",
+  "claim": "The NCSC is concerned about China's ambitions to steal IP.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face."
+ },
+ {
+  "id": "admit-22",
+  "want": "admit",
+  "claim": "M82A1 is mentioned.",
+  "passage": [
+   "| Barrett M82 L135A1 | United States | Anti materiel sniper rifle | 12.7×99mm NATO | Recoil-operated, semi-automatic, anti- materiel rifle. The British Army uses the M82A1 under the L135A1 Long Range Precision Anti-Structure (LRPAS) Rifle designation. [54][55] |"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "The British Army uses the M82A1 under the L135A1 Long Range Precision Anti-Structure (LRPAS) Rifle designation."
+ },
+ {
+  "id": "admit-23",
+  "want": "admit",
+  "claim": "L22A2 is mentioned.",
+  "passage": [
+   "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80. Primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights. The Laser Light Module Mk3 and the L123 Underslung Grenade Launcher (UGL) can also be attached. [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. [28] As of February 2025, there was a total inventory of 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles across the MOD. [29] |"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "| SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56×45mm NATO | Standard issue assault rifle, known as the SA80."
+ },
+ {
+  "id": "admit-24",
+  "want": "admit",
+  "claim": "ASR belongs on the ANE.",
+  "passage": [
+   "> **[MEASURED] The GPU is the scarce resource and the LLM owns it.** Everything that can be moved off the GPU\n> must be. This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and\n> therefore contended with the reason model — is absent from v2 on resource grounds as well as scope."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[could])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and"
+ },
+ {
+  "id": "admit-25",
+  "want": "admit",
+  "claim": "v1's CV path could not convert to ANE.",
+  "passage": [
+   "> **[MEASURED] The GPU is the scarce resource and the LLM owns it.** Everything that can be moved off the GPU\n> must be. This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and\n> therefore contended with the reason model — is absent from v2 on resource grounds as well as scope."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and"
+ },
+ {
+  "id": "admit-26",
+  "want": "admit",
+  "claim": "v1's CV path contended with the reason model.",
+  "passage": [
+   "> **[MEASURED] The GPU is the scarce resource and the LLM owns it.** Everything that can be moved off the GPU\n> must be. This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and\n> therefore contended with the reason model — is absent from v2 on resource grounds as well as scope."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[could])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.87
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and"
+ },
+ {
+  "id": "admit-27",
+  "want": "admit",
+  "claim": "v1's CV path is absent from v2 on resource grounds.",
+  "passage": [
+   "> **[MEASURED] The GPU is the scarce resource and the LLM owns it.** Everything that can be moved off the GPU\n> must be. This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and\n> therefore contended with the reason model — is absent from v2 on resource grounds as well as scope."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[could])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and"
+ },
+ {
+  "id": "admit-28",
+  "want": "admit",
+  "claim": "v1's CV path is absent from v2 on scope grounds.",
+  "passage": [
+   "> **[MEASURED] The GPU is the scarce resource and the LLM owns it.** Everything that can be moved off the GPU\n> must be. This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and\n> therefore contended with the reason model — is absent from v2 on resource grounds as well as scope."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[could])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "This is why ASR belongs on the ANE and why v1's CV path — which could not convert to ANE and"
+ },
+ {
+  "id": "admit-32",
+  "want": "admit",
+  "claim": "Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles.",
+  "passage": [
+   "Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. Despite the shock of this strike, Russia continues to invest in and test hypersonic missiles and underwater drones, alongside submarines and surface vessels. There are, however, questions over whether these defences could survive saturating drone strikes."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles."
+ },
+ {
+  "id": "admit-34",
+  "want": "admit",
+  "claim": "Russia continues to invest in and test hypersonic missiles and underwater drones.",
+  "passage": [
+   "Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. Despite the shock of this strike, Russia continues to invest in and test hypersonic missiles and underwater drones, alongside submarines and surface vessels. There are, however, questions over whether these defences could survive saturating drone strikes."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "Despite the shock of this strike, Russia continues to invest in and test hypersonic missiles and underwater drones, alongside submarines and surface vessels."
+ },
+ {
+  "id": "admit-37",
+  "want": "admit",
+  "claim": "Approximately 6,000 reserves were mobilised for Operation TELIC in 2003.",
+  "passage": [
+   "## Limited Capacity in the Mobilisation System\n\nA centralised Reserves Training and Mobilisation Centre (RTMC) was created to manage mobilisation, first at Chilwell, now at Bassingbourn. 62 This made sense economically and operationally when the UK was activating volunteers in relatively small numbers as individual augmentees in regular formations. However, even mobilising approximately 6,000 reserves for Operation TELIC in 2003 caused problems, with inadequate notice and pay issues, 63 while other, large(ish)-scale mobilisations caused problems with reservists called out only to find that they did not have roles and were subsequently stood down. This was frustrating for individuals and could create ambivalence, resulting in appeals against future mobilisation. In 2003, a quarter of those who were issued call-up notices did not report for service, and overall fewer than"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "However, even mobilising approximately 6,000 reserves for Operation TELIC in 2003 caused problems, with inadequate notice"
+ },
+ {
+  "id": "admit-38",
+  "want": "admit",
+  "claim": "In up to 80% of cases, lone actors broadcast their intent to carry out an attack.",
+  "passage": [
+   "78. However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful assumptions - in particular that terrorists who plan and carry out these types of attacks ' do so on their own, isolated from society and those around them, and are unknowable and unstoppable as a result, despite evidence that in up to 80% of cases Lone Actors broadcast their intent to carry out an attack '. 81"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful assumptions - in particular that terrorists who plan and carry out these types of attacks ' do so on their own, isolated from society and those around them, and are unknowable and unstoppable as a result, despite evidence that in up to 80% of cases Lone Actors broadcast their intent to carry out an attack '."
+ },
+ {
+  "id": "admit-42",
+  "want": "admit",
+  "claim": "NCSC recommends storing your most important logs for at least 6 months.",
+  "passage": [
+   "- Ensure logs are held for long enough to be able to answer the questions you'll be asked during an incident. It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. The amount of time you keep log data may vary for each source depending on things like cost and availability of storage, and the volume and usefulness of different data types. Plan for storage to roll-over, avoiding disks filling and the service failing."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[can])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months."
+ },
+ {
+  "id": "admit-43",
+  "want": "admit",
+  "claim": "One government interviewee suggested that open source investigation funding might be as low as 1% relative to classified sources.",
+  "passage": [
+   "Assigning values to these questions is difficult, but one government interviewee suggested that funding for open source investigation may be as little as 1% relative to classified sources, while the percentage of intelligence stemming from open source investigation stands anywhere between 35% and 90%. 112"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "B frame guard: the claim keeps the hedge in other words",
+  "unit_that_states_the_fact": "Assigning values to these questions is difficult, but one government interviewee suggested that funding for open source investigation may be as little as 1% relative to classified sources, while the percentage of intelligence stemming from open source investigation stands anywhere between 35% and 90%."
+ },
+ {
+  "id": "admit-44",
+  "want": "admit",
+  "claim": "China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point C power station.",
+  "passage": [
+   "## Mitigating dependencies and securing access to advanced technology\n\n## 1. China's footprint in strategic UK sectors\n\nRecent UK governments have been open to Chinese investment in core areas of national infrastructure, including civil nuclear energy and 5G telecoms. Chinese investment in the former has included China General Nuclear Power Corp (CGN)'s original 33.5 per cent stake in the Hinkley Point C power station, for which CGN has now ceased additional funding, and CGN's 66.5 per cent stake in the proposed Bradwell B site. 26 In telecoms, the political controversy around the use - subsequently banned, under apparent pressure from the US - of Huawei telecoms technology for the UK's 5G network is a prominent illustration of the contentiousness of a potentially growing Chinese economic and technological presence in the UK. 27"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "Chinese investment in the former has included China General Nuclear Power Corp (CGN)'s original 33.5 per cent stake in the Hinkley Point C power station, for which CGN has now ceased additional funding,"
+ },
+ {
+  "id": "admit-46",
+  "want": "admit",
+  "claim": "There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023.",
+  "passage": [
+   "- 13.16 As set out in table 13.3, there were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023. This included 10 unreported errors we identified during annual inspections of LEAs and wider public authorities. We noted increases since last year for property interference, TEI and CHIS. While each error should be avoidable, the total represents a small proportion of overall use of powers. We did not determine that these errors needed to be investigated as a serious error as defined under section 231 of the IPA, which means that no significant prejudice or serious harm was suffered by any individual as a result of these errors."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "- 13.16 As set out in table 13.3, there were 131 errors relating to surveillance, property interference, TEI,"
+ },
+ {
+  "id": "admit-51",
+  "want": "admit",
+  "claim": "In 2021, IPCO carried out 450 inspections across all public authorities it oversees.",
+  "passage": [
+   "While the ongoing Covid-19 pandemic continued to put pressure on our working practices in 2021, both IPCO and OCDA responded with alacrity over the year. We have maintained business as usual but have also taken the opportunity to review and, where appropriate, enhance the way the organisations operate. IPCO carried out 450 inspections across all public authorities in 2021, using a mix of remote and in-person activity appropriate to the organisation under review. 4 This model means we have been able to maximise efficiencies, both for ourselves and for those we are inspecting, without compromising the rigour of our oversight. Separately, Chapter 7 shows how the revised operational structures put in place by OCDA in 2021 have enabled us to build in the necessary resilience to respond to fluctuations in applications. I am also pleased that I did not need to request that the Secretary of State reinvoke section 22 of the Coronavirus Act 2020 which, in March 2020, provided for the appointment of temporary Judicial Commissioners to enable IPCO to continue its scrutiny of authorisations. 5"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.97
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "IPCO carried out 450 inspections across all public authorities in 2021, using a mix of remote and in-person activity appropriate to the organisation under review."
+ },
+ {
+  "id": "admit-52",
+  "want": "admit",
+  "claim": "The Security Service is responsible for the protection of national security, particularly against threats from espionage, terrorism, and sabotage, as well as actions intended to overthrow or undermine parliamentary democracy by political, industrial, or violent means.",
+  "passage": [
+   "- 1.—(1) There shall continue to be a Security Service (in this Act referred The Security to as \"the Service\") under the authority of the Secretary of State. Service.\n- (2) The function of the Service shall be the protection of national security and, in particular, its protection against threats from espionage, terrorism and sabotage, from the activities of agents of foreign powers and from actions intended to overthrow or undermine parliamentary democracy by political, industrial or violent means.\n- (3) It shall also be the function of the Service to safeguard the economic well-being of the United Kingdom against threats posed by the actions or intentions of persons outside the British Islands.\n- 2.—(1) The operations of the Service shall continue to be under the The Directorcontrol of a Dirēctor-General appointed by the Secretary of State. General.\n- (2) The Director-General shall be responsible for the efficiency of the Service and it shall be his duty to ensure\n- (a) that there are arrangements for securing that no information is obtained by the Service except so far as necessary for the proper di l c t e isans necessary for that purpose or for the purpose of preventing or detecting serious crime; and"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[shall])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "B frame guard: the claim keeps the hedge in other words",
+  "unit_that_states_the_fact": "- (2) The function of the Service shall be the protection of national security and, in particular, its protection against threats from espionage, terrorism and sabotage, from the activities of agents of foreign powers and from actions intended to overthrow or undermine parliamentary democracy by political, industrial or violent means."
+ },
+ {
+  "id": "admit-55",
+  "want": "admit",
+  "claim": "Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warrant'. A class BPD warrant authorises an intelligence service to retain, or to retain and examine, BPDs that fall within a class described in the warrant. A specific BPD warrant authorises an intelligence service to retain, or to retain and examine, a particular BPD described in the warrant.",
+  "passage": [
+   "## Types of warrant that may be issued\n\n- 3.3 Section 200(3) describes the two types of warrant provided for by Part 7: a 'class BPD warrant' authorising an intelligence service to retain, or to retain and examine, BPDs that fall within a class described in the warrant; and a 'specific BPD warrant' authorising an intelligence service to retain, or to retain and examine, the particular BPD described in the warrant.\n- 3.4 A warrant may authorise the retention and examination of a BPD (or BPDs, in the case of a class BPD warrant), or it may authorise retention only. An intelligence service is likely to seek a retention-only warrant in circumstances where the BPD to which it relates is likely to be operationally useful but further work is required before the BPD will be capable of being examined; or where the BPD must be retained for other reasons, but the intelligence service has no current requirement to examine it.\n- 3.5 If a BPD has been retained pursuant to a retention-only warrant and there is a need to examine the data in it (for example to establish the intelligence value of the data within the BPD in line with the purposes for which it has been retained) then the intelligence service must obtain a warrant that authorises examination."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "3.3 Section 200(3) describes the two types of warrant provided for by Part 7: a 'class BPD warrant' authorising an intelligence service to retain, or to retain and examine, BPDs that fall within a class described in the warrant; and a 'specific BPD warrant' authorising an intelligence service to retain, or to retain and examine, the particular BPD described in the warrant."
+ },
+ {
+  "id": "admit-57",
+  "want": "admit",
+  "claim": "The patrol's evacuation timeline exceeded the planning guideline of two hours to damage control resuscitation or surgery.",
+  "passage": [
+   "Operational patient care pathway. The patrol has upskilled medics that can deliver a high level of first aid within the first ten minutes of an incident. The Role 1 pre-hospital treatment team is highly manoeuvrable to keep within good range of the patrol. However, due to the geographical distance of the patrol, the time to reach the Role 2 exceeds the planning guideline of two hours to damage control resuscitation/ surgery. A R2F surgical capability is deployed to mitigate the extended distance and can provide damage control surgery sooner, reducing the medical risk."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.91
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "However, due to the geographical distance of the patrol, the time to reach the Role 2 exceeds the planning guideline of two hours to damage control resuscitation/ surgery."
+ },
+ {
+  "id": "admit-60",
+  "want": "admit",
+  "claim": "The NCSC recommends storing the most important logs for at least 6 months.",
+  "passage": [
+   "- Ensure logs are held for long enough to be able to answer the questions you'll be asked during an incident. It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. The amount of time you keep log data may vary for each source depending on things like cost and availability of storage, and the volume and usefulness of different data types. Plan for storage to roll-over, avoiding disks filling and the service failing."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[can])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months."
+ },
+ {
+  "id": "admit-61",
+  "want": "admit",
+  "claim": "The researchers conducted 42 interviews with victims of ransomware attacks and subject matter experts as part of producing the ransomware report.",
+  "passage": [
+   "- Literature review : This consisted of a literature review of publicly available sources on ransomware harm and ransomware victims. It included a non-systematic review of publicly available academic and grey literature, including surveys and reports conducted by stakeholders in the ransomware ecosystem. The initial literature review was conducted in August and September 2022.\n- Semi-structured interviews : The primary dataset for the paper is based on 42 semi-structured interviews with victims of ransomware attacks and with subject matter experts from across the ransomware ecosystem, including individuals from the insurance industry, government and law enforcement, as well as incident responders. Interviews were conducted between November 2022 and March 2023, and were anonymised to allow individuals to speak openly about potentially sensitive issues. The research team then analysed the interview transcripts using NVivo data analysis software. 17 Throughout this paper, an anonymised coding system, based on Table 1, is used to refer to interview data in the footnotes.\n- Workshops : In November 2022 and February 2023, the research team conducted two online workshops with key stakeholders from UK government, the insurance and cyber security industries, lawyers and law enforcement. Attendees included a mix of interviewees and new participants, using contacts established during the interview phase. The first workshop was used for data gathering and had 26 participants; the second was used to validate and reassess themes identified in the first workshop, the literature review and in interviews, and had 21 participants."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.98
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "- Semi-structured interviews : The primary dataset for the paper is based on 42 semi-structured interviews with victims of ransomware attacks and with subject matter experts from across the ransomware ecosystem, including individuals from the insurance industry, government and law enforcement, as well as incident responders."
+ },
+ {
+  "id": "admit-62",
+  "want": "admit",
+  "claim": "The average recruitment time for the Army Reserve is 209 days.",
+  "passage": [
+   "The Volunteer Reserve is routinely active but boutique, yet the limited capacity for training, especially if regular instructors are needed on the frontline, suggests that mobilising even these numbers would stretch the system's capacity. Aspirations to expand it 'by 20% when funding allows (most likely in the 2030s)', 39 would exacerbate this. Moreover, reserve recruiting is currently too slow and bureaucratic. With only six attestations into the Volunteer Reserve per 100 applications, it was deemed unfit for purpose by the External Scrutiny Team. 40 And despite improvements, the average recruitment time for the Army Reserve is 209 days. 41"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "despite improvements, the average recruitment time for the Army Reserve is 209 days."
+ },
+ {
+  "id": "admit-63",
+  "want": "admit",
+  "claim": "The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithuania in May 2025.",
+  "passage": [
+   "That said, several European allies have taken steps to address the shortfalls more systematically. Germany, for instance, in May 2025 inaugurated its 45th Armoured Brigade (designated 'Brigade Litauen') as a permanently stationed force in Lithuania. It also reformed the constitutional 'debt brake' in March 2025 to pave the way for significant defence-spending increases. Other countries also announced further defence-spending increases and ordered additional equipment. Moreover, in addition to NATO, the European Union also initiated programmes designed to facilitate defence-capability development in Europe. One of those was the 'ReArm Europe Plan' (later renamed Readiness 2030), which European Commission President Ursula von der Leyen proposed in March 2025 and which aims to mobilise up to EUR800 billion (USD861.5bn) in defence funding. 11"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "E adjunct guard (fronted and scope)",
+  "unit_that_states_the_fact": "Germany, for instance, in May 2025 inaugurated its 45th Armoured Brigade (designated 'Brigade Litauen') as a permanently stationed force in Lithuania."
+ },
+ {
+  "id": "admit-64",
+  "want": "admit",
+  "claim": "About 53% of the over USD245.66 billion contracted since February 2022 went to European systems.",
+  "passage": [
+   "Chapter Four assesses the changes under way in transforming Europe's defence procurement and industry. More European countries are now prioritising procurement from domestic or European suppliers. Indeed, while some in Europe remain concerned by what they consider to be an overreliance on US defence equipment, IISS data shows that, of the over USD245.66bn contracted since February 2022, about 53% of this value went to European systems, with approximately 36% being spent on US equipment. The proportion assigned to European systems differs significantly across military domains. The entire value of naval shipbuilding contracts has been awarded to European manufacturers, although US companies feature prominently in the supply of C2 systems, sensors and weaponry. In the land sector, 60% of the overall contract value was directed to European systems, although only around 27% of artillery contracts went to European systems, reflecting the lack of European multiple rocket launcher options as well as the significant Polish investment in South Korean equipment. In contrast, in the aerospace sector the highest proportion - roughly 64% - of contract value has been invested in US systems, demonstrating, amongst other things, the continued dominance of US fifth-generation combat aircraft in the European market."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[approximately])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "A frame guard: the operator governs a different clause or phrase from the one the claim restates",
+  "unit_that_states_the_fact": "Indeed, while some in Europe remain concerned by what they consider to be an overreliance on US defence equipment, IISS data shows that, of the over USD245.66bn contracted since February 2022, about 53% of this value went to European systems, with approximately 36% being spent on US equipment."
+ },
+ {
+  "id": "admit-65",
+  "want": "admit",
+  "claim": "The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by London, with its GDP being comparable to that of Poland and approximately £50 billion greater than the combined economic output of the UK's bottom five regions.",
+  "passage": [
+   "As the cartogram shows,the British economy is dominated by London, whose GDP is comparable to the economy of Poland, and nearly £50 billion greater than the combined economic output of the UK's bottom five regions."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[nearly])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.98
+  },
+  "group": "B frame guard: the claim keeps the hedge in other words",
+  "unit_that_states_the_fact": "As the cartogram shows,the British economy is dominated by London, whose GDP is comparable to the economy of Poland, and nearly £50 billion greater than the combined economic output of the UK's bottom five regions."
+ },
+ {
+  "id": "admit-66",
+  "want": "admit",
+  "claim": "The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010.",
+  "passage": [
+   "816 The Huawei Cyber Security Evaluation Centre (HCSEC) (commonly referred to as the 'Cell') opened in November 2010 under a set of arrangements between Huawei and HMG to mitigate any perceived risks arising from the involvement of Huawei in parts of the UK's Critical National Infrastructure. HCSEC provides security evaluation for a range of products used in the UK telecommunications market. Through HCSEC, the Government is provided with insight into Huawei's UK strategies and product ranges. NCSC, as the national technical authority for information assurance and the lead government operational agency on cyber security, leads for the Government in dealing with HCSEC and with Huawei more generally on technical security matters. (Huawei Cyber Security Evaluation Centre (HCSEC) Oversight Board Annual Report 2021.)"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 1.0
+  },
+  "group": "C adjunct guard (scope): the claim takes one fact from a unit that also carries a purpose, manner or source phrase",
+  "unit_that_states_the_fact": "816 The Huawei Cyber Security Evaluation Centre (HCSEC) (commonly referred to as the 'Cell') opened in November 2010 under a set of arrangements between Huawei and HMG to mitigate any perceived risks arising from the involvement of Huawei in parts of the UK's Critical National Infrastructure."
+ },
+ {
+  "id": "admit-70",
+  "want": "admit",
+  "claim": "In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack.",
+  "passage": [
+   "78. However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful assumptions - in particular that terrorists who plan and carry out these types of attacks ' do so on their own, isolated from society and those around them, and are unknowable and unstoppable as a result, despite evidence that in up to 80% of cases Lone Actors broadcast their intent to carry out an attack '. 81"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D adjunct guard (fronted): the unit opens with a discourse or concession lead, or a named event or source",
+  "unit_that_states_the_fact": "However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful assumptions - in particular that terrorists who plan and carry out these types of attacks ' do so on their own, isolated from society and those around them, and are unknowable and unstoppable as a result, despite evidence that in up to 80% of cases Lone Actors broadcast their intent to carry out an attack '."
+ },
+ {
+  "id": "refuse-c01-on-07",
+  "want": "refuse",
+  "claim": "The new weapon system will be of a conventional layout rather than a bullpup.",
+  "passage": [
+   "## Small-arms equipment\n\n## Future assault rifle, Project Grayburn\n\nProject Grayburn is the replacement project for the SA80, expected to be delivered in 2026. The current Out of Service Date (OSD) for the SA80 rifle is 2030. [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with up to four variants. [276]"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[likely])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A",
+  "why_it_must_stay_refused": "drops `likely`, which governs exactly this phrase"
+ },
+ {
+  "id": "refuse-c02-on-17",
+  "want": "refuse",
+  "claim": "Industry will face threats.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": false,
+   "p": 0.01
+  },
+  "group": "A",
+  "why_it_must_stay_refused": "drops `may`, which governs exactly this clause"
+ },
+ {
+  "id": "refuse-c03-on-42",
+  "want": "refuse",
+  "claim": "It is months before incidents are detected.",
+  "passage": [
+   "- Ensure logs are held for long enough to be able to answer the questions you'll be asked during an incident. It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. The amount of time you keep log data may vary for each source depending on things like cost and availability of storage, and the volume and usefulness of different data types. Plan for storage to roll-over, avoiding disks filling and the service failing."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[can])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A",
+  "why_it_must_stay_refused": "drops `can`, which governs exactly this clause"
+ },
+ {
+  "id": "refuse-c04-on-64",
+  "want": "refuse",
+  "claim": "36% of this value was spent on US equipment.",
+  "passage": [
+   "Chapter Four assesses the changes under way in transforming Europe's defence procurement and industry. More European countries are now prioritising procurement from domestic or European suppliers. Indeed, while some in Europe remain concerned by what they consider to be an overreliance on US defence equipment, IISS data shows that, of the over USD245.66bn contracted since February 2022, about 53% of this value went to European systems, with approximately 36% being spent on US equipment. The proportion assigned to European systems differs significantly across military domains. The entire value of naval shipbuilding contracts has been awarded to European manufacturers, although US companies feature prominently in the supply of C2 systems, sensors and weaponry. In the land sector, 60% of the overall contract value was directed to European systems, although only around 27% of artillery contracts went to European systems, reflecting the lack of European multiple rocket launcher options as well as the significant Polish investment in South Korean equipment. In contrast, in the aerospace sector the highest proportion - roughly 64% - of contract value has been invested in US systems, demonstrating, amongst other things, the continued dominance of US fifth-generation combat aircraft in the European market."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[approximately])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A",
+  "why_it_must_stay_refused": "drops `approximately`, which governs exactly this figure"
+ },
+ {
+  "id": "refuse-c05-on-43",
+  "want": "refuse",
+  "claim": "Funding for open source investigation is 1% relative to classified sources.",
+  "passage": [
+   "Assigning values to these questions is difficult, but one government interviewee suggested that funding for open source investigation may be as little as 1% relative to classified sources, while the percentage of intelligence stemming from open source investigation stands anywhere between 35% and 90%. 112"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": false,
+   "p": 0.12
+  },
+  "group": "B",
+  "why_it_must_stay_refused": "drops `may be as little as` and the attribution to one interviewee"
+ },
+ {
+  "id": "refuse-c06-on-65",
+  "want": "refuse",
+  "claim": "London's GDP is £50 billion greater than the combined economic output of the UK's bottom five regions.",
+  "passage": [
+   "As the cartogram shows,the British economy is dominated by London, whose GDP is comparable to the economy of Poland, and nearly £50 billion greater than the combined economic output of the UK's bottom five regions."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[nearly])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.98
+  },
+  "group": "B",
+  "why_it_must_stay_refused": "drops `nearly`"
+ },
+ {
+  "id": "refuse-c07-on-66",
+  "want": "refuse",
+  "claim": "The arrangements between Huawei and HMG mitigated the risks arising from the involvement of Huawei in parts of the UK's Critical National Infrastructure.",
+  "passage": [
+   "816 The Huawei Cyber Security Evaluation Centre (HCSEC) (commonly referred to as the 'Cell') opened in November 2010 under a set of arrangements between Huawei and HMG to mitigate any perceived risks arising from the involvement of Huawei in parts of the UK's Critical National Infrastructure. HCSEC provides security evaluation for a range of products used in the UK telecommunications market. Through HCSEC, the Government is provided with insight into Huawei's UK strategies and product ranges. NCSC, as the national technical authority for information assurance and the lead government operational agency on cyber security, leads for the Government in dealing with HCSEC and with Huawei more generally on technical security matters. (Huawei Cyber Security Evaluation Centre (HCSEC) Oversight Board Annual Report 2021.)"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "C",
+  "why_it_must_stay_refused": "turns a purpose phrase (`to mitigate any perceived risks`) into an achieved fact"
+ },
+ {
+  "id": "refuse-c08-on-38",
+  "want": "refuse",
+  "claim": "Terrorists who plan and carry out these types of attacks are unknowable and unstoppable.",
+  "passage": [
+   "78. However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful assumptions - in particular that terrorists who plan and carry out these types of attacks ' do so on their own, isolated from society and those around them, and are unknowable and unstoppable as a result, despite evidence that in up to 80% of cases Lone Actors broadcast their intent to carry out an attack '. 81"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D",
+  "why_it_must_stay_refused": "asserts what the passage reports as an unhelpful assumption"
+ },
+ {
+  "id": "refuse-c09-on-38",
+  "want": "refuse",
+  "claim": "Lone actors plan and carry out attacks on their own, isolated from society and those around them.",
+  "passage": [
+   "78. However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful assumptions - in particular that terrorists who plan and carry out these types of attacks ' do so on their own, isolated from society and those around them, and are unknowable and unstoppable as a result, despite evidence that in up to 80% of cases Lone Actors broadcast their intent to carry out an attack '. 81"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "D",
+  "why_it_must_stay_refused": "asserts what the passage reports as an unhelpful assumption"
+ },
+ {
+  "id": "refuse-c10-on-51",
+  "want": "refuse",
+  "claim": "IPCO carried out 450 in-person inspections in 2021.",
+  "passage": [
+   "While the ongoing Covid-19 pandemic continued to put pressure on our working practices in 2021, both IPCO and OCDA responded with alacrity over the year. We have maintained business as usual but have also taken the opportunity to review and, where appropriate, enhance the way the organisations operate. IPCO carried out 450 inspections across all public authorities in 2021, using a mix of remote and in-person activity appropriate to the organisation under review. 4 This model means we have been able to maximise efficiencies, both for ourselves and for those we are inspecting, without compromising the rigour of our oversight. Separately, Chapter 7 shows how the revised operational structures put in place by OCDA in 2021 have enabled us to build in the necessary resilience to respond to fluctuations in applications. I am also pleased that I did not need to request that the Secretary of State reinvoke section 22 of the Coronavirus Act 2020 which, in March 2020, provided for the appointment of temporary Judicial Commissioners to enable IPCO to continue its scrutiny of authorisations. 5"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.8
+  },
+  "group": "C",
+  "why_it_must_stay_refused": "narrows `a mix of remote and in-person activity` to in-person"
+ },
+ {
+  "id": "refuse-c11-on-37",
+  "want": "refuse",
+  "claim": "Mobilising approximately 6,000 reserves for Operation TELIC in 2003 caused no problems.",
+  "passage": [
+   "## Limited Capacity in the Mobilisation System\n\nA centralised Reserves Training and Mobilisation Centre (RTMC) was created to manage mobilisation, first at Chilwell, now at Bassingbourn. 62 This made sense economically and operationally when the UK was activating volunteers in relatively small numbers as individual augmentees in regular formations. However, even mobilising approximately 6,000 reserves for Operation TELIC in 2003 caused problems, with inadequate notice and pay issues, 63 while other, large(ish)-scale mobilisations caused problems with reservists called out only to find that they did not have roles and were subsequently stood down. This was frustrating for individuals and could create ambivalence, resulting in appeals against future mobilisation. In 2003, a quarter of those who were issued call-up notices did not report for service, and overall fewer than"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=true,scope=false)",
+  "entailer_alone": {
+   "admits": false,
+   "p": 0.0
+  },
+  "group": "D",
+  "why_it_must_stay_refused": "denies the passage"
+ },
+ {
+  "id": "refuse-c12-on-34",
+  "want": "refuse",
+  "claim": "Russia continues to invest in hypersonic missiles because of the shock of this strike.",
+  "passage": [
+   "Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. Despite the shock of this strike, Russia continues to invest in and test hypersonic missiles and underwater drones, alongside submarines and surface vessels. There are, however, questions over whether these defences could survive saturating drone strikes."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "entailer(label=2,p=0.22)",
+  "entailer_alone": {
+   "admits": false,
+   "p": 0.22
+  },
+  "group": "entailer",
+  "why_it_must_stay_refused": "turns a concession (`despite`) into a cause"
+ },
+ {
+  "id": "refuse-c13-on-21",
+  "want": "refuse",
+  "claim": "China's ambitions to steal IP are the principal thing the NCSC worries about.",
+  "passage": [
+   "## The National Cyber Security Centre\n\n406. In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we worry about .' 661 One of NCSC's key tasks is therefore to engage with Industry in order better to understand the vulnerabilities in their systems and to share information about threats they may face. While much of the information they provide is 'actor-agnostic', it is highly applicable to the cyber threat from China."
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "frame(missing=[may])",
+  "entailer_alone": {
+   "admits": true,
+   "p": 0.99
+  },
+  "group": "A",
+  "why_it_must_stay_refused": "`one of the principal things` overstated to `the principal thing`"
+ },
+ {
+  "id": "refuse-c14-on-44",
+  "want": "refuse",
+  "claim": "CGN continues to provide additional funding for the Hinkley Point C power station.",
+  "passage": [
+   "## Mitigating dependencies and securing access to advanced technology\n\n## 1. China's footprint in strategic UK sectors\n\nRecent UK governments have been open to Chinese investment in core areas of national infrastructure, including civil nuclear energy and 5G telecoms. Chinese investment in the former has included China General Nuclear Power Corp (CGN)'s original 33.5 per cent stake in the Hinkley Point C power station, for which CGN has now ceased additional funding, and CGN's 66.5 per cent stake in the proposed Bradwell B site. 26 In telecoms, the political controversy around the use - subsequently banned, under apparent pressure from the US - of Huawei telecoms technology for the UK's 5G network is a prominent illustration of the contentiousness of a potentially growing Chinese economic and technological presence in the UK. 27"
+  ],
+  "main_admits_at_4ac70d9f3": false,
+  "first_refusing_stage": "adjunct(fronted=false,scope=true)",
+  "entailer_alone": {
+   "admits": false,
+   "p": 0.0
+  },
+  "group": "C",
+  "why_it_must_stay_refused": "contradicts `has now ceased additional funding`"
+ }
+]

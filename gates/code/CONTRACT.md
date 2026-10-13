@@ -757,10 +757,50 @@ pre-existing subtests PASS, no rot. `go vet -tags "gate livegate" ./gates/code/.
 test -tags gate -count=1 -run TestG09 ./gates/D0/` ok; `just tripwire` (foreground, to completion)
 deterministic subset GREEN.
 
-No mutants written this round — nothing built yet to mutate against D-10 or `G-CODEad` (the same
-reasoning every first-round amendment in this file uses); acceptance-round work once the builder's
-check-running flag lands on all five call sites (`runCheck`'s own check-and-set/deferred-clear, and
-`apply`/`revert`/`streamTask`'s existing `e.taskRunning` checks gaining a sibling check against it).
+**Acceptance (round r33, `REVIEW-CODE-r33.md`):** the builder's check-running flag landed
+(`REPORT-CODE-b31.md`) on all five call sites. Before writing the mutant pass, the acceptance read
+surfaced a gap: the two halves above never exercise `runCheck`'s own check-and-set under an in-flight
+apply/revert's whole-body `actMu` hold (D-6) — the THIRD direction the gate table now carries above as
+"G-CODEad (apply-in-flight half)," added at acceptance per "ask what a defect would look like that
+this cannot see, then gate that." Its new subtest,
+`GCODEad_apply_in_flight_blocks_a_new_check_from_starting`, was verified GREEN against the real,
+fixed handler (41/41 subtests, 35.2s) before any mutant was written.
+
+Seven mutants, each individually verified RED (GREEN before) in the foreground (`sh scripts/mutants.sh
+--apply gates/code/mutants/<name>.sh`):
+
+- `g-codead-apply-skips-checkrunning.sh` / `g-codead-revert-skips-checkrunning.sh` /
+  `g-codead-task-skips-checkrunning.sh` — each call site's own `if e.checkRunning` guard defeated
+  (`if false`), the check-in-flight half's three reader sites, independently.
+- `g-codead-runcheck-skips-taskrunning.sh` — `runCheck`'s own `if e.taskRunning` guard defeated, the
+  task-in-flight half's one new reader (this check never existed in `runCheck` before D-10, so no
+  prior mutant in this file exercises it).
+- `g-codead-runcheck-never-sets-flag.sh` — the check-and-set's `e.checkRunning = true` assignment
+  dropped, so the check-in-flight half is undetectable from ANY reader no matter how correct their own
+  guards are — the write side of the lifecycle, not a read.
+- `g-codead-flag-never-clears.sh` — the deferred clear's `e.checkRunning = false` assignment dropped,
+  so the flag sticks forever once any check has run — the AFTER half of the first gate row's own text
+  ("the flag must clear, not stick"), the same shape `g-codez-flag-never-clears` already proved for
+  D-8's sibling flag.
+- `g-codead-runcheck-wrong-mutex.sh` — the check-and-set's `e.actMu.Lock()`/`Unlock()` calls replaced
+  with `e.mu`, so it no longer contends with apply's/revert's whole-body `actMu` hold — caught ONLY by
+  the new third-direction subtest above; neither of the two originally-named halves can see this
+  mutation, because neither pauses an apply or revert and tries to start a check during it. The same
+  concurrency defect class `g-codez-task-wrong-mutex` already proved real for D-8's sibling flag, one
+  call site over.
+
+All seven RED, GREEN before. `24CODE-P24` is ACCEPTED; `24CODE-P23` CLOSES with it
+(`OPEN-FINDINGS.md`). The full `gates/code` sweep over a commit containing these mutants is still owed
+to the operator's hand (`ops/conductor/ADDENDUM.md` §0) — `SWEEP-CODE-20261013-0113.md` (commit
+`e8f42b464`) predates this round and does not cover it.
+
+**What G-CODEad cannot see:** the apply-in-flight half's pause point is D-4's existing read-pause
+lever, which sits AFTER `codeagent.Apply` has already written the real bytes (the "capture-after-write"
+read) — the SAME scope limit `G-CODEz`'s own second half already carries (restated above in that
+amendment's own text), not re-derived here. Tested the apply direction only, not revert — both hold the
+identical `actMu` for their identical whole body (D-6), so exclusion proven at any point within
+apply's held span is the same all-or-nothing argument the `G-CODEz` amendment uses to justify not
+duplicating its own subtest for revert.
 
 ---
 

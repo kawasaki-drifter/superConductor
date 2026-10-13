@@ -1,0 +1,21 @@
+Q: According to the NCSC guidance, why is collecting logs essential?
+  60.3s sent_thread=- returned_thread=45b27ad8 kind=answer class=ungrounded refused=7
+   [summary factual/measured c=1] Collecting logs helps you understand how your systems are being used.
+   [summary factual/measured c=1] Collecting logs provides the foundation for security monitoring.
+   [summary factual/unknown c=0] Some aspects of this question could not be fully verified against the corpus; see the gaps marked below.
+   [body factual/measured c=1] Collecting logs is essential to understand how your systems are being used.
+   [body factual/measured c=1] Collecting logs is essential to be the foundation of security monitoring.
+   [body factual/unverified c=1] Collecting logs is essential to respond to incidents.
+   [body factual/unverified c=1] Collecting logs is essential to answer the most critical questions during an incident.
+   [body factual/unverified c=1] Collecting logs is essential to allow retrospective look at what has happened.
+   [body factual/unverified c=1] Collecting logs is essential to understand the impact of an incident.
+   [body factual/unverified c=1] Collecting logs is essential to detect events that could be deemed as a security incident.
+   [body factual/unverified c=1] Collecting logs is essential to respond accordingly to minimise the impact.
+   [body factual/unverified c=1] Collecting logs is essential to look for signs of known attacks or unusual system behaviour.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['d05a7664', 'ed8d9732']
+Q: What does that let you do after a security incident?
+  12.8s sent_thread=45b27ad8 returned_thread=45b27ad8 kind=answer class=ungrounded refused=2
+   [body factual/unverified c=1] Collecting logs allows you to retrospectively look at what has happened after a security incident.
+   [body factual/unverified c=1] Collecting logs allows you to understand the impact of the incident after a security incident.
+   CITED: ['d05a7664']

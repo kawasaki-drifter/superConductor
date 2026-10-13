@@ -1,0 +1,113 @@
+scd: verifier-trace claim="Challenger 2 equips one reserve Armoured Regiment of the Royal Armoured Corps, the Royal Wessex Yeomanry." cited_chunk=91a56a1a score=0.6846 class=measured
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0065
+scd: attribution-candidate-trace chunk=d05a7664 score=0.9941 used_fallback=false
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0065
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0065
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best=d05a7664 untiered_best=d05a7664 changed=false best_score=0.9941 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to understand how your systems are being used." cited_chunk=d05a7664 score=0.9941 class=measured
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0014
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0169
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0014
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0014
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to respond to incidents." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0003
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0005
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0003
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0003
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to answer the most critical questions during an incident." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0175
+scd: attribution-candidate-trace chunk=d05a7664 score=0.9737 used_fallback=false
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0175
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0175
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best=d05a7664 untiered_best=d05a7664 changed=false best_score=0.9737 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to be the foundation of security monitoring." cited_chunk=d05a7664 score=0.9737 class=measured
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0010
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0010
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0010
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0010
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to allow retrospective look at what has happened." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0025
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0139
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0025
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0025
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to understand the impact of an incident." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0188
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.2105
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0188
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0188
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to detect events that could be deemed as a security incident." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0076
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0272
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0076
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0076
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to respond accordingly to minimise the impact." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=ed8d9732 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0006
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0217
+scd: attribution-candidate-trace chunk=748da772 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0006
+scd: attribution-candidate-trace chunk=74336507 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=89cc41de score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=e5d0076e score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=80e34d23 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=678d6ff0 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0006
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs is essential to look for signs of known attacks or unusual system behaviour." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=da6bda98 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=b4cffce0 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=a43437c5 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=6b411e74 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=679b09b8 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=a5c06d81 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=c5a7efa9 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=2baf5d2f score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0002
+scd: attribution-tier-trace question_marker="" admitted=9 entity_filtered=9 tier2_fired=false tier2_pool=9 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs allows you to retrospectively look at what has happened after a security incident." cited_chunk= score=0.0000 class=ungrounded
+scd: attribution-candidate-trace chunk=da6bda98 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=b4cffce0 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=a43437c5 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=6b411e74 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=679b09b8 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=a5c06d81 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=c5a7efa9 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=2baf5d2f score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=d05a7664 score=0.0000 used_fallback=false zero_reason=non-entailment zero_prob=0.0040
+scd: attribution-tier-trace question_marker="" admitted=9 entity_filtered=9 tier2_fired=false tier2_pool=9 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+scd: verifier-trace claim="Collecting logs allows you to understand the impact of the incident after a security incident." cited_chunk= score=0.0000 class=ungrounded

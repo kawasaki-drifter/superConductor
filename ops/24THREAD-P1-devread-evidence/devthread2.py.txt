@@ -1,0 +1,37 @@
+"""Ask the DEVELOPMENT instance a sequence of questions on one thread. Never the installed appliance.
+Usage: devthread.py "<q1>" "<q2>" ...   Prints, per turn: thread id (short), class, and the answer text."""
+import json, sys, time, urllib.request
+RUN = "/private/tmp/sc-dev/repo/.run"
+addr = open(RUN + "/address").read().strip(); tok = open(RUN + "/token").read().strip()
+thread = None
+for q in sys.argv[1:]:
+    body = {"question": q}
+    if thread: body["thread"] = thread
+    req = urllib.request.Request(addr + "/v1/ask", data=json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+    t = time.time(); ev = None; res = None
+    with urllib.request.urlopen(req, timeout=900) as r:
+        for line in r:
+            s = line.decode("utf-8", "replace").rstrip("\n")
+            if s.startswith("event:"): ev = s[6:].strip()
+            elif s.startswith("data:") and ev == "result": res = json.loads(s[5:].strip())
+            elif s.startswith("data:") and ev == "error": print("ERROR", s[:300])
+    if not res: print("no result for", q); continue
+    sent = thread; thread = res.get("thread") or thread
+    print("Q: %s\n  %.1fs sent_thread=%s returned_thread=%s kind=%s class=%s refused=%s" % (
+        q, time.time() - t, (sent or "-")[:8], (res.get("thread") or "-")[:8], res.get("kind"), res.get("class"), res.get("refused_claims")))
+    for name in ("summary", "body"):
+        for sp in res.get(name) or []:
+            print("   [%s %s/%s c=%d] %s" % (name, sp.get("kind"), sp.get("state"), len(sp.get("citations") or []), sp.get("text", "")[:260]))
+    cites=set()
+    def walk(o):
+        if isinstance(o,dict):
+            for k,v in o.items():
+                if k=="citations" and isinstance(v,list):
+                    for c in v: cites.add(c if isinstance(c,str) else (c.get("chunk_id") or c.get("id") or json.dumps(c)[:40]))
+                else: walk(v)
+        elif isinstance(o,list):
+            for x in o: walk(x)
+    walk(res); print("   CITED:", sorted(x[:8] for x in cites))
+    if not (res.get("summary") or res.get("body")):
+        for c in res.get("claims") or []: print("   [claim %s c=%d] %s" % (c.get("class"), len(c.get("citations") or []), c.get("text", "")[:260]))

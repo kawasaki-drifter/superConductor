@@ -493,30 +493,24 @@ func threadQuestionsBlock(turns []threadTurn) string {
 // seam queries the live store directly (`knowledge.Store.ChunksByID`), uncapped, same shape
 // `DocIDsForChunks` already takes for 24WALR-P3.
 func (e *verbEngine) threadChunks(turns []threadTurn) []knowledge.Chunk {
-	if len(turns) == 0 || e.chunksByID == nil {
+	if len(turns) == 0 {
 		return nil
 	}
-	seen := map[string]bool{}
-	var ids []string
-	for _, t := range turns {
-		for _, id := range t.citations {
-			if !seen[id] {
-				seen[id] = true
-				ids = append(ids, id)
-			}
-		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	byID := make(map[string]knowledge.Chunk, len(ids))
-	for _, c := range e.chunksByID(ids) {
+	byID := make(map[string]knowledge.Chunk, len(e.corpus))
+	for _, c := range e.corpus {
 		byID[c.ID] = c
 	}
-	out := make([]knowledge.Chunk, 0, len(ids))
-	for _, id := range ids {
-		if c, ok := byID[id]; ok {
-			out = append(out, c)
+	seen := map[string]bool{}
+	var out []knowledge.Chunk
+	for _, t := range turns {
+		for _, id := range t.citations {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if c, ok := byID[id]; ok {
+				out = append(out, c)
+			}
 		}
 	}
 	return out

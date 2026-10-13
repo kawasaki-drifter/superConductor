@@ -43,7 +43,7 @@ var admitRows = []fprCase{
 	{"adj_purpose", "Laser Light Module Mk3 is used for aiming and illumination with the SA80 A3.", "Laser Light Module Mk3 is used with the SA80 A3.", true, "this unit"},
 	// Amendment (FPR-3/FPR-4, 2026-10-13), against 24GROUND-P46/24GROUND-P53's own named collision words.
 	{"future_admit", "The programme invests to secure the future of the maintenance depot.", "The programme invests to secure the maintenance depot.", true, "this unit"},
-	{"provided_admit", "Local policing is provided for by the Police Grant each year.", "Local policing is funded by the Police Grant each year.", true, "this unit"},
+	{"provided_admit", "Local policing is provided for by the Police Grant each year.", "Local policing is provided for by the Police Grant.", true, "this unit"},
 }
 
 // controlRows — CONTRACT §4's "⊬" rows: the SAME lexicon words in their genuine epistemic sense, and a

@@ -24,11 +24,13 @@ final class CodeModel: ObservableObject {
     @Published var liveLines: [CodeLiveLine] = []
     @Published var result: CodeResult?
     @Published var taskError: String?
+    private var lastSubmittedTask = ""
 
     @Published var selectedFiles: Set<String> = []
     @Published var applyBusy = false
     @Published var lastApply: ApplyResult?
     @Published var applyError: String?
+    @Published var discardConfirming = false
 
     @Published var checkBusy: String?
     @Published var checkRuns: [CodeCheckResult] = []
@@ -39,6 +41,29 @@ final class CodeModel: ObservableObject {
     @Published var filePaneError: String?
 
     private var session: String { status?.session ?? "" }
+
+    // "One thing at a time" (`24CODE-P22`, `24CODE-P24`): the engine admits only one mirror-writing
+    // act at once, so every panel's primary control is disabled while any one of them is in flight —
+    // not just the control that started it.
+    var anyActionRunning: Bool { busy || applyBusy || checkBusy != nil }
+
+    // A check needs one target file (`services/codeagent.RunCheck`'s `scriptRel`): the file open in
+    // the file pane if there is one, else the single selected change-set row. With neither there is
+    // nothing to send and the panel says so instead of sending an empty target the engine would
+    // refuse by effect (TODO-L5.8.md round 2).
+    var checkTarget: String? {
+        if let pane = filePane { return pane.file.path }
+        if selectedFiles.count == 1 { return selectedFiles.first }
+        return nil
+    }
+
+    // G-CODEy: an apply naming a change-set id that is not the session's current one comes back as
+    // an ordinary 200 with every requested file refused "stale" — a result, never a banner. When that
+    // is what happened, the panel's own way forward is to run the task again.
+    var changeSetIsStale: Bool {
+        guard let apply = lastApply else { return false }
+        return apply.refused.contains { $0.reason == "stale" }
+    }
 
     func start() {
         pollTask?.cancel()
@@ -81,15 +106,16 @@ final class CodeModel: ObservableObject {
                 _ = try await CodeAPI.openWorkspace(path: path, on: run)
                 await refreshStatus()
             } catch {
-                workspaceError = plainError(error)
+                workspaceError = codePlainError(error, attempting: "Register the workspace")
             }
         }
     }
 
     func submitTask() {
         let t = task.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, !busy else { return }
+        guard !t.isEmpty, !anyActionRunning else { return }
         busy = true; taskError = nil; result = nil; liveLines = []
+        lastSubmittedTask = t
         Task {
             defer { busy = false }
             do {
@@ -103,10 +129,18 @@ final class CodeModel: ObservableObject {
                 self.task = ""
                 self.selectedFiles = Set((self.result?.changeSet?.files ?? []).map(\.path))
             } catch {
-                self.taskError = plainError(error)
+                self.taskError = codePlainError(error, attempting: "Send the task")
             }
             await refreshStatus()
         }
+    }
+
+    // The stale panel's own way forward (G-CODEy): resend the exact text that produced the now-stale
+    // change-set.
+    func runLastTaskAgain() {
+        guard !lastSubmittedTask.isEmpty, !anyActionRunning else { return }
+        task = lastSubmittedTask
+        submitTask()
     }
 
     private static func wording(_ event: CodeProgressEvent) -> String {
@@ -137,7 +171,7 @@ final class CodeModel: ObservableObject {
     }
 
     func applySelected() {
-        guard let cs = result?.changeSet, !selectedFiles.isEmpty, !applyBusy else { return }
+        guard let cs = result?.changeSet, !selectedFiles.isEmpty, !anyActionRunning else { return }
         applyBusy = true; applyError = nil
         Task {
             defer { applyBusy = false }
@@ -146,20 +180,41 @@ final class CodeModel: ObservableObject {
                 lastApply = try await CodeAPI.apply(session: session, changeSet: cs.id,
                                                      files: Array(selectedFiles), on: run)
             } catch {
-                applyError = plainError(error)
+                applyError = codePlainError(error, attempting: "Apply")
             }
         }
     }
 
-    // S5's "Discard" — a local act only: nothing on the wire undoes a proposal that was never
-    // applied, so discarding just stops the shell from offering it.
-    func discardChangeSet() {
-        result = nil
-        selectedFiles = []
+    // S5's "Discard" is honest: there is no discard route, so discarding ends the session and
+    // registers the same folder again — a fresh mirror. Applied changes stay applied; their Revert
+    // goes with the session, which is why this asks once before acting (TODO-L5.8.md round 2).
+    func requestDiscard() {
+        guard result?.changeSet != nil, !anyActionRunning else { return }
+        discardConfirming = true
+    }
+
+    func cancelDiscard() { discardConfirming = false }
+
+    func confirmDiscard() {
+        guard let root = status?.workspace?.root else { discardConfirming = false; return }
+        discardConfirming = false
+        applyBusy = true; applyError = nil
+        Task {
+            defer { applyBusy = false }
+            do {
+                let run = try RunHandle.discover()
+                try await CodeAPI.close(on: run)
+                _ = try await CodeAPI.openWorkspace(path: root, on: run)
+                result = nil; liveLines = []; selectedFiles = []; lastApply = nil; checkRuns = []
+                await refreshStatus()
+            } catch {
+                applyError = codePlainError(error, attempting: "Discard")
+            }
+        }
     }
 
     func revertLastApply() {
-        guard let applyID = lastApply?.applyID, !applyID.isEmpty, !applyBusy else { return }
+        guard let applyID = lastApply?.applyID, !applyID.isEmpty, !anyActionRunning else { return }
         applyBusy = true; applyError = nil
         Task {
             defer { applyBusy = false }
@@ -167,22 +222,22 @@ final class CodeModel: ObservableObject {
                 let run = try RunHandle.discover()
                 lastApply = try await CodeAPI.revert(applyID: applyID, on: run)
             } catch {
-                applyError = plainError(error)
+                applyError = codePlainError(error, attempting: "Revert")
             }
         }
     }
 
     func runCheck(_ checkID: String) {
-        guard checkBusy == nil else { return }
+        guard !anyActionRunning, let target = checkTarget else { return }
         checkBusy = checkID; checkError = nil
         Task {
             defer { checkBusy = nil }
             do {
                 let run = try RunHandle.discover()
-                let r = try await CodeAPI.check(session: session, checkID: checkID, target: nil, on: run)
+                let r = try await CodeAPI.check(session: session, checkID: checkID, target: target, on: run)
                 checkRuns.insert(r, at: 0)
             } catch {
-                checkError = plainError(error)
+                checkError = codePlainError(error, attempting: "Run the check")
             }
         }
     }
@@ -196,7 +251,7 @@ final class CodeModel: ObservableObject {
                 let f = try await CodeAPI.file(session: session, path: path, side: side, on: run)
                 filePane = FilePaneState(file: f)
             } catch {
-                filePaneError = plainError(error)
+                filePaneError = codePlainError(error, attempting: "Open the file")
             }
         }
     }
@@ -211,6 +266,14 @@ struct CodeLiveLine: Identifiable {
 
 struct FilePaneState {
     let file: CodeFile
+}
+
+// Every small icon/text control gets at least a 24×24 pt tap target (S8) even where its drawn
+// content is smaller — the frame is what is tappable, the content keeps its own drawn size.
+private extension View {
+    func codeTapTarget() -> some View {
+        self.frame(minWidth: 24, minHeight: 24).contentShape(Rectangle())
+    }
 }
 
 struct CodeView: View {
@@ -244,6 +307,16 @@ struct CodeView: View {
             }
         }
         .background(Theme.ground)
+        .confirmationDialog(
+            "Discard every change that has not been applied?",
+            isPresented: Binding(get: { m.discardConfirming }, set: { if !$0 { m.cancelDiscard() } }),
+            titleVisibility: .visible
+        ) {
+            Button("Discard", role: .destructive) { m.confirmDiscard() }
+            Button("Cancel", role: .cancel) { m.cancelDiscard() }
+        } message: {
+            Text("Applied changes stay applied. Their Revert will no longer be available once this session ends.")
+        }
     }
 
     private var emptyState: some View {
@@ -281,9 +354,11 @@ struct WorkspaceBar: View {
                     Spacer()
                     Text("\(ws.files.count) file\(ws.files.count == 1 ? "" : "s")")
                         .font(Theme.mono(11)).foregroundColor(Theme.muted)
-                    Button("Change…") { m.chooseWorkspace() }
-                        .buttonStyle(.plain).foregroundColor(Theme.teal)
-                        .disabled(m.workspaceBusy)
+                    Button(action: { m.chooseWorkspace() }) {
+                        Text("Change…").codeTapTarget()
+                    }
+                    .buttonStyle(.plain).foregroundColor(Theme.teal)
+                    .disabled(m.workspaceBusy || m.anyActionRunning)
                 }
                 Text(ws.root).font(Theme.mono(11)).foregroundColor(Theme.dim).lineLimit(1).truncationMode(.middle)
                 Text("This folder is not sealed and is not destroyed by zeroize.")
@@ -312,7 +387,7 @@ struct TaskPanel: View {
                 Button("Send") { m.submitTask() }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.teal)
-                    .disabled(m.busy || m.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(m.anyActionRunning || m.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if m.busy || !m.liveLines.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
@@ -360,15 +435,18 @@ struct ResultPanel: View {
 
             if !result.refs.isEmpty {
                 // Visibly NOT citation cards: mono path:line chips only, no document/section/store.
+                // `refs` are locators into the WORKSPACE (24CODE-P15) — the file as it stands on disk,
+                // not the mirror's working state, since a ref names what the agent read, not a change.
                 HStack(spacing: 6) {
                     ForEach(result.refs) { ref in
-                        Button(action: { m.openFile(path: ref.path, side: "mirror") }) {
+                        Button(action: { m.openFile(path: ref.path, side: "workspace") }) {
                             Text("\(ref.path):\(ref.lineStart)-\(ref.lineEnd)")
                                 .font(Theme.mono(10, weight: .medium))
                                 .padding(.horizontal, 6).padding(.vertical, 3)
                                 .background(Theme.raised)
                                 .foregroundColor(Theme.muted)
                                 .cornerRadius(4)
+                                .codeTapTarget()
                         }
                         .buttonStyle(.plain)
                     }
@@ -401,14 +479,23 @@ struct ChangeSetPanel: View {
             HStack(spacing: 10) {
                 Button("Apply selected") { m.applySelected() }
                     .buttonStyle(.borderedProminent).tint(Theme.teal)
-                    .disabled(m.applyBusy || m.selectedFiles.isEmpty)
-                Button("Discard") { m.discardChangeSet() }
+                    .disabled(m.anyActionRunning || m.selectedFiles.isEmpty)
+                Button("Discard") { m.requestDiscard() }
                     .buttonStyle(.bordered)
-                    .disabled(m.applyBusy)
+                    .disabled(m.anyActionRunning)
                 if m.lastApply != nil {
                     Button("Revert") { m.revertLastApply() }
                         .buttonStyle(.bordered)
-                        .disabled(m.applyBusy)
+                        .disabled(m.anyActionRunning)
+                }
+            }
+            if m.changeSetIsStale {
+                HStack(spacing: 8) {
+                    Text("This change-set is stale — the workspace changed underneath it.")
+                        .font(Theme.sans(11)).foregroundColor(Theme.amber)
+                    Button("Run the task again") { m.runLastTaskAgain() }
+                        .buttonStyle(.bordered)
+                        .disabled(m.anyActionRunning)
                 }
             }
             if let err = m.applyError {
@@ -443,22 +530,32 @@ struct ChangeFileRow: View {
             HStack(spacing: 8) {
                 Button(action: { m.toggleFile(file.path) }) {
                     Image(systemName: selected ? "checkmark.square.fill" : "square")
-                        .foregroundColor(selected ? Theme.teal : Theme.dim)
+                        .foregroundColor(selected ? Theme.teal : Theme.muted)
+                        .codeTapTarget()
                 }
                 .buttonStyle(.plain)
 
                 if file.op == "delete" {
                     LegendChip(label: "DELETE", color: Theme.red)
                 } else {
-                    Text(file.op.uppercased()).font(Theme.mono(9, weight: .medium)).foregroundColor(Theme.dim)
+                    // Theme.muted, not Theme.dim: dim-on-raised is 4.23:1, under S8's 4.5:1 floor
+                    // (measured, REPORT-CODE-b32.md).
+                    Text(file.op.uppercased()).font(Theme.mono(9, weight: .medium)).foregroundColor(Theme.muted)
                 }
-                Text(file.path).font(Theme.mono(12)).foregroundColor(Theme.text)
+                // Opens the diff's own file in the mirror-side file pane — the file the diff belongs
+                // to, not the workspace copy the diff is against (b14 HOLE).
+                Button(action: { m.openFile(path: file.path, side: "mirror") }) {
+                    Text(file.path).font(Theme.mono(12)).foregroundColor(Theme.text)
+                        .codeTapTarget()
+                }
+                .buttonStyle(.plain)
                 Spacer()
                 if let outcome {
                     Text(outcome).font(Theme.sans(10)).foregroundColor(outcome == "applied" ? Theme.teal : Theme.amber)
                 }
                 Button(expanded ? "Hide diff" : "Show diff") { expanded.toggle() }
                     .buttonStyle(.plain).foregroundColor(Theme.muted).font(Theme.sans(10))
+                    .codeTapTarget()
             }
             if expanded {
                 DiffView(diff: file.diff)
@@ -510,8 +607,13 @@ struct ChecksPanel: View {
                     ForEach(available, id: \.self) { checkID in
                         Button(checkID) { m.runCheck(checkID) }
                             .buttonStyle(.bordered)
-                            .disabled(m.checkBusy != nil)
+                            .disabled(m.anyActionRunning || m.checkTarget == nil)
                     }
+                }
+                // A check needs one target file; name what is missing rather than send none.
+                if m.checkTarget == nil {
+                    Text("Open a file in the pane, or select exactly one changed file, to run a check.")
+                        .font(Theme.sans(11)).foregroundColor(Theme.dim)
                 }
             }
             if let err = m.checkError {
@@ -549,6 +651,7 @@ struct CheckRunRow: View {
                 Spacer()
                 Button(expanded ? "Hide output" : "Show output") { expanded.toggle() }
                     .buttonStyle(.plain).foregroundColor(Theme.muted).font(Theme.sans(10))
+                    .codeTapTarget()
             }
             if expanded {
                 ScrollView {
@@ -584,6 +687,7 @@ struct FilePaneView: View {
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle.fill").foregroundColor(Theme.dim)
+                        .codeTapTarget()
                 }
                 .buttonStyle(.plain)
             }

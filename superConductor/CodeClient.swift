@@ -165,12 +165,57 @@ enum CodeProgressEvent {
     case tool(CodeToolEvent)
 }
 
+// --- structured refusals (409/422 bodies, docs/07: {error, refusal}) --------------------------------
+
+struct CodeRefusalBody: Decodable {
+    let error: String
+    let refusal: String
+}
+
+// A refusal is a RESULT, never a thrown HTTP mystery (TODO-L5.8.md round 2). 409 means another writer
+// is mid-flight — `task-running`/`check-running`, docs/07's "one writer at a time" amendment, raised by
+// `/v1/code/task`, `/v1/code/check`, `/v1/code/apply` and `/v1/code/revert`. 422 is a workspace
+// registration refusal (`24CODE-P10`): `appliance-path`/`not-a-directory`/`over-cap`. Both carry
+// `{error, refusal}`, decoded here so the panel that hit one shows its own plain sentence instead of
+// `Wire.plainError`'s generic wording.
+enum CodeRefusal: Error {
+    case conflict(String)            // "task-running" · "check-running"
+    case workspace(String, String)   // error words (verbatim), refusal code
+}
+
+private func codeWireError(_ code: Int, _ data: Data) -> Error {
+    if code == 409 || code == 422, let body = try? JSONDecoder().decode(CodeRefusalBody.self, from: data) {
+        return code == 409 ? CodeRefusal.conflict(body.refusal) : CodeRefusal.workspace(body.error, body.refusal)
+    }
+    return WireError.http(code, String(data: data, encoding: .utf8) ?? "")
+}
+
+// The one plain sentence for any Code-panel error: a structured refusal first, `Wire.plainError`
+// otherwise (docs/00 §5 — no terminal, ever). `action` names the control the panel was trying to use
+// ("Apply" · "Revert" · "Run the check" · "Send the task") so a conflict reads as "A task is still
+// running. Apply when it has finished." rather than a generic refusal.
+func codePlainError(_ error: Error, attempting action: String) -> String {
+    if let r = error as? CodeRefusal {
+        switch r {
+        case .workspace(let message, _):
+            return message
+        case .conflict("task-running"):
+            return "A task is still running. \(action) when it has finished."
+        case .conflict("check-running"):
+            return "A check is still running. \(action) when it has finished."
+        case .conflict:
+            return "The appliance is busy with another Code operation. \(action) again shortly."
+        }
+    }
+    return plainError(error)
+}
+
 enum CodeAPI {
     private static func get<T: Decodable>(_ path: String, on run: RunHandle, as type: T.Type) async throws -> T {
         let req = try run.request(path)
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
-            throw WireError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+            throw codeWireError(http.statusCode, data)
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -179,7 +224,7 @@ enum CodeAPI {
         let req = try run.request(path, method: "POST", jsonBody: body)
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
-            throw WireError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+            throw codeWireError(http.statusCode, data)
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -251,7 +296,7 @@ struct CodeStream {
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             var body = ""
             for try await line in bytes.lines { body += line + "\n" }
-            throw WireError.http(http.statusCode, body)
+            throw codeWireError(http.statusCode, body.data(using: .utf8) ?? Data())
         }
 
         var event = ""

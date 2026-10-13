@@ -95,28 +95,28 @@ The server moved under the surface since `REPORT-CODE-b14.md`. These bring the v
 `docs/07` rev 3 as amended (`24CODE-P10`, `P15`, `P16`, `P22`) and close that report's own HOLES. None of
 this is new scope; each line is an S-clause or a wire shape that already exists.
 
-- [ ] **One thing at a time (`24CODE-P22`, `24CODE-P24`).** Apply, Revert and Discard are disabled while
+- [x] **One thing at a time (`24CODE-P22`, `24CODE-P24`).** Apply, Revert and Discard are disabled while
       a task is running, exactly as Run already is; check buttons too. While a check is running, Apply,
       Revert, Discard and Run are disabled. `409 check-running` gets its own plain sentence. A `409` whose body says `refusal: "task-running"` (from task,
       apply or revert) is shown as one plain sentence in the panel it came from — "A task is still running.
       Apply when it has finished." — never as an error state. `CodeClient` decodes `{error, refusal}` on
-      `409` and on `422`.
-- [ ] **Workspace refusals (`24CODE-P10`).** A `422` from the folder picker shows the server's `error`
+      `409` and on `422`. (`REPORT-CODE-b32.md`)
+- [x] **Workspace refusals (`24CODE-P10`).** A `422` from the folder picker shows the server's `error`
       words as they are; `refusal` (`appliance-path` · `not-a-directory` · `over-cap`) only chooses the tone.
-- [ ] **Refs are real now (`24CODE-P15`).** A ref chip (S4) opens the file pane on that path at
+- [x] **Refs are real now (`24CODE-P15`).** A ref chip (S4) opens the file pane on that path at
       `line_start`, workspace side. A result with no refs draws no chip row.
-- [ ] **Diff row to file pane (b14 HOLE).** Clicking a change-set row's path opens it in the file pane,
+- [x] **Diff row to file pane (b14 HOLE).** Clicking a change-set row's path opens it in the file pane,
       mirror side, so the operator can read the whole file the diff belongs to.
-- [ ] **Check target (b14 HOLE).** A check started from the checks panel sends `target`: the file open in
+- [x] **Check target (b14 HOLE).** A check started from the checks panel sends `target`: the file open in
       the file pane if there is one, otherwise the single selected change-set row; with neither, the button
       says which file it needs.
-- [ ] **Discard is honest (b14 HOLE).** There is no discard route and none is being added. Discard asks
+- [x] **Discard is honest (b14 HOLE).** There is no discard route and none is being added. Discard asks
       once ("Discard every change that has not been applied?") and then ends the session and registers the
       same folder again (`POST /v1/code/close`, then `POST /v1/code/workspace`), which gives a fresh mirror.
       Applied changes stay applied; their Revert goes with the session, and the confirmation says so.
-- [ ] **Stale change-set (`G-CODEy`).** A `refused` row with reason `stale` or a change-set id mismatch is a
+- [x] **Stale change-set (`G-CODEy`).** A `refused` row with reason `stale` or a change-set id mismatch is a
       result with its reason on the row (S5), and the panel offers "Run the task again" — not a red banner.
-- [ ] **S8, measured.** In the report: the smallest hit target in `CodeView` in points, and the contrast
+- [x] **S8, measured.** In the report: the smallest hit target in `CodeView` in points, and the contrast
       ratio of each text/background token pair it uses, computed from the token values. Fix any target
-      under 24 pt and any body-text pair under 4.5:1.
-- [ ] `xcodebuild` Release with `-derivedDataPath "$PWD/build/dd"`: BUILD SUCCEEDED, stated in the report.
+      under 24 pt and any body-text pair under 4.5:1. (`REPORT-CODE-b32.md`)
+- [x] `xcodebuild` Release with `-derivedDataPath "$PWD/build/dd"`: BUILD SUCCEEDED, stated in the report.

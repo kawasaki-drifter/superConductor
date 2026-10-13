@@ -86,5 +86,6 @@ func (s *server) wireCode() {
 		now:               time.Now,
 		newID:             genID,
 		readWorkspaceFile: os.ReadFile,
+		record:            s.recordEnvelope,
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"superconductor/api/envelope"
 	"superconductor/api/prompts"
 	"superconductor/services/agent"
 	"superconductor/services/codeagent"
@@ -80,6 +81,52 @@ func codeGateReadWorkspaceFile(runDir string) func(string) ([]byte, error) {
 			time.Sleep(codePausePollInterval)
 		}
 		return nil, fmt.Errorf("code_gate: read-pause exceeded %s without a resume sentinel", codeReadPauseBound)
+	}
+}
+
+// --- D-9 (gates/code/CONTRACT.md Amendment round 12, 24CODE-P17): the gate-build record lever. A
+// THIRD mechanism in the same family as codePauseMarker's model-turn pause and D-4's read-pause: this
+// one wraps the recordFunc apply/revert/streamTask hand their completed envelope to. PAUSE suspends
+// the call in place (bounded, the same two-sentinel shape D-4 uses); FAIL returns an error
+// immediately, appending nothing (no PAUSED sentinel — it fails in place, with nothing to wait out).
+// With neither sentinel present it is the real append, indistinguishable from the LIVE composition's
+// own field value.
+const (
+	codeRecordArmPauseSentinel = "code-gate-record-arm-pause"
+	codeRecordPausedSentinel   = "code-gate-record-paused"
+	codeRecordResumeSentinel   = "code-gate-record-resume"
+	codeRecordArmFailSentinel  = "code-gate-record-arm-fail"
+	codeRecordPauseBound       = 10 * time.Second
+)
+
+// codeGateRecordFunc wraps real with D-9's lever: while codeRecordArmFailSentinel is present under
+// runDir, a call returns an error immediately, appending nothing. Else, while
+// codeRecordArmPauseSentinel is present, a call writes codeRecordPausedSentinel then waits — bounded,
+// failing the append on expiry — for codeRecordResumeSentinel before actually appending. With neither
+// sentinel present it calls real unwrapped.
+func codeGateRecordFunc(runDir string, real recordFunc) recordFunc {
+	return func(ctx context.Context, env envelope.Envelope) error {
+		failPath := filepath.Join(runDir, codeRecordArmFailSentinel)
+		if _, err := os.Stat(failPath); err == nil {
+			return fmt.Errorf("code_gate: record-fail armed")
+		}
+		armPath := filepath.Join(runDir, codeRecordArmPauseSentinel)
+		if _, err := os.Stat(armPath); err != nil {
+			return real(ctx, env)
+		}
+		pausedPath := filepath.Join(runDir, codeRecordPausedSentinel)
+		resumePath := filepath.Join(runDir, codeRecordResumeSentinel)
+		if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+			return fmt.Errorf("code_gate: writing record-pause sentinel: %w", err)
+		}
+		deadline := time.Now().Add(codeRecordPauseBound)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(resumePath); err == nil {
+				return real(ctx, env)
+			}
+			time.Sleep(codePausePollInterval)
+		}
+		return fmt.Errorf("code_gate: record-pause exceeded %s without a resume sentinel", codeRecordPauseBound)
 	}
 }
 
@@ -233,5 +280,6 @@ func (s *server) wireCode() {
 		now:               time.Now,
 		newID:             genID,
 		readWorkspaceFile: codeGateReadWorkspaceFile(s.runDir),
+		record:            codeGateRecordFunc(s.runDir, s.recordEnvelope),
 	}
 }

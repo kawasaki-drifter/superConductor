@@ -71,6 +71,12 @@ type codeEngine struct {
 	// this file. The LIVE composition (code_prod.go) sets this to plain os.ReadFile.
 	readWorkspaceFile func(string) ([]byte, error)
 
+	// record is D-9 (gates/code/CONTRACT.md Amendment round 12, 24CODE-P17): the one seam apply,
+	// revert and streamTask hand their completed envelope to instead of taking a recordFunc per call —
+	// so a //go:build gate build can pause or fail one named record append without a call-site change
+	// in this file. The LIVE composition (code_prod.go) sets this to s.recordEnvelope directly.
+	record recordFunc
+
 	// actMu is D-6 (gates/code/CONTRACT.md Amendment round 9, 24CODE-P16 ruling 1): apply and revert
 	// hold it from their session check through their last effect (folder write, record append,
 	// e.applies insert/delete); openWorkspace and closeSession hold it for their whole body too — so
@@ -175,7 +181,7 @@ type codeActRecord struct {
 // producer-tier convention runCheck's own operator-direct computed envelope already uses — never a
 // draft, never attributed to the code model itself (D-7: this is wiring-layer bookkeeping, not a
 // model claim).
-func (e *codeEngine) recordCodeAct(ctx context.Context, record recordFunc, body codeActRecord) error {
+func (e *codeEngine) recordCodeAct(ctx context.Context, body codeActRecord) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("code: marshaling the %s record: %w", body.Act, err)
@@ -185,7 +191,7 @@ func (e *codeEngine) recordCodeAct(ctx context.Context, record recordFunc, body 
 	if err != nil {
 		return fmt.Errorf("code: stamping the %s record envelope: %w", body.Act, err)
 	}
-	return record(ctx, env)
+	return e.record(ctx, env)
 }
 
 // --- the wire shapes (docs/07 "Code (L3.9/L5.8)") -----------------------------------------------------
@@ -382,7 +388,7 @@ func (s *server) handleCodeApply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "code: malformed request body (docs/07: {session, change_set, files[]})", http.StatusBadRequest)
 		return
 	}
-	resp, err := s.codeAgent.apply(r.Context(), req.Session, req.ChangeSet, req.Files, s.recordEnvelope)
+	resp, err := s.codeAgent.apply(r.Context(), req.Session, req.ChangeSet, req.Files)
 	if err != nil {
 		if errors.Is(err, errCodeTaskRunning) {
 			writeCodeTaskRunningRefusal(w)
@@ -407,7 +413,7 @@ func (s *server) handleCodeRevert(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "code: malformed request body (docs/07: {apply_id})", http.StatusBadRequest)
 		return
 	}
-	resp, err := s.codeAgent.revert(r.Context(), req.ApplyID, s.recordEnvelope)
+	resp, err := s.codeAgent.revert(r.Context(), req.ApplyID)
 	if err != nil {
 		if errors.Is(err, errCodeTaskRunning) {
 			writeCodeTaskRunningRefusal(w)
@@ -490,7 +496,7 @@ func (s *server) handleCodeTask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "code: malformed request body (docs/07: {task})", http.StatusBadRequest)
 		return
 	}
-	s.codeAgent.streamTask(w, r, req.Task, s.recordEnvelope)
+	s.codeAgent.streamTask(w, r, req.Task)
 }
 
 func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
@@ -806,7 +812,7 @@ var errCodeTaskRunning = errors.New("code: a task is running for this session �
 // set refusal (gates/L3.9 C6, frozen) — this wiring's own job is session identity (D-3) and minting the
 // apply_id that makes revert possible, plus capturing the bytes actually written (see codeApplyRecord)
 // so revert can enforce the staleness rule its own package does not yet implement.
-func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, files []string, record recordFunc) (wireApplyResult, error) {
+func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, files []string) (wireApplyResult, error) {
 	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
 	defer e.actMu.Unlock()
 
@@ -916,10 +922,20 @@ func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, 
 					AfterDigest:  codeDigestPtr(after[path], afterExisted[path]),
 				})
 			}
-			if rerr := e.recordCodeAct(ctx, record, codeActRecord{
+			if rerr := e.recordCodeAct(ctx, codeActRecord{
 				Act: "apply", Session: reqSession, ApplyID: applyID, ChangeSet: changeSetID,
 				Files: recFiles, Refused: toWireRefusals(rec.Refused),
 			}); rerr != nil {
+				// H-code-l (D-9, 24CODE-P17 ruling 2): a record append that fails must leave nothing
+				// behind — undo the write (codeagent.Revert restores exactly the pre-call bytes this
+				// same rec already carries) and drop the now-orphaned e.applies entry before answering.
+				e.mu.Lock()
+				delete(e.applies, applyID)
+				e.mu.Unlock()
+				if uerr := codeagent.Revert(ws, rec); uerr != nil {
+					return wireApplyResult{}, fmt.Errorf("apply: the result could not be recorded (%v), "+
+						"and undoing the write failed too: %w", rerr, uerr)
+				}
 				return wireApplyResult{}, fmt.Errorf("apply: the result could not be recorded, so it is not served: %w", rerr)
 			}
 		}
@@ -942,7 +958,7 @@ func (e *codeEngine) apply(ctx context.Context, reqSession, changeSetID string, 
 // itself scopes revert to the CURRENTLY open session, because e.applies is cleared whenever the
 // session changes (openWorkspace/closeSession) — an apply_id from an ended session is simply absent,
 // never resolvable (C13: "an ended session cannot be resumed").
-func (e *codeEngine) revert(ctx context.Context, applyID string, record recordFunc) (wireApplyResult, error) {
+func (e *codeEngine) revert(ctx context.Context, applyID string) (wireApplyResult, error) {
 	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
 	defer e.actMu.Unlock()
 
@@ -1036,10 +1052,32 @@ func (e *codeEngine) revert(ctx context.Context, applyID string, record recordFu
 			AfterDigest:  codeDigestPtr(after[path], afterExisted[path]),
 		})
 	}
-	if rerr := e.recordCodeAct(ctx, record, codeActRecord{
+	if rerr := e.recordCodeAct(ctx, codeActRecord{
 		Act: "revert", Session: sessionID, ApplyID: applyID, ChangeSet: capp.changeSetID,
 		Files: recFiles, Refused: []wireApplyRefusal{},
 	}); rerr != nil {
+		// H-code-l (D-9, 24CODE-P17 ruling 2): a record append that fails must leave nothing behind —
+		// undo the restore (write back the APPLIED bytes this revert started from, never the pre-apply
+		// bytes it just wrote) and put e.applies[applyID] back so a retry can still find it.
+		for _, path := range capp.rec.Applied {
+			target, terr := ws.Resolve(path)
+			if terr != nil {
+				return wireApplyResult{}, fmt.Errorf("revert: the result could not be recorded (%v), "+
+					"and undoing the restore failed too: %w", rerr, terr)
+			}
+			if capp.afterExisted[path] {
+				if werr := os.WriteFile(target, capp.after[path], 0o644); werr != nil {
+					return wireApplyResult{}, fmt.Errorf("revert: the result could not be recorded (%v), "+
+						"and undoing the restore failed too: %w", rerr, werr)
+				}
+			} else if werr := os.Remove(target); werr != nil && !os.IsNotExist(werr) {
+				return wireApplyResult{}, fmt.Errorf("revert: the result could not be recorded (%v), "+
+					"and undoing the restore failed too: %w", rerr, werr)
+			}
+		}
+		e.mu.Lock()
+		e.applies[applyID] = capp
+		e.mu.Unlock()
 		return wireApplyResult{}, fmt.Errorf("revert: the result could not be recorded, so it is not served: %w", rerr)
 	}
 
@@ -1084,7 +1122,7 @@ func (e *codeEngine) bind(ctx context.Context) (agent.Model, router.Session, err
 //
 // It records the terminal envelope BEFORE serving it (C9, the 24REC-P4 shape, reused): a record append
 // that fails serves nothing, the same ordering compute.go's own streamComputation already follows.
-func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task string, record recordFunc) {
+func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task string) {
 	ctx := r.Context()
 
 	// D-8 (24CODE-P22 ruling (iii)): check-and-set the in-flight flag under actMu, before anything
@@ -1215,27 +1253,35 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 		return
 	}
 
-	// Re-check the session this task ran against is still the CURRENT one (H-code-f,
-	// gates/code/CONTRACT.md): `session` was captured under e.mu before this call did any work; if
-	// openWorkspace/closeSession replaced or ended it while the task was in flight, the result above
-	// is for a workspace this engine no longer serves and must not be recorded or presented as an
-	// ordinary success — G-L39-C13d already stops the stale write from landing, this stops the
-	// resulting (now-failed or stale) turn from being recorded/served as if nothing happened.
+	// Re-check the session this task ran against is still the CURRENT one (H-code-f, H-code-k, D-9,
+	// gates/code/CONTRACT.md): `session` was captured under e.mu before this call did any work. This
+	// re-check and the record append below now move under the SAME lock openWorkspace/closeSession
+	// take (actMu, D-6) — held from here until the append has landed — so neither can complete in the
+	// window between "not superseded" being observed and the append actually landing (24CODE-P17
+	// ruling 1). If openWorkspace/closeSession replaced or ended the session while the task was in
+	// flight, the result above is for a workspace this engine no longer serves and must not be
+	// recorded or presented as an ordinary success — G-L39-C13d already stops the stale write from
+	// landing, this stops the resulting (now-failed or stale) turn from being recorded/served as if
+	// nothing happened.
+	e.actMu.Lock()
 	e.mu.Lock()
 	superseded := e.session != session
 	e.mu.Unlock()
 	if superseded {
+		e.actMu.Unlock()
 		sw.event("error", map[string]string{"error": "code: the workspace session ended or was replaced " +
 			"while this task was running — the result is discarded, not recorded or served"})
 		return
 	}
 
 	// THE RECORD, before the one channel this verb has (C9, 24REC-P4).
-	if rerr := record(ctx, env); rerr != nil {
+	if rerr := e.record(ctx, env); rerr != nil {
+		e.actMu.Unlock()
 		sw.event("error", map[string]string{"error": "code: the result could not be recorded, so it is " +
 			"not served: " + rerr.Error()})
 		return
 	}
+	e.actMu.Unlock()
 
 	if result.Finished && e.reg != nil {
 		// Marks the "code" capability exercised — only an honest Finished:true completion counts

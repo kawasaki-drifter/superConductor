@@ -388,13 +388,15 @@ func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string)
 		return 0
 	}
 	best := 0.0
+	var prevSentence string
 	for _, sentence := range splitSentences(chunkText) {
-		if v.sentenceContradicts(ctx, sentence, claim) {
+		if v.sentenceContradicts(ctx, sentence, prevSentence, claim) {
 			return 0 // a contradicting fact poisons the chunk, same posture as ChunkBacksClaim; sentenceContradicts already marked the reason
 		}
 		if s := v.factScore(ctx, sentence, claim); s > best {
 			best = s
 		}
+		prevSentence = sentence
 	}
 	return best
 }
@@ -815,13 +817,15 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 		return false
 	}
 	backed := false
+	var prevSentence string
 	for _, sentence := range splitSentences(chunkText) {
 		if v.factBacks(ctx, sentence, claim) {
 			backed = true
 		}
-		if v.sentenceContradicts(ctx, sentence, claim) {
+		if v.sentenceContradicts(ctx, sentence, prevSentence, claim) {
 			return false // a contradicting fact poisons the chunk, even if another fact backs the claim
 		}
+		prevSentence = sentence
 	}
 	return backed
 }
@@ -845,8 +849,12 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 // (G-CWP-neg's "seal"/"valve B" pairs share no capitalized entity and must still poison), and not bare
 // content-token identity (G-CWP-ctl-genericword's ACOG/SUSAT pair shares only the generic verb "used" and
 // must NOT poison).
-func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {
-	if !sharesTopicalContent(sentence, claim) {
+// precedingSentence is the chunk's own immediately preceding sentence (splitSentences order), or "" for
+// the chunk's first sentence — CWP-4's (24GROUND-P54) antecedent for a bare pronoun subject. Never the
+// claim: resolving a pronoun to the claim's own subject is the naive mechanism G-CWP-ctl-pronoun-
+// wrongantecedent exists to catch (CONTRACT §1 CWP-4).
+func (v Veto) sentenceContradicts(ctx context.Context, sentence, precedingSentence, claim string) bool {
+	if !sharesTopicalContentResolved(sentence, precedingSentence, claim) {
 		return false // no genuine topical/entity overlap: a high-confidence Contradiction here is the
 		// model's own Neutral/Contradiction miscalibration on an unrelated pair, not evidence the sentence
 		// denies the claim (CWP-3) — fails closed on the REFUSAL side, same as an Entailer error already does.
@@ -3878,6 +3886,48 @@ func sharesTopicalContent(sentence, claim string) bool {
 		}
 	}
 	return false
+}
+
+// pronounSubjects are the personal/demonstrative pronoun forms structuralStopwords already strips from
+// BOTH sides of sharesTopicalContent's comparison (CWP-4, 24GROUND-P54) — reusing that exact membership,
+// not a second survey of pronoun forms, is the same "one question, one tokeniser" discipline 24GROUND-P19
+// states for contentTokenOf/contentTokens. A sentence carrying one of these forms is exactly the shape
+// sharesTopicalContentResolved falls through for: the pronoun itself can never satisfy the overlap test,
+// by construction, so whether it SHOULD is a question about its antecedent, never about the pronoun word.
+var pronounSubjects = map[string]bool{
+	"it": true, "its": true, "this": true, "that": true, "they": true, "them": true, "their": true,
+}
+
+// containsPronounSubject reports whether sentence carries a bare personal/demonstrative pronoun — the
+// precondition sharesTopicalContentResolved checks before resolving to a preceding-sentence antecedent.
+func containsPronounSubject(sentence string) bool {
+	for _, raw := range strings.Fields(sentence) {
+		if pronounSubjects[strings.ToLower(strings.Trim(raw, ".,;:!?()[]\"'"))] {
+			return true
+		}
+	}
+	return false
+}
+
+// sharesTopicalContentResolved is sharesTopicalContent's CWP-4 corollary (24GROUND-P54): a bare personal/
+// demonstrative pronoun subject carries no surface token the direct comparison can see — structuralStopwords
+// strips "it"/"its"/"this"/"that"/"they"/"them"/"their" on both sides, by design (CWP-3's own discipline,
+// this file's §0) — so a sentence whose only route to the claim's subject is a pronoun shares zero tokens
+// with the claim regardless of what the pronoun actually refers to. Before concluding "no overlap, don't
+// poison", retry: if sentence carries one of those pronoun forms and direct overlap is empty, resolve the
+// pronoun to the chunk's own IMMEDIATELY PRECEDING sentence (splitSentences order) and re-run the SAME
+// comparison against ITS topical content — never against the claim, which is the naive mechanism CWP-4
+// names as insufficient and G-CWP-ctl-pronoun-wrongantecedent is the control against. If there is no
+// preceding sentence (the chunk's first sentence), there is nothing to resolve to and the direct (empty)
+// result stands.
+func sharesTopicalContentResolved(sentence, precedingSentence, claim string) bool {
+	if sharesTopicalContent(sentence, claim) {
+		return true
+	}
+	if precedingSentence == "" || !containsPronounSubject(sentence) {
+		return false
+	}
+	return sharesTopicalContent(precedingSentence, claim)
 }
 
 // topicalTokenSet is contentTokens' output as a set, minus genericVerbs — not a second tokeniser

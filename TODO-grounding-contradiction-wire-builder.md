@@ -96,3 +96,36 @@ owed to the reviewer next**, not run by me.
 **No more builder-lane work was unblocked after this at session end**: `24GROUND-P52`'s own CONTRACT
 amendment and `L3.7`'s CONTRACT are both still reviewer-lane (`gates/L3.7/` does not exist yet). Checked
 directly before stopping.
+
+## Round 2026-10-13, post `r273` (`CWP-4`, `24GROUND-P54` pronoun-resolution precondition) — DONE, builder side
+
+`REVIEW-r273` amended `CONTRACT.md` with `CWP-4` (`sharesTopicalContent` must resolve a bare personal/
+demonstrative pronoun subject to its true antecedent before the overlap test runs, never to the claim) and
+three new arms: `G-CWP-pronoun` (RED, the finding), `G-CWP-pronoun-sanity` (green), `G-CWP-ctl-pronoun-
+wrongantecedent` (green at HEAD, the drift guard).
+
+Built the fix in `api/grounding/support.go`:
+- `pronounSubjects map[string]bool` — the same seven forms (`it`/`its`/`this`/`that`/`they`/`them`/
+  `their`) `structuralStopwords` already strips, reused verbatim rather than a second survey.
+- `containsPronounSubject(sentence string) bool` — a field-level membership test against
+  `pronounSubjects`.
+- `sharesTopicalContentResolved(sentence, precedingSentence, claim string) bool` — tries the existing
+  `sharesTopicalContent(sentence, claim)` first; only if that is empty AND `sentence` carries a qualifying
+  pronoun AND a preceding sentence exists does it retry `sharesTopicalContent(precedingSentence, claim)` —
+  resolving the pronoun to the chunk's own immediately preceding sentence, never to the claim.
+- `sentenceContradicts` now takes a `precedingSentence` parameter and calls `sharesTopicalContentResolved`
+  instead of `sharesTopicalContent` directly.
+- Both call sites (`ChunkBacksClaim` and `ChunkEntailmentScore`) now track `prevSentence` across their
+  `splitSentences` loop and pass it through — required to preserve `ChunkBacksClaim(t,c) ==
+  (ChunkEntailmentScore(t,c) >= Threshold)`, the file's own stated invariant (`support.go:369`).
+
+No other function touched; `entityGuard`, `claimContentFloor`, `factBacks`, `sentenceBacks`,
+`sharesTopicalContent`, `topicalTokenSet`, `genericVerbs` are all byte-for-byte unchanged.
+
+**All seven `G-CWP` arms (CWP-1/-2/-3/-4) now green** against the real pinned entailer. Sibling gates
+(`G-BKP`, `G-FPR`, `G-CLD`, `G-CWP`'s own support unit `grounding-support`) re-run unaffected. Full detail
+in `REPORT-G-CWP-CWP4-builder.md`.
+
+**`CWP-4`'s mutant pass (CONTRACT §5, items 5–6) is owed to the reviewer next**, not run by me.
+`L3.7`'s already-gated `gates/L3.7/` (T1–T8, `REVIEW-r272`) is the next unblocked builder-lane item once
+this closes or if nothing else is unblocked — unchanged this round, not touched.

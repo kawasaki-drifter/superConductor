@@ -180,6 +180,11 @@ binary, and the builder wires to green.
   the workspace and never resolve through `/v1/library`.
 - `op` ∈ `create`·`modify`·`delete`. `change_set.id` is derived from the files' digests and diffs, so the
   id the operator approves names exactly the bytes that are written.
+- **One writer at a time (`24CODE-P22`).** A session runs at most one task. While a task is in flight,
+  `POST /v1/code/task`, `POST /v1/code/apply` and `POST /v1/code/revert` on that session answer `409`
+  with `{error, refusal: "task-running"}` and change nothing; the operator applies when the task has
+  ended. A task cannot start while an apply or revert is in flight. So nothing can edit the mirror
+  between the moment an apply checks the change-set id and the moment it writes.
 - **Apply and revert in the record (C9, `24CODE-P16`).** Each is one appended envelope, `kind:
   "computation"`, `class: "computed"`, produced as `/v1/code/check`'s envelope is, whose body is
   `{act, session, apply_id, change_set, files[], refused[]}`: `act` ∈ `apply`·`revert`; each of `files` is

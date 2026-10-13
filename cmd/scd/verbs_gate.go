@@ -128,6 +128,28 @@ var fixtureCorpus = []knowledge.Chunk{
 	},
 }
 
+// threadScaleCitedID/threadScaleSentinelText are T9's own fixture chunk identity and text
+// (gates/L3.7/CONTRACT.md §2 item 6, §3; `24THREAD-P1`) — the literal strings are frozen by the gate's own
+// test (gates/L3.7/g_l37_wire_test.go), reproduced here verbatim so the fixture and the gate cannot drift.
+const (
+	threadScaleCitedID      = "thread-scale-cited-1"
+	threadScaleSentinelText = "SCALESENT-9042: the appliance's thread memory survives a corpus far larger than any retrieval cap."
+)
+
+// threadScaleChunk is T9's own fixture chunk: reachable through `e.retrieve` (the query-aware seam) but
+// deliberately NOT a member of `fixtureCorpus`/`e.corpus` — the one asymmetry T9 exists to exploit,
+// modelling production's `provisionedCorpus` boot-snapshot cap against its own uncapped live-query
+// retrieval seam, without a real multi-thousand-row store (CONTRACT §2 item 6). Its text shares no token
+// with any existing fixture chunk, question or branch keyword (checked at authoring: "scalecheck" appears
+// nowhere else in `gates/` or `cmd/`).
+var threadScaleChunk = knowledge.Chunk{
+	ID:           threadScaleCitedID,
+	DocID:        "fixture-doc-6",
+	Text:         threadScaleSentinelText,
+	Provenance:   "fixture-corpus",
+	InjectionTag: "",
+}
+
 // scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
 // any transcript. It proposes two MEASURED claims — one citing the corpus-KNOWN id (must survive
 // grounding as measured) and one citing a corpus-ABSENT id (must be downgraded to ungrounded by the
@@ -619,6 +641,26 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 		)
 	}
 
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 6, T9): the scalecheck seed/echo pair (`24THREAD-P1`). Turn 1
+	// cites `threadScaleCitedID` directly (self-cited, `measured`) — the chunk is reachable via
+	// `e.retrieve`'s superset so the citation resolves. Turn 2 shares no token with the sentinel text or
+	// with keyword 1 (CONTRACT §2 item 6), so this question's OWN ordinary retrieval never proposes a
+	// claim about the chunk; the sentinel can only reach the echo through `threadChunks`'s own re-fetch.
+	if gateAskedAbout(msgs, "scalecheck seed") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      threadScaleSentinelText,
+			Citations: []string{threadScaleCitedID},
+			Class:     "measured",
+		})
+	}
+	if gateAskedAbout(msgs, "scalecheck echo") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      echoClaimPrefix + fullTranscript(msgs),
+			Citations: nil,
+			Class:     "ungrounded",
+		})
+	}
+
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err
@@ -703,9 +745,16 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: fixture router: %v", err)
 	}
 
+	// T9's own superset (CONTRACT §2 item 6): `e.retrieve` is built over `fixtureCorpus` PLUS
+	// `threadScaleChunk`, appended LAST — `e.corpus` itself stays exactly `fixtureCorpus`, unchanged, so
+	// `threadChunks`'s map-over-`e.corpus` lookup (the OLD, broken shape) could never see the new chunk at
+	// all. `chunksByID` draws from this SAME superset: it is the gate's stand-in for the live store's own
+	// targeted query, independent of `e.corpus`'s capped snapshot — the asymmetry T9 measures.
+	retrieveCorpus := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadScaleChunk)
 	s.verbs = &verbEngine{
 		corpus:        fixtureCorpus,
-		retrieve:      fixtureRetrieve(fixtureCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
+		retrieve:      fixtureRetrieve(retrieveCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
+		chunksByID:    fixtureChunksByID(retrieveCorpus),
 		provider:      scriptedProvider{},
 		rtr:           rtr,
 		class:         "unclassified",
@@ -815,6 +864,25 @@ func fixtureRetrieve(corpus []knowledge.Chunk) func(string, int) []knowledge.Chu
 			// arc, step 3): the fixture corpus stands in for the mission store only.
 			c.Store = storeMission
 			out = append(out, c)
+		}
+		return out
+	}
+}
+
+// fixtureChunksByID is the gate-side stand-in for `knowledge.Store.ChunksByID` (`24THREAD-P1`): a
+// TARGETED, uncapped by-id lookup over `corpus` — built once, as a map, so it costs nothing per call and,
+// unlike a map built over `e.corpus`, can see `threadScaleChunk` even though `e.corpus` never does.
+func fixtureChunksByID(corpus []knowledge.Chunk) func(ids []string) []knowledge.Chunk {
+	byID := make(map[string]knowledge.Chunk, len(corpus))
+	for _, c := range corpus {
+		byID[c.ID] = c
+	}
+	return func(ids []string) []knowledge.Chunk {
+		out := make([]knowledge.Chunk, 0, len(ids))
+		for _, id := range ids {
+			if c, ok := byID[id]; ok {
+				out = append(out, c)
+			}
 		}
 		return out
 	}

@@ -54,6 +54,13 @@ type verbEngine struct {
 	// kept-set for THIS query — never the whole snapshot — so /v1/ask grounds against query-relevant chunks.
 	// If nil (older wiring), retrieveKnown falls back to the query-blind snapshot fusion (a bug, 24RET-P1).
 	retrieve func(query string, k int) []knowledge.Chunk
+	// chunksByID is the TARGETED, uncapped by-id lookup seam `threadChunks` (`24THREAD-P1`) uses to
+	// re-fetch a thread's prior cited chunks — independent of `corpus`'s own boot-time/fixture snapshot,
+	// which a re-fetch limited to a map over `corpus` would silently lose once a cited id sorts past
+	// whatever bounds that snapshot (`knowledge.MaxLimit` in production). Same shape
+	// `knowledge.Store.DocIDsForChunks` already takes for 24WALR-P3's doc-id resolution. nil ⇒
+	// `threadChunks` finds nothing (an unprovisioned/older wiring), never silently falls back to `corpus`.
+	chunksByID func(ids []string) []knowledge.Chunk
 	// provider binds a verified router.Session to a driveable model (docs/08 §1). Scripted under gate,
 	// the LIVE Ollama client in production.
 	provider agent.ModelProvider
@@ -475,27 +482,41 @@ func threadQuestionsBlock(turns []threadTurn) string {
 
 // threadChunks re-fetches, BY ID, the chunks behind a thread's own prior turns' citations — the current
 // corpus state, never a cached copy (CONTRACT §0: "re-fetched... not trusted verbatim"). A citation whose
-// chunk no longer exists in the corpus is silently skipped, same as any other stale reference: this is a
-// best-effort widening of the retrieved set, never a second source of truth for it.
+// chunk no longer exists is silently skipped, same as any other stale reference: this is a best-effort
+// widening of the retrieved set, never a second source of truth for it.
+//
+// `24THREAD-P1`: this is a TARGETED lookup through `e.chunksByID`, never a map built over `e.corpus`.
+// `e.corpus` is a boot-time (production) or fixture (gate) SNAPSHOT bounded by whatever caps ordinary
+// retrieval's own admission — a cited chunk whose id sorts past that cap is a true citation that a
+// corpus-snapshot map lookup would drop permanently, not merely stale (seen live: a thread's own cited
+// chunks silently absent from a follow-up once the real corpus exceeded `knowledge.MaxLimit`). The by-id
+// seam queries the live store directly (`knowledge.Store.ChunksByID`), uncapped, same shape
+// `DocIDsForChunks` already takes for 24WALR-P3.
 func (e *verbEngine) threadChunks(turns []threadTurn) []knowledge.Chunk {
-	if len(turns) == 0 {
+	if len(turns) == 0 || e.chunksByID == nil {
 		return nil
 	}
-	byID := make(map[string]knowledge.Chunk, len(e.corpus))
-	for _, c := range e.corpus {
-		byID[c.ID] = c
-	}
 	seen := map[string]bool{}
-	var out []knowledge.Chunk
+	var ids []string
 	for _, t := range turns {
 		for _, id := range t.citations {
-			if seen[id] {
-				continue
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
 			}
-			seen[id] = true
-			if c, ok := byID[id]; ok {
-				out = append(out, c)
-			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	byID := make(map[string]knowledge.Chunk, len(ids))
+	for _, c := range e.chunksByID(ids) {
+		byID[c.ID] = c
+	}
+	out := make([]knowledge.Chunk, 0, len(ids))
+	for _, id := range ids {
+		if c, ok := byID[id]; ok {
+			out = append(out, c)
 		}
 	}
 	return out

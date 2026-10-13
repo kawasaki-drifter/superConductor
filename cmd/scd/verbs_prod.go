@@ -165,6 +165,7 @@ func (s *server) wireVerbs() {
 	s.verbs = &verbEngine{
 		corpus:        s.provisionedCorpus(),
 		retrieve:      s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
+		chunksByID:    s.threadChunksByID,   // 24THREAD-P1: targeted, uncapped re-fetch for thread citations
 		provider:      provider,
 		rtr:           rtr,
 		class:         "unclassified",
@@ -367,6 +368,21 @@ func (s *server) provisionedCorpus() []knowledge.Chunk {
 	chunks, err := s.store.Load().Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
 	if err != nil {
 		log.Fatalf("scd: LIVE corpus: %v", err)
+	}
+	return chunks
+}
+
+// threadChunksByID is `threadChunks`'s production seam (`24THREAD-P1`): a TARGETED, uncapped re-fetch of
+// exactly the cited ids a thread names, via `knowledge.Store.ChunksByID` — never a lookup over
+// `provisionedCorpus`'s own `MaxLimit`-bounded boot snapshot, which is the capped structure the live defect
+// was found in (a cited chunk whose id sorted past the cap was permanently unreachable on the follow-up).
+// MISSION-ONLY, same discipline as `provisionedCorpus`: thread memory is mission-scoped (CONTRACT T5;
+// docs/00 §3), and the self-knowledge store carries no thread data of its own.
+func (s *server) threadChunksByID(ids []string) []knowledge.Chunk {
+	chunks, err := s.store.Load().ChunksByID(context.Background(), ids)
+	if err != nil {
+		log.Printf("scd: threadChunks by-id lookup: %v", err)
+		return nil
 	}
 	return chunks
 }

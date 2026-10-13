@@ -163,7 +163,7 @@ func composedSentenceVerified(cites []string, text string, b backing) bool {
 		return false
 	}
 	for _, id := range cites {
-		if backed, _ := b.backs(id, text); !backed {
+		if backed, _, _ := b.backs(id, text); !backed {
 			return false
 		}
 	}

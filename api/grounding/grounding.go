@@ -47,6 +47,21 @@ type Claim struct {
 	// (measured / unknown / unverified) without the claim's own, pre-existing meaning changing underneath
 	// it. Nil when the claim has no such citation — the ordinary case, and the zero value.
 	UnverifiedCitations []string
+	// DowngradeReason is D-30 bind 3's wire mechanism (docs/07-APP-API.md §4 rev 3, gates/grounding-
+	// projection/CONTRACT.md §2a, gates/grounding-frame-class/CONTRACT.md §2a): a closed-set member
+	// ("frame" | "projection" | "adjunct") naming WHICH anti-confabulation rule family downgraded a
+	// claim that carried an ATTEMPTED citation — model-supplied or product-upgrade-attached — never a
+	// specific mechanism (that stays unconstrained, CONTRACT §2a). "" is the ordinary case: either the
+	// claim is still `measured`, or it was never downgraded by one of these three rule families (a
+	// content-floor/entity-guard/contradiction/etc. refusal, or a claim the model never attempted to
+	// cite at all — B7's own target, unchanged).
+	//
+	// DUAL-PURPOSE, same idiom as Class above (the input claims AssembleAnswer/AssembleReport receive
+	// are the model's PROPOSAL; the emitted claims they return are the DECIDED result): on an input
+	// claim this is attribute()'s own candidate-reason HINT for an uncited claim its upgrade path
+	// could not attach a citation to (cmd/scd/attribute.go, door 2); on an emitted claim it is the
+	// FINAL reason, set only when the claim was actually downgraded (services/agent/answer.go).
+	DowngradeReason string
 }
 
 // KnownSet is the union of every VALID id across every id space in play. The caller supplies it

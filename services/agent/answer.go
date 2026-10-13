@@ -90,7 +90,7 @@ func AssembleAnswer(
 		// has a rated flow of 220 litres per minute." served `measured` citing a chunk that states no such
 		// thing. docs/00:115's shape is `model asserts / PRODUCT vetoes`; on that path nobody vetoed.
 		// keptCitations (backing.go) is now the one place both assemblers ask both questions.
-		kept, groundedChildOnly, refusedResolved := keptCitations(c, known, back)
+		kept, groundedChildOnly, refusedResolved, citeDowngradeReason := keptCitations(c, known, back)
 
 		// PCC-1 (24GROUND-P13, gates/provenance-class-closure): the class SERVED is one of docs/07 §4's
 		// four, byte for byte, whatever the model proposed — class.go carries the argument. It runs BEFORE
@@ -110,13 +110,25 @@ func AssembleAnswer(
 		// fix is in the right place: a citation the cited chunk does not support is not a footnote the
 		// answer gets to keep, and a measured claim without one is exactly what this line already knew
 		// how to be honest about.
+		// downgradeReason (D-30 bind 3, docs/07 §4 rev 3 — gates/grounding-projection/CONTRACT.md §2a):
+		// set ONLY on the branch that actually downgrades, from WHICHEVER stage attempted the citation.
+		// citeDowngradeReason covers door 1 (the model self-cited, keptCitations' own b.backs refused
+		// it); c.DowngradeReason is attribute()'s own candidate-reason HINT for door 2 (the claim
+		// arrived uncited and its upgrade path could not attach one, cmd/scd/attribute.go) — the two
+		// never both fire for the same claim, since a claim with a surviving resolved citation never
+		// reaches this branch and an uncited claim has nothing for keptCitations' loop to refuse.
+		downgradeReason := ""
 		if class == envelope.Measured && len(kept) == 0 {
 			class = envelope.Ungrounded
+			downgradeReason = citeDowngradeReason
+			if downgradeReason == "" {
+				downgradeReason = c.DowngradeReason
+			}
 		}
 
 		// GroundedChildOnly is meaningless once the claim has no surviving citation (kept == nil): there
 		// is nothing left for "child-only" to describe, so it is only set on the branch that kept one.
-		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}
+		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved, DowngradeReason: downgradeReason}
 		classes[i] = class
 	}
 

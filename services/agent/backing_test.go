@@ -25,7 +25,7 @@ func TestBacks_ChallengerModeOff_UsesDefaultPath(t *testing.T) {
 		supplied: true,
 		memo:     make(map[backingKey]backVerdict),
 	}
-	backed, usedFallback := b.backs("bbbb", "Valve A opens at 300 psi.")
+	backed, usedFallback, _ := b.backs("bbbb", "Valve A opens at 300 psi.")
 	if !backed {
 		t.Fatal("expected the default (off) path to still back a verbatim claim")
 	}
@@ -46,7 +46,7 @@ func TestBacks_ChallengerModeOn_RoutesThroughWholeChunkPath(t *testing.T) {
 		supplied: true,
 		memo:     make(map[backingKey]backVerdict),
 	}
-	backed, usedFallback := b.backs("bbbb", "Valve A opens at 300 psi.")
+	backed, usedFallback, _ := b.backs("bbbb", "Valve A opens at 300 psi.")
 	if !backed {
 		t.Fatal("expected the challenger (whole-chunk) code path to still back a verbatim claim")
 	}
@@ -63,7 +63,7 @@ func TestBacks_ChallengerModeOn_RefusesANonEntailingClaim(t *testing.T) {
 		supplied: true,
 		memo:     make(map[backingKey]backVerdict),
 	}
-	backed, _ := b.backs("aaaa", "Valve A opens at 300 psi.")
+	backed, _, _ := b.backs("aaaa", "Valve A opens at 300 psi.")
 	if backed {
 		t.Fatal("a chunk about a different valve at a different pressure must not back this claim")
 	}

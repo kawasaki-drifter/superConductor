@@ -114,7 +114,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 				selfCited = resolved
 			}
 		}
-		id, score, ok := attributeByArgmax(admitted, c.Text, question, selfCited)
+		id, score, ok, downgradeReason := attributeByArgmax(admitted, c.Text, question, selfCited)
 		if !ok {
 			// L3.8/X8 (gates/L3.8/CONTRACT.md §1): before discarding the self-citation (24GROUND-P34
 			// below, unchanged), preserve it as an UNVERIFIED attempt IF it named a real admitted
@@ -126,6 +126,11 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			if selfCited != "" {
 				c.UnverifiedCitations = []string{selfCited}
 			}
+			// D-30 bind 3 (docs/07 §4 rev 3, gates/grounding-projection/CONTRACT.md §2a — PRJ-2, door 2):
+			// carry WHY no candidate cleared threshold, so AssembleAnswer can tell "a frame/projection/
+			// adjunct rule blocked this attach" from every other refusal reason when it downgrades the
+			// claim below. "" is the ordinary case and sets nothing (grounding.Claim's own zero value).
+			c.DowngradeReason = downgradeReason
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
 			// either, whatever it was.
@@ -360,7 +365,7 @@ func containsAny(s string, substrs []string) bool {
 // or more than one (24VSUB-P1, 2026-09-15) — see the content-fallback rescue below for what it is used
 // for. It is NEVER trusted directly: the id still has to independently clear the same threshold every
 // other candidate faces, at the same Tier 3 the rest of this function already runs.
-func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool) {
+func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool, string) {
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
@@ -498,7 +503,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	}
 	// TIER 3 (verifier score) is the pre-existing argmax below, unchanged — the certification
 	// threshold this phase never moves.
-	bestID, bestScore := scoreCandidates(scored, claim, scoreOf)
+	bestID, bestScore, downgradeReason := scoreCandidates(scored, claim, scoreOf)
 
 	// FIRE-RATE + FLIP INSTRUMENTATION (24RETR-P4 "attribute the improvement" directive, 2026-09-08) —
 	// score-neutral, permanent: this log line changes no decision, only reports one. tier2Fired is
@@ -525,7 +530,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 				excluded = append(excluded, c)
 			}
 		}
-		excludedBestID, excludedBestScore := scoreCandidates(excluded, claim, scoreOf)
+		excludedBestID, excludedBestScore, _ := scoreCandidates(excluded, claim, scoreOf)
 		if excludedBestScore > bestScore {
 			untieredBestID = excludedBestID
 			changed = true
@@ -539,19 +544,27 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 		bestScore, grounding.CalibratedThreshold)
 
 	if bestScore >= grounding.CalibratedThreshold {
-		return bestID, bestScore, true
+		return bestID, bestScore, true, ""
 	}
 	// bestScore (the nearest candidate's own score, however far under threshold) is still returned on
 	// a refusal — 24RETR-P4 Phase 1 Step 1 logs it so a refused claim's trace line says how close the
-	// nearest admitted chunk came, not just that nothing won.
-	return "", bestScore, false
+	// nearest admitted chunk came, not just that nothing won. downgradeReason (D-30 bind 3) is still
+	// returned too, same posture: whichever candidate's refusal was a frame/projection/adjunct rule,
+	// independent of whether that candidate was the nearest-scoring one.
+	return "", bestScore, false, downgradeReason
 }
 
 // scoreCandidates is the argmax loop itself, factored out so the fire-rate/flip instrumentation above
 // can run it a second time — ONLY when tier2 fired — over the candidates tier2 excluded, without
 // duplicating the loop body or its own tie-breaking rule (first candidate to strictly exceed the
 // running best wins, matching attributeByArgmax's own pre-existing behaviour byte for byte).
-func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64) {
+//
+// downgradeReason (D-30 bind 3, docs/07 §4 rev 3): the FIRST candidate's zero reason that maps onto the
+// wire's closed set (grounding.DowngradeReasonFor), across every candidate scored here — not just the
+// argmax winner, since a refused claim HAS no winner and the reason worth reporting is whichever
+// candidate's refusal was a frame/projection/adjunct rule, not whichever scored nearest zero. "" when no
+// candidate's refusal maps (an entity-guard/content-floor/non-entailment refusal, or no candidates).
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64, downgradeReason string) {
 	for _, c := range candidates {
 		bt := backingTextOf(c)
 		score, usedFallback, zeroReason, zeroProb := scoreOf(bt.Primary, bt.Fallback, c.DocID, claim)
@@ -575,8 +588,11 @@ func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(st
 			bestScore = score
 			bestID = c.ID
 		}
+		if score == 0 && downgradeReason == "" {
+			downgradeReason = grounding.DowngradeReasonFor(zeroReason)
+		}
 	}
-	return bestID, bestScore
+	return bestID, bestScore, downgradeReason
 }
 
 // The VETO — "does the chunk actually back this claim" — lives in api/grounding.ChunkBacksClaim /

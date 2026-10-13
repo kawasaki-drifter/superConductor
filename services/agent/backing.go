@@ -97,11 +97,14 @@ type backing struct {
 // backingKey is (premise, claim) — see backing.memo's comment for why the pair, not just the premise.
 type backingKey struct{ premise, claim string }
 
-// backVerdict is one memoised answer: whether the premise backed the claim, and whether reaching that
-// answer needed the fallback premise (24ENTAIL-P3/P4) because the primary would have truncated.
+// backVerdict is one memoised answer: whether the premise backed the claim, whether reaching that
+// answer needed the fallback premise (24ENTAIL-P3/P4) because the primary would have truncated, and
+// (D-30 bind 3) the raw zeroReason the refusal carried, "" when backed or not one of the guards that
+// sets one — grounding.DowngradeReasonFor maps it onto the wire's closed set.
 type backVerdict struct {
 	backed       bool
 	usedFallback bool
+	reason       string
 }
 
 // splitInputs separates the option list into its two kinds. Artefacts keep their documented "last value
@@ -127,16 +130,19 @@ func splitInputs(in []assembleInput) ([]Artefact, backing) {
 // Memoised on (premise actually asked, claim): parent-child chunking arc, Step 2 — several ids can share
 // one parent, so two citations on the same claim asking about the identical section text ask the NLI
 // specialist once, not once per row (the arc's own "do not triple the NLI cost").
-func (b backing) backs(id, claim string) (backed, usedFallback bool) {
+//
+// reason (D-30 bind 3) is the raw zeroReason a refusal carried — "" when backed is true. keptCitations
+// below maps it onto docs/07 §4 rev 3's closed wire set via grounding.DowngradeReasonFor.
+func (b backing) backs(id, claim string) (backed, usedFallback bool, reason string) {
 	if !b.supplied {
-		return true, false // nothing was established about the chunks; see the type's doc
+		return true, false, "" // nothing was established about the chunks; see the type's doc
 	}
 	bt, ok := b.texts[id]
 	if !ok {
-		return false, false // fail closed inside a supplied backing
+		return false, false, "" // fail closed inside a supplied backing
 	}
 	if v, hit := b.memo[backingKey{premise: bt.Primary, claim: claim}]; hit {
-		return v.backed, v.usedFallback
+		return v.backed, v.usedFallback, v.reason
 	}
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive: stage 2 (this function) must ask the challenger
 	// entailer the SAME single-call-per-chunk question stage 1 (cmd/scd/attribute.go's
@@ -157,15 +163,23 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	// CONSTRAINT this mirrors — the exact 207/350 stage-1/stage-2 disagreement shape this must not
 	// reopen).
 	backsClaim := grounding.ChunkBacksClaimWithFallbackDocScoped
+	backsClaimReason := grounding.ChunkBacksClaimWithFallbackDocScopedReason
 	if grounding.ChallengerWholeChunkModeActive() {
 		backsClaim = grounding.WholeChunkBacksClaimWithFallbackDocScoped
+		backsClaimReason = grounding.WholeChunkBacksClaimWithFallbackDocScopedReason
 	}
 	backed, usedFallback = backsClaim(bt.Primary, bt.Fallback, bt.DocID, claim)
-	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback}
-	if usedFallback {
-		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed}
+	// D-30 bind 3: the *Reason sibling is asked ONLY on the refusal path — the common (backed) case
+	// pays no second entailer pass, and backed/usedFallback above are never overwritten by it (see that
+	// function's own doc comment for why its own copies of them are discarded here).
+	if !backed {
+		_, _, reason = backsClaimReason(bt.Primary, bt.Fallback, bt.DocID, claim)
 	}
-	return backed, usedFallback
+	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback, reason: reason}
+	if usedFallback {
+		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed, reason: reason}
+	}
+	return backed, usedFallback, reason
 }
 
 // keptCitations is the ONE citation-survival rule, used by AssembleAnswer and AssembleReport alike. A
@@ -201,7 +215,13 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 // changes NO existing disposition — `kept` and `groundedChildOnly` are computed exactly as before, so
 // AssembleAnswer's downgrade and AssembleReport's literal-Unknown are untouched; this is a new, read-only
 // observation layered beside them for the span assembler (explain.go) to use.
-func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string) {
+//
+// downgradeReason (D-30 bind 3, docs/07 §4 rev 3) is the FIRST non-empty wire-mapped reason
+// (grounding.DowngradeReasonFor) found among this claim's refused citations — in practice there is one
+// citation per claim on every path that reaches this field today, so "first" is not a real choice among
+// competing reasons. "" when nothing refused maps into the closed set (content-floor, entity-guard, a
+// contradiction, ...), matching the wire rule that the field is absent for every OTHER refusal reason.
+func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string, downgradeReason string) {
 	for _, cite := range c.Citations {
 		id, ok := grounding.ResolveCitation(cite, known)
 		if !ok {
@@ -224,9 +244,12 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 			continue
 		}
 		if c.Class == envelope.Measured {
-			backed, usedFallback := b.backs(id, c.Text)
+			backed, usedFallback, reason := b.backs(id, c.Text)
 			if !backed {
 				refusedResolved = append(refusedResolved, id)
+				if downgradeReason == "" {
+					downgradeReason = grounding.DowngradeReasonFor(reason)
+				}
 				continue
 			}
 			if usedFallback {
@@ -235,5 +258,5 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		}
 		kept = append(kept, id)
 	}
-	return kept, groundedChildOnly, refusedResolved
+	return kept, groundedChildOnly, refusedResolved, downgradeReason
 }

@@ -21,7 +21,7 @@ func TestAttributeByArgmax_PicksHighestScoringChunk(t *testing.T) {
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 		{ID: "cccc", Text: "The system pressure is 100 psi."},
 	}
-	id, score, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
+	id, score, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
 	if !ok {
 		t.Fatal("expected attribution to succeed: chunk bbbb is a verbatim match")
 	}
@@ -53,7 +53,7 @@ func TestAttributeByArgmax_ChallengerModeUsesWholeChunkSingleCall(t *testing.T) 
 		{ID: "aaaa", Text: "Valve B opens at 500 psi."},
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 	}
-	id, score, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
+	id, score, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
 	if !ok {
 		t.Fatal("expected attribution to succeed under the challenger (whole-chunk) code path")
 	}
@@ -73,7 +73,7 @@ func TestAttributeByArgmax_ChallengerModeOff_UsesDefaultPath(t *testing.T) {
 	admitted := []knowledge.Chunk{
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 	}
-	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
+	id, _, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
 	if !ok || id != "bbbb" {
 		t.Fatalf("expected the default (off) path to still entail correctly, got id=%q ok=%v", id, ok)
 	}
@@ -88,10 +88,10 @@ func TestAttributeByArgmax_QuestionEntityGuard_CatchesTheRealCrossEntityShape(t 
 	admitted := []knowledge.Chunk{
 		{ID: "wrong-body", Text: "Total staff 238 SCS 25 Non-SCS 213."}, // a real fact, wrong source
 	}
-	claim := "The total staff headcount is 238."   // never names an entity
+	claim := "The total staff headcount is 238." // never names an entity
 	question := "What is NCSC's total staff headcount, per the 2024 Annual Review?"
 
-	id, _, ok := attributeByArgmax(admitted, claim, question, "")
+	id, _, ok, _ := attributeByArgmax(admitted, claim, question, "")
 	if ok {
 		t.Fatalf("the question names NCSC; the only candidate chunk never mentions it — this must refuse, got id=%q", id)
 	}
@@ -106,7 +106,7 @@ func TestAttributeByArgmax_QuestionEntityGuard_DoesNotBlockTheRightSource(t *tes
 	claim := "NCSC's total staff headcount is 238."
 	question := "What is NCSC's total staff headcount, per the 2024 Annual Review?"
 
-	id, _, ok := attributeByArgmax(admitted, claim, question, "")
+	id, _, ok, _ := attributeByArgmax(admitted, claim, question, "")
 	if !ok || id != "right-body" {
 		t.Fatalf("the question's own entity IS in the winning chunk; this must still certify, got id=%q ok=%v", id, ok)
 	}
@@ -123,7 +123,7 @@ func TestAttributeByArgmax_QuestionEntityGuard_NoEntityButRelatedContentDoesNotB
 	admitted := []knowledge.Chunk{
 		{ID: "bbbb", Text: "12 soldiers were needed to crew the station."},
 	}
-	id, _, ok := attributeByArgmax(admitted, "12 soldiers were needed to crew the station.", "how many soldiers were needed", "")
+	id, _, ok, _ := attributeByArgmax(admitted, "12 soldiers were needed to crew the station.", "how many soldiers were needed", "")
 	if !ok || id != "bbbb" {
 		t.Fatalf("a question with real content and a genuinely related candidate must not be blocked, got id=%q ok=%v", id, ok)
 	}
@@ -137,7 +137,7 @@ func TestAttributeByArgmax_QuestionEntityGuard_TrulyEmptyQuestionIsVacuouslyTrue
 	admitted := []knowledge.Chunk{
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 	}
-	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "?", "")
+	id, _, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "?", "")
 	if !ok || id != "bbbb" {
 		t.Fatalf("a truly content-empty question must not block a genuine match, got id=%q ok=%v", id, ok)
 	}
@@ -151,7 +151,7 @@ func TestAttributeByArgmax_QuestionEntityGuard_UnrelatedContentIsRefused(t *test
 	admitted := []knowledge.Chunk{
 		{ID: "bbbb", Text: "Valve A opens at 300 psi."},
 	}
-	id, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "how many soldiers were needed", "")
+	id, _, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "how many soldiers were needed", "")
 	if ok || id != "" {
 		t.Fatalf("a content-bearing question with a wholly unrelated candidate must be refused, got id=%q ok=%v", id, ok)
 	}
@@ -174,7 +174,7 @@ func TestAttributeByArgmax_QuestionEntityGuardV11_DocIdentityResolvesTheRealIscR
 	claim := "The murder of Alexander Litvinenko in 2006 demonstrated that Russia under President Putin had moved from potential partner to established threat."
 	question := "What 2006 event does the ISC's Russia report cite as the moment Russia moved from potential partner to established threat?"
 
-	id, _, ok := attributeByArgmax(admitted, claim, question, "")
+	id, _, ok, _ := attributeByArgmax(admitted, claim, question, "")
 	if !ok || id != "litvinenko" {
 		t.Fatalf("ISC is present in the chunk's own parent-document identity — v1.1's guard must not block this, got id=%q ok=%v", id, ok)
 	}
@@ -191,7 +191,7 @@ func TestAttributeByArgmax_QuestionEntityGuardV11_DoesNotReopenTheCrossEntityLea
 	claim := "The total staff headcount is 238."
 	question := "What is NCSC's total staff headcount, per the 2024 Annual Review?"
 
-	id, _, ok := attributeByArgmax(admitted, claim, question, "")
+	id, _, ok, _ := attributeByArgmax(admitted, claim, question, "")
 	if ok {
 		t.Fatalf("NCSC is absent from both the chunk's text AND its (wrong) document's identity — this must still refuse, got id=%q", id)
 	}
@@ -231,7 +231,7 @@ func TestAttributeByArgmax_QuestionEntityGuardV11_AllRealCrossEntityCasesStillRe
 			continue
 		}
 		admitted := []knowledge.Chunk{{ID: c.ID, Text: c.Passage}}
-		id, _, ok := attributeByArgmax(admitted, c.Claim, c.Question, "")
+		id, _, ok, _ := attributeByArgmax(admitted, c.Claim, c.Question, "")
 		if c.ExpectedVerdict == "reject" && ok {
 			t.Errorf("%s: expected reject, attributeByArgmax certified it (id=%q)", c.ID, id)
 		}
@@ -312,7 +312,7 @@ func TestQuestionPremiseMismatch_FrozenOnVerifierSet(t *testing.T) {
 
 func TestAttributeByArgmax_NoCandidateEntails_ReturnsNoAttribution(t *testing.T) {
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 300 psi."}}
-	_, _, ok := attributeByArgmax(admitted, "The sky is blue.", "", "")
+	_, _, ok, _ := attributeByArgmax(admitted, "The sky is blue.", "", "")
 	if ok {
 		t.Fatal("no candidate entails this claim — attribution must refuse, not guess")
 	}
@@ -323,7 +323,7 @@ func TestAttributeByArgmax_RefusalStillReportsNearestScore(t *testing.T) {
 	// the nearest admitted candidate came, not just that nothing won — so bestScore must come back
 	// even on the ok=false path, and it must be the real sub-threshold score, not a zeroed/discarded one.
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 500 psi."}}
-	_, score, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
+	_, score, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
 	if ok {
 		t.Fatal("a numeric mismatch must refuse")
 	}
@@ -338,14 +338,14 @@ func TestAttributeByArgmax_NumericMismatchRefusesEvenWithLexicalOverlap(t *testi
 	// disagrees with the claim's must still refuse (numericGuard, unchanged, reused via
 	// ChunkEntailmentScore) despite heavy lexical overlap with the claim.
 	admitted := []knowledge.Chunk{{ID: "aaaa", Text: "Valve A opens at 500 psi."}}
-	_, _, ok := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
+	_, _, ok, _ := attributeByArgmax(admitted, "Valve A opens at 300 psi.", "", "")
 	if ok {
 		t.Fatal("a numeric mismatch must refuse even though every other token matches")
 	}
 }
 
 func TestAttributeByArgmax_EmptyAdmittedSet_ReturnsNoAttribution(t *testing.T) {
-	_, _, ok := attributeByArgmax(nil, "Valve A opens at 300 psi.", "", "")
+	_, _, ok, _ := attributeByArgmax(nil, "Valve A opens at 300 psi.", "", "")
 	if ok {
 		t.Fatal("no candidates at all — attribution must refuse")
 	}

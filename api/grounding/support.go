@@ -214,6 +214,26 @@ const (
 	zeroReasonAdjunctGuard        zeroReason = "adjunct-guard"
 )
 
+// DowngradeReasonFor maps a zeroReason (this file's own internal diagnostic, as returned by the
+// *Reason-suffixed functions below) onto docs/07-APP-API.md §4 rev 3's CLOSED wire set ("frame" |
+// "projection" | "adjunct" | "") — D-30 bind 3, gates/grounding-projection/CONTRACT.md §2a. Only
+// frameGuard and adjunctGuard are anti-confabulation rule families this product names on the wire;
+// every other reason (content-floor, entity-guard, non-entailment/contradiction, a truncation
+// retry...) maps to "", exactly matching the wire's own rule that the field is present ONLY when one
+// of these three families downgraded the claim. "projection" has no distinct reason constant today —
+// CONTRACT §2a is explicit that the arms assert membership in the set, never a specific member, so a
+// mapping that only ever emits "frame" or "adjunct" is a complete, honest implementation of it.
+func DowngradeReasonFor(reason string) string {
+	switch zeroReason(reason) {
+	case zeroReasonFrameGuard:
+		return "frame"
+	case zeroReasonAdjunctGuard:
+		return "adjunct"
+	default:
+		return ""
+	}
+}
+
 // zeroReasonTracker is carried on ctx exactly the way truncationTracker (just above) already is — additive,
 // no signature change to any existing function, absent (nil lookup) on every pre-existing caller.
 //
@@ -348,6 +368,20 @@ func ChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim string
 	}
 	backed, _ = ChunkBacksClaimTruncatedDocScoped(fallback, docID, claim)
 	return backed, true
+}
+
+// ChunkBacksClaimWithFallbackDocScopedReason reports WHY ChunkBacksClaimWithFallbackDocScoped refused
+// the SAME (primary, fallback, docID, claim) — D-30 bind 3, docs/07 §4 rev 3's `downgrade_reason`.
+// services/agent/backing.go's `backs` calls this ONLY when the plain function above already refused,
+// so the common (backed) path pays no extra cost and the two calls are never asked to disagree about
+// backed itself — this function's own backed/usedFallback are DISCARDED by that caller, kept here only
+// because they fall out of the SAME invariant this file already documents (ChunkBacksClaim(t,c) ==
+// ChunkEntailmentScore(t,c) >= Threshold), so asking the score path a second time for a reason can be
+// verified, not merely assumed, to reach the identical verdict. reason is the raw zeroReason string
+// (DowngradeReasonFor maps it onto the wire's closed set); "" whenever the zero reason was never set.
+func ChunkBacksClaimWithFallbackDocScopedReason(primary, fallback, docID, claim string) (backed, usedFallback bool, reason string) {
+	score, usedFallback, reason, _ := ChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim)
+	return score >= defaultVeto.Threshold, usedFallback, reason
 }
 
 // W1 (24GROUND-P33 architecture review, 2026-08-27; docs/00-PRODUCT.md §6's "refusal is a SYSTEM
@@ -778,6 +812,14 @@ func WholeChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim s
 	}
 	backed, _ = WholeChunkBacksClaimTruncatedDocScoped(fallback, docID, claim)
 	return backed, true
+}
+
+// WholeChunkBacksClaimWithFallbackDocScopedReason reports WHY WholeChunkBacksClaimWithFallbackDocScoped
+// refused — see ChunkBacksClaimWithFallbackDocScopedReason's own doc comment for the invariant this
+// rests on, why `reason` is the raw zeroReason string, and why this is called only on the refusal path.
+func WholeChunkBacksClaimWithFallbackDocScopedReason(primary, fallback, docID, claim string) (backed, usedFallback bool, reason string) {
+	score, usedFallback, reason, _ := WholeChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim)
+	return score >= defaultVeto.Threshold, usedFallback, reason
 }
 
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.

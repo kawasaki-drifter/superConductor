@@ -1825,6 +1825,223 @@ func TestCode(t *testing.T) {
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})
 
+	// G-CODEad (C6, C7, D-6, D-8, D-10, Amendment round 13, 24CODE-P24) — a session does one of
+	// task/check/apply/revert at a time: an operator-started check is a mirror writer too
+	// (gates/L3.9's own G-L39-C7d already proves a jailed check may write anywhere inside the
+	// mirror, by design), so while one is in flight, task/apply/revert and a second check must
+	// refuse 409, not act — 24CODE-P22's "one writer at a time" exclusion gains this fourth member.
+	t.Run("GCODEad_check_in_flight_refuses_task_apply_revert_and_a_second_check", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEad setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionID := *getCode(t, base, token).Session
+
+		firstEvents := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		firstResult := codeResultOf(t, firstEvents)
+		if firstResult.Changes == nil {
+			t.Fatal("G-CODEad setup: the fixture task produced no change_set to apply.")
+		}
+		changeSetID := firstResult.Changes.ID
+
+		// An EARLIER apply — this is the apply `revert` tries to undo while the check sits paused
+		// mid-flight below, the same "an apply already happened, now undo it" shape G-CODEz's own
+		// task-in-flight subtest uses.
+		earlierOut := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSetID))
+		if earlierOut.status != 200 {
+			t.Fatalf("G-CODEad setup: POST /v1/code/apply returned %d (body: %s).", earlierOut.status, earlierOut.body)
+		}
+		var earlierResp wireApplyResult
+		if err := json.Unmarshal([]byte(earlierOut.body), &earlierResp); err != nil || earlierResp.ApplyID == "" {
+			t.Fatalf("G-CODEad setup: apply did not mint a usable apply_id (body: %s).", earlierOut.body)
+		}
+		earlierApplyID := earlierResp.ApplyID
+		editedBytes, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rowsBefore := getTransparency(t, base, token)
+
+		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		_ = os.Remove(pausedPath)
+		_ = os.Remove(resumePath)
+
+		checkCh := postJSONAsync(base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.run","target":%q}`, sessionID, codeADPauseScript))
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+
+		applyDuring := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSetID))
+		if applyDuring.status != 409 {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED (24CODE-P24): POST /v1/code/apply while a check is in flight "+
+				"returned %d, want 409 (body: %s).", applyDuring.status, applyDuring.body)
+		}
+		var applyRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(applyDuring.body), &applyRefusal); err != nil || applyRefusal.Refusal != "check-running" {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: apply's 409 body is not {error, refusal:\"check-running\"} — got %s.",
+				applyDuring.body)
+		}
+
+		revertDuring := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, earlierApplyID))
+		if revertDuring.status != 409 {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: POST /v1/code/revert while a check is in flight returned %d, "+
+				"want 409 (body: %s).", revertDuring.status, revertDuring.body)
+		}
+		var revertRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(revertDuring.body), &revertRefusal); err != nil || revertRefusal.Refusal != "check-running" {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: revert's 409 body is not {error, refusal:\"check-running\"} — got %s.",
+				revertDuring.body)
+		}
+
+		taskDuring := postJSON(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		if taskDuring.status != 409 {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: POST /v1/code/task while a check is in flight returned %d, "+
+				"want 409 (body: %s).", taskDuring.status, taskDuring.body)
+		}
+		var taskRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(taskDuring.body), &taskRefusal); err != nil || taskRefusal.Refusal != "check-running" {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: task's 409 body is not {error, refusal:\"check-running\"} — got %s.",
+				taskDuring.body)
+		}
+
+		secondCheckDuring := postJSON(t, base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.syntax","target":"a.py"}`, sessionID))
+		if secondCheckDuring.status != 409 {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: a second POST /v1/code/check while one is already in flight "+
+				"returned %d, want 409 (body: %s).", secondCheckDuring.status, secondCheckDuring.body)
+		}
+		var secondCheckRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(secondCheckDuring.body), &secondCheckRefusal); err != nil || secondCheckRefusal.Refusal != "check-running" {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: the second check's 409 body is not {error, refusal:\"check-running\"} "+
+				"— got %s.", secondCheckDuring.body)
+		}
+
+		gotBytes, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(gotBytes) != string(editedBytes) {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: a.py's bytes changed during a window where every call was "+
+				"refused 409 — want byte-identical to %q, got %q.", editedBytes, gotBytes)
+		}
+		rowsDuring := getTransparency(t, base, token)
+		if len(rowsDuring) != len(rowsBefore) {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEad FAILED: the record grew (%d -> %d rows) while every call in the window "+
+				"was refused 409 — a refusal must record nothing.", len(rowsBefore), len(rowsDuring))
+		}
+
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		checkRes := <-checkCh
+		if checkRes.err != nil {
+			t.Fatalf("G-CODEad FAILED: the paused POST /v1/code/check: %v", checkRes.err)
+		}
+		if checkRes.resp.status != 200 {
+			t.Fatalf("G-CODEad FAILED: the resumed check returned %d, want 200 (body: %s).",
+				checkRes.resp.status, checkRes.resp.body)
+		}
+		var checkResp wireCheckResult
+		if err := json.Unmarshal([]byte(checkRes.resp.body), &checkResp); err != nil || checkResp.Outcome != "passed" {
+			t.Fatalf("G-CODEad FAILED: the resumed check did not report outcome=\"passed\" (body: %s).",
+				checkRes.resp.body)
+		}
+
+		revertAfter := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, earlierApplyID))
+		if revertAfter.status != 200 {
+			t.Fatalf("G-CODEad FAILED: a revert after the check ended returned %d, want 200 (body: %s) "+
+				"— the in-flight flag must clear once the check is done, not stick.", revertAfter.status, revertAfter.body)
+		}
+		var revertAfterResp wireApplyResult
+		if err := json.Unmarshal([]byte(revertAfter.body), &revertAfterResp); err != nil || len(revertAfterResp.Applied) == 0 {
+			t.Fatalf("G-CODEad FAILED: the revert after the check ended did not actually restore anything "+
+				"— body: %s.", revertAfter.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	t.Run("GCODEad_task_in_flight_refuses_check", func(t *testing.T) {
+		resetPauseSentinels(t, clone)
+		t.Cleanup(func() { resetPauseSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEad setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionID := *getCode(t, base, token).Session
+
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+
+		checkDuring := postJSON(t, base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.syntax","target":"a.py"}`, sessionID))
+		if checkDuring.status != 409 {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEad FAILED (24CODE-P24): POST /v1/code/check while a task is in flight "+
+				"returned %d, want 409 (body: %s).", checkDuring.status, checkDuring.body)
+		}
+		var checkRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(checkDuring.body), &checkRefusal); err != nil || checkRefusal.Refusal != "task-running" {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEad FAILED: check's 409 body is not {error, refusal:\"task-running\"} — got %s.",
+				checkDuring.body)
+		}
+
+		writePauseResumeSentinel(t, clone)
+		taskRes := <-taskCh
+		if taskRes.err != nil {
+			t.Fatalf("G-CODEad FAILED: the paused POST /v1/code/task: %v", taskRes.err)
+		}
+		if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
+			t.Fatalf("G-CODEad FAILED: the resumed task must serve exactly one `result`, got %d. Events: %s",
+				n, summarize(taskRes.events))
+		}
+
+		checkAfter := postJSON(t, base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.syntax","target":"a.py"}`, sessionID))
+		if checkAfter.status != 200 {
+			t.Fatalf("G-CODEad FAILED: a check after the task ended returned %d, want 200 (body: %s) — "+
+				"the in-flight flag must clear once the task is done, not stick.", checkAfter.status, checkAfter.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -2401,6 +2618,57 @@ func writeRecordResumeSentinel(t *testing.T, clone string) {
 	if err := os.WriteFile(codeGateRecordResumePath(clone), []byte("go"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// --- G-CODEad (24CODE-P24, D-10) helpers: a real sandboxed check, paused by its own script --------------
+//
+// A DIFFERENT shape from every other lever in this file: no `//go:build gate` wrapper, no gate-only
+// sentinel under the run dir. The fixture script runs INSIDE the real Seatbelt jail (the same jail
+// gates/L3.9's own G-L39-C7d already proves a check may write anywhere in), writes its own PAUSED
+// marker into the mirror it is confined to, then polls for its own RESUME marker — ordinary file I/O a
+// correct implementation can neither fake nor avoid, because it is the real `codeagent.RunCheck`
+// running the real script, not a test double standing in for it.
+
+const (
+	codeADPauseScript     = "ad_pause_check.py"
+	codeADPausedMarker    = "ad-check-paused"
+	codeADResumeMarker    = "ad-check-resume"
+	codeADCheckPauseBound = 10 * time.Second
+)
+
+// codeADPauseScriptBody writes its own PAUSED marker immediately, then polls for RESUME for up to 8s —
+// comfortably inside codeLimits.Wall's 10s sandbox kill (cmd/scd/code.go), so a harness round-trip that
+// takes a couple of seconds still lets the check end `outcome:"passed"` rather than `"limit"`. Plain
+// relative paths: RunCheck's own cmd.Dir is the mirror root (corpusDir==scratchDir==mirror.Root()).
+const codeADPauseScriptBody = `import os, time
+open("` + codeADPausedMarker + `", "w").close()
+deadline = time.time() + 8.0
+while not os.path.exists("` + codeADResumeMarker + `") and time.time() < deadline:
+    time.sleep(0.05)
+`
+
+// codeMirrorDirFor globs the run dir's own mirror directories (openWorkspace's `os.MkdirTemp(e.codeRoot(),
+// "mirror-")` prefix) for the one containing marker — the fixture script this subtest wrote into its own
+// workspace before opening it, copied into the mirror by NewMirror (services/codeagent/mirror.go) at open
+// time. No wire field names the mirror's own absolute path (GET /v1/code's workspace.root is the ORIGINAL
+// workspace path, C2's "byte-identical until apply"), so this is the harness's own lookup, not a new
+// product seam — the same "ask the filesystem, not invent a wire field" discipline this file's other
+// sentinel paths already use, applied to a directory this harness did not create itself.
+func codeMirrorDirFor(t *testing.T, clone, marker string) string {
+	t.Helper()
+	codeDir := filepath.Join(clone, ".run", "code")
+	matches, err := filepath.Glob(filepath.Join(codeDir, "mirror-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range matches {
+		if _, err := os.Stat(filepath.Join(dir, marker)); err == nil {
+			return dir
+		}
+	}
+	t.Fatalf("G-CODEad setup: no mirror-* directory under %q contains %q (found %d candidate dir(s)).",
+		codeDir, marker, len(matches))
+	return ""
 }
 
 // registerFreshCodeWorkspace opens a brand-new, ordinary workspace — the same self-contained setup

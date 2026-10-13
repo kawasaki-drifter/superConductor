@@ -80,10 +80,12 @@ func ZZWhy(chunkText, claim string) string {
 		ent := fmt.Sprintf("entailer-alone(label=%v,p=%.2f,ok=%v)", lab, prob, err == nil && lab == LabelEntailment && prob >= v.Threshold)
 		out += fmt.Sprintf("%s ; %s ; overlap=%d/%d | FACT: %.90s | UNIT: %.200s || ", w, ent, bestN, len(ft), f, best)
 	}
+	prev := ""
 	for _, sentence := range splitSentences(chunkText) {
-		if v.sentenceContradicts(ctx, sentence, claim) {
+		if v.sentenceContradicts(ctx, sentence, prev, claim) {
 			out += fmt.Sprintf("CONTRADICTED-BY: %.80s", sentence)
 		}
+		prev = sentence
 	}
 	return out
 }

@@ -150,3 +150,21 @@ Replays at `dd1abab9e`: unchanged. Original set 11 of 13 and 3 of 3; record 7 of
 8 unsupported refused; main admits nothing the installed build refuses; `gates/L3.8` X10d/X10i red as before.
 Both fixes close over-admissions the prover found in the previous two; neither was aimed at the 39 rows of
 `24GROUND-P53`, which no role has gated yet.
+
+## Addendum, 12:10 on 13 Oct BST: after G-ALS (`29079dc6c`, the `24GROUND-P55` fix) and FPR-3/FPR-4 (`d3fa1bcfe`, `24GROUND-P46`/`P53`, partial)
+
+Replays at `d3fa1bcfe`. Original set 11 of 13 and 3 of 3 (the two L22A2 rows, as before). Record: **8 of 46
+supported admitted** (was 7; bar 41), 8 of 8 unsupported refused; 203 of 343 against the installed source's
+265; main admits nothing the installed build refuses. `gates/L3.8` X10d/X10i red as before, and
+`gates/grounding-frame-precision` is itself red at this commit (the builder's subject says "partial").
+
+What moved: FPR-3/FPR-4 took `future` and `provided` off the frame guard's list of firing words. Row 69
+("secure the future of our nuclear deterrent") is now admitted. Row 55 ("the two types of warrant provided
+for by Part 7") now passes the frame guard and is refused by the adjunct guard instead (scope) — so two words
+fixed bought one row.
+
+The 38 still refused (`record-lost70-why-d3fa1bcfe.json`): 16 at the frame guard — `may` 5, `could` 4,
+`likely` 2, `can` 2, `shall`, `approximately`, `nearly` — and 22 at the adjunct guard — 11 scope, 10 fronted,
+1 both. The entailer alone admits all 38. The adjunct guard is now the larger half and no gate names it yet.
+
+`zz_why.go.txt` updated: `sentenceContradicts` takes the preceding sentence since CWP-3.

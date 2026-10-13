@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-38 ruled 2026-10-13, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-38 — closed, text preserved for the record</summary>
+
 ### D-38 — `gates/provenance-class-closure`'s `G-PCC-w` is RED on HEAD for a FIFTH, differently-caused instance of the `servedOnly`-strips-the-witness symptom — `D-37`'s own ruling flags it as not covered by its "support" fix, and offers but does not decide a mechanism-independent reframe. Which disposition applies?
 
 Filed per `D-37`'s own ruling text (`ops/conductor/DECISIONS-LOG.md`): *"`24CONF-P45`'s `G-PCC-w` (a FIFTH
@@ -65,6 +70,24 @@ cost, plus `D-37`'s own observation about one-case-at-a-time growth, outweighs t
 option 2 is the more durable answer and option 3 is the cheapest one that does not pretend to be either.
 
 **Proposer:** reviewer, 2026-10-13.
+
+</details>
+
+(D-38 ruled 2026-10-13 — option 1 adopted, named `"class"` (not the proposer's open "e.g." — fixed to
+exactly one value, same correction-on-application `D-37` made for `"contradiction"`→`"support"`); option 2
+(the mechanism-independent reframe) and option 3 (narrow the CONTRACT instead) both declined for now.
+Independently traced through `services/agent/answer.go:95-120`/`class.go`: confirmed `closeClass` forces
+the class to `Ungrounded` before the `downgradeReason`-assignment branch's `class == envelope.Measured`
+check is ever reached, so this is genuinely orthogonal to `D-37`'s `"support"` case, not a sixth instance
+of it. `D-37`'s own flagged doubt about one-case-at-a-time enum growth is answered with a standing bound
+rather than dropped: this is ruled the LAST single-member extension — a sixth distinct downgrade mechanism
+triggers the mandatory reframe (option 2's shape), not a sixth member. Staged as
+`ops/conductor/prepared-diffs/D-38-docs07-class-downgrade-reason.md` through the same `D-15`/`D-30`/`D-37`
+channel; `gates/provenance-class-closure/CONTRACT.md` amended by the reviewer lane once it lands; the
+builder's wiring must fire `"class"` only when the claim also carried an attempted citation (mirroring the
+existing never-attempted-stays-stripped floor), moving/duplicating the downgrade logic onto the
+`closeClass` branch — a real cost, named and accepted rather than discovered later; a certifying mutant
+owed at acceptance. `OPEN-FINDINGS.md`'s `24CONF-P45` row Status updated to match — see DECISIONS-LOG.md)
 
 <details>
 <summary>D-37 — closed, text preserved for the record</summary>

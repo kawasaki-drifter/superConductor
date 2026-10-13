@@ -52,14 +52,26 @@ struct ProgressGuardVerdict: Decodable {
 // handed to the caller-supplied `onProgress` as they arrive; the terminal `result` envelope (or an
 // `error`/`screened` event) remains the sole answer of record — if the two ever disagree, the terminal
 // envelope wins, same as the old token-vs-result rule this file used to state for the deleted channel.
+// What one ask returns: the kind-decoded terminal result, and the thread id the appliance stamped on it
+// (L3.7). `thread` is nil when the appliance returned none — it keeps no thread memory.
+struct AskOutcome {
+    let result: AskResult
+    let thread: String?
+}
+
 struct AskStream {
     // Returns the authoritative terminal result — P12: kind-decoded (answer/report/computation), never
     // assumed. onProgress fires for every stage/source/adjudication/guard event, in wire order, before the
     // terminal event; never for a blocked answer (the server emits nothing but `screened` in that case —
     // see the wire-v2 contract doc).
-    static func ask(_ question: String, on run: RunHandle,
-                    onProgress: @escaping (ProgressEvent) -> Void = { _ in }) async throws -> AskResult {
-        var req = try run.request("/v1/ask", method: "POST", jsonBody: ["question": question])
+    //
+    // L3.7: `thread` is the id a PRIOR result on this appliance carried; nil starts a fresh thread. The
+    // field is omitted, not sent empty, when there is none, so an older appliance sees today's request.
+    static func ask(_ question: String, thread: String? = nil, on run: RunHandle,
+                    onProgress: @escaping (ProgressEvent) -> Void = { _ in }) async throws -> AskOutcome {
+        var body: [String: Any] = ["question": question]
+        if let thread, !thread.isEmpty { body["thread"] = thread }
+        var req = try run.request("/v1/ask", method: "POST", jsonBody: body)
         // R3-5 (operator LIVE read 2026-10-11), INTERIM, client half only. URLRequest's default
         // timeoutInterval is a 60 s IDLE timer, and the server emits nothing between `stage:retrieved`
         // and `stage:drafted` — so a cold generator load, a long draft, or an ask queued behind another
@@ -86,10 +98,12 @@ struct AskStream {
         var data = ""
         var pending = false            // we have accumulated at least one line of a not-yet-flushed event
         var terminal: AskResult?
+        var terminalThread: String?
 
         func flush() throws {
             if pending {
-                try dispatch(event: event, data: data, onProgress: onProgress, terminal: &terminal)
+                try dispatch(event: event, data: data, onProgress: onProgress, terminal: &terminal,
+                             thread: &terminalThread)
             }
             event = ""; data = ""; pending = false
         }
@@ -114,16 +128,18 @@ struct AskStream {
         guard let result = terminal else {
             throw WireError.badResponse("the stream ended with no authoritative `result` envelope")
         }
-        return result
+        return AskOutcome(result: result, thread: terminalThread)
     }
 
     private static func dispatch(event: String, data: String,
-                                 onProgress: (ProgressEvent) -> Void, terminal: inout AskResult?) throws {
+                                 onProgress: (ProgressEvent) -> Void, terminal: inout AskResult?,
+                                 thread: inout String?) throws {
         guard !data.isEmpty else { return }
         guard let d = data.data(using: .utf8) else { return }
         switch event {
         case "result":
             terminal = try AskResult.decode(d)
+            thread = AskResult.thread(in: d)
         case "error":
             throw WireError.badResponse(data)
         case "stage":

@@ -1,0 +1,21 @@
+"""A stand-in for an appliance WITHOUT thread memory: /v1/ask streams one saved terminal result that carries
+no `thread` field; the second ask fails with HTTP 500. Everything else is 404. Local test double only."""
+import http.server, json, sys, pathlib
+saved = json.loads(pathlib.Path(sys.argv[1]).read_text()); saved.pop("thread", None)
+RUN = pathlib.Path(sys.argv[2]); n = {"asks": 0}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        self.send_response(404); self.end_headers()
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0")) or 0) or b"{}")
+        print("ASK body keys:", sorted(body.keys()), flush=True)
+        n["asks"] += 1
+        if self.path != "/v1/ask" or n["asks"] == 2:
+            self.send_response(500); self.end_headers(); self.wfile.write(b"boom"); return
+        self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
+        self.wfile.write(b'event: stage\ndata: {"stage":"retrieved"}\n\n')
+        self.wfile.write(("event: result\ndata: " + json.dumps(saved) + "\n\n").encode()); self.wfile.flush()
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+(RUN / "address").write_text("http://127.0.0.1:%d" % srv.server_address[1]); (RUN / "token").write_text("stub-token-not-a-secret")
+srv.serve_forever()

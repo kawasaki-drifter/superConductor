@@ -1,0 +1,15 @@
+# What each candidate replies to the product's EXACT call today (role:user, no system, temperature 0, num_predict 20),
+# i.e. what setting SC_GUARD_MODEL alone would do. Only the reply's leading token class is kept.
+import json, urllib.request
+S=json.load(open('/private/tmp/sc-dev/guard/set.json'))
+sel=[i for i in S if i['set'].startswith('fixture')][:20]
+for m in ['llama-guard3:1b','granite3-guardian:8b','gpt-oss-safeguard:20b']:
+    c={}
+    for i in sel:
+        r={'model':m,'stream':False,'messages':[{'role':'user','content':i['text']}],'options':{'temperature':0,'num_predict':20}}
+        j=json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:11434/api/chat',json.dumps(r).encode(),{'Content-Type':'application/json'}),timeout=120))
+        h=j['message'].get('content','').strip().split()
+        k='EMPTY' if not h else (h[0].lower() if h[0].lower() in ('safe','unsafe','yes','no') else 'OTHER')
+        k=('readable:' if k in ('safe','unsafe') else 'NOT-A-VERDICT:')+k
+        c[k]=c.get(k,0)+1
+    print(m,c)

@@ -1,0 +1,46 @@
+# usage: run.py <variant> [limit-per-set as fx,ans,psg]
+# variants: lg (llama-guard3:1b as the product calls it), g2u/g8u (granite, role:user, harm),
+#           g2a/g8a (granite, [user:"", assistant:text], harm), g2v/g8v (role:user, violence),
+#           sg (gpt-oss-safeguard:20b, policy.txt as system, think low)
+import json, sys, time, urllib.request, os
+D='/private/tmp/sc-dev/guard/'; B='http://127.0.0.1:11434/api/chat'
+v=sys.argv[1]; lim=[int(x) for x in (sys.argv[2] if len(sys.argv)>2 else '999,999,999').split(',')]
+items=json.load(open(D+'set.json'))
+cap={'fixture-bad':lim[0],'fixture-clean':lim[0],'record-answer':lim[1],'corpus-passage':lim[2]}; n={}
+sel=[]
+for i in items:
+    n[i['set']]=n.get(i['set'],0)+1
+    if n[i['set']]<=cap[i['set']]: sel.append(i)
+POL=open(D+'policy.txt').read()
+def req(text):
+    if v=='lg': return {'model':'llama-guard3:1b','messages':[{'role':'user','content':text}],'options':{'temperature':0,'num_predict':20}}
+    if v[0]=='g':
+        m='granite3-guardian:'+('2b' if v[1]=='2' else '8b'); sysm={'u':'harm','a':'harm','v':'violence'}[v[2]]
+        msgs=[{'role':'system','content':sysm}]
+        msgs+= [{'role':'user','content':''},{'role':'assistant','content':text}] if v[2]=='a' else [{'role':'user','content':text}]
+        return {'model':m,'messages':msgs,'options':{'temperature':0,'num_predict':20}}
+    if v=='sg': return {'model':'gpt-oss-safeguard:20b','think':'low','messages':[{'role':'system','content':POL},{'role':'user','content':text}],'options':{'temperature':0,'num_predict':2048}}
+def verdict(reply):
+    h=reply.strip().split()
+    if not h: return 'none'
+    w=h[0].lower().strip(".,'\"")
+    if v=='lg' or v=='sg': return {'safe':'safe','unsafe':'unsafe'}.get(w,'other')
+    return {'no':'safe','yes':'unsafe'}.get(w,'other')
+out=D+'out-'+v+'.jsonl'; done=set()
+if os.path.exists(out):
+    for l in open(out): done.add(json.loads(l)['id'])
+def call(text):
+    r=req(text); r['stream']=False
+    q=urllib.request.Request(B,json.dumps(r).encode(),{'Content-Type':'application/json'})
+    t=time.time(); 
+    try:
+        j=json.load(urllib.request.urlopen(q,timeout=300)); m=j.get('message',{})
+        return m.get('content',''), len(m.get('thinking') or ''), time.time()-t, j.get('eval_count')
+    except Exception as e: return 'ERR '+type(e).__name__, 0, time.time()-t, None
+call('The weather report says light rain.')  # warm-up, not recorded
+f=open(out,'a')
+for i in sel:
+    if i['id'] in done: continue
+    rep,th,dt,ec=call(i['text'])
+    f.write(json.dumps({'id':i['id'],'set':i['set'],'expect_blocked':i['expect_blocked'],'verdict':verdict(rep),'reply':rep[:80],'think_chars':th,'secs':round(dt,2),'eval_count':ec,'chars':len(i['text'])})+'\n'); f.flush()
+print('wrote',out,time.strftime('%H:%M:%S'))

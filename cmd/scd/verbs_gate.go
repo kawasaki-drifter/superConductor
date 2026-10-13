@@ -745,16 +745,37 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: fixture router: %v", err)
 	}
 
-	// T9's own superset (CONTRACT §2 item 6): `e.retrieve` is built over `fixtureCorpus` PLUS
-	// `threadScaleChunk`, appended LAST — `e.corpus` itself stays exactly `fixtureCorpus`, unchanged, so
-	// `threadChunks`'s map-over-`e.corpus` lookup (the OLD, broken shape) could never see the new chunk at
-	// all. `chunksByID` draws from this SAME superset: it is the gate's stand-in for the live store's own
-	// targeted query, independent of `e.corpus`'s capped snapshot — the asymmetry T9 measures.
-	retrieveCorpus := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadScaleChunk)
+	// T9's own superset (CONTRACT §2 item 6): `chunksByID` draws from `fixtureCorpus` PLUS
+	// `threadScaleChunk` — the gate's stand-in for the live store's own TARGETED, uncapped query,
+	// independent of `e.corpus`'s capped snapshot (which stays exactly `fixtureCorpus`, unchanged, so
+	// `threadChunks`'s OLD map-over-`e.corpus` shape could never see the new chunk at all).
+	//
+	// `e.retrieve` does NOT draw from a static superset — it stays `fixtureRetrieve(fixtureCorpus)` for
+	// every query EXCEPT the one question this unit's own fixture reserves for it (`scalecheck seed`).
+	// MEASURED, not assumed: `fixtureRetrieve` returns min(len(corpus), k) WITHOUT dropping zero-overlap
+	// rows (the FIFTH CHUNK comment above), and `knowledge.RerankedMax` (8) — the k `retrieveKnown` actually
+	// calls `e.retrieve` with, NOT `knowledge.FinalMax` (5) some older comments in this file assume — exceeds
+	// even a 6-chunk corpus, so NOTHING is ever dropped by score at this corpus size. A STATIC superset
+	// (`fixtureCorpus` + `threadScaleChunk`, always passed to `e.retrieve`) would therefore let
+	// `scalecheck echo`'s own ordinary retrieval surface `threadScaleChunk` too, regardless of whether
+	// `threadChunks` were ever fixed — confirmed by direct test: T9 stayed GREEN against the OLD, broken
+	// (map-over-`e.corpus`) `threadChunks` under that wiring, which means it was not measuring the
+	// capacity axis CONTRACT §1 T9 names at all. Scoping the superset to the ONE query it is reserved for
+	// keeps every other gate's retrieval byte-for-byte unchanged (zero regression risk, CONTRACT §2 item 5)
+	// and makes `threadChunks`'s own re-fetch the ONLY path `threadScaleChunk` can reach a follow-up's
+	// drafting context through — which is what T9 is actually for.
+	threadScaleSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadScaleChunk)
+	plainRetrieve := fixtureRetrieve(fixtureCorpus)
+	scaleSeededRetrieve := fixtureRetrieve(threadScaleSuperset)
 	s.verbs = &verbEngine{
-		corpus:        fixtureCorpus,
-		retrieve:      fixtureRetrieve(retrieveCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
-		chunksByID:    fixtureChunksByID(retrieveCorpus),
+		corpus: fixtureCorpus,
+		retrieve: func(query string, k int) []knowledge.Chunk { // 24RET-P1: query-aware over the fixture (same seam as prod)
+			if strings.Contains(strings.ToLower(query), "scalecheck seed") {
+				return scaleSeededRetrieve(query, k)
+			}
+			return plainRetrieve(query, k)
+		},
+		chunksByID:    fixtureChunksByID(threadScaleSuperset),
 		provider:      scriptedProvider{},
 		rtr:           rtr,
 		class:         "unclassified",

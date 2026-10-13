@@ -61,3 +61,7 @@ staple it and relaunch it."
 Rollback is yesterday's 08:26 backup plus the fresh one the stop step takes. The `docs/07` row for the
 thread field is still a prepared diff (`ops/conductor/prepared-diffs/L3.7-docs07-thread-field.md`); it
 lands on the operator's word ("apply the thread diff") and is independent of installing.
+
+## 07:45 — INSTALLED
+The operator sent the sentence at 07:43; this bundle is on the appliance. Record:
+`ops/DEPLOY-WINDOW-RECORD-2026-10-13-thread.md`.

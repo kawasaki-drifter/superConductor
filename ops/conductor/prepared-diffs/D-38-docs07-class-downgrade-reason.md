@@ -1,5 +1,15 @@
 # Prepared: `docs/07-APP-API.md` §4 amendment — `downgrade_reason` grows a fifth member, `"class"` (D-38)
 
+> **HELD, 2026-10-13 (D-39 ruling, delegated) — DO NOT APPLY AS-IS.** This diff's own bind 5 named the
+> trigger condition this ruling found already met: a sixth distinct downgrade mechanism
+> (`gates/grounding-absence-cap`'s `G-ABSCAP-a/-b/-c`) surfaced — before this diff was itself applied, which
+> `D-39` reads as immaterial to the bound's substance. The mandatory mechanism-independent reframe is
+> triggered now rather than landing this as a literal fifth enum string only to collapse it again shortly
+> after. This file's root-cause analysis (`closeClass` forcing the class token closed before any content
+> veto runs) is NOT reversed and feeds directly into the reframe as one of the mechanisms it must cover;
+> only the "ship it as a fifth literal enum string" application is superseded. See `ops/conductor/
+> DECISIONS-LOG.md` D-39.
+
 > Staged, not applied. Operator word lands this, same channel D-15/D-20/D-23/R3-4/D-30/D-37 already used.
 
 `docs/07-APP-API.md` §4's own header rule — the reviewer and builder are forbidden from inventing the

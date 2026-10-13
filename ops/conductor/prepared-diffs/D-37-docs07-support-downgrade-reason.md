@@ -1,5 +1,14 @@
 # Prepared: `docs/07-APP-API.md` §4 amendment — `downgrade_reason` grows a fourth member, `"support"` (D-37)
 
+> **HELD, 2026-10-13 (D-39 ruling, delegated) — DO NOT APPLY AS-IS.** A sixth distinct downgrade mechanism
+> (`gates/grounding-absence-cap`'s `G-ABSCAP-a/-b/-c`) surfaced before this diff landed, triggering `D-38`
+> bind 5's mandatory mechanism-independent reframe. Landing this four-member enum step now would be pure
+> churn — the reviewer would re-author `G-VCV-w` against it only to redo that work again once the reframe
+> collapses the vocabulary. This file's root-cause analysis (the base support veto refusing a resolved
+> citation) is NOT reversed and feeds directly into the reframe as one of the mechanisms it must cover; only
+> the "ship it as a fourth literal enum string" application is superseded. See `ops/conductor/
+> DECISIONS-LOG.md` D-39.
+
 > Staged, not applied. Operator word lands this, same channel D-15/D-20/D-23/R3-4/D-30 already used.
 
 `docs/07-APP-API.md` §4's own header rule — the reviewer and builder are forbidden from inventing the

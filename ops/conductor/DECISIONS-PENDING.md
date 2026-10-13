@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-39 ruled 2026-10-13, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-39 — closed, text preserved for the record</summary>
+
 ### D-39 — `gates/grounding-absence-cap`'s G-ABSCAP-a/-b/-c require the absence-capped claim to be SERVED on `/v1/ask`'s terminal envelope (`class=="ungrounded"`, empty citations, text intact) — this is a SIXTH distinct `servedOnly`-strips-the-witness cause (`D-30`/`D-36`/`D-37`/`D-38`'s own lineage), and `D-38`'s ruling binds that a sixth mechanism "triggers the mandatory reframe... not a sixth wire member." Does the reframe happen now, or does G-ABSCAP-a/-b/-c stay honestly RED until it lands, matching `D-37`'s own precedent for `G-VCV-w`?
 
 Filed by the builder, 2026-10-13, building `24GROUND-P58` (`gates/grounding-absence-cap`, reviewer-gated
@@ -64,6 +69,8 @@ isn't) without pre-empting the larger, genuinely-deferred option-1 reframe quest
 and handed to a future adjudicator round. Recorded in `TODO-24GROUND-P58-builder.md` ## HOLES.
 
 **Proposer:** builder, 2026-10-13.
+
+</details>
 
 <details>
 <summary>D-38 — closed, text preserved for the record</summary>

@@ -13,6 +13,47 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+### Bucket-D hygiene pass — RUN 2026-10-13 (delegated, adjudicator)
+
+Not a D-item ruling — no proposer filed one, and `DECISIONS-PENDING.md`'s `## OPEN` section held nothing
+live this session (D-35 and D-X1 are its most recent entries, both already closed). Recorded here anyway
+because it is a standing-authorized ledger act (`ops/conductor/ADDENDUM.md` §4, "V1 LINE ACCEPTED" bullet:
+"One hygiene pass (adjudicator or reviewer, once): re-status the 18 'reads OPEN, looks done' rows of
+bucket D after checking each row's own closing evidence. Check first; several were sorted by reading
+only.") and because this role's own §3 binds me to record any OPEN-FINDINGS Status edit I make.
+
+**What was checked, not merely read:** all 18 bucket-D row ids named in `ops/V1-LINE-PROPOSAL-2026-10-12.md`
+(`24LIB-P1`, `24L38-P1/P2/P3`, `R3-6`, `R3-7`, `24INV-P3`, `24LIVE-P1`, `24GROUND-P4/P9/P23`,
+`24ENTAIL-P1/P2`, `24REC-P4`, `24CONF-P18`, `24EVAL-P3`, `24RETR-P21/P25`). A subagent pulled each row's
+full text and, separately, I independently re-verified the two cases where the row's own text was not
+sufficient on its own: `24INV-P3` (ran `CGO_ENABLED=1 go build -tags gate -o /tmp/scd-gate-check
+./cmd/scd/` myself — succeeds clean, confirming commit `67a6a8828`'s fix; the row's own text never
+recorded this, so the OPEN-FINDINGS edit adds the evidence, not merely a marker flip) and `24CONF-P18`
+(independently grepped `24CONF-P1`'s and `24GROUND-P39`'s own rows — both already read `CLOSED
+2026-09-21` — and confirmed `OPEN-FINDINGS.md`'s own rules-section header, lines 1-22, already carries
+the `D-16` correction `24CONF-P18` asked for).
+
+**9 rows CLOSED** (their own text already stated a later acceptance/closure; only a stale leading `OPEN`
+marker was corrected, same convention this ledger already used for `24CONF-P1`/`24GROUND-P39`):
+`24LIB-P1`, `24GROUND-P4` (both duplicate rows), `24GROUND-P9`, `24GROUND-P23`, `24ENTAIL-P1`,
+`24ENTAIL-P2`, `24REC-P4`, `24RETR-P25`. **2 rows CLOSED with evidence appended** (fix was real but
+undocumented in the row itself): `24INV-P3`, `24CONF-P18`. **7 rows left OPEN, unchanged, on their own
+terms** — each names a concrete unresolved residual or an operator-reserved closure step, not a stale
+marker: `24L38-P1` (compose-step gates still owed), `24L38-P2` (mechanism fix still owed),
+`24L38-P3` (gate/mutant pass explicitly still owed), `R3-6` and `R3-7` (closure explicitly reserved to
+the operator's own LIVE read), `24LIVE-P1` (row's own text: "stays OPEN until the reviewer lane executes
+the amended binds and reports here" — no such report present), `24EVAL-P3` (row's own text: stays OPEN
+for one remaining reason, an operator-only constitution-doc prepared-diff), `24RETR-P21` (closed
+separately already at `docs/00` §6 2026-09-27 as a campaign-level ruling; the row itself documents an
+active Phase-2 tooling block, correctly still open at the row level for that reason).
+
+**Verified after editing:** `sh scripts/citations.sh --check` → violations=0 (434 cited); `sh
+scripts/lineage.sh --check` → violations=0; `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09
+./gates/D0/` → ok. `git diff --stat OPEN-FINDINGS.md` → 11 insertions / 11 deletions, line count
+unchanged (451), confirming every edit was in-place text substitution, no structural change to the
+table. No gate, CONTRACT, or product code touched. `delegated`; reopens at operator word like any other
+act under this file's own standing terms.
+
 ### D-35 — `24GROUND-P44`'s fix (`probs[1]`→`probs[best]`) correctly surfaces that `sentenceContradicts`'s poisoning mechanism fires on topically-unrelated sentence pairs at high confidence (the underlying NLI model's own miscalibration, not a wiring bug) — should the rebuilt binary's bind-3 repoint proceed for `gates/grounding-contradiction-wire`/`-coordinated-disjunct`, and who scopes the companion fix? — RULED 2026-10-12 (delegated)
 
 **Verdict: RULE on all three sub-questions the proposer actually raised — none of them is reserved-set or needs operator-only information.**

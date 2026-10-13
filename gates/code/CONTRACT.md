@@ -804,6 +804,84 @@ duplicating its own subtest for revert.
 
 ---
 
+## Amendment (round 14) — `24CODE-P19`'s ruling (zeroize ends the Code session first)
+
+*Written against `24CODE-P19`'s own ruling text (`OPEN-FINDINGS.md`, filed by the operator's session
+hand 2026-10-12 23:25 under the operator's word of 07:40) and the CURRENT, unfixed
+`cmd/scd/operator_zeroize.go`/`cmd/scd/main.go` — read only to confirm the starting RED and the exact
+call sites this amendment's gate exercises (`handleOperatorZeroize`'s `shredEffect` closure calls only
+`cryptoshred.Shred(shredHalves...)`; no call anywhere in the zeroize path ends the Code session first),
+the same discipline every prior amendment in this file follows.*
+
+`24CODE-P19` (HIGH, inherits `24CODE-P18`'s grade): `handleOperatorZeroize` shreds the sixth half
+(`knowledge.CodeMirrorHalf(codeRoot(*runDir))`, `24CODE-P3` item 3) without first ending the open Code
+session. A task still mid-turn when zeroize fires holds no lock during its own wait (the fixture's
+model-turn pause is a bare sleep-poll, the same shape `G-CODEp`'s own `pausedTurn` already uses) and its
+`Mirror` handle is not yet `closed` — so a write that lands AFTER the shred's own walk has already run
+still succeeds: `Mirror.WriteFile` (`services/codeagent/mirror.go`) calls
+`os.MkdirAll(filepath.Dir(p), 0o755)` unconditionally whenever `m.closed` is false, which happily
+recreates whatever directory structure the shred just removed. The operator is told
+`200 {"zeroized":true}` over a workspace that is not, in fact, gone — `docs/00` §3's own invariant ("one
+zeroize renders the whole workspace unrecoverable") made false for anyone with an open Code session.
+
+### D-11 — the zeroize-pause lever (`24CODE-P19`'s own ruling, restated as the frozen seam)
+
+The SAME family as `G-CODEp`'s model-turn pause: a fourth, independent task-text marker,
+`codeZeroizeMarker` ("`CODE_GATE_ZEROIZE_PAUSE`"). On its first turn it behaves exactly like
+`codePauseMarker` — writes `code-gate-zeroize-paused` then waits (bounded, ten seconds, the same honest
+incomplete-turn failure on expiry) for `code-gate-zeroize-resume`. Where `codePauseMarker`'s own
+`pausedTurn` returns `Final` the instant it is resumed, THIS marker's resumed turn instead issues ONE
+`edit` tool call (the ordinary fixture edit: `a.py` ← `print('CODE_GATE_OK')`), finalizing
+(`Final: "CODE_GATE_ZEROIZE_EDIT_DONE"`) only on the turn after that. This is the one piece of
+fixture-only behavior `24CODE-P19`'s own ruling names directly ("extend that scripted task so that after
+resume it performs one more edit") — a real build never ships a task text that pauses the model, the
+same restriction D-2/`G-CODEp` already carry.
+
+### G-CODEae (C2, D-6, D-11, 24CODE-P19)
+
+*No lever for the OPERATOR trigger itself — it drives the REAL `POST /v1/operator/zeroize` through a
+genuinely sealed store and a genuinely signed `ed25519` grant, the same idiom `gates/operator-runtime`'s
+own `G-OPRT-a` already uses to prove the runtime trigger against a live `scd`. Because
+`scripts/run.sh`/`just run` has no `-mission-key-file`/`-op-pubkey-file` passthrough, this gate boots its
+OWN `scd` process directly (`go build -tags gate -o <bin> ./cmd/scd`, then launched with
+`-run-dir`/`-mission-key-file`/`-mission-id`/`-op-pubkey-file`) — the same direct-boot shape `G-OPRT-a`
+already establishes, with `-tags gate` added so `wireCode`'s fixture Code engine is present too
+(`wireCode()` runs unconditionally at boot, independent of any loadout, `cmd/scd/main.go:1049`). A
+SEPARATE `Test` function (`TestCodeZeroize`), not a `TestCode` subtest — the two need incompatible
+boots, so `TestCode$`'s own existing verification command does not change.*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEae** | a fresh workspace registered, then a `/v1/code/task` call naming D-11's `codeZeroizeMarker`, paused mid-turn; while it sits paused, a VALIDLY SIGNED `POST /v1/operator/zeroize` grant answers `200 {"zeroized":true}`; resuming the task and reading its stream to the end must then show exactly one `error` event and ZERO `result` events; and the code root under the run dir (`<rundir>/code`) must hold NO files afterward — a walk that finds even one is the race itself, a late write landing in a root the operator was just told was destroyed | `24CODE-P19`'s own named gap: nothing in `handleOperatorZeroize` ends the Code session before shredding the mirror root, so the resumed turn's `edit` tool call — issued AFTER the shred's walk has already run, with the `Mirror` still open (`closed==false`) — recreates the exact file structure the shred just removed, via `Mirror.WriteFile`'s own unconditional `os.MkdirAll` |
+
+Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -count=1
+-run 'TestCodeZeroize$' -v ./gates/code/...`, 14.37s): `TestCodeZeroize` FAILS at
+`waitForZeroizePauseSentinel`'s own 10s bound — `code-gate-zeroize-paused` never appears, because D-11's
+lever does not exist yet, so sending `codeZeroizeMarker` as the task text runs the ORDINARY 3-turn
+fixture script instead of pausing (the correct starting RED, the same shape `G-CODEp`'s and `G-CODEt`'s
+own first authoring rounds recorded for their own, then-nonexistent levers — the race assertion itself
+is never reached). Separately verified no rot in the existing unit (`CGO_ENABLED=1 go test -tags "gate
+livegate" -count=1 -run 'TestCode$' -v ./gates/code/...`, 35.35s): all 41 pre-existing subtests PASS.
+`CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...` clean.
+
+**What G-CODEae cannot see:** it exercises exactly one call site (the task route) racing exactly one
+shred half (the Code mirror) — not the symmetric question for `apply`/`revert` mid-flight when zeroize
+fires (both hold `actMu` for their whole body, D-6, so a correct fix that waits on `actMu` before
+shredding closes that case by the same all-or-nothing argument `G-CODEz`'s own amendment already uses,
+but this gate does not drive it directly). It also makes no direct assertion about the record
+(`/v1/transparency`): after a genuine crypto-shred a store-backed read errors regardless of whether this
+specific task's result was ever appended (`gates/operator-runtime`'s own `G-OPRT-a` already establishes
+that post-zeroize effect on `/v1/library`), so a row-count comparison across the shred is not a
+meaningful discriminator here — the "nothing appended" half of `24CODE-P19`'s own ruling text is covered
+structurally by the `error`-never-`result` assertion this gate already makes: `streamTask` only calls
+`record` on the path that also serves a `result`, the invariant `G-CODEp`'s own discard subtests already
+certify elsewhere in this file. No mutants written this round — nothing built yet to mutate against
+D-11 or G-CODEae (the same reasoning every first-round amendment in this file uses); acceptance-round
+work once the builder's fixture lever (`code_gate.go`) and the session-close-before-shred fix
+(`cmd/scd/operator_zeroize.go`/`cmd/scd/main.go`) land.
+
+---
+
 ## Decisions / Holes (carried into `REVIEW-CODE-r3.md`)
 
 - **D-1 (inherited)** — the `SCD_BUILD_TAGS=gate` boot seam (`gates/verbs-substance` D-1, reused verbatim by
@@ -1030,3 +1108,4 @@ duplicating its own subtest for revert.
 | 2026-10-13 | **Amendment (round 12): added D-9 (the record lever, PAUSE xor FAIL, the same family as `G-CODEp`'s model-turn pause and D-4's read-pause) and `G-CODEaa`/`G-CODEab`/`G-CODEac`, per the operator's ruling `24CODE-P17`.** `G-CODEaa` (ruling 1, `H-code-k`): a task's own record append PAUSED must block a concurrent `POST /v1/code/workspace` and a concurrent `POST /v1/code/close` from completing until it resumes and the result is served/recorded. `G-CODEab` (ruling 2, `H-code-l`): an apply or revert whose record append is FAILED must answer an error with the folder undone to what it was (apply: the pre-call bytes; revert: the applied bytes it started from, not the restored ones) and the apply_id still usable once the fail lever clears. `G-CODEac` (ruling 3, `H-code-b`): a task whose record append is FAILED must end in exactly one `error`, never a `result`, with `/v1/status` and the record untouched. Naming note recorded: continues past `z` as `aa`/`ab`/`ac` rather than reusing a letter. Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestCode$' -v ./gates/code/...`, two runs, 46.46s/48.56s): both `GCODEaa_*` subtests FAIL at `waitForRecordPauseSentinel`'s own 10s bound (the lever does not exist, so arming it has no effect); `GCODEab_apply_undoes_on_failed_record` and `GCODEab_revert_undoes_on_failed_record` both FAIL with the real call still answering `200` and a real write (the fail arm has no effect); `GCODEac_task_record_fail_ends_in_error_never_result` FAILS with the stream still serving a `result` (0 `error` events). All 34 pre-existing subtests PASS both runs, no rot. `go vet -tags "gate livegate" ./gates/code/...` clean. `sh scripts/citations.sh --check`/`sh scripts/lineage.sh --check` both violations=0; `go test -tags gate -run TestG09 ./gates/D0/` ok; `just tripwire` (foreground, to completion) deterministic subset GREEN. No mutants written this round — nothing built yet to mutate against D-9 or the three new gates (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's lever, lock-span fix and undo-on-fail logic land. | `24CODE-P17` (HIGH, `OPEN-FINDINGS.md`) — the operator's own ruling, naming the standing order: "reviewer gates RED, builder builds the lever and the lock, mutant pass. This is the last hardening row on L3.9." |
 | 2026-10-13 | **Rot repair (round 32/r32), before this round's own work: `--verify-applies gates/code` found SIX mutants ROTTED by `b30`'s D-9 refactor** — `g-codec-skip-record.sh`, `g-codep-no-supersede-recheck.sh`, `g-codet-revert-releases-lock-before-write.sh`, `g-codev-apply-releases-lock-before-write.sh`, `g-codew-apply-skips-record.sh`, `g-codew-revert-skips-record.sh`. All six targeted text that `b30` changed: `apply`/`revert`/`recordCodeAct` dropped their `record recordFunc` parameter for the new `e.record` field, `streamTask`'s supersede-recheck-to-record span moved under `actMu` (D-9, H-code-k), and `apply`/`revert`'s `recordCodeAct` error paths gained undo-on-fail bodies (D-9, H-code-l) — none invented a new mutation, each re-pointed its anchor at the current source text for the SAME mutation it already certified. Re-verified: `--verify-applies gates/code` clean (34/34 apply), then each of the six re-verified individually in the foreground (`sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh`) — all six RED, GREEN before the mutation. | `ops/conductor/ADDENDUM.md` §0's own precedent (REVIEWER r138, memory) — "run the tree-wide rot check EVERY round," before any new authoring or acceptance work, not assumed clean from the prior round's own green. |
 | 2026-10-13 | **Acceptance mutant pass for `G-CODEaa`/`G-CODEab`/`G-CODEac` (round 12/r32), after `b30` (`1db5a3f5a`) landed D-9's record lever, `streamTask`'s lock-span fix and `apply`/`revert`'s undo-on-fail bodies.** Four mutants added: `g-codeaa-record-outside-lock.sh` (releases `actMu` right after the supersede recheck, before the record append — `H-code-k`'s gap reopened); `g-codeab-apply-skips-undo.sh` / `g-codeab-revert-skips-undo.sh` (each drops its own undo-on-fail body, keeping only the error return — two independent regressions, apply and revert are separate call sites); `g-codeac-task-serves-despite-record-fail.sh` (swallows the record error and serves the result anyway — `H-code-b`'s gap, now reachable for the first time with D-9's lever built). All four re-verified individually in the foreground (`sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh`, per `ops/conductor/ADDENDUM.md` §0 — this tree's reviewer no longer runs the full-unit `--apply-live` sweep): all four RED, GREEN before the mutation. `--verify-applies gates/code` clean (38/38) after. `H-code-k`/`H-code-l`/`H-code-b` each updated (MUTANT-VERIFIED, see Holes) — DISCHARGED pending the operator's hand's full-unit sweep over a commit containing these four; the newest `ops/conductor/SWEEP-CODE-*.md` (`SWEEP-CODE-20261013-0113.md`, commit `e8f42b464`) predates both the rot and this round's mutants, so it does not cover them — citing the sweep that does is this acceptance's own last step, same precedent `G-CODEz`'s own discharge used. | `24CODE-P17`'s acceptance — `b30`'s fix made `G-CODEaa`/`G-CODEab`/`G-CODEac` green; this round's mutant pass, and the rot repair that preceded it, is what makes that green mean something (this role's §3/§6). |
+| 2026-10-13 | **Amendment (round 14): added D-11 (the zeroize-pause lever, the same family as `G-CODEp`'s model-turn pause) and `G-CODEae`, per the operator's ruling `24CODE-P19` (inherits `24CODE-P18`'s HIGH grade).** `handleOperatorZeroize` shreds the Code mirror root without first ending the open Code session, so a task paused mid-turn when zeroize fires can still land a write in the "destroyed" root afterward (`Mirror.WriteFile`'s own unconditional `os.MkdirAll`, `services/codeagent/mirror.go`, recreates whatever the shred just removed while `m.closed` stays false). `G-CODEae`: a task paused via D-11's `codeZeroizeMarker`, zeroized while paused (`200 {"zeroized":true}`), then resumed, must end its stream in exactly one `error` (never a `result`), and the code root under the run dir must hold no file afterward. A SEPARATE `Test` function (`TestCodeZeroize`), not a `TestCode` subtest: this gate boots its own sealed, operator-armed `scd` directly (`gates/operator-runtime`'s own `G-OPRT-a` boot shape, `-tags gate` added), since `just run` has no `-mission-key-file`/`-op-pubkey-file` passthrough. Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestCodeZeroize$' -v ./gates/code/...`, 14.37s): FAILS at `waitForZeroizePauseSentinel`'s own 10s bound — D-11's lever does not exist yet, so the marker runs the ordinary 3-turn script instead of pausing; the race assertion itself is never reached, the correct starting RED. No rot in the existing unit: `CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestCode$' -v ./gates/code/...` — all 41 pre-existing subtests PASS, 35.35s. `go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round — nothing built yet to mutate against D-11 or G-CODEae (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's fixture lever and the session-close-before-shred fix land. | `24CODE-P19` (HIGH, `OPEN-FINDINGS.md`) — the operator's own ruling, naming the standing order: "reviewer gates RED, builder builds, mutant pass; `24CODE-P18` closes with it." |

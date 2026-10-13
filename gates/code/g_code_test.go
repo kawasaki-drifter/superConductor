@@ -15,6 +15,7 @@
 package code
 
 import (
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -28,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"superconductor/core/auth"
 	"superconductor/services/inference"
 )
 
@@ -2764,6 +2766,222 @@ func codeMirrorDirFor(t *testing.T, clone, marker string) string {
 	t.Fatalf("G-CODEad setup: no mirror-* directory under %q contains %q (found %d candidate dir(s)).",
 		codeDir, marker, len(matches))
 	return ""
+}
+
+// --- G-CODEae (24CODE-P19, D-11) helpers: a sealed store + an armed operator trigger, booted directly --
+//
+// A DIFFERENT boot from TestCode's own `bootFixtureBinary` (which runs `just run`, with no
+// `-mission-key-file`/`-op-pubkey-file` passthrough): this builds and launches `scd` directly, the same
+// shape `gates/operator-runtime`'s own `G-OPRT-a` already establishes for proving the runtime zeroize
+// trigger against a live daemon, with `-tags gate` added so `wireCode`'s fixture Code engine is present
+// too (`wireCode()` runs unconditionally at boot, independent of any loadout — `cmd/scd/main.go:1049`).
+
+// codeZeroizeMarker is D-11's own fixture-only task text (gates/code/CONTRACT.md Amendment round 14,
+// 24CODE-P19): on this text alone, the fixture's scripted model pauses exactly like `codePauseMarker`
+// does, but on resume issues one more `edit` tool call instead of finalizing immediately — the one
+// piece of scripted behavior 24CODE-P19's own ruling names ("after resume it performs one more edit").
+const (
+	codeZeroizeMarker         = "CODE_GATE_ZEROIZE_PAUSE"
+	codeZeroizePausedSentinel = "code-gate-zeroize-paused"
+	codeZeroizeResumeSentinel = "code-gate-zeroize-resume"
+	codeZeroizePauseBound     = 10 * time.Second
+)
+
+func codeZeroizePausedPath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizePausedSentinel)
+}
+func codeZeroizeResumePath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeResumeSentinel)
+}
+
+func resetZeroizePauseSentinels(t *testing.T, runDir string) {
+	t.Helper()
+	_ = os.Remove(codeZeroizePausedPath(runDir))
+	_ = os.Remove(codeZeroizeResumePath(runDir))
+}
+
+func waitForZeroizePauseSentinel(t *testing.T, runDir string, bound time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(codeZeroizePausedPath(runDir)); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("G-CODEae FAILED: sentinel %q never appeared within %s — D-11's zeroize-pause lever never "+
+		"paused (or does not exist yet).\n(Until code_gate.go's scripted model gains it, this is "+
+		"correctly RED.)", codeZeroizePausedPath(runDir), bound)
+}
+
+func writeZeroizeResumeSentinel(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeZeroizeResumePath(runDir), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// codeRootUnderRunDir mirrors cmd/scd/code.go:1158's own `codeRootName = "code"` — a fixed, nameable
+// directory under the run dir (that file's own comment: "so a [boot sweep / zeroize] can find and
+// destroy it without threading a session pointer through"). Restated here as a literal, the same
+// convention this file's other sentinel paths already use, not imported (cmd/scd is package main).
+func codeRootUnderRunDir(runDir string) string { return filepath.Join(runDir, "code") }
+
+// filesUnder walks root and returns every REGULAR file found, relative to root. A missing root counts
+// as zero files (the destroyed-and-never-recreated case), not an error — "absent or empty" are the same
+// pass condition 24CODE-P19's own ruling names ("the code root under the run dir holds no file
+// afterwards (walk it — absent or empty)").
+func filesUnder(t *testing.T, root string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if !info.IsDir() {
+			rel, relErr := filepath.Rel(root, path)
+			if relErr != nil {
+				rel = path
+			}
+			out = append(out, rel)
+		}
+		return nil
+	})
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("G-CODEae: walking %q: %v", root, err)
+	}
+	return out
+}
+
+// bootSealedCodeFixture builds `scd` with `-tags gate` straight from the repo root (not a clone — the
+// same isolation `gates/operator-runtime`'s own `bootSealedWithOperator` relies on: its own `-run-dir`
+// is this helper's caller-owned temp dir, so nothing here can collide with another boot) and launches it
+// sealed, with the given operator public key armed, returning (base, token, runDir, stop).
+func bootSealedCodeFixture(t *testing.T, operatorPub []byte) (base, token, runDir string, stop func()) {
+	t.Helper()
+	root := repoRoot(t)
+	dir := t.TempDir()
+	runDir = filepath.Join(dir, "run")
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pubFile := filepath.Join(dir, "op.pub")
+	if err := os.WriteFile(pubFile, operatorPub, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(dir, "mission.key")
+	if err := os.WriteFile(keyFile, []byte("test-mission-key-material-0000000000ae"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	bin := filepath.Join(dir, "scd")
+	build := exec.Command("go", "build", "-tags", "gate", "-o", bin, "./cmd/scd")
+	build.Dir = root
+	build.Env = append(os.Environ(), "CGO_ENABLED=1")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("G-CODEae: build scd -tags gate: %v\n%s", err, out)
+	}
+	cmd := exec.Command(bin, "--run-dir", runDir,
+		"--mission-key-file", keyFile, "--mission-id", "codeae",
+		"--op-pubkey-file", pubFile)
+	cmd.Dir = root
+	logf, logErr := os.Create(filepath.Join(dir, "scd.log"))
+	if logErr != nil {
+		t.Fatal(logErr)
+	}
+	cmd.Stdout, cmd.Stderr = logf, logf
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("G-CODEae: start scd: %v", err)
+	}
+	stop = func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }
+
+	deadline := time.Now().Add(bootBudget)
+	for time.Now().Before(deadline) {
+		a, e1 := os.ReadFile(filepath.Join(runDir, "address"))
+		tk, e2 := os.ReadFile(filepath.Join(runDir, "token"))
+		if e1 == nil && e2 == nil && len(a) > 0 && len(tk) > 0 {
+			return strings.TrimSpace(string(a)), strings.TrimSpace(string(tk)), runDir, stop
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "scd.log"))
+	stop()
+	t.Fatalf("G-CODEae: scd did not come up within %s.\n%s", bootBudget, b)
+	return "", "", "", nil
+}
+
+// TestCodeZeroize is G-CODEae (24CODE-P19, D-11) — a SEPARATE Test function from TestCode, because its
+// boot (a sealed store + an armed operator trigger) is incompatible with TestCode's own `just run` boot.
+// REVIEWER-authored against the CURRENT, unfixed `cmd/scd/operator_zeroize.go` (its `shredEffect`
+// closure calls only `cryptoshred.Shred(shredHalves...)` — no call anywhere in the zeroize path ends the
+// Code session first) — RED is expected until the builder adds that call ahead of the shred.
+func TestCodeZeroize(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, token, runDir, stop := bootSealedCodeFixture(t, pub)
+	defer stop()
+
+	workspaceRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), []byte("print('placeholder')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+	if reg.status != 200 {
+		t.Fatalf("G-CODEae setup: POST /v1/code/workspace returned %d, want 200 (body: %s).",
+			reg.status, reg.body)
+	}
+
+	resetZeroizePauseSentinels(t, runDir)
+	taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeZeroizeMarker))
+	waitForZeroizePauseSentinel(t, runDir, codeZeroizePauseBound)
+
+	grant := auth.Grant{Gate: auth.Zeroize, Payload: []byte("codeae"), Nonce: []byte("n-codeae-1")}
+	sig := ed25519.Sign(priv, auth.SigningInput(grant))
+	zBody, err := json.Marshal(map[string]any{
+		"gate": string(grant.Gate), "payload": grant.Payload, "nonce": grant.Nonce, "sig": sig,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	zOut := postJSON(t, base, "/v1/operator/zeroize", token, string(zBody))
+	if zOut.status != 200 {
+		t.Fatalf("G-CODEae FAILED: a valid Zeroize grant, fired while a Code task sat paused mid-turn, "+
+			"returned %d, want 200 (body: %s).", zOut.status, zOut.body)
+	}
+	var zResp struct {
+		Zeroized bool `json:"zeroized"`
+	}
+	if err := json.Unmarshal([]byte(zOut.body), &zResp); err != nil || !zResp.Zeroized {
+		t.Fatalf("G-CODEae FAILED: zeroize answered 200 but not {\"zeroized\":true} (body: %s).", zOut.body)
+	}
+
+	writeZeroizeResumeSentinel(t, runDir)
+	res := <-taskCh
+	if res.err != nil {
+		t.Fatalf("G-CODEae: POST /v1/code/task: %v", res.err)
+	}
+	if n := len(eventsNamed(res.events, "result")); n != 0 {
+		t.Fatalf("G-CODEae FAILED: a task resumed AFTER zeroize fired still served a `result` event "+
+			"(%d of them) — a session zeroize should have ended must not be able to finish and serve. "+
+			"Events: %s", n, summarize(res.events))
+	}
+	if n := len(eventsNamed(res.events, "error")); n != 1 {
+		t.Fatalf("G-CODEae FAILED: want exactly one terminal `error` event for a task resumed after its "+
+			"session was zeroized out from under it, got %d. Events: %s", n, summarize(res.events))
+	}
+
+	root := codeRootUnderRunDir(runDir)
+	if leftover := filesUnder(t, root); len(leftover) != 0 {
+		t.Fatalf("G-CODEae FAILED: the code root %q holds %d file(s) after zeroize answered "+
+			"{\"zeroized\":true} and the paused task's resumed edit finished — docs/00 §3's \"one "+
+			"zeroize renders the whole workspace unrecoverable\" is false for this workspace. "+
+			"Leftover: %v", root, len(leftover), leftover)
+	}
 }
 
 // registerFreshCodeWorkspace opens a brand-new, ordinary workspace — the same self-contained setup

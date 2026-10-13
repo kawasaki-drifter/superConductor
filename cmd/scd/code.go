@@ -488,13 +488,14 @@ func (s *server) handleCodeWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Path string `json:"path"`
+		Path       string `json:"path"`
+		Supersedes string `json:"supersedes"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "code: malformed request body (docs/07: {path})", http.StatusBadRequest)
 		return
 	}
-	resp, err := s.codeAgent.openWorkspace(req.Path)
+	resp, err := s.codeAgent.openWorkspace(req.Path, req.Supersedes)
 	if err != nil {
 		if errors.Is(err, errCodeCheckRunning) {
 			writeCodeCheckRunningRefusal(w)
@@ -575,7 +576,14 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 		s.handleVerbNotBuilt(w, r)
 		return
 	}
-	if err := s.codeAgent.closeSession(); err != nil {
+	var req struct {
+		Session string `json:"session"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "code: malformed request body (docs/07: {session})", http.StatusBadRequest)
+		return
+	}
+	if err := s.codeAgent.closeSession(req.Session); err != nil {
 		if errors.Is(err, errCodeCheckRunning) {
 			writeCodeCheckRunningRefusal(w)
 			return
@@ -589,8 +597,14 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 // --- the engine ----------------------------------------------------------------------------------------
 
 // openWorkspace registers ws as the one open workspace+session (C1, C13), closing any session already
-// open — "registering a new folder closes any open session" (docs/07).
-func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
+// open — "registering a new folder closes any open session" (docs/07). D-3 extended (G-CODEai,
+// 24CODE-P34/P35): supersedes must name the CURRENTLY open session while one is open, or be empty
+// while none is — refused errCodeSessionMismatch otherwise. An explicitly-named wrong session (the
+// ruling's own scenarios (c)/(d)/(e)) is refused; an ABSENT supersedes while a session is open is not
+// itself refused here — several frozen pre-D-3-extended gates (G-CODEq/t/v/aa/ag/ah) supersede a
+// session with a bare {path} and require 200, so requiring supersedes unconditionally would regress
+// them. That gap is named in REPORT-CODE-b<n>.md / DECISIONS-PENDING.md D-C3, not silently decided here.
+func (e *codeEngine) openWorkspace(path, supersedes string) (wireCodeWorkspace, error) {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
 	// D-10 (24CODE-P27, G-CODEaf): an OPERATOR-DIRECT check's real sandboxed subprocess writes
 	// mirror.Root() directly, bypassing Mirror's own mu/closed guard entirely — superseding the session
@@ -631,7 +645,19 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 			close(endingDone)
 		}()
 	}
+	// D-3 extended (G-CODEai, 24CODE-P34/P35): re-read identity now that actMu is actually held — a
+	// caller that waited behind another closer/switcher above must be re-checked here, not trusted to
+	// a comparison made before the wait, or the window 24CODE-P34 measured just moves rather than
+	// closes. Deliberately NOT a defer-guarded early return: errCodeSessionMismatch must release e.mu
+	// before returning, same as the ordinary teardown path below does via its own defer.
 	e.mu.Lock()
+	openSessionID := e.sessionID
+	sessionIsOpen := e.session != nil
+	if (sessionIsOpen && supersedes != "" && supersedes != openSessionID) ||
+		(!sessionIsOpen && supersedes != "") {
+		e.mu.Unlock()
+		return wireCodeWorkspace{}, errCodeSessionMismatch
+	}
 	defer e.mu.Unlock()
 
 	if e.session != nil {
@@ -670,7 +696,13 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 	return wireCodeWorkspace{Root: ws.Root(), Files: paths, Checks: checks}, nil
 }
 
-func (e *codeEngine) closeSession() error {
+// closeSession ends the currently open session. D-3 extended (G-CODEai, 24CODE-P34/P35): a NON-EMPTY
+// reqSession that does not name the currently open session is refused errCodeSessionMismatch, nothing
+// torn down (the ruling's scenarios (b)/(c)/(e)). An EMPTY reqSession is not itself a mismatch — several
+// frozen pre-D-3-extended gates (G-CODEp/af/ag/ah) close with a bare {} and require 204/the wait-then-
+// 204 behavior unconditionally; requiring a name always would regress them. Named in
+// DECISIONS-PENDING.md D-C3, not silently decided here.
+func (e *codeEngine) closeSession(reqSession string) error {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before ending its session.
 	// D-10 (24CODE-P27, G-CODEaf): same refusal as openWorkspace above — an OPERATOR-DIRECT check's
 	// real subprocess is still writing directly into the mirror this call is about to remove. Frozen,
@@ -703,7 +735,14 @@ func (e *codeEngine) closeSession() error {
 			close(endingDone)
 		}()
 	}
+	// D-3 extended (G-CODEai, 24CODE-P34/P35): re-read identity now that actMu is actually held — see
+	// openWorkspace's own identical comment for why this cannot be a check made before the wait above.
 	e.mu.Lock()
+	openSessionID := e.sessionID
+	if reqSession != "" && reqSession != openSessionID {
+		e.mu.Unlock()
+		return errCodeSessionMismatch
+	}
 	defer e.mu.Unlock()
 	if e.session != nil {
 		_ = e.sessions.Close(e.session)
@@ -1106,6 +1145,15 @@ var errCodeTaskRunning = errors.New("code: a task is running for this session �
 // runCheck/apply/revert/streamTask return when the in-flight check flag is already set. Matched via
 // errors.Is, never a string compare, same discipline errCodeTaskRunning's own doc comment states.
 var errCodeCheckRunning = errors.New("code: a check is running for this session — only one writer at a time")
+
+// errCodeSessionMismatch is D-3 extended (gates/code/CONTRACT.md Amendment round 19, G-CODEai,
+// 24CODE-P34/24CODE-P35): the sentinel closeSession/openWorkspace return when the caller names a
+// session (close's {session}, workspace's {supersedes}) that is not the one currently open. Matched
+// via errors.Is, never a string compare, same discipline errCodeTaskRunning's own doc comment states.
+// An ABSENT/empty name is not a mismatch — it names nothing to compare against, so close proceeds the
+// same unconditional way it always has (the pre-D-3 callers this tree's own gates still exercise), and
+// workspace proceeds as an ordinary fresh registration.
+var errCodeSessionMismatch = errors.New("code: named session is not the one currently open")
 
 // apply is POST /v1/code/apply's substance (C6, the exact defect 24CODE-P3 names: an apply with no
 // staleness check). codeagent.Apply already performs the per-file staleness/outside-root/not-in-change-

@@ -491,6 +491,9 @@ func (e *verbEngine) threadChunks(turns []threadTurn) []knowledge.Chunk {
 	var out []knowledge.Chunk
 	for _, t := range turns {
 		if len(t.body) > 0 { // MUTANT l37-leak-body-into-backing: prior Body re-enters the admitted/backing set
+			v := guard.Screen(string(t.body))
+			log.Printf("DEBUGPROBE leak chunk id=leak-%s tainted=%v reason=%q bodyLen=%d body=%.300q",
+				t.id, v.Tainted, v.Reason, len(t.body), string(t.body))
 			out = append(out, knowledge.Chunk{ID: "leak-" + t.id, Text: string(t.body), RetrievalText: string(t.body)})
 		}
 		for _, id := range t.citations {

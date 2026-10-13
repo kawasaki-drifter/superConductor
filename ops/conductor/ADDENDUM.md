@@ -49,6 +49,18 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**GUARD MODEL DECIDED (operator word in chat, 2026-10-13 08:35: "go with Granite Guardian 8b"; written by the
+operator's session hand).** The content guard becomes `granite3-guardian:8b` (IBM, Apache-2.0; Ollama digest
+`c8d7d5c76685d5fcb6f85421ff676c12fe7c7614cbe8139ff4158cf95bbd53c8`), replacing `llama-guard3:1b`, whose
+licence's Acceptable Use Policy prohibits military use. `docs/01` §2's `guard` row already names Granite
+Guardian, so this is inside the ratified architecture. The work is ledger row `24GUARD-P2`; the measurement and
+its limits are `ops/24MBOM-P2-guard-candidates-evidence/README.md`. Two things are the session hand's reading
+and his to overrule in one line: (1) ORDER — this blocks shipping, not dogfood, so it ranks after `24THREAD-P1`
+and does not displace `24GROUND-P53`; (2) `llama-guard3:1b` STAYS the resident guard until the Granite adapter
+is gated green and read LIVE on the fixtures — no role changes the default tag before that. `docs/00`'s
+2026-07-27 decision row names the old model; its successor row is staged at
+`ops/conductor/prepared-diffs/GUARD-docs00-granite-guardian.md` and is applied on his word once proven.
+
 **V1 LINE ACCEPTED (operator word in chat, 2026-10-12 18:14: "accept the v1 line"; written by the operator's
 session hand. He had been given the line with four recommended changes at 18:12 and replied with those four
 words; the session hand reads that as accepting the recommendation as given. The reading is the session

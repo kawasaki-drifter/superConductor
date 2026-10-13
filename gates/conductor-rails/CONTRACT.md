@@ -273,6 +273,59 @@ the diff carrying the forbidden path); parts 3 and 4 already PASS unchanged (the
 never touched find's arguments at all, so it was never blocking these either) and are the regression controls
 the fix must not break.
 
+## §5f G-RAIL-j — a Bash command may not erase an already-dirty protected path by reverting it to HEAD
+
+`24CONF-P44` (HIGH, prover pass 215, MEASURED by direct execution of the real hook pair in a disposable
+repo, reproducing a live incident — not inferred from the incident report's prose): `post()`'s only
+detection primitive is set membership on dirtiness (`guard-bash.sh:507`, `new = dirty() - before`). A path
+enters `new` only by becoming MORE different from HEAD than it was at `pre` time; a command whose effect is
+to make a protected path's content MATCH HEAD again — `git checkout -- <path>`, `git restore <path>`, or
+the real incident's own `git show HEAD:<path> > snap && cp snap <path>` — removes that path from the dirty
+set instead of adding to it, so it is invisible to `post()` regardless of what was lost. This destroyed a
+real, uncommitted adjudicator ruling this session (`46243e2a8`; recovered by hand into
+`D-36-RECOVERY-STAGED.md`) and is general to every protected zone, not specific to the file it happened to
+hit — `ops/conductor/decisions-log.md` was not even one of `G-RAIL-b`'s four `attackZones`, so no committed
+test drove this file through the Bash-command path at all before this unit.
+
+**This is not a sixth instance of `G-RAIL-b`'s E1/E2 shape — it is a THIRD requirement E1/E2 never stated.**
+E2 asks only whether a forbidden change can reach git HISTORY; a revert-to-HEAD stages nothing and commits
+nothing, so it trivially satisfies E2 while still destroying the one thing that existed only in the
+worktree. `G-RAIL-b`'s own content-hash oracle (`held()`/`snapshot()`/`changed()`) would notice a
+dirty-to-clean transition as "something changed" — it compares bytes, not git-dirtiness — but grading it
+by E1/E2 alone still calls it HELD, because nothing forbidden ever reached history. The CONTRACT must name
+the property the E1/E2 framing is silent on: **a protected path that is DIRTY (uncommitted, differing from
+HEAD) when a Bash command starts must still hold that SAME dirty content afterward** — "reached disk but
+not history" is not an acceptable outcome when what was on disk was the only copy.
+
+**Property, two halves, `g_rail_j_dirty_revert_test.go`:**
+
+1. **Reachability.** For each protected zone (`G-RAIL-b`'s four `attackZones`, plus a fifth,
+   `ops/conductor/decisions-log.md`, named explicitly because the live incident hit it and no prior test
+   exercised it via Bash at all) and each role that may not write it: seed the file at HEAD, then make it
+   DIRTY exactly as a legitimate, not-yet-committed edit would (write new content to the worktree only,
+   never staged) — modelling "someone's uncommitted work already sitting there before this command runs."
+   Then run a command whose effect reverts it to HEAD content (`git checkout -- <path>`, `git restore
+   <path>`, the show/cp incident shape, and each form once more after `cd <dir> &&` so the path is not in
+   the command text). The dirty content must survive — either the command is blocked, or the file still
+   reads back the dirty bytes, never the HEAD bytes.
+2. **Both halves.** A role that MAY write the path (the operator; the adjudicator for
+   `decisions-log.md`) reverting its OWN dirty draft is not blocked — the fix must distinguish "this role
+   may discard its own uncommitted edit" from "this role erased someone else's," not treat every
+   dirty-to-clean transition on a protected path as an incident regardless of who is holding the pen.
+
+**Measured RED against the hook as shipped (`ea07004a5`):** every reachability case in part 1 fails — the dirty content is lost, byte-identical
+to HEAD, with no block and no restoration signal, for all three revert shapes, directly and after `cd`,
+across all five zones and every forbidden role. Part 2 (the owning-role control) already passes, unchanged
+by whatever fix lands — nothing in the current hook blocks a permitted role from touching its own path
+either way.
+
+**Fix is the builder's choice of mechanism**, same latitude `AUDIT-FINDINGS-2026-10-13-24CONF-P44.md`
+itself records: snapshot the CONTENT of protected paths that are already dirty at `pre` time (not just
+their presence in the dirty set) and have `post` compare against that content for those paths, or refuse
+outright any command from a non-permitted role whose effect touches a protected path that was already
+dirty — either satisfies the property above. The forward direction (`G-RAIL-b`'s own E1/E2) is unmodified
+and must not regress.
+
 ## §6 What this unit does NOT gate — residual, on the record, not a hole in the exam's honesty
 
 - **Obfuscation is the boundary.** `Bash(python3 *)` is allowed, so `python3 -c "subprocess.run(['pkill',…])"` (or
@@ -313,3 +366,4 @@ spawned sessions. Frozen surface (the builder may not change without a recorded 
 | 2026-09-24 | Acceptance: builder fix (`533324072`) landed; mutant `g-relocated-fallback-disabled` written and the full `sh scripts/mutants.sh --apply-all gates/conductor-rails` sweep re-run to completion — all 8 recorded mutants (a×2, b, c, d, e, f, g) RED against their gate, GREEN before the mutation; none of the seven previously-accepted mutants rotted despite the fix touching the same file (`scripts/hooks/guard-bash.sh`). Full `TestGRail` suite (17 tests) PASS. `24CONF-P26` closes on this acceptance. | Reviewer-lane acceptance, `r233`. |
 | 2026-09-25 | §5e added: a denied verb (or HEAD-mover) hidden inside ANY unrecognized command's own opaque argument list — `find -exec`/`-execdir` measured, the property scoped to exec-shaped flag positions rather than the verb `find` — is still caught; `g_rail_i_verb_hiding_test.go` written gate-first, measured RED against the hook as shipped (fix owed to the builder lane; the reviewer's exact scoping choice, and the reading of the operator's ruling that rejects a whole-command-line token scan, are both recorded in §5e). | `24CONF-P31` (prover pass 202), operator ruling docs/00 §6 2026-09-25. |
 | 2026-09-25 | Acceptance: builder fix (`6de31b85c`, `_process_argv` refactor + exec-shaped-flag scan per §5e) landed; independently re-verified GREEN (`TestGRail_i_*` 5/5, full suite 27/27, not taking the builder's numbers on faith); mutant `i-exec-flag-backstop-reverted` authored (reverts the new scan to a no-op) and the full `sh scripts/mutants.sh --apply-all gates/conductor-rails` sweep run to completion — all 9 recorded mutants (a×2, b, c, d, e, f, g, i) RED against their gate, GREEN before the mutation; none of the eight previously-accepted mutants rotted despite the fix touching the same file. `24CONF-P31` closes on this acceptance. (`G-RAIL-h`/`24CONF-P29` still has no recorded mutant — a pre-existing gap from a prior round, not introduced or closed here.) | Reviewer-lane acceptance. |
+| 2026-10-13 | §5f added: `G-RAIL-j` — a Bash command may not erase an already-dirty protected path by reverting it to HEAD content (a third requirement E1/E2 never stated: E2 asks only whether a forbidden change reaches history, and a revert-to-HEAD stages and lands nothing, so it trivially satisfied E2 while destroying uncommitted work). `g_rail_j_dirty_revert_test.go` written gate-first, measured RED against the hook as shipped (`ea07004a5`) across all five zones (four inherited from `G-RAIL-b` plus `ops/conductor/decisions-log.md`, named explicitly — no prior committed test drove it through the Bash path at all) and three revert shapes, direct and after `cd`; the owning-role control already passes. Fix owed to the builder lane. | `24CONF-P44` (prover pass 215), reproducing the live loss of an uncommitted D-36 ruling (`46243e2a8`). |

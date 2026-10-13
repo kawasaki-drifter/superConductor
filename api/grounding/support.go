@@ -3465,6 +3465,18 @@ func frameOperatorSenseActive(op string, toks []string, i, n int) bool {
 		}
 		next := toks[i+n]
 		return !structuralStopwords[next] && !temporalRestrictionOperators[next] && !clauseCoordinators[next]
+	case "future":
+		// FPR-3 (24GROUND-P46/P53): IRREALIS forecast sense premodifies the following noun directly
+		// ("FUTURE upgrades will integrate..."). The ordinary noun sense is headed by a determiner and
+		// followed by "of" ("secure the FUTURE of the maintenance depot") — a plain noun phrase, not a
+		// forecast; nothing follows it that a dropped claim need carry forward.
+		return !(i+n < len(toks) && toks[i+n] == "of")
+	case "provided":
+		// FPR-4 (24GROUND-P46/P53): CONDITION sense fronts the clause it conditions ("PROVIDED the fault
+		// clears within 30 seconds, the device will restart automatically"). The ordinary sense is the
+		// passive verb "to provide", continued by "for" ("policing is PROVIDED FOR by the Police Grant")
+		// — no condition to strip, just a paraphrasable verb.
+		return !(i+n < len(toks) && toks[i+n] == "for")
 	default:
 		return true
 	}

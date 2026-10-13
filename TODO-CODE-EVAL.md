@@ -1,6 +1,6 @@
 # TODO-CODE-EVAL — the code-model bake-off instrument (`Q-CODE-EVAL`)
 
-Operator-directed, 2026-10-13 15:40 (the operator's session hand, under the operator's word of 12 Oct
+Operator-directed, 2026-10-13 15:30 (the operator's session hand, under the operator's word of 12 Oct
 07:40). Spec: `BUILD-QUEUE.md` `Q-CODE-EVAL`; `docs/design/L3.9-L5.8-code-surface.md` "Units and order",
 step 6; the runner's frozen surface, `gates/eval-runner/CONTRACT.md`. The question the instrument answers
 is one sentence: **through THIS agent, as served on THIS machine, which resident model finishes more

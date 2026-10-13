@@ -195,7 +195,7 @@ uncommitted after its session ended and was landed unchanged as `832a324ed`.
 `24CODE-P28`, `24CODE-P29` and the pending sweep citations of rounds r36–r37. The loop was halted by
 `ops/conductor/STOP` for the sweep and relaunched after this commit.
 
-13 Oct 15:40: opened `Q-CODE-EVAL`. Round r40 read it as waiting behind `Q-L5.8`'s LIVE half; the queue
+13 Oct 15:30: opened `Q-CODE-EVAL`. Round r40 read it as waiting behind `Q-L5.8`'s LIVE half; the queue
 orders it after `Q-L3.9`, which r39 closed. `TODO-CODE-EVAL.md` fixes the design so the lanes do not
 re-decide it: the product's own agent, a model override that exists only under a `codeeval` build tag
 (gated absent from the shipped binary), three resident entrants, five runs a task, executable Python

@@ -73,7 +73,7 @@ nineteen of fifty-one mutants certifying nothing.**
   prompt says "must be: main", read "must be: surface/code". Never check out or switch to another branch;
   never merge, rebase, cherry-pick or pull from `main`; never push. Integration is the operator's word
   (reserved set, §2).
-- **`Q-CODE-EVAL` is OPEN (operator's hand, 2026-10-13 15:40) and is this tree's gated work now.** `Q-L3.9`
+- **`Q-CODE-EVAL` is OPEN (operator's hand, 2026-10-13 15:30) and is this tree's gated work now.** `Q-L3.9`
   was closed by the reviewer in r39; `Q-L5.8`'s wire half is gated and built, and what is left of it is the
   operator's LIVE read, which no lane waits for. Reviewer: `TODO-CODE-EVAL.md` — the contract, the four
   gates and the task set, RED first. Builder: the same file, after the gates; `TODO-L5.8.md` only in a

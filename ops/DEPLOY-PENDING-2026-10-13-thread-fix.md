@@ -1,4 +1,4 @@
-# Deploy PENDING — the thread-memory fix (24THREAD-P1), from plain main — built 2026-10-13 10:45, NOT installed
+# Deploy PENDING — the thread-memory fix (24THREAD-P1), from plain main — built 2026-10-13 10:45 — INSTALLED 20:09–20:12 on the operator's sentence (see `ops/DEPLOY-WINDOW-RECORD-2026-10-13-thread-fix.md`)
 
 Written by the operator's session hand. The appliance runs the 07:45 bundle (`f36a4f745`,
 `ops/DEPLOY-WINDOW-RECORD-2026-10-13-thread.md`). Installing needs the operator's own sentence.

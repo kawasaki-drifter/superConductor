@@ -120,6 +120,10 @@ func AssembleAnswer(
 		downgradeReason := ""
 		if class == envelope.Measured && len(kept) == 0 {
 			class = envelope.Ungrounded
+			downgradeReason = citeDowngradeReason
+			if downgradeReason == "" {
+				downgradeReason = c.DowngradeReason
+			}
 		}
 
 		// GroundedChildOnly is meaningless once the claim has no surviving citation (kept == nil): there

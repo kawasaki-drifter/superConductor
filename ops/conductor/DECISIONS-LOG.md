@@ -3,6 +3,107 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-37 — `gates/grounding-veto-coverage`'s `G-VCV-w` is RED on HEAD for the same `servedOnly`-strips-the-witness symptom `D-30` already ruled on, but its witness is downgraded by the BASE CONTRADICTION veto (`sentenceBacksClaim`'s content-coverage/negation-parity/bigram conditions), never a frame/projection/adjunct rule — so `D-30` bind 3's now-applied `downgrade_reason` (closed set `{frame,projection,adjunct}`) does not and will not cover it. Does this case warrant a FOURTH wire disposition (extending the enum), or does `G-VCV-w`'s own frozen CONTRACT §2 need correcting to match B7's narrower intended behaviour? — RULED 2026-10-13 (delegated)
+
+**Verdict: RULE — the SUBSTANCE of option 1 (extend the wire disposition), corrected in one load-bearing particular the proposer's own "weakly" hedge did not resolve: the new member must NOT be named `"contradiction"`, because the mechanism that actually fires here cannot certify that diagnosis. Routed through the same `docs/07` prepared-diff channel `D-30`/`D-15` already established, not built directly.**
+
+**Independently verified before ruling** (not taken from the proposer's text): `CGO_ENABLED=1 go test -tags
+gate -count=1 ./gates/grounding-veto-coverage/...` reproduces `G-VCV-w` FAILING on HEAD, unmutated —
+confirmed (`Claims seen:` shows only the admitted claim; the witness — *"Once provisioned, the appliance
+is never air-gapped and serves over the public internet."*, citing `fixture-known-1`, which states the
+opposite — is absent, i.e. stripped by `servedOnly`). Traced the mechanism through the actual source, not
+the proposer's characterisation of it:
+
+- `gates/grounding-veto-coverage/CONTRACT.md` §4 freezes this witness as a **flat contradiction** chosen
+  so *"no veto — lexical or meaning-aware — could admit it,"* and §1/§3 both assert the claim's text must
+  *"still reach the operator AS TEXT"* even once downgraded — the identical sentence, same family, same
+  2026-08-13/14 authoring window as `G-PRJ-w`/`G-FRC-w`'s own §2 (`D-30`'s subject), frozen before B7
+  existed. This is the strongest point of contact with `D-30`'s own shape, stronger than `G-VSUB-a`'s
+  (`D-36`, today, same session): unlike a citation to a corpus-ABSENT id, this witness cites a **real,
+  resolved** chunk (`G-VCV-b`'s own floor proves it is citable in the same response) — exactly the
+  property `D-30` found worth preserving (*"a real chunk the operator could go check"*), not the property
+  `D-36` found did not warrant it (*"nothing real to show"*).
+- But tracing *which* code path actually refuses it: `services/agent/backing.go`'s `backs()` asks
+  `grounding.ChunkBacksClaimWithFallbackDocScopedReason` only on the refusal path, which runs
+  `ChunkEntailmentScoreWithFallbackDocScopedReason` → `sentenceScore`. `sentenceScore` runs
+  `numericGuard`/`denialGuard`/`redactionGuard`/`frameGuard`/`adjunctGuard` in order (none of which fire
+  on this fixture — confirmed by reading each precondition against the witness text, no number, no
+  denial-marker, no redaction, no dropped frame/scope material), then calls `v.Entailer.Entails`. Under
+  the SHIPPED default (`NewLexicalVeto`, `docs/00` 2026-08-13 ruling — the lexical axis is still the
+  running default pending Phase-4 activation, per `24INTENT-Q8`'s standing rule and `reviewer-r150`'s
+  memory), `lexicalEntailer.Entails` calls `sentenceBacksClaim` and can only return `LabelEntailment` or
+  `LabelNeutral` — **it can never return `LabelContradiction`.** `sentenceScore` marks
+  `zeroReasonNonEntailment` whenever `lab != LabelEntailment`, with no distinction between "this chunk is
+  unrelated to the claim" and "this chunk flatly denies the claim." `api/grounding/support.go`'s own
+  `sentenceContradicts` — the ONE function that could distinguish a genuine Contradiction verdict — is
+  self-documented **"Inert under the lexical stub, which never returns Contradiction"**, and even under
+  the real NLI backend, a poisoning Contradiction verdict marks the exact same `zeroReasonNonEntailment`
+  reason ("non-entailment, same as any other non-Entailment label" — the function's own comment). **At
+  no point in the actual code does a `"this chunk flatly contradicts the claim"` signal exist, separable
+  from `"this chunk simply does not support the claim."`**
+- `DowngradeReasonFor`'s own doc comment confirms this is a current, deliberate design posture, not an
+  accidental gap: *"every other reason (content-floor, entity-guard, non-entailment/contradiction, a
+  truncation retry...) maps to '', exactly matching the wire's own rule that the field is present ONLY
+  when one of these three families downgraded the claim."* That sentence was written executing `D-30`'s
+  ruling, not itself separately adjudicated — it is build-phase implementation of a narrower scope than
+  `D-30`'s own underlying rationale required, now surfaced as a real, measured gap by this gate.
+
+**Why the proposer's literal option 1 (name the new member `"contradiction"`) is rejected even while
+adopting its substance.** Shipping a wire field that asserts *"the cited chunk contradicts this claim"*
+when the mechanism setting it cannot actually distinguish a contradiction from an ordinary unrelated
+non-match is the identical shape `docs/04-ANTIPATTERNS.md` #5 names — *"a comment [or field] asserting
+behaviour the code lacks"* — now in a shipped wire contract instead of a code comment, which is worse: an
+operator or app renders a confident diagnostic label the product has not earned. The honest name for what
+the mechanism actually certifies is that **the base support veto** (`gates/grounding-support`'s own axis —
+content-coverage, negation-parity, bigram/order — the thing `sentenceBacksClaim`/`ChunkBacksClaim` is, by
+`gates/grounding-support/CONTRACT.md` §2's own words, *"the ONE home of that decision"*) examined the pair
+and refused it — not a specific claim about *how* it disagrees. Consideration weighed against adopting
+this correction at all: it is a smaller, less literal answer than either option the proposer framed, and
+a lane could read "correct the label instead of what was asked" as scope creep; rejected as a reason to
+hold, because shipping the wrong label is a worse failure than shipping a differently-named right one, and
+`docs/03-METHOD.md` §5's own standing rule (*"a gate must observe the effect, not a proxy for it"*) applies
+exactly as much to a wire field's name as to a gate's assertion.
+
+**A fifth arm surfaced independently, same day, confirming this is a recurring shape, not named or ruled
+here.** While verifying, `OPEN-FINDINGS.md`'s `24CONF-P45` (filed by the builder, same session) reports
+`gates/provenance-class-closure`'s `G-PCC-w` failing the identical `servedOnly`-strips-the-witness
+collision for a FOURTH distinct cause (a non-canonical `Class:"Measured"` string), explicitly noting it is
+"not covered by extending the set the way D-37 proposes either, without a separate product-API judgment."
+Not ruled here — `24CONF-P45` has not been filed as a `DECISIONS-PENDING` item, and ruling on it from this
+ruling's text would be exactly the unfiled-question overreach `docs/03`'s separation-of-powers exists to
+prevent. Recorded as a **non-binding observation for the reviewer**, not a direction: with `G-VSUB-a`
+(correct the CONTRACT), `G-VCV-w` (extend), and now `G-PCC-w` (undecided) each surfacing a DIFFERENT
+underlying cause of the same strip, growing `downgrade_reason`'s closed set one case-specific D-item at a
+time may not be the most durable shape — a future reviewer round may want to weigh, as its OWN filed
+question, whether the field's presence condition should instead be framed around *"carried a resolved
+citation to a real chunk"* (mechanism-independent) rather than naming every internal rule family that can
+produce it. That is a larger, genuinely fresh product-API question and is explicitly NOT ruled here.
+
+**Disposition:**
+1. `docs/07-APP-API.md` §4's `downgrade_reason` closed set grows from three to four members, the fourth
+   named **`"support"`** (matching the gate-family name `gates/grounding-support`, naming the RULE FAMILY
+   exactly as `"frame"`/`"projection"`/`"adjunct"` already do — never a diagnosis of *why* it refused).
+   Staged as a prepared diff under `ops/conductor/prepared-diffs/` for operator application, the same
+   `D-15`/`D-30`-bind-3 channel, not built directly by any lane.
+2. `api/grounding/support.go`'s `DowngradeReasonFor` gains one case: `zeroReasonNonEntailment` → `"support"`.
+   **Scoped to exactly this one zero-reason constant — `zeroReasonEntityGuard` and `zeroReasonContentFloor`
+   stay mapped to `""`.** Those two guards were not raised by this finding, were not measured here, and
+   extending them is its own question for whichever lane next finds a concrete gate measuring one — not
+   assumed clean or dirty by this ruling.
+3. `gates/grounding-veto-coverage/CONTRACT.md` §2/§3 is amended by the reviewer lane (CONTRACT-first, the
+   same pattern as this round's `G-PRJ`/`G-FRC` amendment) to assert `G-VCV-w`'s witness is served with
+   `downgrade_reason:"support"` and survives `servedOnly` intact, once the prepared diff lands and the
+   builder wires it. `G-VCV-w` stays honestly RED until then — not re-scoped, not silently marked blocked
+   on an unrelated bind.
+4. The new wire member needs its own certifying mutant at acceptance (`docs/03-METHOD.md` §3's rule,
+   already the bar every other `downgrade_reason` member met) — a control proving a claim refused for an
+   entity-guard or content-floor reason (mapped to `""`) stays correctly invisible, so `"support"`'s
+   presence discriminates rather than firing on everything `frame`/`projection`/`adjunct` don't.
+5. `24CONF-P45`'s `G-PCC-w` is NOT folded into this disposition and is NOT presumed to resolve the same
+   way — it stays its own open question, flagged above only as context.
+
+**Delegated; reopens at operator word.**
+
 **Landing note (this entry, 2026-09-23):** the ruling below was authored 2026-09-23 by a session running
 `PROMPT-DECIDE.md` whose `CONDUCTOR_ROLE` was mechanically misreported as `reviewer` by `guard-paths.sh`
 (the exact gap `D-19`, immediately below, closes going forward) and so could not write this file directly.

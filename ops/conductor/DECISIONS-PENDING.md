@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-37 ruled 2026-10-13, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-37 — closed, text preserved for the record</summary>
+
 ### D-37 — `gates/grounding-veto-coverage`'s `G-VCV-w` is RED on HEAD for the same `servedOnly`-strips-the-witness symptom `D-30` ruled on, but its witness is downgraded by the BASE CONTRADICTION veto (`sentenceBacksClaim`'s content-coverage/negation-parity/bigram conditions), never a frame/projection/adjunct rule — so `D-30` bind 3's now-applied `downgrade_reason` (closed set `{frame,projection,adjunct}`) does not and will not cover it. Does this case warrant a FOURTH wire disposition (extending the enum), or does `G-VCV-w`'s own frozen CONTRACT §2 need correcting to match B7's narrower intended behaviour?
 
 Filed while re-authoring `G-PRJ-w`/`G-PRJ-a`/`G-PRJ-d`/`G-FRC-w` against `D-30` bind 3 (this round's own
@@ -55,6 +60,25 @@ narrowing this unit to match `G-VSUB-a`'s different shape. But this is a product
 bookkeeping extension of an existing bind — hence filed rather than applied.
 
 **Proposer:** reviewer, 2026-10-13.
+
+</details>
+
+(D-37 ruled 2026-10-13 — the SUBSTANCE of option 1 adopted (extend the wire disposition), corrected in one
+load-bearing particular: the new `downgrade_reason` member is named `"support"`, not `"contradiction"` —
+independently traced through `services/agent/backing.go`/`api/grounding/support.go`, the lexical veto that
+actually runs by default can never distinguish a flat contradiction from an ordinary unrelated non-match
+(`sentenceContradicts` is "inert under the lexical stub, which never returns Contradiction," and even under
+the real backend a Contradiction verdict marks the identical `zeroReasonNonEntailment` reason as any other
+non-entailment), so a wire field named `"contradiction"` would assert a diagnosis the mechanism cannot
+certify — the exact `docs/04` #5 shape, now on the wire instead of in a comment. `DowngradeReasonFor` gains
+exactly one case, `zeroReasonNonEntailment` → `"support"` (naming the `gates/grounding-support` rule
+family, not a diagnosis); `zeroReasonEntityGuard`/`zeroReasonContentFloor` stay mapped to `""`, unextended,
+not measured by this finding. Staged as a `docs/07-APP-API.md` §4 prepared diff through the same `D-15`/
+`D-30`-bind-3 channel; `gates/grounding-veto-coverage/CONTRACT.md` amended by the reviewer lane once it
+lands; a certifying mutant owed at acceptance same as every other member. `24CONF-P45`'s `G-PCC-w` (a FIFTH
+arm, a different cause again, filed same day) is explicitly NOT folded in and NOT ruled here — flagged only
+as a non-binding observation that the closed-enum-grown-one-case-at-a-time shape may warrant its own,
+separately-filed structural question — see DECISIONS-LOG.md)
 
 <details>
 <summary>D-36 — closed, text preserved for the record</summary>

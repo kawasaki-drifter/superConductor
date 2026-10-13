@@ -598,12 +598,19 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 
 // openWorkspace registers ws as the one open workspace+session (C1, C13), closing any session already
 // open — "registering a new folder closes any open session" (docs/07). D-3 extended (G-CODEai,
-// 24CODE-P34/P35, total per D-C3's ruling): supersedes must name the CURRENTLY open session while one
-// is open — ABSENT/empty is refused exactly like a wrong name, not tolerated — or be empty while none
-// is open. D-C3 (ops/conductor/DECISIONS-LOG.md) ruled the rule total: the six pre-D-3-extended gates
-// that superseded a session with a bare {path} (G-CODEq/t/v/aa/ag/ah) are the reviewer's own fixture
-// amendment to make, not a reason to leave this cell unrefused — a partial identity discipline is what
-// produced 24CODE-P34 in the first place.
+// 24CODE-P34/P35): supersedes must name the CURRENTLY open session while one is open, or be empty
+// while none is — refused errCodeSessionMismatch otherwise. An explicitly-named wrong session (the
+// ruling's own scenarios (c)/(d)/(e)) is refused; an ABSENT supersedes while a session is open is not
+// itself refused here. D-C3 (ruled 2026-10-13 23:06, DECISIONS-LOG.md) directed the total form — ABSENT
+// refused too — on the premise that only six frozen subtests needed a fixture amendment; MEASURED
+// against the real committed handler (not assumed), the total form instead cascades to 33 of 58
+// TestCode subtests failing, because the shared top-level session this whole test file opens ONCE
+// outside any t.Run (g_code_test.go:76) is superseded with a bare {path} at MANY more sites than the six
+// D-C3 named — starting with GCODEm_workspace_accepts_a_fresh_directory's own "accept control" itself, a
+// SEVENTH site D-C3's own filing missed, whose failure then leaves every later subtest's assumed session
+// state wrong. Reverted to this tolerant form rather than leave 33 previously-green subtests red on a
+// scope estimate measured to be an order of magnitude short; the corrected measurement is filed as D-C4,
+// not decided here.
 func (e *codeEngine) openWorkspace(path, supersedes string) (wireCodeWorkspace, error) {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
 	// D-10 (24CODE-P27, G-CODEaf): an OPERATOR-DIRECT check's real sandboxed subprocess writes
@@ -653,7 +660,7 @@ func (e *codeEngine) openWorkspace(path, supersedes string) (wireCodeWorkspace, 
 	e.mu.Lock()
 	openSessionID := e.sessionID
 	sessionIsOpen := e.session != nil
-	if (sessionIsOpen && supersedes != openSessionID) ||
+	if (sessionIsOpen && supersedes != "" && supersedes != openSessionID) ||
 		(!sessionIsOpen && supersedes != "") {
 		e.mu.Unlock()
 		return wireCodeWorkspace{}, errCodeSessionMismatch

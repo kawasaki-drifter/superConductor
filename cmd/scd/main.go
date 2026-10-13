@@ -1121,9 +1121,6 @@ func main() {
 	mux.HandleFunc("/v1/code/file", requireMethod(http.MethodGet, s.product(s.handleCodeFile)))
 	mux.HandleFunc("/v1/code/apply", s.product(s.handleCodeApply))
 	mux.HandleFunc("/v1/code/revert", s.product(s.handleCodeRevert))
-	// Q-CODE-EVAL's diagnostic override lever (gates/code-eval/CONTRACT.md §0) — a no-op hook under
-	// every build except -tags codeeval.
-	registerCodeEvalRoutes(mux, s)
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
 	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))

@@ -336,11 +336,19 @@ def detect_loop(tool_events, terminal):
     return repeated or starved
 
 
+def fetch_bound_model(base, token):
+    """CONTRACT.md §0's model-confirmation check, read from the instance's own mouth: GET /v1/code's
+    `model` field, populated by a real e.bind(ctx)/router.Serve resolution, never cached and never
+    copied from anything the driver was asked to boot. Returns "" if the call itself did not succeed
+    -- indistinguishable, for comparison purposes, from any other name that fails to match."""
+    status, body = http_json(base, "/v1/code", token, method="GET")
+    if status != 200:
+        return ""
+    return (body or {}).get("model", "")
+
+
 def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, listener_pid,
                   sample_interval_s, task_timeout_s=None):
-    scratch = tempfile.mkdtemp(prefix="codeeval-run-")
-    prep_workspace_into(task_dir, scratch)
-
     sampler = RSSSampler(listener_pid, sample_interval_s)
     sampler.start()
     t0 = time.time()
@@ -350,60 +358,71 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
     tool_events = []
     result = None
     session_id = None
+    scratch = None
 
-    ws_status, ws_body = http_json(base, "/v1/code/workspace", token, method="POST", body={"path": scratch})
-    if ws_status not in (200, 201):
+    # §0: confirm what is actually bound BEFORE any /v1/code/workspace or /v1/code/task call --
+    # every row, not once per entrant. A mismatch refuses this row outright; the real wire is never
+    # touched, so steps/tool_calls stay 0 and no workspace scratch is even created.
+    bound_model = fetch_bound_model(base, token)
+    if bound_model != model:
         terminal = "refused"
     else:
-        with open(os.path.join(task_dir, "task.txt"), "r", encoding="utf-8") as f:
-            task_text = f.read()
-        task_status, stream_or_body = http_json(
-            base, "/v1/code/task", token, method="POST", body={"task": task_text}, stream=True,
-        )
-        if task_status != 200:
-            terminal = "refused" if task_status in (409, 422) else "error"
-        else:
-            resp = stream_or_body
-            resp_holder = {"resp": resp}
-            watchdog = TaskWatchdog(resp_holder, task_timeout_s) if task_timeout_s else None
-            if watchdog:
-                watchdog.start()
-            timed_out = False
-            try:
-                for name, data in sse_events(resp):
-                    if name == "tool":
-                        tool_events.append(json.loads(data))
-                    elif name == "result":
-                        result = json.loads(data)
-                    elif name == "error":
-                        reason = json.loads(data).get("error", "")
-            except Exception as e:
-                if watchdog is not None and watchdog.timed_out:
-                    timed_out = True
-                    reason = "exceeded %ds task timeout" % task_timeout_s
-                else:
-                    reason = "driver: consuming the SSE stream: %s" % e
-            finally:
-                if watchdog:
-                    watchdog.cancel()
-                try:
-                    resp.close()
-                except Exception:
-                    pass
+        scratch = tempfile.mkdtemp(prefix="codeeval-run-")
+        prep_workspace_into(task_dir, scratch)
 
-            if timed_out:
-                terminal = "error"
-            elif reason:
-                terminal = "error"
-            elif result is None:
-                terminal = "error"
-            elif result.get("finished"):
-                terminal = "answered"
-                session_id = result.get("session")
+        ws_status, ws_body = http_json(base, "/v1/code/workspace", token, method="POST", body={"path": scratch})
+        if ws_status not in (200, 201):
+            terminal = "refused"
+        else:
+            with open(os.path.join(task_dir, "task.txt"), "r", encoding="utf-8") as f:
+                task_text = f.read()
+            task_status, stream_or_body = http_json(
+                base, "/v1/code/task", token, method="POST", body={"task": task_text}, stream=True,
+            )
+            if task_status != 200:
+                terminal = "refused" if task_status in (409, 422) else "error"
             else:
-                reason = result.get("reason", "")
-                terminal = "step_cap" if STEP_CAP_MARKER in reason else "error"
-                session_id = result.get("session")
+                resp = stream_or_body
+                resp_holder = {"resp": resp}
+                watchdog = TaskWatchdog(resp_holder, task_timeout_s) if task_timeout_s else None
+                if watchdog:
+                    watchdog.start()
+                timed_out = False
+                try:
+                    for name, data in sse_events(resp):
+                        if name == "tool":
+                            tool_events.append(json.loads(data))
+                        elif name == "result":
+                            result = json.loads(data)
+                        elif name == "error":
+                            reason = json.loads(data).get("error", "")
+                except Exception as e:
+                    if watchdog is not None and watchdog.timed_out:
+                        timed_out = True
+                        reason = "exceeded %ds task timeout" % task_timeout_s
+                    else:
+                        reason = "driver: consuming the SSE stream: %s" % e
+                finally:
+                    if watchdog:
+                        watchdog.cancel()
+                    try:
+                        resp.close()
+                    except Exception:
+                        pass
+
+                if timed_out:
+                    terminal = "error"
+                elif reason:
+                    terminal = "error"
+                elif result is None:
+                    terminal = "error"
+                elif result.get("finished"):
+                    terminal = "answered"
+                    session_id = result.get("session")
+                else:
+                    reason = result.get("reason", "")
+                    terminal = "step_cap" if STEP_CAP_MARKER in reason else "error"
+                    session_id = result.get("session")
 
     wall_clock_s = time.time() - t0
     peak_rss_bytes = sampler.stop()
@@ -416,15 +435,16 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
     # else: no change_set (or the session ended) -- nothing to apply, noted here rather than silently
     # skipped (CONTRACT.md §1: "apply the terminal change_set ... or note there was none").
 
-    success = run_check(os.path.join(task_dir, "check.py"), scratch) == 0
+    success = scratch is not None and run_check(os.path.join(task_dir, "check.py"), scratch) == 0
 
     if session_id:
         http_json(base, "/v1/code/close", token, method="POST", body={})
-    shutil.rmtree(scratch, ignore_errors=True)
+    if scratch is not None:
+        shutil.rmtree(scratch, ignore_errors=True)
 
     tool_calls = len(tool_events)
     return {
-        "task": task_id, "model": model, "run": run_idx, "seed": seed,
+        "task": task_id, "model": model, "bound_model": bound_model, "run": run_idx, "seed": seed,
         "success": success, "terminal": terminal,
         "steps": tool_calls + (1 if terminal == "answered" else 0),
         "tool_calls": tool_calls,
@@ -486,7 +506,7 @@ def boot_failure_row(tag, note):
     that is JSON and merely has one more key than the common case.
     """
     return {
-        "task": "_boot_failure", "model": tag, "run": None, "seed": None,
+        "task": "_boot_failure", "model": tag, "bound_model": "", "run": None, "seed": None,
         "success": False, "terminal": "error",
         "steps": 0, "tool_calls": 0, "schema_valid_tool_calls": 0, "loop": False,
         "wall_clock_s": 0.0, "peak_rss_bytes": 1, "sample_interval_s": 1.0,
@@ -571,7 +591,6 @@ def run_entrant(clone_dir, bin_path, tag, tasks_root, manifest_path, task_ids):
         logf = open(os.path.join(run_dir, "scd.log"), "w", encoding="utf-8")
         env = dict(os.environ)
         env["SC_LOADOUT"] = loadout_path
-        env["SC_CODEEVAL_MODEL"] = tag
         proc = subprocess.Popen([bin_path, "--run-dir", run_dir], cwd=clone_dir, env=env,
                                  stdout=logf, stderr=logf)
 
@@ -579,15 +598,12 @@ def run_entrant(clone_dir, bin_path, tag, tasks_root, manifest_path, task_ids):
         if base is None:
             return [boot_failure_row(tag, "scd did not come up within %ds" % REAL_RUN_BOOT_TIMEOUT_S)]
 
-        models_status, models_body = http_json(base, "/v1/code/_codeeval_models", token, method="GET")
-        if models_status != 200 or (models_body or {}).get("code") != tag:
-            return [boot_failure_row(tag, "codeeval override did not report %r for `code` "
-                                           "(status=%s body=%r)" % (tag, models_status, models_body))]
-
+        # §0/TODO-CODE-EVAL.md step 2: confirm from GET /v1/code's own mouth -- the only bind check
+        # that exists now that the codeeval override route is withdrawn (24CODE-P31).
         status_status, status_body = http_json(base, "/v1/code", token, method="GET")
-        if status_status != 200 or not (status_body or {}).get("serving"):
-            return [boot_failure_row(tag, "GET /v1/code did not report serving "
-                                           "(status=%s body=%r)" % (status_status, status_body))]
+        if status_status != 200 or not (status_body or {}).get("serving") or (status_body or {}).get("model") != tag:
+            return [boot_failure_row(tag, "GET /v1/code did not report serving as %r "
+                                           "(status=%s body=%r)" % (tag, status_status, status_body))]
 
         listener_pid = resolve_listener_pid(base)
         rows = []
@@ -638,16 +654,16 @@ def cmd_real_run(root):
     """No arguments at all: this driver's own run, booting each of ENTRANTS in turn (TODO-CODE-
     EVAL.md's 2026-10-13 16:15 amendment). Works in a clean clone of HEAD, not the working tree
     (the same discipline gates/D0's G0.1 clean-clone gate holds the product to), building scd there
-    with -tags codeeval -- a tag this driver's own gate (G-CEVAL-a) already proves is absent from
-    every other build."""
+    with NO build tags -- the ordinary production composition (CONTRACT.md §0, 24CODE-P31: there is
+    no eval-only build tag, setting or route in cmd/scd any more; G-CEVAL-a's control proves it)."""
     print("code-bakeoff-v1: no arguments given -- this is the real run", file=sys.stderr)
     clone_dir = tempfile.mkdtemp(prefix="codeeval-clone-")
     try:
         subprocess.run(["git", "clone", "--quiet", "--no-hardlinks", root, clone_dir], check=True)
-        bin_path = os.path.join(clone_dir, "scd-codeeval")
+        bin_path = os.path.join(clone_dir, "scd")
         build_env = dict(os.environ)
         build_env["CGO_ENABLED"] = "1"
-        subprocess.run(["go", "build", "-tags", "codeeval", "-o", bin_path, "./cmd/scd"],
+        subprocess.run(["go", "build", "-o", bin_path, "./cmd/scd"],
                         cwd=clone_dir, env=build_env, check=True)
 
         tasks_root = default_tasks_root(clone_dir)

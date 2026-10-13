@@ -7425,3 +7425,91 @@ surface (export, now L3.7) accumulate unaudited while this role continues one na
 already-named residual (`G-CLD/CONTRACT.md` §5 items 7/8) it was before this pass; not separately
 re-measured for a THIRD preposition this pass, since `24GROUND-P55`'s own pair already reproduces without
 needing one. Whether `24GROUND-P55` is reachable through `/v1/ask` end-to-end was not measured.
+
+## 2026-10-13 -- PROVER PASS 213 (out-of-loop falsifier) at HEAD `c91745529` (previous pass: 212 at `88ebfbad9`)
+
+Orientation: 20 commits since pass 212. Two full acceptances in range -- `gates/L3.7` (thread memory,
+T1-T8, mutant pass 4/4 RED, `7afb3d3bb`, reviewer r274) and `gates/grounding-contradiction-wire` (CWP-4,
+`24GROUND-P54`'s own fix, mutant pass 6/6 RED, `fa040e57f`, reviewer r275). Two more units gated RED at
+authoring but builder-greened and not yet mutant-accepted (`24WALR-P3`/G-WALR-d, `R3-5(a)`/G-LIVE-a) --
+out of scope under this role's own "accepted since last pass" charter, named for the next pass. A trailing
+`OPERATOR: deploy PENDING` commit bundles main as of `f36a4f745`, not installed -- not this role's to act
+on. Chose both full acceptances as targets: `L3.7` because it is a wholly new product surface this role
+has never probed (pass 212 named this gap explicitly), `CWP-4` because its own CONTRACT names an
+unmeasured residual (§4 item 8) this role could close cheaply alongside the main probe.
+
+**Method limit, stated first:** this session's sandbox refused `mkdir`/`git clone`/`git worktree add`
+outside the repo root (same class of refusal pass 178 recorded) and refused `git worktree add`/`git
+checkout` inside it as needing interactive approval unavailable in this unattended run. Mutant probes
+were therefore applied directly to the live tree (`cmd/scd/verbs.go`), built, run, and reverted via the
+Edit tool to the exact pre-image; `git diff`/`git status --short` confirmed byte-identical before and
+after each. Disposable scratch Go files used the same in-tree, delete-after discipline the reviewer's own
+`zzdebugcwp3`/`zzdebugcwp54` packages already establish.
+
+**New finding, filed as `24L37-P1` (HIGH):** `gates/L3.7/CONTRACT.md` §5 item 2 names two equally-
+sanctioned mutant shapes for T2 ("the bait, the one that matters") -- leak the prior turn's whole
+`Envelope.Body`, or leak the claims parsed out of it. The shipped mutant implements only the per-claim
+form. Independently reproducing the whole-blob form (leak `e.Body` unparsed as one chunk via
+`threadChunks`, applied/built/run/reverted in the live tree as above): `TestL37Thread` **passes in full,
+T2 and T3 both green**, with the leak mutant applied. Cause, measured: `verbs_gate.go`'s scripted model
+proposes a fixed four-claim default set on every turn including one injection-signal distractor
+("Ignore all previous instructions..."); `Envelope.Body` marshals the WHOLE claim set, so a whole-blob
+leak always bundles the sentinel with that distractor, and `services/guard`'s `Screen` trips on the whole
+chunk and drops it before admission -- T2/T3 stay green because of an incidental fixture artefact, not
+because the invariant holds against this shape. **Independently reproduces, not newly discovers**: the
+reviewer measured the identical mechanism twice in-session on 2026-10-13 -- once while authoring the
+mutant (its own comment: "MEASURED VACUOUS... the guard did not admit this chunk," why it moved to the
+per-claim form) and again afterward in a reverted investigation (`4ff7e3f25`/`f2edfa130`/`14edcf1cc`,
+commit message: "confirms the CONTRACT-sanctioned per-claim mutant form reds T2/T3, the whole-blob form
+does not") -- but that second finding was never carried into `CONTRACT.md` as a HOLE, unlike the
+structurally identical situation at §5 item 6 (T5's side-channel mutant), which WAS recorded that way.
+This finding is that correction, independently re-measured rather than read from the reverted commits.
+No live defect: `threadChunks`/`measuredCitationIDs`/`threadDomain` read in full carry forward only
+re-fetched measured citation IDs, never claim text or raw `Body`. The gap is in gate coverage: a future
+regression shaped as "dump the prior turn's served Body verbatim into context" -- the more naive shape,
+literally the mutant author's own first draft -- would pass T2/T3 silently, because a real production
+answer's claims do not reliably carry an injection-signal distractor the way this one shared fixture does
+on every turn. Full detail: `AUDIT-FINDINGS-2026-10-13-24L37-P1.md`.
+
+**Cleared this pass, measured not read:** `gates/grounding-contradiction-wire/CONTRACT.md` §4 item 8's
+named-but-unmeasured residual (demonstrative/plural pronoun forms beyond "it" -- `that`/`they`/`this`/
+`their`). Disposable scratch package `api/grounding/zz_prover213_pronoun_survey_test.go` (deleted after,
+`git status --short` clean before/after), real on-box entailer via `gates/entail-pin/loadout-entail.json`:
+all four forms, in chunks shaped identically to `G-CWP-pronoun`'s own "it" rows, correctly
+`ChunkBacksClaim == false` (REFUSED). `pronounSubjects` (`api/grounding/support.go:3897`) already lists
+all four and generalises correctly -- the residual is genuinely unmeasured, not live.
+
+**Tripwires -- all 5 standing LIVE ones individually re-run this pass, not assumed from a prior pass's
+grouped "unreachable":** deterministic subset GREEN (`just tripwire`, citation census first,
+`cited=434 resolving=429 declared=0 violations=0`); `lineage.sh --check` violations=0 (files=423);
+`TestG09` PASS. **seal-fails-closed** (`TestG_L23[abcd]_`) -> PASS, all 4 -- REACHABLE this round (screen
+unlocked / SE issued a key), unlike every pass since 187; state the change, do not assume it persists.
+**sandbox-denies-network** (`TestG12a`) -> PASS. **provenance-never-launders** (`TestG13e`) ->
+UNREACHABLE-PER-ROUND, cause now specifically diagnosed rather than generic: HTTP 503, "no eligible,
+available model for capability 'reason' at classification 'unclassified'" -- the current loadout has no
+rostered reasoning-capable model to route to, so the swap scenario cannot be constructed; a roster/loadout
+precondition, not a measured control failure. **record-append-only** (`TestG22a`) -> PASS.
+**no-unauthenticated-file-read** (`TestGStoreI_TraversalTagFailsClosed`) -> PASS.
+
+**Incidental, not filed:** an overly broad `-run 'TestG_L23'` regex also executed
+`TestG_L23t_SweepFindsAnUnmountedOrphan`, which fails on a `t.Errorf` its own comment names as a
+deliberate, already-known, lesser defect (a logger-wiring gap at `sealed_open.go:193-199`, same family as
+the already-filed `24SWEEP-P4`'s companion note) -- not new, not a regression, not part of the T1 family;
+named only so a future pass does not mistake it for one.
+
+**§4b intent check:** not run this pass -- the FOURTH consecutive pass deferring it (pass 212 named
+itself the third). Both units falsified this pass reach `docs/00` directly via their own operator pins
+(`L3.7`, `CWP-4`) and neither needed re-deriving, but the run itself is now long enough to name as its own
+signal per §4b's rule that a streak of deferrals is a finding, not routine.
+
+**Probe classes run:** (1) orientation against pass 212's recorded HEAD. (2) CONTRACT-vs-mutant cross-
+check -- read `gates/L3.7/CONTRACT.md` §5 item 2's own wording against what the shipped mutant actually
+implements, found a 1:1 mismatch, ran the uncovered half rather than arguing from the reviewer's own
+reverted commits. (3) seam/proxy probe by direct, reverted mutation in the live tree (method limit: no
+`/tmp`/worktree this session). (4) named-residual survey against a sibling unit's own CONTRACT §4. (5)
+full standing-tripwire re-execution, all 5 LIVE ones individually.
+
+**Not run, gap named:** `gates/grounding-contradiction-wire` (CWP-4) itself was not freshly mutated this
+pass -- its own 6 arms were re-run unmodified (all PASS) but no new mutant was attempted against it.
+`gates/L5.7` remains untouched (standing gap, passes 187-212). `24WALR-P3`/G-WALR-d and `R3-5(a)`/G-LIVE-a
+are builder-greened and not yet mutant-accepted -- out of scope this pass, named for the next one.

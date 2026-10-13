@@ -1,0 +1,52 @@
+# target.log excerpt, 2026-10-13 20:54–20:55 (ids shortened; candidate lines with score 0 dropped)
+2026/10/13 20:54:28 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:28 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9799 used_fallback=false
+2026/10/13 20:54:28 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best=a38f35c1 untiered_best=a38f35c1 changed=false best_score=0.9799 threshold=0.50
+2026/10/13 20:54:28 scd: verifier-trace claim="The SA80 L85A2, L85A3, and L22A2 are firearms used by the United Kingdom." cited_chunk=a38f35c1 score=0.9799 class=measured
+2026/10/13 20:54:28 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:29 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9908 used_fallback=false
+2026/10/13 20:54:29 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best=a38f35c1 untiered_best=a38f35c1 changed=false best_score=0.9908 threshold=0.50
+2026/10/13 20:54:29 scd: verifier-trace claim="The SA80 L85A2 and L85A3 are assault rifles." cited_chunk=a38f35c1 score=0.9908 class=measured
+2026/10/13 20:54:29 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:29 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9945 used_fallback=false
+2026/10/13 20:54:29 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best=a38f35c1 untiered_best=a38f35c1 changed=false best_score=0.9945 threshold=0.50
+2026/10/13 20:54:29 scd: verifier-trace claim="The SA80 L22A2 is a carbine." cited_chunk=a38f35c1 score=0.9945 class=measured
+2026/10/13 20:54:29 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:29 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9806 used_fallback=false
+2026/10/13 20:54:29 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best=a38f35c1 untiered_best=a38f35c1 changed=false best_score=0.9806 threshold=0.50
+2026/10/13 20:54:29 scd: verifier-trace claim="The SA80 rifles use the 5.56×45mm NATO cartridge." cited_chunk=a38f35c1 score=0.9806 class=measured
+2026/10/13 20:54:29 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:30 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9851 used_fallback=false
+2026/10/13 20:54:30 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best=a38f35c1 untiered_best=a38f35c1 changed=false best_score=0.9851 threshold=0.50
+2026/10/13 20:54:30 scd: verifier-trace claim="The SA80 is the standard issue assault rifle of the United Kingdom." cited_chunk=a38f35c1 score=0.9851 class=measured
+2026/10/13 20:54:30 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:30 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9941 used_fallback=false
+2026/10/13 20:54:30 scd: attribution-candidate-trace chunk=bc465ac4 score=0.9930 used_fallback=false
+2026/10/13 20:54:30 scd: attribution-candidate-trace chunk=46ffbb5d score=0.9948 used_fallback=false
+2026/10/13 20:54:30 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best=46ffbb5d untiered_best=46ffbb5d changed=false best_score=0.9948 threshold=0.50
+2026/10/13 20:54:30 scd: verifier-trace claim="The SA80 is known as the SA80." cited_chunk=46ffbb5d score=0.9948 class=measured
+2026/10/13 20:54:30 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:30 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+2026/10/13 20:54:30 scd: verifier-trace claim="The SA80 is primarily fitted with either SUSAT, ACOG, Elcan SpecterOS 4X or Thermal Viper 2 sights." cited_chunk= score=0.0000 class=ungrounded
+2026/10/13 20:54:30 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:31 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+2026/10/13 20:54:31 scd: verifier-trace claim="The SA80 can also be fitted with the Laser Light Module Mk3." cited_chunk= score=0.0000 class=ungrounded
+2026/10/13 20:54:31 scd: question-entity-guard-trace mechanism=entity-match entities=[SA80] admitted=8 entity_filtered=3 docids=[List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf List_of_equipment_of_the_British_Army.pdf ncsc_cloud-security-guidance.md rusi_state-permissive-behaviours-offensive-
+2026/10/13 20:54:31 scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=3 tier2_fired=false tier2_pool=3 tiered_best= untiered_best= changed=false best_score=0.0000 threshold=0.50
+2026/10/13 20:54:31 scd: verifier-trace claim="The SA80 can also be fitted with the L123 Underslung Grenade Launcher (UGL)." cited_chunk= score=0.0000 class=ungrounded
+2026/10/13 20:55:05 scd: funnel-instrument store=mission bm25=75 dense=75 fused=147 retrieval_text_total_bytes=53800 retrieval_text_max_bytes=4668
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=f225a2eb bm25_rank=1 dense_rank=1 rrf_rank=1 rerank_rank=1 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=fdf15eb2 bm25_rank=10 dense_rank=59 rrf_rank=2 rerank_rank=2 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=bb197c96 bm25_rank=51 dense_rank=22 rrf_rank=3 rerank_rank=3 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=56b56192 bm25_rank=2 dense_rank=- rrf_rank=4 rerank_rank=4 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=7ccd3f37 bm25_rank=- dense_rank=2 rrf_rank=5 rerank_rank=5 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=0a22b059 bm25_rank=- dense_rank=3 rrf_rank=6 rerank_rank=6 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=fe649183 bm25_rank=3 dense_rank=- rrf_rank=7 rerank_rank=7 rerank_score=0.0000 kept=true
+2026/10/13 20:55:05 scd: funnel-trace store=mission chunk=208b2c3f bm25_rank=4 dense_rank=- rrf_rank=8 rerank_rank=8 rerank_score=0.0000 kept=true
+2026/10/13 20:55:11 scd: question-entity-guard-trace mechanism=content-fallback entities=[] admitted=10 entity_filtered=8 docids=[mod_strategic-defence-review_2025.pdf List_of_equipment_of_the_British_Army.pdf iiss_progress-shortfalls-europes-defence_2025.pdf ncsc_10-steps-to-cyber-security.md ipco_annual-report_2024.pdf mod_fut
+2026/10/13 20:55:11 scd: attribution-candidate-trace chunk=a38f35c1 score=0.9898 used_fallback=false
+2026/10/13 20:55:11 scd: attribution-tier-trace question_marker="" admitted=10 entity_filtered=8 tier2_fired=false tier2_pool=8 tiered_best=a38f35c1 untiered_best=a38f35c1 changed=false best_score=0.9898 threshold=0.50
+2026/10/13 20:55:11 scd: verifier-trace claim="No plan to replace the SA80 is mentioned in the provided corpus." cited_chunk=a38f35c1 score=0.9898 class=measured
+
+## the Grayburn chunk in the follow-up's funnel
+scd: funnel-trace store=mission chunk=bc465ac4 bm25_rank=- dense_rank=4 rrf_rank=9 rerank_rank=9 rerank_score=0.0000 kept=fa

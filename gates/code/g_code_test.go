@@ -2470,6 +2470,204 @@ func TestCode(t *testing.T) {
 		}
 	})
 
+	// G-CODEah (C13, D-12, 24CODE-P32/P33) — completing the exclusion table's own check-and-set
+	// atomicity, one actor below G-CODEag's own. The prover (pass eleven) measured that
+	// `runTaskCheck`'s supersede check (under `e.mu`) and its `taskCheckRunning` announcement (under
+	// `e.actMu`) are two DIFFERENT mutexes across one logical check-and-set — unlike every other
+	// member of this table, which does its own check-and-set inside a single `actMu`-held span
+	// (`runCheck`'s own shape, `D-10`). The gap is two Go instructions wide with no real subprocess
+	// alive in it yet: a closer arriving in that exact instant observes `taskCheckRunning == false`
+	// and proceeds as if nothing were running, even though the task's own `run_check` is about to
+	// start. The operator's ruling (`24CODE-P33`) names the fix shape (one atomic span, nested `e.mu`
+	// inside `e.actMu`, matching `runCheck`) and this gate's own lever (D-12 above) at the exact
+	// instant the fix moves from unprotected to `actMu`-held.
+	t.Run("GCODEah_close_cannot_slip_in_between_supersede_check_and_announcement", func(t *testing.T) {
+		runDir := filepath.Join(clone, ".run")
+		resetAhAnnouncePauseSentinels(t, runDir)
+		t.Cleanup(func() { resetAhAnnouncePauseSentinels(t, runDir) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEah setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+
+		armAhAnnouncePause(t, runDir)
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeADTaskCheckMarker))
+		waitForAhAnnouncePauseSentinel(t, runDir, codeAhAnnouncePauseBound)
+
+		// The real jailed run_check has NOT started yet — runTaskCheck is paused between deciding
+		// "not superseded" and announcing taskCheckRunning. close must not be able to tear the
+		// session down here.
+		closeCh := postJSONAsync(base, "/v1/code/close", token, `{}`)
+		select {
+		case closeRes := <-closeCh:
+			writeAhAnnounceResumeSentinel(t, runDir)
+			mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+			_ = os.WriteFile(filepath.Join(mirrorDir, codeADResumeMarker), []byte("go"), 0o644)
+			<-taskCh
+			t.Fatalf("G-CODEah FAILED (24CODE-P32/P33): POST /v1/code/close answered (status %d, "+
+				"body %s) in the gap between runTaskCheck's own supersede check and its "+
+				"taskCheckRunning announcement — the real jailed run_check had not even started yet, "+
+				"and close tore the session down as if nothing were running.",
+				closeRes.resp.status, closeRes.resp.body)
+		case <-time.After(3 * time.Second):
+		}
+
+		writeAhAnnounceResumeSentinel(t, runDir)
+
+		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+		waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
+
+		select {
+		case closeRes := <-closeCh:
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-taskCh
+			t.Fatalf("G-CODEah FAILED: POST /v1/code/close answered (status %d, body %s) while the "+
+				"real jailed run_check it should be waiting on is still alive.",
+				closeRes.resp.status, closeRes.resp.body)
+		case <-time.After(2 * time.Second):
+		}
+
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var closeRes jsonAsyncResult
+		select {
+		case closeRes = <-closeCh:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("G-CODEah FAILED: POST /v1/code/close never answered even after the jailed " +
+				"run_check it was waiting on was resumed and allowed to exit.")
+		}
+		if closeRes.err != nil {
+			t.Fatalf("G-CODEah FAILED: POST /v1/code/close: %v", closeRes.err)
+		}
+		if closeRes.resp.status != 204 {
+			t.Fatalf("G-CODEah FAILED: POST /v1/code/close, once the jailed run_check it waited on "+
+				"had exited, answered %d, want 204 (body: %s).", closeRes.resp.status, closeRes.resp.body)
+		}
+
+		taskRes := <-taskCh
+		if taskRes.err != nil {
+			t.Fatalf("G-CODEah: POST /v1/code/task: %v", taskRes.err)
+		}
+		if n := len(eventsNamed(taskRes.events, "result")); n != 0 {
+			t.Fatalf("G-CODEah FAILED: a task whose session was closed out from under it still served "+
+				"a `result` event (%d of them). Events: %s", n, summarize(taskRes.events))
+		}
+		if n := len(eventsNamed(taskRes.events, "error")); n != 1 {
+			t.Fatalf("G-CODEah FAILED: want exactly one terminal `error` event, got %d. Events: %s",
+				n, summarize(taskRes.events))
+		}
+
+		time.Sleep(2 * time.Second)
+		if leftover := filesUnder(t, mirrorDir); len(leftover) != 0 {
+			t.Fatalf("G-CODEah FAILED: close answered 204 but its mirror %q still holds %d file(s) "+
+				"two seconds later. Leftover: %v", mirrorDir, len(leftover), leftover)
+		}
+	})
+
+	t.Run("GCODEah_workspace_switch_cannot_slip_in_between_supersede_check_and_announcement", func(t *testing.T) {
+		runDir := filepath.Join(clone, ".run")
+		resetAhAnnouncePauseSentinels(t, runDir)
+		t.Cleanup(func() { resetAhAnnouncePauseSentinels(t, runDir) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEah setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+
+		armAhAnnouncePause(t, runDir)
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeADTaskCheckMarker))
+		waitForAhAnnouncePauseSentinel(t, runDir, codeAhAnnouncePauseBound)
+
+		folderB := t.TempDir()
+		switchCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		select {
+		case switchRes := <-switchCh:
+			writeAhAnnounceResumeSentinel(t, runDir)
+			mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+			_ = os.WriteFile(filepath.Join(mirrorDir, codeADResumeMarker), []byte("go"), 0o644)
+			<-taskCh
+			t.Fatalf("G-CODEah FAILED (24CODE-P32/P33): POST /v1/code/workspace (a different folder) "+
+				"answered (status %d, body %s) in the gap between runTaskCheck's own supersede check "+
+				"and its taskCheckRunning announcement — the real jailed run_check had not even "+
+				"started yet, and the switch orphaned the session as if nothing were running.",
+				switchRes.resp.status, switchRes.resp.body)
+		case <-time.After(3 * time.Second):
+		}
+
+		writeAhAnnounceResumeSentinel(t, runDir)
+
+		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+		waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
+
+		select {
+		case switchRes := <-switchCh:
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-taskCh
+			t.Fatalf("G-CODEah FAILED: the workspace switch answered (status %d, body %s) while the "+
+				"real jailed run_check it should be waiting on is still alive.",
+				switchRes.resp.status, switchRes.resp.body)
+		case <-time.After(2 * time.Second):
+		}
+
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var switchRes jsonAsyncResult
+		select {
+		case switchRes = <-switchCh:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("G-CODEah FAILED: the workspace switch never answered even after the jailed " +
+				"run_check it was waiting on was resumed and allowed to exit.")
+		}
+		if switchRes.err != nil {
+			t.Fatalf("G-CODEah FAILED: POST /v1/code/workspace: %v", switchRes.err)
+		}
+		if switchRes.resp.status != 200 {
+			t.Fatalf("G-CODEah FAILED: the workspace switch, once the jailed run_check it waited on "+
+				"had exited, answered %d, want 200 (body: %s).", switchRes.resp.status, switchRes.resp.body)
+		}
+
+		taskRes := <-taskCh
+		if taskRes.err != nil {
+			t.Fatalf("G-CODEah: POST /v1/code/task: %v", taskRes.err)
+		}
+		if n := len(eventsNamed(taskRes.events, "result")); n != 0 {
+			t.Fatalf("G-CODEah FAILED: a task whose session was superseded still served a `result` "+
+				"event (%d of them). Events: %s", n, summarize(taskRes.events))
+		}
+
+		time.Sleep(2 * time.Second)
+		if leftover := filesUnder(t, mirrorDir); len(leftover) != 0 {
+			t.Fatalf("G-CODEah FAILED: the SUPERSEDED session's own mirror %q still holds %d file(s) "+
+				"two seconds later. Leftover: %v", mirrorDir, len(leftover), leftover)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -3153,6 +3351,78 @@ const (
 	codeADTaskDoubleCheckMarker = "CODE_GATE_AD_TASK_DOUBLE_CHECK"
 )
 
+// --- G-CODEah (24CODE-P32/P33, D-12) helpers: the check-announce pause lever -----------------------
+//
+// A FOURTH mechanism, the same family as G-CODEp's model-turn pause, D-4's read-pause and D-9's record
+// pause: this one pauses `runTaskCheck` itself (`cmd/scd/code.go`) at the exact instant CONTRACT.md
+// names — after it has decided the session is not superseded, before it announces `taskCheckRunning`
+// (today, the gap between releasing `e.mu` and acquiring `e.actMu`; after the builder's fix, the same
+// textual point, now reached while still holding `e.actMu`). Three sentinels, the same ARM/PAUSED/
+// RESUME shape D-4 uses — a real build (and every other subtest in this file that calls `run_check`
+// without arming it) never arms it, so never pauses. Unlike `ad_pause_check.py`'s lever (which pauses a
+// real subprocess already running), this one pauses BEFORE `invoke()` is ever called — there is no real
+// sandboxed process alive yet at this instant, which is exactly the property under test: a closer must
+// not be able to observe "nothing running" while a run is about to start.
+
+const (
+	codeAhAnnounceArmSentinel    = "code-gate-ah-announce-arm"
+	codeAhAnnouncePausedSentinel = "code-gate-ah-announce-paused"
+	codeAhAnnounceResumeSentinel = "code-gate-ah-announce-resume"
+	codeAhAnnouncePauseBound     = 10 * time.Second
+)
+
+func codeAhAnnounceArmPath(runDir string) string {
+	return filepath.Join(runDir, codeAhAnnounceArmSentinel)
+}
+func codeAhAnnouncePausedPath(runDir string) string {
+	return filepath.Join(runDir, codeAhAnnouncePausedSentinel)
+}
+func codeAhAnnounceResumePath(runDir string) string {
+	return filepath.Join(runDir, codeAhAnnounceResumeSentinel)
+}
+
+// resetAhAnnouncePauseSentinels clears all three sentinels — called before arming (so a stale
+// PAUSED/RESUME left by an earlier subtest cannot produce a false positive) and on t.Cleanup (so the
+// ARM sentinel never outlives this subtest and perturbs a later, unrelated run_check call).
+func resetAhAnnouncePauseSentinels(t *testing.T, runDir string) {
+	t.Helper()
+	_ = os.Remove(codeAhAnnounceArmPath(runDir))
+	_ = os.Remove(codeAhAnnouncePausedPath(runDir))
+	_ = os.Remove(codeAhAnnounceResumePath(runDir))
+}
+
+func armAhAnnouncePause(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeAhAnnounceArmPath(runDir), []byte("arm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitForAhAnnouncePauseSentinel polls for the lever's own PAUSED sentinel, bounded, and fails the
+// SUBTEST (not the whole Test) on expiry — a pre-fix build has no `runTaskCheck` announce-pause hook at
+// all, so this never appears, which is the correct starting RED (gates/README.md), not a hang.
+func waitForAhAnnouncePauseSentinel(t *testing.T, runDir string, bound time.Duration) {
+	t.Helper()
+	path := codeAhAnnouncePausedPath(runDir)
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("G-CODEah FAILED: sentinel %q never appeared within %s — the check-announce pause lever "+
+		"D-12 names never paused (or does not exist yet).\n(Until code_gate.go gains runTaskCheck's "+
+		"announce-pause hook, this is correctly RED.)", path, bound)
+}
+
+func writeAhAnnounceResumeSentinel(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeAhAnnounceResumePath(runDir), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // countToolOutcomes counts `tool` events naming toolName with the given outcome — used where a
 // subtest's own pass condition is "exactly N real invocations happened", not merely "the terminal
 // result looks right" (24CODE-P28: a refused second run_check must never reach the real sandbox at
@@ -3596,6 +3866,104 @@ func TestGCodeagZeroize(t *testing.T) {
 		if leftover := filesUnder(t, root); len(leftover) != 0 {
 			t.Fatalf("G-CODEag FAILED (24CODE-P28): zeroize answered {\"zeroized\":true}, but the code "+
 				"root %q still holds %d file(s) two seconds later. Leftover: %v", root, len(leftover), leftover)
+		}
+	})
+
+	// G-CODEah zeroize half (C13, D-12, 24CODE-P32/P33) — the SAME announce-pause lever proven
+	// against `endSessionForZeroize` instead of `closeSession`/`openWorkspace`: zeroize must not be
+	// able to observe `taskCheckRunning == false` and shred the code root while a task's own
+	// `run_check` is paused between its supersede check and its announcement, before the real
+	// sandboxed subprocess has even started.
+	t.Run("GCODEah_zeroize_cannot_slip_in_between_supersede_check_and_announcement", func(t *testing.T) {
+		resetAhAnnouncePauseSentinels(t, runDir)
+		t.Cleanup(func() { resetAhAnnouncePauseSentinels(t, runDir) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), []byte("print('placeholder')\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEah setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+
+		armAhAnnouncePause(t, runDir)
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeADTaskCheckMarker))
+		waitForAhAnnouncePauseSentinel(t, runDir, codeAhAnnouncePauseBound)
+
+		zCh := fireZeroize(t, "n-codeah-task-1")
+		select {
+		case zRes := <-zCh:
+			writeAhAnnounceResumeSentinel(t, runDir)
+			mirrorDir := codeMirrorDirUnderRoot(t, codeRootUnderRunDir(runDir), codeADPauseScript)
+			_ = os.WriteFile(filepath.Join(mirrorDir, codeADResumeMarker), []byte("go"), 0o644)
+			<-taskCh
+			t.Fatalf("G-CODEah FAILED (24CODE-P32/P33): /v1/operator/zeroize answered (status %d, "+
+				"body %s) in the gap between runTaskCheck's own supersede check and its "+
+				"taskCheckRunning announcement — the real jailed run_check had not even started yet, "+
+				"and zeroize shredded the code root as if nothing were running.",
+				zRes.resp.status, zRes.resp.body)
+		case <-time.After(3 * time.Second):
+		}
+
+		writeAhAnnounceResumeSentinel(t, runDir)
+
+		mirrorDir := codeMirrorDirUnderRoot(t, codeRootUnderRunDir(runDir), codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+		waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
+
+		select {
+		case zRes := <-zCh:
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-taskCh
+			t.Fatalf("G-CODEah FAILED: /v1/operator/zeroize answered (status %d, body %s) while the "+
+				"real jailed run_check it should be waiting on is still alive.",
+				zRes.resp.status, zRes.resp.body)
+		case <-time.After(2 * time.Second):
+		}
+
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var zRes jsonAsyncResult
+		select {
+		case zRes = <-zCh:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("G-CODEah FAILED: zeroize never answered even after the jailed run_check it was " +
+				"waiting on was resumed and allowed to exit.")
+		}
+		if zRes.err != nil {
+			t.Fatalf("G-CODEah FAILED: /v1/operator/zeroize: %v", zRes.err)
+		}
+		var zResp struct {
+			Zeroized bool `json:"zeroized"`
+		}
+		if json.Unmarshal([]byte(zRes.resp.body), &zResp) != nil || !zResp.Zeroized {
+			t.Fatalf("G-CODEah FAILED: zeroize, once the jailed run_check it waited on had exited, "+
+				"answered %d (body: %s), want 200 {\"zeroized\":true}.", zRes.resp.status, zRes.resp.body)
+		}
+
+		taskRes := <-taskCh
+		if taskRes.err != nil {
+			t.Fatalf("G-CODEah: POST /v1/code/task: %v", taskRes.err)
+		}
+		if n := len(eventsNamed(taskRes.events, "result")); n != 0 {
+			t.Fatalf("G-CODEah FAILED: a task resumed after zeroize fired still served a `result` "+
+				"event (%d of them). Events: %s", n, summarize(taskRes.events))
+		}
+
+		time.Sleep(2 * time.Second)
+		root := codeRootUnderRunDir(runDir)
+		if leftover := filesUnder(t, root); len(leftover) != 0 {
+			t.Fatalf("G-CODEah FAILED (24CODE-P32/P33): zeroize answered {\"zeroized\":true}, but the "+
+				"code root %q still holds %d file(s) two seconds later. Leftover: %v",
+				root, len(leftover), leftover)
 		}
 	})
 }

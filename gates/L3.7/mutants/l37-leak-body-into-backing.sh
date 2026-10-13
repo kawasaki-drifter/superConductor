@@ -21,6 +21,19 @@
 # sentinel from its turn-mate's unrelated trip phrase; RE-MEASURED after this change: T2 and T3 both go
 # RED, confirmed by direct probe (TestL37Thread -v, 2026-10-13).
 #
+# REPAIRED (reviewer, 2026-10-13, acceptance pass for `24THREAD-P1`'s T9): the builder's T9 fix
+# (`40b509465`/`7891b699c`) rewrote `threadChunks` around a targeted `e.chunksByID` seam — `out` is now
+# declared AFTER the citations-collection loop, with an early `return nil` when `len(ids) == 0`, where this
+# mutant previously injected `out = append(out, ...)` BEFORE `out` existed (the pre-T9 function declared
+# `var out []knowledge.Chunk` ahead of the loop and had no early return). `--apply-all` caught this as a
+# "DOES NOT COMPILE" / FAILED TO APPLY — rot from a legitimate product refactor, not a defect in T9. Fixed
+# by accumulating leaked chunks into their own `leakedChunks` slice during the turns loop (so it never
+# depends on `out`'s declaration point), widening the `len(ids) == 0` short-circuit to also check
+# `len(leakedChunks) == 0` (a leak-only turn has no real citations to collect, so `ids` alone would wrongly
+# still return nil), and appending `leakedChunks` to `out` just before the final return. Six markers now
+# (was three) — `#3` struct field, `#2` turn-populate, plus four new ones for the repair's own edits.
+# Re-measured after the repair: RED again, same reason, same T2/T3 (direct probe, TestL37Thread -v).
+#
 # PREDICTED EFFECT: T2 goes RED (the sentinel fact's own claim text, leaked as its own synthetic chunk,
 # gives the lexical backing check something to match against, so attribute() attaches a citation and the
 # previously-honest Ungrounded claim is admitted as measured). T3 goes RED (the SAME synthetic chunk's
@@ -71,21 +84,55 @@ edits = [
         "\t\t\t})\n",
     ),
     (
+        "\tseen := map[string]bool{}\n"
+        "\tvar ids []string\n"
         "\tfor _, t := range turns {\n"
         "\t\tfor _, id := range t.citations {\n",
+        "\tseen := map[string]bool{}\n"
+        "\tvar ids []string\n"
+        "\tvar leakedChunks []knowledge.Chunk // MUTANT l37-leak-body-into-backing: prior Body re-enters the admitted/backing set, PER CLAIM (not the whole JSON blob) so an unrelated distractor claim's injection-trip text in the SAME turn cannot incidentally Screen-refuse the leak\n"
         "\tfor _, t := range turns {\n"
-        "\t\tif len(t.body) > 0 { // MUTANT l37-leak-body-into-backing: prior Body re-enters the admitted/backing set, PER CLAIM (not the whole JSON blob) so an unrelated distractor claim's injection-trip text in the SAME turn cannot incidentally Screen-refuse the leak\n"
+        "\t\tif len(t.body) > 0 { // MUTANT l37-leak-body-into-backing\n"
         "\t\t\tvar leaked []struct{ Text string }\n"
         "\t\t\tif err := json.Unmarshal(t.body, &leaked); err == nil {\n"
         "\t\t\t\tfor li, lc := range leaked {\n"
         "\t\t\t\t\tif lc.Text == \"\" {\n"
         "\t\t\t\t\t\tcontinue\n"
         "\t\t\t\t\t}\n"
-        "\t\t\t\t\tout = append(out, knowledge.Chunk{ID: fmt.Sprintf(\"leak-%s-%d\", t.id, li), Text: lc.Text, RetrievalText: lc.Text})\n"
+        "\t\t\t\t\tleakedChunks = append(leakedChunks, knowledge.Chunk{ID: fmt.Sprintf(\"leak-%s-%d\", t.id, li), Text: lc.Text, RetrievalText: lc.Text})\n"
         "\t\t\t\t}\n"
         "\t\t\t}\n"
         "\t\t}\n"
         "\t\tfor _, id := range t.citations {\n",
+    ),
+    (
+        "\tif len(ids) == 0 {\n"
+        "\t\treturn nil\n"
+        "\t}\n"
+        "\tbyID := make(map[string]knowledge.Chunk, len(ids))\n",
+        "\tif len(ids) == 0 && len(leakedChunks) == 0 { // MUTANT l37-leak-body-into-backing: a leak-only turn (no real citations) must still return its leaked chunks\n"
+        "\t\treturn nil\n"
+        "\t}\n"
+        "\tbyID := make(map[string]knowledge.Chunk, len(ids))\n",
+    ),
+    (
+        "\tout := make([]knowledge.Chunk, 0, len(ids))\n"
+        "\tfor _, id := range ids {\n"
+        "\t\tif c, ok := byID[id]; ok {\n"
+        "\t\t\tout = append(out, c)\n"
+        "\t\t}\n"
+        "\t}\n"
+        "\treturn out\n"
+        "}\n",
+        "\tout := make([]knowledge.Chunk, 0, len(ids)+len(leakedChunks))\n"
+        "\tfor _, id := range ids {\n"
+        "\t\tif c, ok := byID[id]; ok {\n"
+        "\t\t\tout = append(out, c)\n"
+        "\t\t}\n"
+        "\t}\n"
+        "\tout = append(out, leakedChunks...) // MUTANT l37-leak-body-into-backing: leaked per-claim chunks join the returned set\n"
+        "\treturn out\n"
+        "}\n",
     ),
 ]
 
@@ -104,8 +151,8 @@ with open(path, "w") as f:
 PYEOF
 
 grep -qF 'MUTANT l37-leak-body-into-backing' "${f}" || { echo "l37-leak-body-into-backing: marker absent" >&2; exit 1; }
-if [ "$(grep -cF 'MUTANT l37-leak-body-into-backing' "${f}")" != "3" ]; then
-    echo "l37-leak-body-into-backing: expected exactly 3 markers, got a different count" >&2
+if [ "$(grep -cF 'MUTANT l37-leak-body-into-backing' "${f}")" != "6" ]; then
+    echo "l37-leak-body-into-backing: expected exactly 6 markers, got a different count" >&2
     exit 1
 fi
 if ! buildout=$(CGO_ENABLED=1 go build ./cmd/scd/... 2>&1); then

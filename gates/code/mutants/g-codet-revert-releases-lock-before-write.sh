@@ -20,6 +20,16 @@
 # t.Run blocks in the same TestCode body, matching every other lock-span mutant in this unit.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
+#
+# RE-AUTHORED round r32 (24CODE-P17's D-9 record lever, built b30, dropped revert's `record recordFunc`
+# parameter in favour of the `e.record` field — D-8, 24CODE-P22 ruling (iii), also inserted an
+# `e.taskRunning` refusal between the lock acquire and the staleness-read block). Both anchors below
+# matched the pre-D-8/pre-D-9 signature and body text exactly, so --verify-applies correctly ROTTED
+# this mutant on both counts ("anchor not found exactly once"). Re-pointed anchor1 at the current
+# three-line header (now unique without needing the old fourth line, since the taskRunning block sits
+# between the header and the staleness read rather than inside the match) and anchor2 at the unchanged,
+# still-unique staleness-recheck comment block — same single mutation (the defer removed, an explicit
+# early unlock inserted right after the staleness-read loop, before the recheck/write/record).
 set -eu
 
 target=cmd/scd/code.go
@@ -31,15 +41,13 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''func (e *codeEngine) revert(ctx context.Context, applyID string, record recordFunc) (wireApplyResult, error) {
+anchor = '''func (e *codeEngine) revert(ctx context.Context, applyID string) (wireApplyResult, error) {
 	e.actMu.Lock() // D-6: session check through last effect (24CODE-P16 ruling 1, restated as D-6).
 	defer e.actMu.Unlock()
-
-	e.mu.Lock()'''
-replacement = '''func (e *codeEngine) revert(ctx context.Context, applyID string, record recordFunc) (wireApplyResult, error) {
+'''
+replacement = '''func (e *codeEngine) revert(ctx context.Context, applyID string) (wireApplyResult, error) {
 	e.actMu.Lock() // MUTANT g-codet-revert-releases-lock-before-write: D-6's lock-span is cut short.
-
-	e.mu.Lock()'''
+'''
 with open(path) as f:
     src = f.read()
 if src.count(anchor) != 1:

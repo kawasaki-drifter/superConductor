@@ -15,6 +15,14 @@
 # by earlier t.Run blocks in the same TestCode body, matching every other record/lock mutant here.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
+#
+# RE-AUTHORED round r32 (24CODE-P17's D-9 record lever, built b30): `e.recordCodeAct` dropped its
+# `record` parameter (now reads the `e.record` field instead), and the ruling-2/H-code-l undo-on-fail
+# logic (restore pre-call bytes, drop the orphaned e.applies entry) landed inside this same if-block's
+# error path. The old anchor matched neither change, so --verify-applies correctly ROTTED it. Widened
+# to the current call site AND its undo-on-fail body — still the one mutation this gate names (the
+# append never happens at all), now including the undo logic that exists only to handle a FAILED
+# append, which is moot once the append itself is deleted.
 set -eu
 
 target=cmd/scd/code.go
@@ -26,10 +34,20 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''			if rerr := e.recordCodeAct(ctx, record, codeActRecord{
+anchor = '''			if rerr := e.recordCodeAct(ctx, codeActRecord{
 				Act: "apply", Session: reqSession, ApplyID: applyID, ChangeSet: changeSetID,
 				Files: recFiles, Refused: toWireRefusals(rec.Refused),
 			}); rerr != nil {
+				// H-code-l (D-9, 24CODE-P17 ruling 2): a record append that fails must leave nothing
+				// behind — undo the write (codeagent.Revert restores exactly the pre-call bytes this
+				// same rec already carries) and drop the now-orphaned e.applies entry before answering.
+				e.mu.Lock()
+				delete(e.applies, applyID)
+				e.mu.Unlock()
+				if uerr := codeagent.Revert(ws, rec); uerr != nil {
+					return wireApplyResult{}, fmt.Errorf("apply: the result could not be recorded (%v), "+
+						"and undoing the write failed too: %w", rerr, uerr)
+				}
 				return wireApplyResult{}, fmt.Errorf("apply: the result could not be recorded, so it is not served: %w", rerr)
 			}'''
 replacement = '''			// MUTANT g-codew-apply-skips-record: the record append never happens.

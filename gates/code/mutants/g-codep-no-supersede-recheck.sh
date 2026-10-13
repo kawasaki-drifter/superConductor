@@ -23,6 +23,12 @@
 # to include streamTask's own sw.event(...) follow-on line, which revert's block does not have (revert's
 # follow-on returns a wireApplyResult, not an sw.event) — still the same single mutation (streamTask's
 # re-check hardcoded false), now unique again. revert's own equivalent re-check is g-codet's mutant.
+#
+# RE-AUTHORED round r32 (24CODE-P17's D-9 record lever, built b30, wrapped streamTask's whole
+# re-check-to-record span in the SAME actMu span openWorkspace/closeSession take, H-code-k discharge).
+# The if-superseded branch now unlocks actMu before its sw.event call — a line the r25 anchor did not
+# have — so --verify-applies correctly ROTTED it again. Widened to include that e.actMu.Unlock() line;
+# still the same single mutation, still unique against revert's own (untouched, actMu-free) recheck.
 set -eu
 
 target=cmd/scd/code.go
@@ -38,11 +44,13 @@ anchor = '''	e.mu.Lock()
 	superseded := e.session != session
 	e.mu.Unlock()
 	if superseded {
+		e.actMu.Unlock()
 		sw.event("error", map[string]string{"error": "code: the workspace session ended or was replaced " +'''
 replacement = '''	e.mu.Lock()
 	superseded := false // MUTANT g-codep: the re-check never fires
 	e.mu.Unlock()
 	if superseded {
+		e.actMu.Unlock()
 		sw.event("error", map[string]string{"error": "code: the workspace session ended or was replaced " +'''
 with open(path) as f:
     src = f.read()

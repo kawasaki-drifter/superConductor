@@ -299,6 +299,30 @@ func (m codeScriptedModel) zeroizePausedTurn(ctx context.Context) (agent.Step, e
 	return agent.Step{}, fmt.Errorf("code_gate: zeroize-paused turn exceeded %s without a resume sentinel", codeZeroizePauseBound)
 }
 
+// --- G-L58-a (gates/L5.8/CONTRACT.md H-L58-2): the gate-build artefact-availability lever. While
+// codeArtifactUnavailableSentinel is present under runDir, wireCode's injected open closure returns an
+// error instead of the blob — the same observable failure router.Serve already produces for a real
+// swapped/unmounted artefact ("refusing to serve unverified: ...") — so GET /v1/code's serving/model
+// fields can be driven false, then true again, without restarting the process. Absent the sentinel,
+// unchanged: plain io.NopCloser over the fixture blob, indistinguishable from the production
+// composition's own field value. Named identically to gates/L5.8/g_l58_wire_test.go's own copy of the
+// same constant — two separate packages, matched by string value, the same convention codePauseMarker
+// already uses.
+const codeArtifactUnavailableSentinel = "code-gate-artifact-unavailable"
+
+// codeGateOpenFunc wraps a fixed in-memory blob with the lever above. router.Serve calls this (via
+// bind()) on every status() probe, never cached — so flipping the sentinel between two GET /v1/code
+// calls in the same process is what proves re-probe rather than a flag that only ever reads at boot.
+func codeGateOpenFunc(runDir string, blob []byte) func(string) (io.ReadCloser, error) {
+	return func(string) (io.ReadCloser, error) {
+		armPath := filepath.Join(runDir, codeArtifactUnavailableSentinel)
+		if _, err := os.Stat(armPath); err == nil {
+			return nil, fmt.Errorf("code_gate: artifact-unavailable armed")
+		}
+		return io.NopCloser(bytes.NewReader(blob)), nil
+	}
+}
+
 // codeScriptedProvider binds any verified session to the scripted code model — it never re-verifies
 // the blob, router.Serve already did. runDir is threaded through so the scripted model can place its
 // pause sentinels where the gate's own harness looks for them.
@@ -337,7 +361,7 @@ func (s *server) wireCode() {
 	}}}
 	rtr, err := router.New(loadout,
 		func(string) bool { return true },
-		func(string) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(blob)), nil },
+		codeGateOpenFunc(s.runDir, blob),
 	)
 	if err != nil {
 		log.Fatalf("scd: fixture code router: %v", err)

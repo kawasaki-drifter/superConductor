@@ -1395,13 +1395,41 @@ func frameOperatorsScoped(sentence, claim string) map[string]bool {
 	if len(restOps) == 0 {
 		return required
 	}
-	if !frameClauseOverlapsClaim(rest, claim) {
-		return required // the trailing sub-clause's own operator does not scope a claim that never states it
+	if frameClauseOverlapsClaim(rest, claim) {
+		for op := range restOps {
+			required[op] = true
+		}
+		return required
 	}
+	// FCB-3 (24GROUND-P56): the no-overlap exemption above is correct for an ATTRIBUTION/
+	// EVIDENTIALITY-class trailing hedge (it qualifies only the sub-clause it sits in, so a claim
+	// stating the OTHER sub-clause's fact never had anything to carry it forward from), but a
+	// CONDITION-class operator conditions the WHOLE preceding clause regardless of which side of the
+	// comma it is written on — the same way `lead`'s own operators above are required unconditionally.
+	// A trailing condition with no token overlap is not exempt; it is scoped the same as `lead`.
 	for op := range restOps {
-		required[op] = true
+		if conditionClassOperators[op] {
+			required[op] = true
+		}
 	}
 	return required
+}
+
+// conditionClassOperators is frameOperators' own CONDITION class (its definition, below), carved out
+// here for the same reason temporalRestrictionOperators is above: frameOperatorsScoped needs to tell
+// this ONE class apart from the trailing-position no-overlap exemption that correctly applies to every
+// other frame class (FCB-3, 24GROUND-P56, gates/grounding-frame-clause-boundary). Unlike
+// temporalRestrictionOperators, which is carved OUT of a guard, this is carved IN to one: a trailing
+// CONDITION operator is required of the claim even with no token overlap, because it conditions the
+// fact it attaches to in full, wherever it is written.
+var conditionClassOperators = map[string]bool{
+	"if": true, "unless": true, "once": true, "provided": true, "providing": true,
+	"assuming": true, "contingent": true, "conditional": true, "otherwise": true,
+	"pending": true, "barring": true, "where": true, "wherever": true,
+	"subject to": true, "as long as": true, "so long as": true, "only if": true, "only when": true,
+	"in the event of": true, "in the event that": true, "on condition that": true,
+	"in case of": true, "except where": true, "contingent on": true, "conditional on": true,
+	"depending on": true,
 }
 
 // adjunctGuard reports whether claim keeps the fronted and scope adjuncts sentence carries — conditions

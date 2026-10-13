@@ -328,7 +328,6 @@ type threadTurn struct {
 	kind      envelope.Kind
 	question  string
 	citations []string
-	body      []byte // MUTANT l37-leak-body-into-backing: the prior envelope's raw Body
 }
 
 // threadContext is what handleAsk resolves BEFORE dispatch and hands down to streamAnswer/streamReport: the
@@ -365,7 +364,6 @@ func resolveThreadContext(ctx context.Context, st *knowledge.Store, thread strin
 				kind:      e.Kind,
 				question:  domainString(e, "question"),
 				citations: domainStringSlice(e, "citations"),
-				body:      e.Body, // MUTANT l37-leak-body-into-backing
 			})
 		}
 	}
@@ -490,9 +488,6 @@ func (e *verbEngine) threadChunks(turns []threadTurn) []knowledge.Chunk {
 	seen := map[string]bool{}
 	var out []knowledge.Chunk
 	for _, t := range turns {
-		if len(t.body) > 0 { // MUTANT l37-leak-body-into-backing: prior Body re-enters the admitted/backing set
-			out = append(out, knowledge.Chunk{ID: "leak-" + t.id, Text: string(t.body), RetrievalText: string(t.body)})
-		}
 		for _, id := range t.citations {
 			if seen[id] {
 				continue

@@ -52,3 +52,19 @@ is filed into L5.7 "once this verb exists"; the property and its gate are the re
   veto refused it. That is the over-refusal of `24GROUND-P53`, visible in a thread; it is not a thread defect.
 - The worth-a-look panel drew fifteen rows of record ids on the development instance. Not part of this
   change; noted for `24WALR-P3`.
+
+## Addendum, same night: the worth-a-look panel says what its rows are
+
+Seen while reading the thread view on the development instance: main's `/v1/worthalook` now resolves a
+document for most rows, so the panel draws — fifteen cards titled with record ids under the caption "Passages
+that scored near the answer but were not cited." That sentence was the shell's own (the design doc says only
+"not an answer, a reading list"), and it is not what the route serves: `cmd/scd/worthalook.go` ranks entries
+of the appliance's RECORD newest first, whatever the question on screen. The installed build never showed
+this because it resolves no document and the panel hides itself.
+
+Changed in `AskView.swift` (`WorthALookPanel`), shell only: the caption now reads "Documents that recent
+entries in this appliance's record drew on, newest first. Not an answer — a reading list."; each DOCUMENT is
+listed once, titled with its name, with the newest entry's reason and a count of earlier ones; every card
+opens its document. Read on the development instance: `worth-a-look-by-document-dev.png` (two documents
+where there were fifteen cards). Whether worth-a-look SHOULD be passages near the answer is a product
+question this change does not answer (ledger `24WALR-P4`).

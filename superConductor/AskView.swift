@@ -413,43 +413,63 @@ struct StageStripView: View {
     }
 }
 
-// P6 — worth-a-look: "passages that scored near the answer but were not cited. Not an answer — a reading
-// list." STRUCTURALLY DISTINCT from citations (WorthALookRow carries no chunk_id; a citation carries no
-// `why`) — a separate card type, never merged into the citation list above it.
+// P6 — worth-a-look is "not an answer, a reading list" (docs/design/L5.7-unified-shell.md), STRUCTURALLY
+// DISTINCT from citations (WorthALookRow carries no chunk_id; a citation carries no `why`) — a separate
+// card type, never merged into the citation list beside it.
+//
+// What the rows ARE: `/v1/worthalook` serves entries of the appliance's own RECORD, ranked newest first,
+// each with the reason it surfaced and — when its record cited one — the document it drew on
+// (cmd/scd/worthalook.go). They are not passages scored against the question on screen, and this panel
+// used to say they were. It now says what they are, and lists each DOCUMENT once: fourteen entries that
+// all drew on one document are one thing to read, not fourteen.
 struct WorthALookPanel: View {
     let rows: [WorthALookRow]
+
+    private struct Doc: Identifiable {
+        let id: String        // the document id — what opening it needs
+        let newestWhy: String // the reason on the newest entry that drew on it
+        let entries: Int
+    }
+
+    // One card per document, in the order the appliance ranked their newest entries. Callers pass only
+    // rows that can open a document (AskView filters); a row without one is skipped here too.
+    private var docs: [Doc] {
+        var order: [String] = []
+        var why: [String: String] = [:]
+        var count: [String: Int] = [:]
+        for row in rows {
+            guard let doc = row.docID, !doc.isEmpty else { continue }
+            if count[doc] == nil { order.append(doc); why[doc] = row.why }
+            count[doc, default: 0] += 1
+        }
+        return order.map { Doc(id: $0, newestWhy: why[$0] ?? "", entries: count[$0] ?? 1) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Worth a look").font(Theme.sans(13, weight: .semibold)).foregroundColor(Theme.text)
-            Text("Passages that scored near the answer but were not cited. Not an answer — a reading list.")
+            Text("Documents that recent entries in this appliance's record drew on, newest first. "
+                 + "Not an answer — a reading list.")
                 .font(Theme.sans(10)).foregroundColor(Theme.dim)
 
-            ForEach(rows) { row in
-                let card = VStack(alignment: .leading, spacing: 2) {
-                    Text(row.id).font(Theme.mono(11, weight: .medium)).foregroundColor(Theme.muted)
-                        .lineLimit(1)
-                    Text(row.why).font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
-                    if row.docID?.isEmpty != false {
-                        Text("no document to open").font(Theme.sans(9)).foregroundColor(Theme.dim)
+            ForEach(docs) { doc in
+                // R3-1: opens the ACTUAL document (server-resolved doc_id), never a guess. Filtering
+                // Library down to this one doc is this shell's "open" — there is no separate per-
+                // document detail surface (P7's Library IS the table).
+                Button(action: { LibraryNavigation.shared.open(doc: doc.id) }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(doc.id).font(Theme.sans(11, weight: .medium)).foregroundColor(Theme.muted)
+                            .lineLimit(2)
+                        Text(doc.entries == 1 ? doc.newestWhy
+                                              : "\(doc.newestWhy) · and \(doc.entries - 1) earlier")
+                            .font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
                     }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.panel)
+                    .cornerRadius(6)
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.panel)
-                .cornerRadius(6)
-
-                if let docID = row.docID, !docID.isEmpty {
-                    // R3-1: opens the ACTUAL document (server-resolved doc_id), never a guess. Filtering
-                    // Library down to this one doc is this shell's "open" — there is no separate per-
-                    // document detail surface (P7's Library IS the table).
-                    Button(action: { LibraryNavigation.shared.open(doc: docID) }) { card }
-                        .buttonStyle(.plain)
-                } else {
-                    // R3-1: a row with nothing to point at is NOT a tap target — never `open(doc: "")`
-                    // (Library unfiltered) standing in for "I don't actually know". Say so instead (above).
-                    card
-                }
+                .buttonStyle(.plain)
             }
 
             Divider().overlay(Theme.line)

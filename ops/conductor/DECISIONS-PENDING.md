@@ -5,51 +5,20 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-### D-C4 [`surface/code`] — D-C3's scope ("six frozen subtests") measured an order of magnitude short; a seventh site and a separate fixture bug found while implementing the ruling
+(none)
 
-Built D-C3's ruled "total" form (openWorkspace refuses a session that is open with an ABSENT/empty
-`supersedes`, not just a wrong one — `cmd/scd/code.go`, built and reverted same commit range,
-`46901372d`→`2144cc070`). MEASURED against the real committed handler (the livegate harness clones
-`HEAD`, not the working tree — confirmed empirically this round): **33 of 58 `TestCode` subtests fail**,
-not six. Root cause: `g_code_test.go`'s `TestCode` opens ONE canonical workspace/session at the top
-level (line 76, outside any `t.Run`) and most subtests reuse or supersede it; the six sites D-C3's own
-filing (this builder, round b46) named are not the only ones — `GCODEm_workspace_accepts_a_fresh_
-directory`'s own "accept control" (line 801) is a SEVENTH, independent bare-`{path}` supersede that D-C3
-missed, and because `TestCode`'s subtests run serially against one shared server, that one failure
-leaves every later subtest's assumed session state wrong, cascading the count from 7 independent sites
-to 33 failing subtests. Reverted to the tolerant form (`2144cc070`) rather than leave 33 previously-
-green subtests red — this tree's own "no rot" discipline — pending a corrected ruling.
-
-**Separately, while isolating this** (running `GCODEai_e_concurrent_close_and_workspace_race_by_identity`
-alone, 3 consecutive runs): the subtest's own "switch wins the race" branch (`g_code_test.go:2932-2954`)
-asserts that session B's mirror contains `a.py` (`GET /v1/code/file?path=a.py&side=mirror`) — but `folderB`
-(the switch's destination, line 2855, `folderB := t.TempDir()`) never has `a.py` (or anything) written
-into it anywhere in the subtest. This branch can therefore NEVER pass, regardless of product correctness
-— 2 of 3 isolated runs hit this exact branch and failed on exactly this assertion; the 1 run where "close"
-won instead (my first measurement, pre-revert) took the other branch and passed without ever touching
-`folderB`. This is independent of D-C3/D-C4's own identity-discipline question — a fixture omission in
-the gate itself, reported here rather than "fixed" (not this role's file to touch).
-
-**Options (for D-C3's scope question):**
-1. Narrow the missing-supersedes subtest to the ruling's original five scenarios (this builder's own
-   original D-C3 recommendation) — avoids a fixture rewrite whose true size is now measured at ~7+
-   independent call sites across a 3000-line serial test file, not 6.
-2. Commit to the full rewrite anyway — every bare-`{path}` supersede in `g_code_test.go` (at least the 7
-   found so far; an exhaustive census is not yet done) gets an explicit `supersedes`, re-verified RED
-   under the current (tolerant) product code, then product code flips to the total form once ALL sites
-   are fixed in the SAME round (not landed separately, to avoid another 33-subtest-red window) — D-C3's
-   own option 2, corrected to the true site count.
-
-**Recommendation:** option 1, now with a measured number behind it — 33/58 (57%) of this unit's own
-accepted subtests is a materially different cost than "six fixtures," and the missing-supersedes
-assertion was always this role's own addition beyond `24CODE-P35`'s named scenarios, not something the
-operator's ruling independently required before this round.
-
-**Also flagging, not for this D-item's own ruling:** `GCODEai_e`'s switch-wins branch (`g_code_test.go`
-line ~2948) needs `os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644)` added before the
-switch fires, mirroring `folderA`'s own setup — a plain fixture bug, reviewer's to fix, not a decision.
-
-**Proposer:** builder, 2026-10-13.
+(D-C4 [`surface/code`] ruled 2026-10-13 by the adjudicator (delegated) — option 2, `D-C3`'s own option 2
+with its site count corrected rather than reversed: `24CODE-P35`'s ruling prose ("while a session is open,
+a request must name it in `supersedes` or it is refused `422`") carves out no exception for sites a prior
+filing didn't enumerate, and narrowing now on the strength of a bigger-than-estimated diff, with no new
+grounds the rule itself is wrong, would ship exactly the partial identity discipline `D-C3` already named
+as the defect. The 33/58 figure is not 33 independent sites — `TestCode`'s shared top-level session
+carries one missed site's wrong state forward serially — so the real correction is "at least seven sites,
+census not yet exhaustive," not an order-of-magnitude scope increase. Reviewer lane: exhaustive census of
+every bare-`{path}` workspace switch sent while a session is open (not only the six `D-C3` named plus
+`GCODEm`'s), fix `GCODEai_e`'s own fixture bug (`folderB` never gets `a.py` written into it) in the same
+pass, re-verify all amended subtests RED under the current tolerant product code; builder flips
+`openWorkspace` to the total form only once all of that lands together in one round. See DECISIONS-LOG.md)
 
 (D-C3 [`surface/code`, `24CODE-P35`] ruled 2026-10-13 23:06 by the operator's session hand — OPTION 2, not
 the proposer's recommendation. The rule is the ruling's own wire text, not only its five scenarios: while a

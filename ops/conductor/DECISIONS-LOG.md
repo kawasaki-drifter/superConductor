@@ -1831,3 +1831,52 @@ all of them after the round. Builder: the product already answers `422` for the 
 
 **Bound to:** reviewer (six fixture amendments + the subtest as written), then the operator's hand (sweep).
 Under the operator's word of 2026-10-12 07:40. Reopens at the operator's word.
+
+## D-C4 [`surface/code`] — D-C3's measured scope (33/58, a 7th site, a fixture bug) vs narrowing the new subtest back — ruled 2026-10-13, adjudicator (delegated)
+
+**Question (builder, round b47):** `D-C3` ruled option 2 — total identity discipline: every workspace
+switch while a session is open must name the session it supersedes — naming six frozen `TestCode`
+subtests for the reviewer to amend. Building the product side of that ruling and measuring against the
+real committed handler (not the working tree) found a SEVENTH independent bare-`{path}` supersede site
+`D-C3`'s own filing missed (`GCODEm_workspace_accepts_a_fresh_directory`'s "accept control" subtest), and
+because `TestCode` runs its subtests serially against one shared top-level session, that one unfixed site
+cascades into 33 of 58 subtests failing. Separately, found a fixture defect in `GCODEai_e`'s own
+switch-wins branch: it asserts `folderB` holds `a.py`, but nothing in the subtest ever writes that file
+into `folderB`. Narrow the new missing-supersedes subtest back to `D-C3`'s original five named scenarios
+(the proposer's own recommendation, avoiding a bigger-than-estimated fixture rewrite), or commit to the
+full rewrite at the corrected site count?
+
+**Ruling:** option 2 — `D-C3`'s own option 2, with its site count corrected, not reversed. `24CODE-P35`'s
+ruling prose is unconditional: "while a session is open, a request must name it in `supersedes` or it is
+refused `422`" — that sentence carves out no exception for sites a prior filing happened not to enumerate.
+`D-C3` restated why directly: "the rule is total or it is not a rule... `24CODE-P34` is what a partial
+identity discipline looks like." Narrowing the subtest now, on the strength of a bigger-than-expected
+diff and with no new grounds that the rule itself is wrong, would ship exactly the partial form two
+successive rulings have already named as the defect.
+
+**Considered against, before adopting:** 33/58 reads as an order-of-magnitude cost increase over the
+six sites `D-C3` priced, and this tree's own "no rot" discipline is exactly why `2144cc070` was right to
+revert rather than leave 33 subtests red pending a fix. Weighed and not persuasive on its own: the 33 are
+not 33 independent sites — the builder's own measurement is that `TestCode`'s shared top-level session
+carries the one missed site's wrong state forward serially, so fixing the real sites (seven found, a
+census not yet exhaustive) should restore the rest. The true scope correction is "the six-site estimate
+undercounted by at least one, and was never exhaustive," not "33 sites of new work" — that distinction
+matters because the first is a costed, bounded fix and the second might have been grounds to revisit the
+policy; only the first is actually measured.
+
+**Binds (reviewer lane, same round, before any product flip):**
+1. Exhaustive census: find every `POST /v1/code/workspace` call in `gates/code/g_code_test.go` sent while
+   a session is open without `supersedes` (or with it empty) — not only the six `D-C3` named plus
+   `GCODEm`'s — and amend each to name the session it supersedes. State the final count in the review
+   report; if it differs from seven, say so rather than silently absorbing it.
+2. Fix `GCODEai_e`'s switch-wins branch in the same pass: write `a.py` (or equivalent content) into
+   `folderB` before the switch fires, mirroring `folderA`'s own setup, so that branch can pass on its own
+   merits rather than only because the other branch happened to be taken.
+3. Re-verify every amended subtest RED under the current tolerant product code (`2144cc070`) before any
+   product change lands — the same discipline `D-C3` already specified.
+4. Builder flips `openWorkspace` back to the total form (`46901372d`'s change) only once (1)–(3) are
+   committed together in one round — never a partial landing that reopens the 33-subtest red window.
+
+**Bound to:** reviewer (census + fixture amendments + the `GCODEai_e` repair), then builder (product
+flip), then the operator's hand (full sweep, per this tree's addendum §0 standing sweep rule). `delegated`;
+reopens at operator word.

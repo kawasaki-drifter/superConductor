@@ -1567,6 +1567,264 @@ func TestCode(t *testing.T) {
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})
 
+	// G-CODEaa (C9, D-6, D-9, Amendment round 12, 24CODE-P17 ruling 1, H-code-k discharge) —
+	// streamTask's own re-check-to-record window moves under the SAME lock openWorkspace/closeSession
+	// take (D-6's actMu), so neither can complete while a task's record append is in flight. Two
+	// subtests, one per caller named in the finding.
+	t.Run("GCODEaa_task_record_blocks_a_concurrent_workspace_reopen", func(t *testing.T) {
+		resetRecordLeverSentinels(t, clone)
+		t.Cleanup(func() { resetRecordLeverSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEaa setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		rowsBefore := getTransparency(t, base, token)
+
+		armRecordPause(t, clone)
+		taskCh := postSSEAsync(base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		waitForRecordPauseSentinel(t, clone, codeRecordPauseBound)
+
+		folderB := t.TempDir()
+		reopenCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+
+		select {
+		case reopenRes := <-reopenCh:
+			writeRecordResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEaa FAILED (24CODE-P17 ruling 1): the superseding POST /v1/code/workspace "+
+				"completed (status %d) while the task's own record append was still paused mid-flight. "+
+				"streamTask's re-check and its record append must move under the same lock "+
+				"openWorkspace/closeSession take, so a workspace call cannot complete between them.",
+				reopenRes.resp.status)
+		case <-time.After(3 * time.Second):
+			writeRecordResumeSentinel(t, clone)
+			taskRes := <-taskCh
+			if taskRes.err != nil {
+				t.Fatalf("G-CODEaa FAILED: the paused POST /v1/code/task: %v", taskRes.err)
+			}
+			if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
+				t.Fatalf("G-CODEaa FAILED: the task that held the reopen off must still serve exactly "+
+					"one `result` once resumed, got %d. Events: %s", n, summarize(taskRes.events))
+			}
+			rowsAfter := getTransparency(t, base, token)
+			if len(rowsAfter) != len(rowsBefore)+1 {
+				t.Fatalf("G-CODEaa FAILED: the record grew by %d rows, want exactly 1 (the resumed "+
+					"task's own result).", len(rowsAfter)-len(rowsBefore))
+			}
+			select {
+			case reopenRes := <-reopenCh:
+				if reopenRes.err != nil {
+					t.Fatalf("G-CODEaa FAILED: the superseding POST /v1/code/workspace: %v", reopenRes.err)
+				}
+				if reopenRes.resp.status != 200 {
+					t.Fatalf("G-CODEaa FAILED: the superseding POST /v1/code/workspace, having waited "+
+						"for the task's record append, returned %d, want 200.", reopenRes.resp.status)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatalf("G-CODEaa FAILED: the superseding POST /v1/code/workspace never completed " +
+					"even after the task's record append finished.")
+			}
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	t.Run("GCODEaa_task_record_blocks_close", func(t *testing.T) {
+		resetRecordLeverSentinels(t, clone)
+		t.Cleanup(func() { resetRecordLeverSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEaa setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+
+		armRecordPause(t, clone)
+		taskCh := postSSEAsync(base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		waitForRecordPauseSentinel(t, clone, codeRecordPauseBound)
+
+		closeCh := postJSONAsync(base, "/v1/code/close", token, `{}`)
+
+		select {
+		case closeRes := <-closeCh:
+			writeRecordResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEaa FAILED (24CODE-P17 ruling 1): POST /v1/code/close completed (status "+
+				"%d) while the task's own record append was still paused mid-flight.", closeRes.resp.status)
+		case <-time.After(3 * time.Second):
+			writeRecordResumeSentinel(t, clone)
+			taskRes := <-taskCh
+			if taskRes.err != nil {
+				t.Fatalf("G-CODEaa FAILED: the paused POST /v1/code/task: %v", taskRes.err)
+			}
+			if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
+				t.Fatalf("G-CODEaa FAILED: the task that held close off must still serve exactly one "+
+					"`result` once resumed, got %d. Events: %s", n, summarize(taskRes.events))
+			}
+			select {
+			case closeRes := <-closeCh:
+				if closeRes.err != nil {
+					t.Fatalf("G-CODEaa FAILED: POST /v1/code/close: %v", closeRes.err)
+				}
+				if closeRes.resp.status != 204 {
+					t.Fatalf("G-CODEaa FAILED: POST /v1/code/close, having waited for the task's "+
+						"record append, returned %d, want 204.", closeRes.resp.status)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatalf("G-CODEaa FAILED: POST /v1/code/close never completed even after the task's " +
+					"record append finished.")
+			}
+		}
+	})
+
+	// G-CODEab (C9, D-9, Amendment round 12, 24CODE-P17 ruling 2, H-code-l discharge) — an act whose
+	// record append fails is undone before the error is answered: apply restores the folder to what it
+	// was before the call; revert restores the folder to the applied bytes it started from (not the
+	// pre-apply bytes) and leaves the apply_id revertable once the fail lever clears.
+	t.Run("GCODEab_apply_undoes_on_failed_record", func(t *testing.T) {
+		resetRecordLeverSentinels(t, clone)
+		t.Cleanup(func() { resetRecordLeverSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sessionA, changeSetA := setupCodeChangeSet(t, base, token, folderA)
+		statusBeforeApply := getStatus(t, base, token)
+
+		armRecordFail(t, clone)
+		applyOut := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionA, changeSetA))
+		if applyOut.status == 200 {
+			t.Fatalf("G-CODEab FAILED (H-code-l): an apply whose record append fails must answer an "+
+				"error, not 200 (body: %s).", applyOut.body)
+		}
+		got, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(originalContent) {
+			t.Fatalf("G-CODEab FAILED (H-code-l): the folder's bytes read %q after an apply whose own "+
+				"record append failed — they must be undone back to exactly what they were before the "+
+				"call (%q).", got, originalContent)
+		}
+		statusAfterFailedApply := getStatus(t, base, token)
+		if statusAfterFailedApply["apply"] != statusBeforeApply["apply"] {
+			t.Fatalf("G-CODEab FAILED: /v1/status's `apply` capability changed (%q -> %q) from an "+
+				"apply call whose record append failed — it must not be marked exercised.",
+				statusBeforeApply["apply"], statusAfterFailedApply["apply"])
+		}
+
+		resetRecordLeverSentinels(t, clone) // disarm the fail lever
+		retryOut := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionA, changeSetA))
+		if retryOut.status != 200 {
+			t.Fatalf("G-CODEab FAILED: a retried apply, with the fail lever cleared, must succeed "+
+				"ordinarily — status %d, body %s.", retryOut.status, retryOut.body)
+		}
+		var retryResp wireApplyResult
+		if err := json.Unmarshal([]byte(retryOut.body), &retryResp); err != nil || retryResp.ApplyID == "" {
+			t.Fatalf("G-CODEab FAILED: the retried apply did not mint a usable apply_id (body: %s).", retryOut.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	t.Run("GCODEab_revert_undoes_on_failed_record", func(t *testing.T) {
+		resetRecordLeverSentinels(t, clone)
+		t.Cleanup(func() { resetRecordLeverSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		applyID, appliedBytes := applyOneEditAndGetApplyID(t, base, token, folderA)
+
+		armRecordFail(t, clone)
+		revertOut := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, applyID))
+		if revertOut.status == 200 {
+			t.Fatalf("G-CODEab FAILED (H-code-l): a revert whose record append fails must answer an "+
+				"error, not 200 (body: %s).", revertOut.body)
+		}
+		got, err := os.ReadFile(filepath.Join(folderA, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(appliedBytes) {
+			t.Fatalf("G-CODEab FAILED (H-code-l): a revert whose record append failed left the folder "+
+				"holding %q — it must still hold the APPLIED bytes (%q), undone back to them, never "+
+				"the restored pre-apply bytes.", got, appliedBytes)
+		}
+
+		resetRecordLeverSentinels(t, clone) // disarm the fail lever
+		retryOut := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, applyID))
+		if retryOut.status != 200 {
+			t.Fatalf("G-CODEab FAILED: the SAME apply_id, retried with the fail lever cleared, must "+
+				"still be revertable — status %d, body %s. The failed attempt must not have discarded "+
+				"it.", retryOut.status, retryOut.body)
+		}
+		var retryResp wireApplyResult
+		if err := json.Unmarshal([]byte(retryOut.body), &retryResp); err != nil || len(retryResp.Applied) == 0 {
+			t.Fatalf("G-CODEab FAILED: the retried revert did not actually restore anything (body: %s).", retryOut.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	// G-CODEac (C9, C11, D-9, Amendment round 12, 24CODE-P17 ruling 3, H-code-b discharge) — the same
+	// lever on the task route: with the record append failing, the stream ends in exactly one `error`,
+	// never a `result`, and `code` is not marked exercised.
+	t.Run("GCODEac_task_record_fail_ends_in_error_never_result", func(t *testing.T) {
+		resetRecordLeverSentinels(t, clone)
+		t.Cleanup(func() { resetRecordLeverSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEac setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		statusBefore := getStatus(t, base, token)
+		rowsBefore := getTransparency(t, base, token)
+
+		armRecordFail(t, clone)
+		events := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		if n := len(eventsNamed(events, "result")); n != 0 {
+			t.Fatalf("G-CODEac FAILED (H-code-b): a task whose record append fails must never serve "+
+				"a `result`, got %d. Events: %s", n, summarize(events))
+		}
+		if n := len(eventsNamed(events, "error")); n != 1 {
+			t.Fatalf("G-CODEac FAILED (H-code-b): a task whose record append fails must end in "+
+				"exactly one `error` event, got %d. Events: %s", n, summarize(events))
+		}
+		statusAfter := getStatus(t, base, token)
+		if statusAfter["code"] != statusBefore["code"] {
+			t.Fatalf("G-CODEac FAILED: /v1/status's `code` capability changed (%q -> %q) from a task "+
+				"whose record append failed — it must not be marked exercised.",
+				statusBefore["code"], statusAfter["code"])
+		}
+		rowsAfter := getTransparency(t, base, token)
+		if len(rowsAfter) != len(rowsBefore) {
+			t.Fatalf("G-CODEac FAILED: the record grew (%d -> %d rows) from a task whose own append "+
+				"must have failed — nothing should have landed.", len(rowsBefore), len(rowsAfter))
+		}
+
+		resetRecordLeverSentinels(t, clone) // disarm the fail lever
+		retryEvents := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		if n := len(eventsNamed(retryEvents, "result")); n != 1 {
+			t.Fatalf("G-CODEac FAILED: a retried task, with the fail lever cleared, must serve "+
+				"exactly one `result`, got %d. Events: %s", n, summarize(retryEvents))
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -2070,6 +2328,77 @@ func waitForReadPauseSentinel(t *testing.T, clone string, bound time.Duration) {
 func writeReadResumeSentinel(t *testing.T, clone string) {
 	t.Helper()
 	if err := os.WriteFile(codeGateReadResumePath(clone), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// --- 24CODE-P17 (D-9) helpers: the record lever ---------------------------------------------------------
+//
+// A THIRD mechanism, the same family as G-CODEp's model-turn pause and D-4's read-pause: this one
+// wraps the recordFunc apply/revert/streamTask call into the record — the one place C9's "recorded
+// before served" property and H-code-b/H-code-k/H-code-l's fault-injection/lock-span holes all meet.
+// Two independent arming sentinels, PAUSE xor FAIL (a real build arms neither): ARM-PAUSE pauses the
+// record call in place (PAUSED/RESUME, the same two-sentinel shape D-4 uses); ARM-FAIL makes the record
+// call return an error immediately, appending nothing.
+
+const (
+	codeRecordArmPauseSentinel = "code-gate-record-arm-pause"
+	codeRecordPausedSentinel   = "code-gate-record-paused"
+	codeRecordResumeSentinel   = "code-gate-record-resume"
+	codeRecordArmFailSentinel  = "code-gate-record-arm-fail"
+	codeRecordPauseBound       = 10 * time.Second
+)
+
+func codeGateRecordArmPausePath(clone string) string { return filepath.Join(clone, ".run", codeRecordArmPauseSentinel) }
+func codeGateRecordPausedPath(clone string) string    { return filepath.Join(clone, ".run", codeRecordPausedSentinel) }
+func codeGateRecordResumePath(clone string) string    { return filepath.Join(clone, ".run", codeRecordResumeSentinel) }
+func codeGateRecordArmFailPath(clone string) string   { return filepath.Join(clone, ".run", codeRecordArmFailSentinel) }
+
+// resetRecordLeverSentinels clears all four sentinels — called before arming either mode (so a stale
+// PAUSED/RESUME/FAIL left by an earlier subtest cannot produce a false positive) and on t.Cleanup (so
+// neither arm sentinel outlives its own subtest and perturbs a later one's record call).
+func resetRecordLeverSentinels(t *testing.T, clone string) {
+	t.Helper()
+	_ = os.Remove(codeGateRecordArmPausePath(clone))
+	_ = os.Remove(codeGateRecordPausedPath(clone))
+	_ = os.Remove(codeGateRecordResumePath(clone))
+	_ = os.Remove(codeGateRecordArmFailPath(clone))
+}
+
+func armRecordPause(t *testing.T, clone string) {
+	t.Helper()
+	if err := os.WriteFile(codeGateRecordArmPausePath(clone), []byte("arm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func armRecordFail(t *testing.T, clone string) {
+	t.Helper()
+	if err := os.WriteFile(codeGateRecordArmFailPath(clone), []byte("arm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitForRecordPauseSentinel polls for the record wrapper's own PAUSED sentinel, bounded, and fails the
+// SUBTEST (not the whole TestCode) on expiry — a pre-fix build has no record wrapper at all, so this
+// never appears, which is the correct starting RED (gates/README.md), not a hang.
+func waitForRecordPauseSentinel(t *testing.T, clone string, bound time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(codeGateRecordPausedPath(clone)); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("D-9 FAILED: sentinel %q never appeared within %s — the record lever D-9 names never "+
+		"paused (or does not exist yet).\n(Until code_gate.go gains the record wrapper, this is "+
+		"correctly RED.)", codeGateRecordPausedPath(clone), bound)
+}
+
+func writeRecordResumeSentinel(t *testing.T, clone string) {
+	t.Helper()
+	if err := os.WriteFile(codeGateRecordResumePath(clone), []byte("go"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

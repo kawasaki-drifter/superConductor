@@ -164,6 +164,13 @@ operator-started check can also write the mirror, so the rule is now one of task
 revert at a time per session. `docs/07` and `TODO-L5.8.md` round 2 amended to match. Also added
 round 2 to `TODO-L5.8.md` at 02:48 so builder rounds with no gated verb work build surface fixes.
 
+13 Oct 08:00: the builder's round 33 wrote the `24CODE-P19` fix (zeroize ends the Code session before
+the shred) and ended its session with `just tripwire` in the background, uncommitted. Checked both builds,
+`go vet` over `gates/code`, `just tripwire` to its end (GREEN) and lineage, and landed it unchanged as
+`9eb837147`. The live gate only sees committed state, so it was observed afterwards: `TestCodeZeroize`
+(`G-CODEae`) PASS, `TestCode` 46 subtests PASS. Residual named in the commit: the fix releases `actMu`
+after `closeSession` and before the shred.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

@@ -207,6 +207,16 @@ checks, task set committed before any run. The run itself is the hand's, with th
 `scripts/eval-run.sh` invokes it), the builder writes it, it boots each entrant in a clean clone the way
 `scripts/run.sh` does, one model at a time. The hand still launches it, loop paused.
 
+13 Oct 17:14: prover pass ten found `24CODE-P30` (HIGH) in the bake-off instrument before any run: the
+`codeeval` override bound nothing and the driver's confirmation compared a value with itself. Ruled as
+`24CODE-P31`. The hand's own `TODO-CODE-EVAL.md` item 2 prescribed that override and was wrong:
+provisioning a loadout already binds `code` to any resident model. The override is withdrawn, the
+bake-off runs the ordinary binary, and the driver must read the bound model from `GET /v1/code` and
+record it in every row. Pass ten filed nothing on the verb, but it is not a clean pass on the verb: the
+prover saw the hand's `ops/conductor/STOP` appear (touched at 17:02 so the reviewer would not gate
+`24CODE-P30` ahead of the ruling) and ended its pass early. `24CODE-P28`'s fix has therefore had no
+completed prover pass; pass eleven owes it. `ops/conductor/ADDENDUM.md` §0 now says what that file is.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

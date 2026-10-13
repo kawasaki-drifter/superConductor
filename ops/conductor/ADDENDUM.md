@@ -78,6 +78,12 @@ nineteen of fifty-one mutants certifying nothing.**
   operator's LIVE read, which no lane waits for. Reviewer: `TODO-CODE-EVAL.md` — the contract, the four
   gates and the task set, RED first. Builder: the same file, after the gates; `TODO-L5.8.md` only in a
   round with no gated work. No lane starts the bake-off run.
+- **`ops/conductor/STOP` is the operator's hand's, and it is read by the driver between arcs, not by you.**
+  If it appears while your session is running, finish your work as you would have: it means only that no
+  new arc starts after you. Do not cut a pass short for it, do not remove it, do not commit it. (Prover
+  pass ten ended early on seeing it, 2026-10-13.) **Prover, pass eleven:** `24CODE-P28`'s fix — ending a
+  session waits for the jail (`81c5ac535`, `G-CODEag`) — and `24CODE-P27`'s (`4c34cee43`, `G-CODEaf`) have
+  had no completed pass. They come first, before the bake-off instrument.
 - **The queue in this tree is exactly `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`** (`BUILD-QUEUE.md`, TREE SCOPE).
   Every other queued unit, every existing `OPEN-FINDINGS.md` row, and L3.8 with its half-built
   `gates/L3.8/` belong to the main tree. Do not gate, build, prove, fix or "finish" any of them here, even

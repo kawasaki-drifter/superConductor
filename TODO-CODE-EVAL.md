@@ -12,15 +12,19 @@ from it.
 1. **The agent under test is the product's.** The loop, the tool set, the step cap, the jail, the mirror
    and the decode settings are `cmd/scd` and `services/codeagent` as built. The ONLY thing the instrument
    varies is which resident model the `code` capability is bound to.
-2. **That variation never exists in the shipped binary.** The model override lives behind a build tag
-   (`codeeval`) in its own file, as the gate composition lives behind `gate`. An untagged build has no
-   such symbol and reads no such setting. This is gated (below), not asserted.
+2. **The model is varied by provisioning, and the binary under test is the ordinary one** (as amended
+   by `24CODE-P31`). A loadout whose `code` entry is the entrant, made by
+   `scripts/provision-loadout.sh`, is how any roster entry is bound; the bake-off uses that and nothing
+   else. There is no eval-only build tag, setting or route in `cmd/scd`. The first version of this item
+   prescribed a `codeeval`-tagged override; what was built from it bound nothing, and it is withdrawn.
 3. **Entrants:** `gpt-oss:20b`, `gemma4:26b`, `gemma4:31b-it-qat`. All resident. No pull. If
    `scripts/eval-run.sh` refuses an entrant on lineage, file a `D-C` item with the refusal text and carry
    on with the other two; do not work round the runner.
-4. **Five runs per task per model, at least.** The product's decode settings, unchanged. If the product
-   pins a seed, the `codeeval` composition varies it by run index and records it; nothing else moves.
-5. **Per run the instrument records:** task id, model, run index, seed; task success (the task's own
+4. **Five runs per task per model, at least.** The product's decode settings, unchanged, including
+   whatever it does about a seed. The five runs measure the product's own run-to-run spread. A row does
+   not carry a seed the driver did not apply (`24CODE-P31`).
+5. **Per run the instrument records:** task id, entrant, the model the instance itself reported bound
+   (`GET /v1/code`, read just before the task), run index; task success (the task's own
    executable check, run by the driver after the agent stops, never by the model); terminal state
    (answered · step cap · error · refused); steps used; tool calls issued and how many were schema-valid;
    a loop flag (the same tool call with the same arguments three times, or the step cap reached with no
@@ -33,9 +37,10 @@ from it.
 ## Reviewer (authors the exam; first)
 
 - `gates/code-eval/CONTRACT.md`, then gates, RED first:
-  - **G-CEVAL-a — the override is not in the product.** Build untagged; the override symbol is absent and
-    the setting is ignored (the `code` capability still binds the roster's model). Build with `codeeval`;
-    the capability binds the named model.
+  - **G-CEVAL-a — the driver proves which model it measured** (as amended by `24CODE-P31`, which has the
+    three arms). Attach mode compares the entrant it was given with the `model` field of `GET /v1/code`;
+    a mismatch refuses the entrant and writes a row naming both. And the product carries no eval lever:
+    the withdrawn route answers `404` and the withdrawn setting's name is not in the binary.
   - **G-CEVAL-b — a task's check discriminates.** For every task: the check FAILS on the untouched fixture
     and PASSES with the reference solution applied. Driven by the driver's self-check mode, no model.
   - **G-CEVAL-c — the record is whole.** A scripted-model run (the `docs/08` §3 carve-out) through the
@@ -55,7 +60,7 @@ from it.
 
 ## Builder (after the gates are RED)
 
-- The `codeeval`-tagged composition file (the model override; nothing else).
+- Remove the `codeeval` composition, its stub and the hook in `cmd/scd/main.go` (`24CODE-P31`).
 - `eval/code_bakeoff.py`, the driver the registry names: for each entrant, each task, each run — copy the
   fixture to a fresh directory, open that copy as a workspace through the real wire, send the task, let the agent finish, apply its change
   set, run the task's check, close the session, write the row. A `--selfcheck` mode that needs no model
@@ -80,11 +85,11 @@ script with NO arguments, appends its stdout and stderr to the one evidence file
 proxy except Ollama's. So, builder — invoked with no arguments, `eval/code_bakeoff.py`:
 
 1. Works in a clean clone of `HEAD` under a scratch directory outside this tree (as the LIVE gates do),
-   and builds `scd` there with `-tags codeeval`.
+   and builds `scd` there the ordinary way, with no extra tag (`24CODE-P31`).
 2. For each registered entrant, in order, one at a time: provisions and boots that binary the way
-   `scripts/run.sh` does (same sequence, a scratch run directory, a free loopback port), with
-   `SC_CODEEVAL_MODEL=<tag>`; confirms `GET /v1/code/_codeeval_models` reports that tag for `code` and
-   that the Code surface reports serving; drives every task five times in attach mode; stops the
+   `scripts/run.sh` does (same sequence, a scratch run directory, a free loopback port), from a loadout
+   whose `code` entry is that entrant; confirms `GET /v1/code` reports serving AND names that entrant as
+   its `model`, refusing the entrant otherwise; drives every task five times in attach mode; stops the
    instance, removes its run directory, and unloads the model before the next entrant, so peak memory
    is per model.
 3. Prints the rows (one JSON object per line), then the summary table, to stdout.

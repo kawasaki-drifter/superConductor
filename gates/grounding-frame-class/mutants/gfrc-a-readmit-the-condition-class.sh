@@ -28,12 +28,19 @@
 set -eu
 s=api/grounding/support.go
 
-nrow="$(grep -c '^	"pending": true, "barring": true, "where": true, "wherever": true,$' "${s}")"
-nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
-nphrase="$(grep -c '"subject to": true' "${s}")"
-nirr="$(grep -c '"projected": true' "${s}")"
-nparity="$(grep -c 'for op := range frameOperatorsIn(chunkText) {' "${s}")"
-if [ "${nrow}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${nphrase}" -ne 1 ] || [ "${nirr}" -ne 1 ] || [ "${nparity}" -ne 1 ]; then
+# RE-AUTHORED 2026-10-13 (REVIEW-r285): 24GROUND-P41's frame/adjunct hoist and 24GROUND-P56's FCB-3
+# carve-out each added a SECOND copy of lexicon text this script only ever verifies SURVIVED (never a
+# mutation target here) — conditionClassOperators duplicates the "pending"/"subject to" rows, and the
+# inline parity loop's own call was renamed frameOperatorsIn(chunkText) -> frameOperatorsScoped(chunkText,
+# claim). Survive-checks widened to "at least one"; `|| true` added throughout so a renamed anchor fails
+# LOUD (the `if` below) instead of dying silently under `set -eu` at the grep itself (the exact trap
+# REVIEW-r138 named).
+nrow="$(grep -c '^	"pending": true, "barring": true, "where": true, "wherever": true,$' "${s}" || true)"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
+nphrase="$(grep -c '"subject to": true' "${s}" || true)"
+nirr="$(grep -c '"projected": true' "${s}" || true)"
+nparity="$(grep -c 'for op := range frameOperatorsScoped(chunkText, claim) {' "${s}" || true)"
+if [ "${nrow}" -lt 1 ] || [ "${nadj}" -ne 1 ] || [ "${nphrase}" -lt 1 ] || [ "${nirr}" -lt 1 ] || [ "${nparity}" -lt 1 ]; then
     echo "gfrc-a-readmit-the-condition-class: expected exactly one P15(a) lexicon row, one condition-(5)" >&2
     echo "        guard, one 'subject to' entry, one 'projected' entry and one frame-parity loop in" >&2
     echo "        ${s}; found ${nrow}, ${nadj}, ${nphrase}, ${nirr}, ${nparity}. The veto has been" >&2
@@ -41,14 +48,25 @@ if [ "${nrow}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${nphrase}" -ne 1 ] || [ "${
     exit 1
 fi
 
-# (i) the CONDITION-class words P15 (a) added, back out of the lexicon.
-perl -0pi -e 's/^\t"pending": true, "barring": true, "where": true, "wherever": true,\n//m' "${s}"
+# (i) the CONDITION-class words P15 (a) added, back out of the LEXICON — `frameOperators` specifically,
+#    never `conditionClassOperators` (24GROUND-P56/FCB-3's later carve-out, a DIFFERENT table that
+#    happens to duplicate this same row — scoped out via the same block-bounded lazy match
+#    `butInLexicon`-style helpers elsewhere in this unit already use, so the mutation cannot land in the
+#    wrong table merely because its text occurs earlier in the file).
+perl -0pi -e 's/(var frameOperators = map\[string\]bool\{(?:(?!\n\}\n).)*?)\t"pending": true, "barring": true, "where": true, "wherever": true,\n/${1}/s' "${s}"
 # (ii) the syntactic half, back out of the veto. The function itself SURVIVES (unused), so the RED is the
 #      veto's behaviour and not a compile error.
 perl -0pi -e 's/\tif dropsFrontedAdjunct\(chunkText, claimToks\) \{\n\t\treturn false\n\t\}\n\n//' "${s}"
 
-if grep -q '"pending": true' "${s}"; then
-    echo "gfrc-a-readmit-the-condition-class: the P15(a) lexicon row survived — mutation did not apply." >&2
+if [ "$(grep -c '^	"pending": true, "barring": true, "where": true, "wherever": true,$' "${s}" || true)" -ge "${nrow}" ]; then
+    echo "gfrc-a-readmit-the-condition-class: the P15(a) lexicon row still occurs ${nrow}+ times (was" >&2
+    echo "        ${nrow}) — the frameOperators copy did not get removed. Mutation did not apply." >&2
+    exit 1
+fi
+if ! grep -q '"pending": true' "${s}"; then
+    echo "gfrc-a-readmit-the-condition-class: conditionClassOperators' OWN copy of this row vanished too" >&2
+    echo "        — this mutant must touch frameOperators only, or the RED cannot attribute to the" >&2
+    echo "        CONDITION class alone." >&2
     exit 1
 fi
 if grep -q 'if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}"; then
@@ -69,7 +87,7 @@ if ! grep -q '"projected": true' "${s}"; then
     echo "gfrc-a-readmit-the-condition-class: the IRREALIS class went too — see above, G-FRC-c." >&2
     exit 1
 fi
-if ! grep -q 'for op := range frameOperatorsIn(chunkText) {' "${s}"; then
+if ! grep -q 'for op := range frameOperatorsScoped(chunkText, claim) {' "${s}"; then
     echo "gfrc-a-readmit-the-condition-class: the frame-parity loop went too. This mutant narrows the" >&2
     echo "        class the rule COVERS; deleting the rule is gprj-a's job." >&2
     exit 1

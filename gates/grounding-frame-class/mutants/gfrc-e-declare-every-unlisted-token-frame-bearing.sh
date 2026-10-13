@@ -31,31 +31,46 @@
 set -eu
 s=api/grounding/support.go
 
-nmem="$(grep -c 'if op := strings.Join(toks\[i:i+n\], " "); frameOperators\[op\] {' "${s}")"
-ntab="$(grep -c '^var frameOperators = map\[string\]bool{$' "${s}")"
-nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
-if [ "${nmem}" -ne 1 ] || [ "${ntab}" -ne 1 ] || [ "${nadj}" -ne 1 ]; then
+# RE-AUTHORED 2026-10-13 (REVIEW-r285): frameOperatorsIn's loop was restructured (a second filter,
+# frameOperatorSenseActive, inserted between the lexicon membership test and recording `op`, for the
+# RESTRICTIVE-vs-NARRATIVE-SEQUENCING disambiguation — unrelated to this round or to 24GROUND-P41) and
+# the single-line `if op := ...; frameOperators[op] {` became two statements with the test INVERTED
+# (`if !frameOperators[op] { continue }`). Re-anchored on the current two-statement shape; the mutation
+# now also deletes frameOperatorSenseActive's OWN filter, since "declare every unlisted token
+# frame-bearing" means EVERY n-gram becomes an operator, and leaving the sense filter standing would
+# still silently drop some.
+nmem="$(grep -c '			if !frameOperators\[op\] {$' "${s}" || true)"
+nsense="$(grep -c '			if !frameOperatorSenseActive(op, toks, i, n) {$' "${s}" || true)"
+ntab="$(grep -c '^var frameOperators = map\[string\]bool{$' "${s}" || true)"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
+if [ "${nmem}" -ne 1 ] || [ "${nsense}" -ne 1 ] || [ "${ntab}" -ne 1 ] || [ "${nadj}" -ne 1 ]; then
     echo "gfrc-e-declare-every-unlisted-token-frame-bearing: expected exactly one lexicon membership test," >&2
-    echo "        one lexicon table and one condition-(5) guard in ${s}; found ${nmem}, ${ntab}," >&2
-    echo "        ${nadj}. The operator scan has been reshaped — re-author this mutant." >&2
+    echo "        one sense filter, one lexicon table and one condition-(5) guard in ${s}; found" >&2
+    echo "        ${nmem}, ${nsense}, ${ntab}, ${nadj}. The operator scan has been reshaped — re-author" >&2
+    echo "        this mutant." >&2
     exit 1
 fi
 
-perl -pi -e 's/if op := strings\.Join\(toks\[i:i\+n\], " "\); frameOperators\[op\] \{/if op := strings.Join(toks[i:i+n], " "); op != "" {/' "${s}"
+perl -0pi -e 's/\t\t\tif !frameOperators\[op\] \{\n\t\t\t\tcontinue\n\t\t\t\}\n\t\t\tif !frameOperatorSenseActive\(op, toks, i, n\) \{\n\t\t\t\tcontinue\n\t\t\t\}\n//' "${s}"
 
-if grep -q 'frameOperators\[op\]' "${s}"; then
+if grep -q 'if !frameOperators\[op\] {' "${s}"; then
     echo "gfrc-e-declare-every-unlisted-token-frame-bearing: the scan still consults the lexicon —" >&2
     echo "        mutation did not apply." >&2
     exit 1
 fi
-if ! grep -q 'if op := strings.Join(toks\[i:i+n\], " "); op != "" {' "${s}"; then
-    echo "gfrc-e-declare-every-unlisted-token-frame-bearing: the unconditional test is not in place —" >&2
-    echo "        mutation did not apply." >&2
+if grep -q 'if !frameOperatorSenseActive(op, toks, i, n) {' "${s}"; then
+    echo "gfrc-e-declare-every-unlisted-token-frame-bearing: the sense filter survived — mutation did not" >&2
+    echo "        apply, so some n-grams would still be dropped." >&2
     exit 1
 fi
 if ! grep -q '^var frameOperators = map\[string\]bool{' "${s}"; then
     echo "gfrc-e-declare-every-unlisted-token-frame-bearing: the lexicon table was deleted. It must" >&2
     echo "        SURVIVE, so the RED is the parity check's REACH and not a compile error." >&2
+    exit 1
+fi
+if ! grep -q '^func frameOperatorSenseActive(' "${s}"; then
+    echo "gfrc-e-declare-every-unlisted-token-frame-bearing: frameOperatorSenseActive was deleted as well." >&2
+    echo "        It must SURVIVE unused, so the RED is the scan's behaviour and not a compile error." >&2
     exit 1
 fi
 if ! grep -q '^	if dropsFrontedAdjunct(chunkText, claimToks) {' "${s}"; then

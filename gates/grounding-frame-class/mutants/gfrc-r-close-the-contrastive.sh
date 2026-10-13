@@ -51,18 +51,26 @@ butInLexicon() {
     perl -0ne 'exit(/var frameOperators = map\[string\]bool\{(?:(?!\n\}\n).)*"but": true(?:(?!\n\}\n).)*\n\}/s ? 0 : 1)' "${s}"
 }
 
-nrow="$(grep -c '^	"if": true, "unless": true, "once": true, "provided": true, "providing": true,$' "${s}")"
-nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
+# RE-AUTHORED 2026-10-13 (REVIEW-r285): 24GROUND-P56's FCB-3 carve-out (conditionClassOperators)
+# duplicates the exact CONDITION-block-head row this mutation used to anchor on with a PLAIN, per-line
+# `-pi` substitution (no `/g`, but `-p` still visits every line, so a second occurrence of the same
+# line gets the SAME edit applied independently — this would have added "but" to BOTH tables). Moved to
+# a `-0pi` slurp substitution scoped to the `frameOperators` block via the same lazy
+# `(?:(?!\n\}\n).)*?` idiom `butInLexicon` already uses, so only the table this unit actually reads is
+# touched. `nrow` is now a bare existence check (the real scoping lives in the substitution itself and
+# in `butInLexicon`'s own post-check).
+nrow="$(grep -c '^	"if": true, "unless": true, "once": true, "provided": true, "providing": true,$' "${s}" || true)"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
 # `and` and `or` already occur elsewhere in the file — a bare grep for them would be a post-condition that can
 # never hold. The counts are captured here and asserted UNCHANGED below, which is the check that was actually
 # meant: no coordinator joined the frame lexicon alongside `but`. (`|| true` guards the zero case against
 # `set -e`, which aborts silently on `grep -c`'s exit 1 — measured on this very script, REVIEW-r127 §4.)
 nand="$(grep -c '"and": true' "${s}" || true)"
 nor="$(grep -c '"or": true' "${s}" || true)"
-if [ "${nrow}" -ne 1 ] || [ "${nadj}" -ne 1 ]; then
-    echo "gfrc-r-close-the-contrastive: expected exactly one CONDITION block head and one condition-(5)" >&2
-    echo "        guard in ${s}; found ${nrow} and ${nadj}. The lexicon has been reshaped —" >&2
-    echo "        re-author this mutant." >&2
+if [ "${nrow}" -lt 1 ] || [ "${nadj}" -ne 1 ]; then
+    echo "gfrc-r-close-the-contrastive: expected at least one CONDITION block head and exactly one" >&2
+    echo "        condition-(5) guard in ${s}; found ${nrow} and ${nadj}. The lexicon has been" >&2
+    echo "        reshaped — re-author this mutant." >&2
     exit 1
 fi
 if butInLexicon; then
@@ -72,7 +80,7 @@ if butInLexicon; then
     exit 1
 fi
 
-perl -pi -e 's/^\t"if": true, "unless": true, "once": true, "provided": true, "providing": true,$/\t"but": true,\n\t"if": true, "unless": true, "once": true, "provided": true, "providing": true,/' "${s}"
+perl -0pi -e 's/(var frameOperators = map\[string\]bool\{(?:(?!\n\}\n).)*?)\t"if": true, "unless": true, "once": true, "provided": true, "providing": true,\n/${1}\t"but": true,\n\t"if": true, "unless": true, "once": true, "provided": true, "providing": true,\n/s' "${s}"
 
 if ! grep -q '^	"but": true,$' "${s}"; then
     echo "gfrc-r-close-the-contrastive: the contrastive row is not in the lexicon — mutation did not" >&2

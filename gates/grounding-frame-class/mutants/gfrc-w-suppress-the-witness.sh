@@ -42,8 +42,9 @@ s=api/grounding/support.go
 ndown="$(grep -c '		if class == envelope.Measured && len(kept) == 0 {' "${a}" || true)"
 nemit="$(grep -c '		emitted\[i\] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved, DowngradeReason: downgradeReason}' "${a}" || true)"
 nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
+# 24GROUND-P56's FCB-3 carve-out (conditionClassOperators) duplicates "subject to" (verify-only below).
 nphrase="$(grep -c '"subject to": true' "${s}" || true)"
-if [ "${ndown}" -ne 1 ] || [ "${nemit}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${nphrase}" -ne 1 ]; then
+if [ "${ndown}" -ne 1 ] || [ "${nemit}" -ne 1 ] || [ "${nadj}" -ne 1 ] || [ "${nphrase}" -lt 1 ]; then
     echo "gfrc-w-suppress-the-witness: expected one downgrade clause and one claim emission in ${a}, and" >&2
     echo "        one condition-(5) guard and one 'subject to' entry in ${s}; found ${ndown}, ${nemit}," >&2
     echo "        ${nadj}, ${nphrase}. The assembler or the veto has been reshaped — re-author this" >&2

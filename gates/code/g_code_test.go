@@ -1485,12 +1485,23 @@ func TestCode(t *testing.T) {
 
 	// G-CODEz (second half, D-4, D-6, D-8) — "a task cannot start while an apply or revert is in
 	// flight" (docs/07): reuses D-4's existing read-pause lever on apply's own capture-after-write read
-	// (the SAME lever/call site G-CODEv already pauses apply at — no new lever needed), and asserts a
-	// concurrent task-start does not complete until the paused apply is done, the same wait-branch
-	// shape G-CODEt/G-CODEv already establish for a workspace reopen racing a paused apply/revert.
+	// (the SAME lever/call site G-CODEv already pauses apply at — no new lever needed). The task side
+	// uses G-CODEp's OWN codePauseMarker lever rather than a wall-clock race against the task's full,
+	// sandboxed completion — REPAIRED round 30 (REVIEW-CODE-r30.md): the reviewer's own
+	// g-codez-task-wrong-mutex mutant (streamTask's check-and-set locking e.mu instead of e.actMu, so
+	// it no longer contends with apply's hold) measured GREEN against the ORIGINAL version of this
+	// subtest, which raced a 3-second bound against the task's full 3-turn run_check script — real
+	// sandbox-exec spawn overhead sometimes exceeds 3s regardless of locking, so "didn't finish within
+	// 3s" was not proof of exclusion. codePauseMarker's paused turn is a pure in-process write with no
+	// subprocess and no model inference — if the task's own check-and-set is not excluded by apply's
+	// actMu hold, the pause sentinel appears in milliseconds; if it is excluded, it cannot appear until
+	// actMu is released, however long that takes. This is a deterministic presence/absence check, not
+	// a race against execution speed.
 	t.Run("GCODEz_apply_in_flight_blocks_a_new_task_from_starting", func(t *testing.T) {
 		resetReadPauseSentinels(t, clone)
 		t.Cleanup(func() { resetReadPauseSentinels(t, clone) })
+		resetPauseSentinels(t, clone)
+		t.Cleanup(func() { resetPauseSentinels(t, clone) })
 
 		folderA := t.TempDir()
 		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
@@ -1503,46 +1514,55 @@ func TestCode(t *testing.T) {
 			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionA, changeSetA))
 		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
 
-		taskCh := postSSEAsync(base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+
+		// While the apply sits paused (holding actMu for its whole body, D-6), the task must not even
+		// REACH its own pause point within this bound — proof it never got past streamTask's
+		// check-and-set at all, not merely that it is running slowly. 2s is ample headroom over the
+		// milliseconds an UNEXCLUDED task needs to reach pausedTurn (no subprocess on this path).
+		absenceDeadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(absenceDeadline) {
+			if _, err := os.Stat(codeGatePausedSentinel(clone)); err == nil {
+				writeReadResumeSentinel(t, clone)
+				<-applyCh
+				t.Fatalf("G-CODEz FAILED (24CODE-P21/24CODE-P22): the task's own pause sentinel appeared " +
+					"while an apply was still paused mid-flight — streamTask's check-and-set was not " +
+					"excluded by the in-flight apply's actMu hold. docs/07: \"a task cannot start while an " +
+					"apply or revert is in flight.\"")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+
+		writeReadResumeSentinel(t, clone)
+		applyRes := <-applyCh
+		if applyRes.err != nil {
+			t.Fatalf("G-CODEz FAILED: POST /v1/code/apply: %v", applyRes.err)
+		}
+		var applyResp wireApplyResult
+		if applyRes.resp.status != 200 || json.Unmarshal([]byte(applyRes.resp.body), &applyResp) != nil ||
+			applyResp.ApplyID == "" {
+			t.Fatalf("G-CODEz FAILED: the paused apply, once resumed, must still succeed ordinarily "+
+				"— status %d, body %s.", applyRes.resp.status, applyRes.resp.body)
+		}
+
+		// NOW that apply has released actMu, the task must be able to proceed — its own pause sentinel
+		// should appear within the ordinary (generous, subprocess-free) bound.
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+		writePauseResumeSentinel(t, clone)
 
 		select {
-		case <-taskCh:
-			// The task completed (or even started and finished) while the apply was still paused
-			// mid-flight — the defect 24CODE-P21 measured: nothing excluded a task's own edit calls
-			// from the window between apply's change-set-id check and its write.
-			writeReadResumeSentinel(t, clone)
-			<-applyCh
-			t.Fatalf("G-CODEz FAILED (24CODE-P21/24CODE-P22): a POST /v1/code/task call completed while " +
-				"an apply was still paused mid-flight. docs/07: \"a task cannot start while an apply or " +
-				"revert is in flight\" — apply and a task-start must hold the same lock.")
-		case <-time.After(3 * time.Second):
-			// The only correct branch: the task did not complete within the bound — it is blocked on
-			// the lock the paused apply holds, not merely slow.
-			writeReadResumeSentinel(t, clone)
-			applyRes := <-applyCh
-			if applyRes.err != nil {
-				t.Fatalf("G-CODEz FAILED: POST /v1/code/apply: %v", applyRes.err)
+		case taskRes := <-taskCh:
+			if taskRes.err != nil {
+				t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply: %v", taskRes.err)
 			}
-			var applyResp wireApplyResult
-			if applyRes.resp.status != 200 || json.Unmarshal([]byte(applyRes.resp.body), &applyResp) != nil ||
-				applyResp.ApplyID == "" {
-				t.Fatalf("G-CODEz FAILED: the paused apply, once resumed, must still succeed ordinarily "+
-					"— status %d, body %s.", applyRes.resp.status, applyRes.resp.body)
+			if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
+				t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply to finish must "+
+					"then run ordinarily and serve exactly one `result`, got %d. Events: %s",
+					n, summarize(taskRes.events))
 			}
-			select {
-			case taskRes := <-taskCh:
-				if taskRes.err != nil {
-					t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply: %v", taskRes.err)
-				}
-				if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
-					t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply to finish must "+
-						"then run ordinarily and serve exactly one `result`, got %d. Events: %s",
-						n, summarize(taskRes.events))
-				}
-			case <-time.After(streamBudget):
-				t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply never completed " +
-					"even after the apply it was waiting on finished.")
-			}
+		case <-time.After(streamBudget):
+			t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply never completed " +
+				"even after the apply it was waiting on finished.")
 		}
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})

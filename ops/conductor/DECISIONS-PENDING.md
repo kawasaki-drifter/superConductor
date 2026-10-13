@@ -5,7 +5,66 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none — D-37 ruled 2026-10-13, see DECISIONS-LOG.md)
+### D-38 — `gates/provenance-class-closure`'s `G-PCC-w` is RED on HEAD for a FIFTH, differently-caused instance of the `servedOnly`-strips-the-witness symptom — `D-37`'s own ruling flags it as not covered by its "support" fix, and offers but does not decide a mechanism-independent reframe. Which disposition applies?
+
+Filed per `D-37`'s own ruling text (`ops/conductor/DECISIONS-LOG.md`): *"`24CONF-P45`'s `G-PCC-w` (a FIFTH
+arm, a different cause again, filed same day) is explicitly NOT folded in and NOT ruled here — flagged
+only as a non-binding observation that the closed-enum-grown-one-case-at-a-time shape may warrant its own,
+separately-filed structural question."* This is that filing.
+
+Independently re-run before filing: `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/provenance-class-closure/...`
+— `G-PCC-w` FAILS, "the ask envelope carries no claim whose text is the frozen witness" — the same vacuity
+shape as `G-VCV-w`/`G-PRJ-w`/`G-FRC-w` before their own fixes.
+
+Traced the mechanism, not assumed, and it is a GENUINELY different shape from `D-37`'s `G-VCV-w` case, not
+a sixth instance of the same one. `G-PCC-w`'s frozen witness (`gates/provenance-class-closure/CONTRACT.md`
+§4) is **byte-for-byte `G-VCV-w`'s own witness and chunk, with one capital letter**: `Class:"Measured"`
+instead of `Class:"measured"` (`24GROUND-P13`'s own subject). Reading `services/agent/answer.go:95-120`:
+`class := closeClass(c.Class)` runs FIRST and unconditionally folds any non-canonical token (including
+`"Measured"`) to `envelope.Ungrounded` (`services/agent/class.go`'s `closeClass`); the `downgradeReason`
+assignment a few lines below is gated on `if class == envelope.Measured && len(kept) == 0` — a condition
+that is ALREADY FALSE by the time it is reached, because `closeClass` converted `class` away from
+`Measured` before this line ever runs. So `downgrade_reason` cannot be set for this witness **regardless
+of which veto would have refused its citation** — not because the refusing mechanism is nameless (`D-37`'s
+own problem for `G-VCV-w`), but because the code path that sets the field is never entered at all. Building
+`D-37`'s "support" fix exactly as specified does nothing for this arm: `G-PCC-w` would still be RED
+afterward, for a reason `D-37`'s own text never claimed to reach (it is scoped to `zeroReasonNonEntailment`,
+which this witness's class-token closure never touches).
+
+**Options:**
+1. **A sixth wire member naming this mechanism** (e.g. `"class"` — the served class token itself was not
+   one of the four canonical values, `docs/07` §4's own closed set) — additive, same shape as `"frame"`/
+   `"projection"`/`"adjunct"`/`"support"`, requiring `answer.go`/`report.go` to also set
+   `downgrade_reason` on the `closeClass`-forced branch, not only on the citation-backing branch. Keeps the
+   field's existing "which mechanism" semantics uniform, at the cost of a wire member count that grows
+   with every internal code path that can independently reach `ungrounded` (`D-37`'s own ruling flags
+   exactly this growth pattern as possibly not durable).
+2. **The mechanism-independent reframe `D-37`'s ruling named but declined to decide**: key the field's
+   PRESENCE condition on "carried a resolved citation to a real chunk" rather than naming every internal
+   rule family that can produce it. Under this framing `G-PCC-w`'s witness — which does cite a real,
+   resolved chunk (`fixture-known-1`, the identical citation `G-VCV-b`'s floor proves is citable in the
+   same response) — would qualify for SOME disposition value without inventing a new member per code path.
+   This is the larger, genuinely fresh product-API question `D-37` explicitly declined to rule on; it would
+   also require re-examining whether `"frame"`/`"projection"`/`"adjunct"`/`"support"` survive as a value
+   vocabulary or collapse into a single boolean-shaped signal, which is more than this one finding's blast
+   radius.
+3. **Correct `gates/provenance-class-closure/CONTRACT.md` §2/§3 instead of the wire**: this unit's own
+   property (`PCC-1`/`PCC-2`, `24GROUND-P13`) is that the SERVED CLASS TOKEN is canonical, not that the
+   downgrade carries a reason — `G-PCC-w`'s anti-refusal floor could be satisfied by the witness TEXT
+   surviving `servedOnly` alone, without requiring `downgrade_reason` to be present on this specific arm.
+   This would be the narrowest fix (no wire growth, no reframe), but it means a claim downgraded by class-
+   closure is indistinguishable on the wire from one that was never downgraded at all except by its class
+   value — weaker than what `G-VCV`/`G-PRJ`/`G-FRC` now provide for their own witnesses.
+
+**Recommendation:** Option 1, weakly, for the same reason `D-37` gave for its own case: it is the smallest
+change that restores `G-PCC-w` without re-opening the three already-accepted units, and it does not bet on
+the larger reframe (option 2) being right. But unlike `D-37`'s case, this isn't purely a wire-vocabulary
+question — it also requires moving or duplicating the `downgrade_reason`-assignment logic so it can fire
+on the `closeClass` branch, which `D-37`'s own fix did not need to touch. If the adjudicator judges that
+cost, plus `D-37`'s own observation about one-case-at-a-time growth, outweighs the narrowness benefit,
+option 2 is the more durable answer and option 3 is the cheapest one that does not pretend to be either.
+
+**Proposer:** reviewer, 2026-10-13.
 
 <details>
 <summary>D-37 — closed, text preserved for the record</summary>

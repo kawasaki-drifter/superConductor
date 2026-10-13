@@ -10,6 +10,14 @@ to build ONE thing in parallel with the main tree: the CODE verb (L3.9) and the 
 `docs/design/L3.9-L5.8-code-surface.md`. The main tree (`../superConductor`, branch `main`) is building L3.8
 at the same time under its own conductor. The two trees share one git object store and one machine.
 
+**Reviewer: every round that follows a builder commit touching `cmd/`, `services/`, `api/` or `core/`,
+run `sh scripts/mutants.sh --verify-applies gates/code` (after the pre-flight above; it applies every
+mutation and runs no gate, so it is short and stays in the foreground). Repair any mutant it reports as
+failing to apply in that same round and verify it individually. When you add a top-level `Test…`
+function to `gates/code`, anchor the first element of every slash pattern in `gates/code/mutants/*.gate`
+(`^TestCode$/…`). Both lessons are `OPEN-FINDINGS.md` `24CODE-P29`: the 12:11 sweep of 13 Oct found
+nineteen of fifty-one mutants certifying nothing.**
+
 - **STOP before every `mutants.sh` command — one check, every time.** Run
   `git status --porcelain -- gates cmd services api core scripts superConductor`. If it prints ANYTHING,
   commit those paths first, then run `mutants.sh`. Any `--apply`, `--apply-live`, `--apply-all` or

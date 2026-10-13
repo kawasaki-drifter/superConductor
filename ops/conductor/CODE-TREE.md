@@ -177,6 +177,17 @@ task does not block close; ending a session — close, workspace switch or zeroi
 process to exit before the mirror is removed or shredded. The reviewer's `G-CODEaf` (`409` on close
 while an operator-started check runs) is accepted as gated.
 
+13 Oct 12:15: second operator full sweep, at `832a324ed` — FAILED (32 RED, 12 NOT CERTIFIED, 7 FAILED TO
+APPLY; `ops/conductor/SWEEP-CODE-20261013-1211.md`). No mutant survived its own gate. The twelve are a
+`-run` pattern that began to select `TestCodeZeroize` when that test was added; the seven are anchors
+rotted by builder rounds 33–35. Filed as `24CODE-P29` for the reviewer; the hand did not edit
+`gates/code` itself. `ops/conductor/ADDENDUM.md` §0 gains a per-round `--verify-applies`. Sequencing,
+for the record: at 10:36 the hand held the sweep back until a prover pass came back clean (nine of nine
+had found a HIGH, each forcing a re-sweep); at 11:08 it reversed that on seeing the 01:13 sweep had taken
+eleven minutes, and paused the loop. This sweep took 35 minutes (11:37–12:11). Before it, builder round
+36 (an audit of the SwiftUI client against `24CODE-P27`/`24CODE-P28`, no source change) was found
+uncommitted after its session ended and was landed unchanged as `832a324ed`.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

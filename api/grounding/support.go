@@ -2746,7 +2746,11 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	// the acronym must be the FIRST parenthesised token reached after the comma, before any coordinator
 	// ends the entity's own name — so an unrelated acronym elsewhere in the sentence (a second list item)
 	// cannot satisfy it.
-	if leadNamesOwnAcronym(sentence[i+1:], claimSet) {
+	// ALS-1 (24GROUND-P55): leadNamesOwnAcronym presupposes `lead` denotes the entity whose own name
+	// continues past the comma into the acronym — the same precondition CLD-3/FRA-3 already carry at the
+	// two call sites below. Without it, a fronted FRAME ("In early trials,") is mistaken for an entity
+	// whenever the main clause happens to contain any parenthesised acronym the claim names.
+	if leadDenotesEntity(sentence[:i]) && leadNamesOwnAcronym(sentence[i+1:], claimSet) {
 		return false
 	}
 

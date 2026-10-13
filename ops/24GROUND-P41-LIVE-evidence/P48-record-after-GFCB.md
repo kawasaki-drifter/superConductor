@@ -143,3 +143,10 @@ concession lead the claim rightly leaves out ("However, ...", "Despite the shock
 introduces the fact (rows 18, 32, 38, 70). Scope: the claim takes one fact from a unit that also carries a
 purpose, manner or source phrase about another ("for self-defence", "using a mix of remote and in-person
 activity", "under a set of arrangements between Huawei and HMG", "under the L135A1 ... designation").
+
+## Addendum, 02:57 on 13 Oct BST: after CLD-3 (`ddb6c40b7`, the `24GROUND-P52` fix) and CWP-4 (`e74582370`, the `24GROUND-P54` fix)
+
+Replays at `dd1abab9e`: unchanged. Original set 11 of 13 and 3 of 3; record 7 of 46 supported admitted, 8 of
+8 unsupported refused; main admits nothing the installed build refuses; `gates/L3.8` X10d/X10i red as before.
+Both fixes close over-admissions the prover found in the previous two; neither was aimed at the 39 rows of
+`24GROUND-P53`, which no role has gated yet.

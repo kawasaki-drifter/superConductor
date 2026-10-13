@@ -464,6 +464,10 @@ func (s *server) handleCodeWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := s.codeAgent.openWorkspace(req.Path)
 	if err != nil {
+		if errors.Is(err, errCodeCheckRunning) {
+			writeCodeCheckRunningRefusal(w)
+			return
+		}
 		writeCodeWorkspaceRefusal(w, err)
 		return
 	}
@@ -539,7 +543,14 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 		s.handleVerbNotBuilt(w, r)
 		return
 	}
-	s.codeAgent.closeSession()
+	if err := s.codeAgent.closeSession(); err != nil {
+		if errors.Is(err, errCodeCheckRunning) {
+			writeCodeCheckRunningRefusal(w)
+			return
+		}
+		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -549,6 +560,16 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 // open — "registering a new folder closes any open session" (docs/07).
 func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
+	// D-10 (24CODE-P27, G-CODEaf): a check's real sandboxed subprocess writes mirror.Root() directly,
+	// bypassing Mirror's own mu/closed guard entirely — superseding the session while it runs would
+	// orphan the directory it is still writing into. Refuse, not wait (24CODE-P24's own choice for the
+	// same flag). Scoped to checkRunning only, not taskRunning (D-C2): a task's writes are always
+	// Mirror-mediated, so G-CODEp's own frozen subtests require this call to SUCCEED, discarding the
+	// superseded task's result safely, while a task sits paused.
+	if e.checkRunning {
+		e.actMu.Unlock()
+		return wireCodeWorkspace{}, errCodeCheckRunning
+	}
 	defer e.actMu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -589,8 +610,19 @@ func (e *codeEngine) openWorkspace(path string) (wireCodeWorkspace, error) {
 	return wireCodeWorkspace{Root: ws.Root(), Files: paths, Checks: checks}, nil
 }
 
-func (e *codeEngine) closeSession() {
+func (e *codeEngine) closeSession() error {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before ending its session.
+	// D-10 (24CODE-P27, G-CODEaf): same refusal as openWorkspace above — a check's real subprocess is
+	// still writing directly into the mirror this call is about to remove. Scoped to checkRunning only,
+	// not taskRunning (D-C2) — see openWorkspace's own comment for the argument. A caller that must end
+	// the session unconditionally regardless of a running check (the zeroize shred effect, main.go) is
+	// unaffected: checkRunning and taskRunning are mutually exclusive (runCheck/streamTask each refuse if
+	// the other is already set), so a check running here means no task is paused, and the zeroize boot
+	// sweep destroys codeRoot() wholesale either way.
+	if e.checkRunning {
+		e.actMu.Unlock()
+		return errCodeCheckRunning
+	}
 	defer e.actMu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -600,6 +632,7 @@ func (e *codeEngine) closeSession() {
 		e.sessionID = ""
 		e.applies = nil
 	}
+	return nil
 }
 
 // checkSession returns the currently open session/workspace iff reqSession names the CURRENTLY open

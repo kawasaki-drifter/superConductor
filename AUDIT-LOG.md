@@ -7665,3 +7665,77 @@ property, as opposed to the CONTROL arm's one-off environmental collision named 
 **Housekeeping:** `build/prover-dirty-revert-probe/` (the throwaway Go test used to reproduce `24CONF-P44`)
 is deleted after this pass per rule 5 -- `git status --short` confirmed clean of it before committing this
 pass's findings.
+
+## 2026-10-13 -- PROVER PASS 216 (out-of-loop falsifier) at HEAD `8def1211d` (previous pass: 215 at `7f9949dcc`)
+
+**Units accepted since pass 215:** one -- `gates/grounding-projection` (G-PRJ-w/a/d) and `gates/grounding-
+frame-class` (G-FRC-w)'s `downgrade_reason` wiring for D-30 bind 3, accepted `REVIEW-r285` at `0cb37e648`
+(including repair of a self-caught stranded temp-mutant incident on the same round, independently
+re-verified sound by the conformance auditor's seventeenth pass). Two further items this window are
+correctly NOT yet falsifiable: `24L37-P1`'s fixture-isolation builder commit (`55e72f511`) has its owed
+mutant (`l37-leak-whole-body-into-backing`) still reviewer-pending, not yet accepted; `D-37`'s ruling
+(extends `downgrade_reason` with a fourth member, `"support"`) is staged as a prepared diff, not applied.
+
+**Filed `24GROUND-P57` (LOW).** Traced D-30 bind 3's own wiring one level up from where `24GROUND-P50`/
+`P52`/`P55` found their carve-out gaps (inside `dropsFrontedAdjunct`'s sibling functions) to the RUNTIME-
+MODE axis instead: `services/agent/backing.go`'s `backs()` (lines 164-169) selects between the native
+per-sentence scorer and the CHALLENGER WHOLE-CHUNK scorer based on `grounding.ChallengerWholeChunkModeActive()`
+-- armed by `SC_ENTAIL_CHALLENGER_BIN` directly in `scd`'s own boot path (`cmd/scd/main.go:1497`), not a
+separate offline tool, with a real present consumer (`eval/verifier-bakeoff/alignscore-entail/run.sh`).
+Measured directly (disposable probes in `api/grounding` and `services/agent`, deleted after; `git status
+--short` clean before/after): on `gates/grounding-projection`'s own fixture pair (frame-stripped witness),
+the native path correctly reports `reason="frame-guard"` / `downgrade_reason="frame"`; the SAME pair under
+challenger-whole-chunk mode reports `reason="non-entailment"` / `downgrade_reason=""` -- the verdict
+agrees (`backed=false` either way, no cross-backend disagreement), but the diagnostic reason silently
+disappears, because `WholeChunkEntailmentScore` has no frame/adjunct concept at all (its own doc comment:
+"has no sentence-scoped guards"). `gates/grounding-projection/CONTRACT.md` §2a asserts `downgrade_reason`
+membership unconditionally, with no scope note for backend/mode, and no gate/fixture/mutant anywhere
+varies this axis (`grep -rl` over `gates/` for the three relevant identifiers: zero hits). Severity kept
+LOW, not HIGH: this is the SAFE side of `docs/00` §3's asymmetry (a diagnostic field under-reporting, not
+a fabrication or an over-admission), `SC_ENTAIL_CHALLENGER_BIN` is "unset in every deployed configuration"
+by the binary's own doc comment, and no current consumer (`eval/verifier-bakeoff/`, `REPORT-24RETR-P20-
+builder.md`) reads `downgrade_reason` at all yet -- checked by grep, not assumed. Full detail:
+`AUDIT-FINDINGS-2026-10-13-24GROUND-P57.md`.
+
+**Cleared, not disputed, this pass:** the "in practice there is one citation per claim" claim in
+`backing.go`'s own `keptCitations` doc comment -- traced both production call sites (`cmd/scd/verbs.go:
+874/884` and `:1025/1031`) and confirmed `attribute()` runs unconditionally on every claim and always
+collapses `Citations` to 0 or 1 before either assembler sees it, so the "first non-empty reason" choice in
+`keptCitations` is genuinely never a choice among competing reasons on either real wire path today -- the
+`backing.go` memo comment's "a claim citing several... rows" describes `backs()`'s own memoisation-cache
+rationale for a shared-parent-chunk case, not a live multi-citation-per-claim path; not a hole.
+`24L37-P1`'s fixture-isolation change (`55e72f511`) re-run in full against `gates/L3.7` -- all nine
+properties green, no regression from this window's work.
+
+**Tripwires -- all 5 standing ones individually re-run, not assumed:** **seal-fails-closed**
+(`TestG_L23[abcd]_SoftwareKeyRefused`) -> PASS. **record-append-only** (`TestG22a_RecordIsAppendOnly`) ->
+PASS. **no-unauthenticated-file-read** (`TestGStoreI_TraversalTagFailsClosed`) -> PASS. **sandbox-denies-
+network** (`TestG12a_NetworkDeniedByEnforcement`, `-tags 'gate livegate'`) -> PASS. **provenance-never-
+launders(tier)** (`TestG13e_MlxLabelledSwapStillRefused`, same tags) -> **UNREACHABLE-PER-ROUND, same
+diagnosed cause as passes 213/214/215 (now FOUR consecutive passes)**: HTTP 503, "no eligible, available
+model for capability 'reason' at classification 'unclassified'", not the DIGEST-mismatch signature the
+oracle requires -- the roster/loadout precondition is unchanged across four consecutive passes now; the
+staleness itself is worth a reviewer/adjudicator look per this role's own §3 discipline, not re-diagnosed
+as new again this pass.
+
+**Probe classes run:** (1) orientation diff against pass 215's recorded HEAD (14 commits, `7e51ba602..
+HEAD`), separating the one accepted unit from two correctly-not-yet-falsifiable in-flight items. (2) read
+`CONTRACT.md` §2a for both newly-accepted units against the actual `DowngradeReasonFor`/`keptCitations`/
+`backs` implementation, per this role's "is the observation the effect or a proxy" method. (3) traced a
+documented-but-unverified claim (backing.go's "one citation per claim in practice") through both real
+production call sites rather than trusting the comment. (4) direct execution, both at the raw `api/
+grounding` scorer functions and at the `services/agent.backing.backs()` call site D-30 bind 3 actually
+wires, comparing native vs. challenger-whole-chunk-mode reasons on an existing accepted-gate fixture pair.
+(5) full standing-tripwire re-execution, all 5 individually, by exact function name and build tags, LIVE
+ones included. (6) full-tree integrity (`go build ./...`, `citations.sh --check`, `lineage.sh --check`,
+`TestG09`) re-confirmed AFTER disposable probe files were deleted, not before. (7) regression re-run of
+both newly-accepted units plus immediate neighbours (`gates/grounding-veto-coverage`, confirmed its one
+failure is the ALREADY-KNOWN D-37 red, not a fresh regression; `gates/L3.7`, confirmed green).
+
+**No §4b this pass** (deep re-read of `docs/00`) -- ran at 214, two passes ago; this pass's falsification
+effort went to the newly-accepted D-30 bind 3 wiring instead, itself a §1 property-level question. Next
+pass should take §4b up again if several more units land first without one running.
+
+**Housekeeping:** both disposable test files (`api/grounding/zzprover_challenger_test.go`, `services/
+agent/zzprover_challenger_test.go`) deleted after measurement; `git status --short` confirmed clean of
+them before committing this pass's findings.

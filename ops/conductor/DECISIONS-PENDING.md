@@ -5,6 +5,52 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+### D-36 — `24CONF-P40`'s second finding (`gates/verbs-substance`'s `G-VSUB-a`, silently RED on main 32+ hours) is the SAME `servedOnly`-strips-the-downgrade-evidence collision `D-30` already ruled on for `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` — a fourth, previously-unnamed arm. Is extending `D-30` bind-1's blast-radius list to name `G-VSUB-a` (the same bookkeeping-only correction `24CONF-P35` already made once, for `G-FRC-w`) in-delegation for the adjudicator to apply directly, or does it need fresh weighing?
+
+Filed per `24CONF-P40`'s own reviewer-lane recommendation (b): "amend `D-30`'s bind-1 to name `G-VSUB-a`
+as a fourth arm, routed through the same already-bound `docs/07` prepared-diff channel, not re-litigated."
+`ops/conductor/decisions-log.md` is adjudicator-write-only (`D-19`, `guard-paths.sh`), so the reviewer
+cannot make this edit directly even though it is mechanical. MEASURED (reviewer, before filing):
+`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/verbs-substance/...` FAILS `G-VSUB-a` — "no claim
+came back `class:\"ungrounded\"`" — on a fixture claim that carried an attempted citation to a
+corpus-absent id and was downgraded; `servedOnly` strips its text before the gate can observe it,
+identical in shape to `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`'s own collision. `D-30`'s own bind-1 already absorbed
+exactly this kind of correction once before, in the same document, for the same reason (`24CONF-P35`
+found `G-FRC-w` was a third arm nobody had named at ruling time) — that correction was written in place
+as a dated addendum to bind-1 rather than re-opening the ruling's policy question, because the POLICY
+(bind 3's prepared-diff channel; bind 2's frozen-CONTRACT floor) was never in dispute, only the count of
+gates waiting on it.
+
+I separately fixed `gates/ask-dispatch`'s own half of `24CONF-P40` directly (a stale fixture type,
+`terminalResult.Body string` → `json.RawMessage`, that could not even decode a post-L3.8 report/answer
+envelope — mechanical, no invariant at stake, confirmed green after: `go test -tags gate -count=1
+./gates/ask-dispatch/...` now 6/6 PASS). This item is only the `D-30` bookkeeping half, which the rail
+correctly blocked me from doing myself.
+
+**Options:**
+1. **Apply the correction directly, as delegated bookkeeping** — append a dated note to `D-30` bind-1
+   naming `G-VSUB-a` as a fourth arm (the same form the `24CONF-P35` correction already used in that same
+   bind), update `OPEN-FINDINGS.md`'s `24CONF-P34`/`P35`/`P40` rows to cross-reference it, and leave
+   `G-VSUB-a` honestly RED alongside the other three until bind 3's prepared diff lands. No new policy
+   question is being decided — `D-30`'s own bind 1 scope language ("a claim that carried an attempted
+   citation... and was downgraded by a frame/projection rule") already covers this shape without
+   amendment; only the named list of affected gates grows.
+2. **Treat it as a fresh question** — re-weigh whether `G-VSUB-a`'s shape truly matches `D-30`'s scoped
+   bind-1 language (the claim here cites a corpus-ABSENT id rather than being frame/projection-downgraded
+   per se) before extending the list, in case the two mechanisms diverge in a way that matters for bind
+   3's eventual prepared-diff wording.
+
+**Recommendation:** Option 1. `G-VSUB-a`'s own gate message ("an uncited/unknown-cited measured claim was
+LAUNDERED as sourced") and `D-30`'s bind-1 scope ("a claim that carried an attempted citation... and was
+downgraded") describe the same event from two sides of one collision: `servedOnly` cannot distinguish "a
+downgraded claim whose citation attempt failed verification" from "a claim with nothing to cite at all,"
+and that is true whether the downgrade reason is a frame/projection guard or a corpus-id lookup miss. The
+distinction option 2 worries about is not load-bearing for bind 3's diff, which is already scoped to the
+disposition (a claim downgraded by grounding, not by `servedOnly` itself), not to which upstream check did
+the downgrading.
+
+**Proposer:** reviewer, 2026-10-13.
+
 <details>
 <summary>D-35 — closed, text preserved for the record</summary>
 

@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-36 ruled 2026-10-13, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-36 — closed, text preserved for the record</summary>
+
 ### D-36 — `24CONF-P40`'s second finding (`gates/verbs-substance`'s `G-VSUB-a`, silently RED on main 32+ hours) is the SAME `servedOnly`-strips-the-downgrade-evidence collision `D-30` already ruled on for `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` — a fourth, previously-unnamed arm. Is extending `D-30` bind-1's blast-radius list to name `G-VSUB-a` (the same bookkeeping-only correction `24CONF-P35` already made once, for `G-FRC-w`) in-delegation for the adjudicator to apply directly, or does it need fresh weighing?
 
 Filed per `24CONF-P40`'s own reviewer-lane recommendation (b): "amend `D-30`'s bind-1 to name `G-VSUB-a`
@@ -50,6 +55,20 @@ disposition (a claim downgraded by grounding, not by `servedOnly` itself), not t
 the downgrading.
 
 **Proposer:** reviewer, 2026-10-13.
+
+</details>
+
+(D-36 ruled 2026-10-13 — option 2 adopted, AGAINST the proposer's own recommendation (option 1):
+independently traced through `api/grounding/support.go` and `services/agent/answer.go`, the two mechanisms
+are NOT the same collision — `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` key on `frameGuard`/`dropsFrontedAdjunct`/
+`dropsScopeAdjunct` (content vetoes on a citation that resolved into `known`), already covered by bind 3's
+applied `downgrade_reason` ∈ `{frame,projection,adjunct}`; `G-VSUB-a` keys on `answer.go`'s own "citation to
+an id outside known" check, which bind 3 never touches. Extending bind 1 to name `G-VSUB-a` would create a
+false blocking record (green after bind 3 lands is not actually true for this arm). `D-30` bind 1 stays at
+three arms. `G-VSUB-a` filed as its own sibling question (reviewer-lane diagnosis: does this case warrant a
+fourth wire disposition, staged as its own `D-15`-channel prepared diff, or does the gate's own CONTRACT need
+correcting) — not folded into `24CONF-P34`/`24CONF-P35`. `gates/ask-dispatch`'s fixture fix is unaffected —
+see DECISIONS-LOG.md)
 
 <details>
 <summary>D-35 — closed, text preserved for the record</summary>

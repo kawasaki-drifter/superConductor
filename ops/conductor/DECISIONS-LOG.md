@@ -13,6 +13,108 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
 
+**Landing note (this entry, 2026-10-13):** the ruling below was authored by an earlier adjudicator session
+and lost before being committed. A later reviewer session (round r283, `46243e2a8`) ran a `cp` from a
+`git show HEAD:...` snapshot to clear an unrelated stale marker; `cp` is not intercepted by
+`guard-paths.sh`'s Write/Edit hook, so it silently reverted this file to HEAD and erased the uncommitted
+text — the exact mechanism the prover named the same day as `24CONF-P44` ("`guard-bash.sh`'s post-hook
+only ever detects a protected path becoming MORE different from HEAD; a revert back to HEAD produces zero
+block and zero warning"). The reviewer's own two attempts to restore the text directly were correctly
+blocked/reverted by the same rails (`guard-paths.sh` on an Edit attempt; `guard-bash.sh`'s PostToolUse
+auto-revert on a `python3` heredoc attempt) — adjudicator-only write access on this file held throughout.
+The text was not lost: the reviewer reconstructed it verbatim from its own session transcript (the original
+`git diff` had been printed in full before the mistake) and staged it at
+`ops/conductor/D-36-RECOVERY-STAGED.md`, the same route this file's 2026-09-23 landing note above used for
+`D-20`. This session appends that staged text below unchanged — this is not a re-ruling, nothing here is
+this session's own judgment — then deletes the staging file. (This session is a manually-invoked
+adjudicator pass, not a `conduct.sh`-spawned one, so `CONDUCTOR`/`CONDUCTOR_ROLE` are unset and
+`guard-paths.sh classify` is not a meaningful check here; standing in for it, this session independently
+re-verified the staged text against the reviewer's own round r283 report and against `OPEN-FINDINGS.md`'s
+already-updated `24CONF-P40`/`24CONF-P42` rows, both of which are consistent with — and already assume —
+the disposition below.)
+
+### D-36 — `24CONF-P40`'s second finding (`gates/verbs-substance`'s `G-VSUB-a`, silently RED on main 32+ hours) is the SAME `servedOnly`-strips-the-downgrade-evidence collision `D-30` already ruled on for `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` — a fourth, previously-unnamed arm. Is extending `D-30` bind-1's blast-radius list to name `G-VSUB-a` in-delegation for the adjudicator to apply directly, or does it need fresh weighing? — RULED 2026-10-13 (delegated)
+
+**Verdict: RULE — option 2, AGAINST the proposer's own recommendation (option 1). This is not mechanical
+bookkeeping; the two mechanisms diverge in a way that is load-bearing for bind 3, exactly the risk option 2
+named and the proposer argued away.**
+
+**Independently verified before ruling** (not taken from the proposer's text): `CGO_ENABLED=1 go test -tags
+gate -count=1 ./gates/verbs-substance/...` reproduces `G-VSUB-a` FAILING on HEAD, unmutated — confirmed.
+But tracing *why* through the actual source, not just the gate's own message, the fixture's downgrade and
+`G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`'s downgrade are different mechanisms in different files:
+
+- `G-PRJ-w`/`-a`/`G-FRC-w` key on `api/grounding/support.go`'s `frameGuard`/`dropsFrontedAdjunct`/
+  `dropsScopeAdjunct` — content-veto guards that run on a citation that **already resolved into the
+  retrieved known-set**, then reject it because the chunk's *content* (frame, scope, projection) does not
+  actually back the claim. D-30 bind 3's own prepared diff — staged and **already APPLIED**,
+  `docs/07-APP-API.md` §4 rev 3 — scopes the new `downgrade_reason` field to exactly these three named
+  guard families: `"frame" | "projection" | "adjunct"`.
+- `G-VSUB-a`'s fixture claim cites a **corpus-ABSENT id**. That downgrade fires in a structurally earlier,
+  different function — `services/agent/answer.go`'s own "Property 1" (`"a citation to an id outside
+  known is a footnote pointing at nothing"`) — the citation never resolves into `known` at all. No
+  frame/projection/adjunct guard is ever reached for this claim.
+
+**Why the distinction is load-bearing, not academic.** `downgrade_reason`'s already-committed text states
+the field is populated ONLY when a frame/projection/adjunct rule fires, and is explicit that a claim with
+no legitimate backing stays stripped exactly as B7 intended ("a claim the model never attempted to cite at
+all... carries no `downgrade_reason` and is stripped exactly as today"). A citation to an absent id is
+closer in kind to that stripped bucket than to the three named guards: there is no real chunk behind it for
+the operator to go check, so showing the attempted citation is not informative in the way showing a
+frame-vetoed REAL chunk is — it risks dangling a citation that resolves to nothing, which is arguably the
+same laundering shape B7 exists to prevent, not a different instance of the anti-refusal floor D-30
+restored. Concretely: once bind 3 is built exactly as already committed and `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`
+are re-run, they will go green — but `G-VSUB-a` will still be RED, because its downgrade reason is not one
+of the three enum values. Recording `G-VSUB-a` as "a fourth arm of the same collision, blocked on the same
+bind-3 diff" would therefore be a false blocking record, not a bookkeeping correction — it would tell the
+next builder context to expect a green it will not get, the exact "falsifies the record" failure shape this
+ledger's own rails exist to prevent.
+
+**Consideration for the proposer's recommendation, weighed and rejected.** The proposer is right that
+`servedOnly` itself cannot distinguish the two cases — both get stripped by the same one-line filter. But
+`D-30`'s bind 1 is not a statement about `servedOnly`'s mechanics; it is a list of gates waiting on bind 3's
+*specific, already-applied* fix. A shared symptom at the strip layer does not make two different upstream
+causes the same waiting-list entry when only one of them is actually addressed by what bind 3 built.
+`24CONF-P35`'s own precedent (correctly cited by the proposer as the shape to reuse) does not actually
+support reuse here: that correction added `G-PRJ-a` as a second sub-test of the SAME named mechanism
+(`servedOnly` stripping a frame/projection-downgraded witness) inside units already covered by the
+unchanged, already-committed enum — no widening of scope, no new mechanism, no implication for what bind
+3 needed to build. `G-VSUB-a` is not that; it surfaces a genuine fourth downgrade cause neither B7 nor D-30
+considered.
+
+**Disposition:**
+1. `D-30` bind 1's blast-radius list is **NOT** extended to name `G-VSUB-a`. It stays a list of exactly
+   three arms (`G-PRJ-w`, `G-PRJ-a`, `G-FRC-w`), all genuinely inside the already-applied `downgrade_reason`
+   scope.
+2. `G-VSUB-a` is a **sibling, not an arm** — the same "sibling not arm" shape this session already used
+   twice (`D-32`, `D-34`). It is filed as its OWN open question, not folded into `24CONF-P34`/`24CONF-P35`'s
+   status. Reviewer-lane diagnostic work, next round: decide whether a citation-to-absent-id downgrade
+   deserves its own, FOURTH visible-but-ungrounded wire disposition (informationally different from the
+   three named guards — the operator would be told "the model cited something that does not exist," not
+   "a real chunk was vetoed by frame/scope"), or whether `G-VSUB-a`'s own `CONTRACT.md` assertion should be
+   corrected to match B7's intended behaviour for this case (stripped, counted only in `refused_claims`,
+   since there is no real chunk to show). Either answer is a wire-shape/CONTRACT decision, not an
+   adjudicator invention — if the diagnosis concludes a fourth disposition is warranted, it stages its OWN
+   prepared diff under `ops/conductor/prepared-diffs/` through the same `D-15` channel `D-30` bind 3 used,
+   rather than amending the already-applied rev-3 text in place. `docs/07-APP-API.md`'s own header forbids
+   any lane — including this one — from inventing the product API unilaterally; a fourth enum value is
+   exactly that invention, so it is staged, not ruled into existence here.
+3. `G-VSUB-a` stays honestly RED in the meantime, with its own `OPEN-FINDINGS.md` row (split out of
+   `24CONF-P40`), explicitly NOT marked "blocked on D-30 bind 3."
+4. `24CONF-P40`'s OTHER half — the `gates/ask-dispatch` fixture-type fix (`terminalResult.Body string` →
+   `json.RawMessage`) the reviewer already made directly, confirmed 6/6 passing — is unaffected by this
+   ruling. It touched no gate assertion, CONTRACT, or invariant; ordinary mechanical fixture maintenance,
+   correctly done without a D-item.
+
+**Delegated; reopens at operator word.**
+
+**Post-ruling note, added by the reviewer session that recovered this text (not part of the ruling itself):**
+per item 2's own instruction, the same reviewer session diagnosed `24CONF-P42` (the `G-VSUB-a` sibling
+finding this ruling created) and concluded answer (b) — the gate's own `CONTRACT.md` assertion was wrong,
+corrected directly, no new wire shape needed (`gates/verbs-substance/CONTRACT.md`'s 2026-10-13 change-log
+entry) — rather than staging a fourth wire disposition. `OPEN-FINDINGS.md`'s `24CONF-P42` row already
+reflects this as CLOSED.
+
 ### Bucket-D hygiene pass — RUN 2026-10-13 (delegated, adjudicator)
 
 Not a D-item ruling — no proposer filed one, and `DECISIONS-PENDING.md`'s `## OPEN` section held nothing

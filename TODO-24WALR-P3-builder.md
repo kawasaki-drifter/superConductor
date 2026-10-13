@@ -36,9 +36,9 @@ cap) stay green. That is the design constraint, not a style preference.
 - `sh scripts/citations.sh --check` — violations=0.
 - `sh scripts/lineage.sh --check` — violations=0.
 - `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/` — ok.
-- `go test -tags gate -run 'TestGWALR' ./gates/worthalook-resolve/` — NOT YET GREEN as of this commit:
-  `gcBoot`/`gcCloneHEAD` boots the gate daemon from a **fresh `git clone` of HEAD**, so the fix must be
-  committed before the gate can see it. Re-running immediately after this commit, next step.
+- `go test -tags gate -run 'TestGWALR' ./gates/worthalook-resolve/` — GREEN after committing
+  (`ed1dfb9dd`): `TestGWALRd_DocIDResolvesPastTheCap` PASS (6.32s), `TestGWALRc_MixedClassAnswerStillResolvesDocID`
+  (regression) PASS (6.91s). Unit done; mutant pass (`scan-not-lookup`, CONTRACT.md §4) is reviewer-lane.
 
 ## HOLES
 

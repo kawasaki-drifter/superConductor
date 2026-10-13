@@ -79,16 +79,32 @@ func TestVerbsSubstance(t *testing.T) {
 		}
 	})
 
-	// G-VSUB-a — anti-laundering: the corpus-ABSENT measured claim was DOWNGRADED to `ungrounded`, not shipped
-	// as sourced. Non-vacuous because the fixture (CONTRACT.md) proposes measured claims only; an `ungrounded`
-	// in the output can arise ONLY from the grounding downgrade firing.
+	// G-VSUB-a — anti-laundering: the corpus-ABSENT measured claim was DOWNGRADED, never shipped as sourced.
+	// CORRECTED 2026-10-13 (24CONF-P42, D-36, ops/conductor/DECISIONS-LOG.md): this no longer requires a
+	// visible `class:"ungrounded"` entry in Claims[] — B7's servedOnly (cmd/scd/verbs.go, accepted, fixing a
+	// real incident) correctly strips EVERY non-measured claim from the served array, and a claim whose only
+	// citation is corpus-absent has no real backing chunk for the operator to go check, so it is NOT the same
+	// disposition as a frame/projection/adjunct-vetoed claim with a real witness (D-30 bind 3's own narrow
+	// scope — see CONTRACT.md's change log). The observable anti-laundering effect is instead: (1) no claim in
+	// the served array carries `class:"measured"` with ZERO citations (the direct "labelled sourced, backed by
+	// nothing" tell — keptCitations, services/agent/answer.go Property 1, empties Citations for a corpus-absent
+	// id before class is computed, so a downgrade that did NOT fire is observable exactly as this shape); and
+	// (2) `refused_claims` counts it, since partiality() sees the full claim set before servedOnly strips it.
 	t.Run("GVSUBa_anti_laundering_downgrade", func(t *testing.T) {
 		ans := answerOf(t, askEvents)
-		if !hasClaim(ans.Claims, func(c wireClaim) bool { return c.Class == "ungrounded" }) {
-			t.Fatalf("G-VSUB-a FAILED: no claim came back `class:\"ungrounded\"`. The fixture proposes a measured\n"+
-				"claim citing a corpus-ABSENT id (docs/08 §3); a correct grounding pass downgrades it to\n"+
-				"`ungrounded` (docs/00 §3, docs/07 §4). Its absence means an uncited/unknown-cited measured claim\n"+
-				"was LAUNDERED as sourced — the defect this gate exists for. Claims: %s", claimsSummary(ans.Claims))
+		if hasClaim(ans.Claims, func(c wireClaim) bool { return c.Class == "measured" && len(c.Citations) == 0 }) {
+			t.Fatalf("G-VSUB-a FAILED: a `class:\"measured\"` claim carried ZERO citations. The fixture proposes a\n"+
+				"measured claim citing a corpus-ABSENT id (docs/08 §3); keptCitations (services/agent/answer.go,\n"+
+				"Property 1) empties its citations before class is computed, so a claim whose downgrade to\n"+
+				"`ungrounded` did NOT fire is observable as exactly this shape: labelled sourced, backed by\n"+
+				"nothing — the laundering this gate exists to catch. Claims: %s", claimsSummary(ans.Claims))
+		}
+		if ans.RefusedClaims < 1 {
+			t.Fatalf("G-VSUB-a FAILED: refused_claims is %d, want >=1. The fixture's corpus-absent-id measured claim\n"+
+				"must be downgraded to `ungrounded` and counted here (docs/07 §4, B3/B7's partiality()) even though\n"+
+				"B7's servedOnly correctly strips it from Claims[] entirely — it carries no real backing chunk to\n"+
+				"show (D-36). A count of 0 means the downgrade never fired on it at all. Claims: %s",
+				ans.RefusedClaims, claimsSummary(ans.Claims))
 		}
 	})
 
@@ -186,7 +202,8 @@ type wireAnswer struct {
 		Tier          string `json:"tier"`
 		PromptVersion string `json:"prompt_version"`
 	} `json:"producer"`
-	Claims []wireClaim `json:"claims"`
+	Claims        []wireClaim `json:"claims"`
+	RefusedClaims int         `json:"refused_claims"`
 }
 
 type wireReport struct {

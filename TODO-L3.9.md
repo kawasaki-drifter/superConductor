@@ -1,67 +1,50 @@
-# TODO-L3.9 — builder plan, round 17 (`24CODE-P11` — `G-CODEp`'s fixture pause lever)
+# TODO-L3.9 — builder plan, round 35 (`24CODE-P28` — `G-CODEag` built, mutants pending)
 
-`REVIEW-CODE-r18.md` (`1d7851242`) accepted `G-CODEm`/`G-CODEo`'s mutant pass (round 16's work,
-discharging `H-code-j`) and gated `G-CODEp` (C9, C11, C13, `24CODE-P11`) RED against the real
-(unfixed) fixture, naming the exact lever: `cmd/scd/code_gate.go`'s scripted model/provider gain a
-pause, gate-build-only, so `cmd/scd/code.go` stays untouched. This round built that lever. Full
-writeup: `REPORT-CODE-b17.md`.
+Stale since round 17; refreshed. Full current history lives in `REVIEW-CODE-r*.md`/`REPORT-CODE-b*.md`
+in round order — this file is a pointer, not a duplicate ledger.
 
-## Done this round
-
-1. **`cmd/scd/code_gate.go` — the `G-CODEp` pause lever** (`f9176828b`): `codeScriptedModel`/
-   `codeScriptedProvider` carry `runDir`; `Turn` recognizes the paused task (matched on
-   `transcript[0].Content`'s trailing `"Task: CODE_GATE_PAUSE"`, since `streamTask` prefixes the
-   prompt text ahead of the raw task), writes a sentinel, polls up to 10s for a second, then answers
-   `CODE_GATE_RESUMED` on resume or errors (honest incomplete turn, C11) on timeout.
-2. **Measured 3/4 `GCODEp_*` subtests PASS** against this round's fixture (`GCODEp_new_workspace_
-   while_paused_discards_the_result`, `GCODEp_resumed_cleanly_serves_and_records_the_result`,
-   `GCODEp_unresumed_pause_fails_its_turn_honestly`) — confirms the pause/supersede/discard mechanism
-   itself is correct.
-3. **Found, did not fix, a gate-authoring bug**: `GCODEp_close_while_paused_discards_the_result`
-   (`gates/code/g_code_test.go:602`) asserts `POST /v1/code/close` returns `200`; the real handler
-   and `docs/07:164` both say `204`. One-line correction, reviewer-owned file — see
-   `REPORT-CODE-b17.md`'s "Gate bug found" section for the full argument.
-
-## Measured
-
-```
-CGO_ENABLED=1 go build ./...                                                                clean
-CGO_ENABLED=1 go vet -tags "gate livegate" ./cmd/scd/... ./services/codeagent/... ./gates/code/...   clean
-gofmt -l cmd/scd/code_gate.go                                                                clean
-CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/... -run 'TestCode$' -v
-  23 pre-existing subtests PASS, no rot; 3/4 GCODEp_* PASS; 1/4 (close-superseded) FAILs on the
-  gate's own 200-vs-204 assertion, named above, not a product defect
-sh scripts/citations.sh --check                                                             violations=0 (cited=408 resolving=403)
-sh scripts/lineage.sh --check                                                               violations=0 (files=420, json-bindings=9)
-CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/                          ok
-just tripwire (foreground, to completion)                                                   deterministic subset GREEN
-```
+`REVIEW-CODE-r36.md` (`298a80e9e`) accepted `G-CODEaf`'s mutant pass (`24CODE-P27` DONE pending the
+sweep citation) and gated `G-CODEag` (`24CODE-P28`, D-C2's own ruling) RED: a task's own `run_check`
+is a jailed, mirror-writing subprocess exactly like an operator-direct check, but `G-CODEp` forbids
+refusing it — ending a session must WAIT for it, not refuse or race it, and the same property extends
+to zeroize (which must wait for either kind, never refuse). This round (b35, `81c5ac535`) built it:
+`runTaskCheck` (new), `taskCheckRunning`/`taskCheckDone`/`checkDone`/`endingDone` on `codeEngine`,
+`openWorkspace`/`closeSession` now wait on a task-check instead of ignoring it, `endSessionForZeroize`
+(new) replaces the zeroize shred path's `closeSession()` call, and `code_gate.go` gains the two named
+fixture markers. All five new subtests green, all pre-existing subtests green, no rot. Full writeup:
+`REPORT-CODE-b35.md`.
 
 ## Not mine to do this round
 
-- **The `200`→`204` correction at `gates/code/g_code_test.go:602`** — reviewer-owned, named and
-  argued in `REPORT-CODE-b17.md`.
-- **The `G-CODEp` mutant pass** — reviewer instrument, blocked on the correction above landing.
+- **`G-CODEag`'s three acceptance mutants** — reviewer-owned (`gates/code/CONTRACT.md` names them:
+  skip the wait in `closeSession`; skip it on the zeroize path; let a `run_check` start after the
+  session is marked ending). Blocked on nothing — the fix is green and committed.
+- **The full-unit `gates/code` sweep citation for `24CODE-P27`** — parked to the operator's hand per
+  `ops/conductor/ADDENDUM.md` §0 (this tree's reviewer no longer runs it).
 - **`24CODE-P3` items (3) and (6)** — mirror root in the boot sweep/zeroize set (C2), real `refs[]`/
-  `check_id` values (C8). Still fully ungated, reviewer-first, unchanged since r15/r16/r17/r18.
+  `check_id` values (C8). Still fully ungated, reviewer-first, unchanged since r15/r16/r17/r18 — not
+  touched by any `24CODE-P2x`/`24CODE-P28` work since.
 - **`24CODE-P9`** — unguarded-mirror-read in `ChangeSet.Files`/`Apply` (prover-filed,
   `AUDIT-FINDINGS-2026-10-12-CODE-L39-apply-mirror-blast-radius.md`), unchanged.
 
 ## HOLES
 
-- Carried unchanged from `REPORT-CODE-b16.md`/prior `TODO-L3.9.md`: `applianceAppRoot`'s run-dir
-  collision check is a string comparison, not an identity check; `code_gate.go`'s
+- Carried unchanged from `REPORT-CODE-b16.md`/prior rounds, never touched since: `applianceAppRoot`'s
+  run-dir collision check is a string comparison, not an identity check; `code_gate.go`'s
   `applianceStoreRoot()` failure path is non-fatal, not proven safe on a `$HOME`-less box; the
-  `.app`-ancestor leg of the app-root rule has no lever inside a `just run` boot. None touched or
-  newly discovered this round.
+  `.app`-ancestor leg of the app-root rule has no lever inside a `just run` boot.
+- **New this round (`REPORT-CODE-b35.md`):** a genuinely concurrent SECOND ending call (two closes
+  racing) is not specially handled beyond `actMu`'s ordinary serialization, which now briefly releases
+  `actMu` mid-wait where it never used to — not exercised by any subtest.
 
 ## Verification commands
 
 ```
 CGO_ENABLED=1 go build ./...
 CGO_ENABLED=1 go vet -tags "gate livegate" ./cmd/scd/... ./services/codeagent/... ./gates/code/...
-gofmt -l cmd/scd/code_gate.go
-CGO_ENABLED=1 go test -tags "gate livegate" -count=1 ./gates/code/...
+gofmt -l cmd/scd/code.go cmd/scd/code_gate.go cmd/scd/main.go
+CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestCode$' -v ./gates/code/...
+CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestCodeZeroize$|TestGCodeagZeroize$' -v ./gates/code/...
 sh scripts/citations.sh --check
 sh scripts/lineage.sh --check
 CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/

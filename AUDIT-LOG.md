@@ -7346,3 +7346,82 @@ coverage-drop signal this role's own charter asks to be named when it recurs. `2
 corpus-scale replay of how often a pronoun-subject second sentence occurs in the real ingested corpus.
 Demonstrative-pronoun and zero-anaphora variants of `24GROUND-P54`'s own shape were not separately tried.
 Whether `24GROUND-P54` is reachable through `/v1/ask` end-to-end was not measured.
+
+## 2026-10-13 -- PROVER PASS 212 (out-of-loop falsifier) at HEAD `88ebfbad9` (previous pass: 211 at `ddb6c40b7`)
+
+Orientation: since pass 211's HEAD, the pass's own finding (`24GROUND-P54`) was gated (CWP-4,
+`bfa73081d`) and builder-greened (`e74582370`) but is **not yet mutant-accepted** -- out of scope for
+falsification under this role's "accepted since last pass" charter, named so the next pass does not skip
+it once it is. The ONE full acceptance in the window is `24GROUND-P52`'s own fix: `3abdfc59e` repairs a
+rotted mutant and adds the `CLD-3` mutant, `7fb4fc60a` REVIEWER accepts it, `24GROUND-P52 CLOSED`. L3.7
+(thread memory, T1-T8) was gated CONTRACT-first (`7a9dc908b`) and built to 8/8 green across three rounds
+(`4953b4700`, `b9b8354dd`, `a285e4476`, `8bd8249a9`) but its mutant pass is **in-flight and uncommitted**
+(`gates/L3.7/mutants/`, untracked in `git status`) -- not yet accepted, out of scope. The conformance
+auditor's fifteenth pass (`dd1abab9e`) filed `24CONF-P40`/`P41`; the operator's session hand shipped the
+Ask thread-view shell (`a639a307c`) and a worth-a-look wording fix (`f233c353a`), both already logged as
+their own `OPEN-FINDINGS` rows by the filer. Chose `24GROUND-P52`'s own fix (`CLD-3`) to falsify: it
+continues this role's own live arc on `dropsFrontedAdjunct`'s three fronted-segment carve-outs
+(`24GROUND-P50` found the gap in `mainClauseRenamesLead`, `24GROUND-P52` found it in
+`secondDisjunctByFullName`, both now fixed by the same `leadDenotesEntity` precondition) and is the
+window's one genuine acceptance.
+
+**New finding, filed as `24GROUND-P55` (HIGH):** `leadNamesOwnAcronym` -- the THIRD, oldest, and
+first-checked of `dropsFrontedAdjunct`'s fronted-segment carve-outs, born under `G-PCX`/`24GROUND-P45`/
+`D-32`, checked at line 2744 before either of the two carve-outs `FRA-3`/`CLD-3` just fixed -- shares the
+identical structural flaw: it never checks `leadDenotesEntity`, so a genuine fronted temporal adjunct
+("In early trials,") followed by a comma and an acronym-closed entity is read as that entity's own name
+continuing past the comma, and a claim citing the acronym alone is wrongly treated as dropping nothing.
+MEASURED (disposable white-box probes, `api/grounding/zzprover212_test.go` package `grounding` for the
+deterministic half and a throwaway top-level package `zzprover212real` importing `api/grounding` +
+`services/entail` for the real-backend half, both deleted after, `git status --short` clean before/after),
+through the EXPORTED, production `grounding.ChunkBacksClaim`: `chunk = "In early trials, the Thermal
+Imaging Device (TID) achieved an 85 percent hit rate."`, `claim = "TID achieved an 85 percent hit rate."`
+-> `leadDenotesEntity("In early trials") = false` (correctly not an entity) but `leadNamesOwnAcronym = true`
+anyway, `ChunkBacksClaim = true` (ADMITTED, want `false`). Second, independently-worded pair ("Following
+extended trials, the Night Vision Goggles (NVG) achieved a 90 percent reliability score." / "NVG achieved
+a 90 percent reliability score.") reproduces identically. **Re-measured under the real on-box entailer**
+(`gates/entail-pin/loadout-entail.json`'s pins): a direct `client.Entails` sanity call confirms the model
+itself reads both pairs as a clean Entailment (`prob=0.9980`/`0.9955`), not a scope mismatch it
+independently catches, and `ChunkBacksClaim` under the real backend is `true` for both -- unlike the
+backend posture this file's prior findings in this lineage have had to assume by structure, this one is
+directly confirmed on both sides. Control cleared: the genuine-entity-lead row this carve-out exists for
+stays correctly admitted either way. Non-regression: `gates/grounding-premise-construction`,
+`gates/grounding-coordinated-disjunct` and `gates/grounding-fronted-redundancy` re-run in FULL, unmodified,
+after the probe -- all green. Full detail: `AUDIT-FINDINGS-2026-10-13-24GROUND-P55.md`.
+
+**Tripwires:** deterministic subset GREEN, every line EXECUTED with its declared count (`just tripwire`
+re-run serially; the citation census first, `cited=433 resolving=428 declared=0 violations=0`).
+`lineage.sh --check` violations=0 (files=423). Standing LIVE-hardware tripwire (T1 seal-fails-closed, the
+SE-resident EPHEMERAL family `TestG_L23[abcd]_`) UNREACHABLE-PER-ROUND this pass too -- screen LOCKED, the
+SEP will not issue a key (1 ran / 3 skipped of 4 declared), unchanged from every prior pass since 187;
+`just tripwire`'s own overall exit is 1 for this reason alone, every deterministic line above it green.
+
+**§4b intent check:** not run this pass. Two tier-sized units (the `surface/export` merge, now two passes
+unaudited out-of-loop; `L3.7`, built 8/8 green but not yet mutant-accepted) have landed since it last ran
+(204) -- naming this a THIRD consecutive pass deferring it, stronger than pass 211's own deferral.
+
+**Probe classes run:** (1) orientation against pass 211's recorded HEAD and the sixteen commits since,
+distinguishing the one full acceptance (`24GROUND-P52`/`CLD-3`) from two builder-greened-but-unaccepted
+units (`24GROUND-P54`/CWP-4, `L3.7`) and naming both as gaps rather than silently skipping them. (2)
+CONTRACT-directed falsification: read `gates/grounding-coordinated-disjunct/CONTRACT.md`'s own `CLD-3`
+corollary and change-log row in full, then asked the generalising question the contract itself invites --
+`dropsFrontedAdjunct` has THREE fronted-segment carve-outs sharing one presupposition, two were just
+patched by name, what about the third. (3) Direct, real-backend measurement through the exported
+`ChunkBacksClaim`, with a direct `client.Entails` sanity call first, the same discipline this lineage's own
+prior passes use, to confirm the admission is not an artefact of the lexical stub alone. (4) Two
+independently-worded pairs, same genre as `G-CLD`'s own fixture (vision-systems acronyms), to rule out a
+one-off phrasing accident. (5) Non-regression control: all three sibling units' own accepted gates re-run
+unmodified after the probe. (6) Standing-tripwire re-execution, one standing LIVE gap (screen-locked SEP),
+unchanged from precedent.
+
+**Not run, gap named:** the `surface/export` surface (`services/export`, `services/classification`) has
+now gone a SECOND consecutive out-of-loop pass unaudited -- still named, not falsified. `24GROUND-P54`'s
+own fix (CWP-4, builder-greened, not yet mutant-accepted) was not falsified -- out of scope this pass,
+named for the next one. `L3.7` (thread memory) is built 8/8 green with its mutant pass in-flight and
+uncommitted; this role has run no probe against it at all -- a whole new product unit outside this role's
+own `sentenceContradicts`/`dropsFrontedAdjunct` lineage, and the next pass should not let a second new
+surface (export, now L3.7) accumulate unaudited while this role continues one narrow, productive vein.
+`leadDenotesEntity`'s own narrow `frontedFramePrepositions` whitelist (`"in"`/`"following"` only) stays the
+already-named residual (`G-CLD/CONTRACT.md` §5 items 7/8) it was before this pass; not separately
+re-measured for a THIRD preposition this pass, since `24GROUND-P55`'s own pair already reproduces without
+needing one. Whether `24GROUND-P55` is reachable through `/v1/ask` end-to-end was not measured.

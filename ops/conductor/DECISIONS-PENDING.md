@@ -5,7 +5,65 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none — D-38 ruled 2026-10-13, see DECISIONS-LOG.md)
+### D-39 — `gates/grounding-absence-cap`'s G-ABSCAP-a/-b/-c require the absence-capped claim to be SERVED on `/v1/ask`'s terminal envelope (`class=="ungrounded"`, empty citations, text intact) — this is a SIXTH distinct `servedOnly`-strips-the-witness cause (`D-30`/`D-36`/`D-37`/`D-38`'s own lineage), and `D-38`'s ruling binds that a sixth mechanism "triggers the mandatory reframe... not a sixth wire member." Does the reframe happen now, or does G-ABSCAP-a/-b/-c stay honestly RED until it lands, matching `D-37`'s own precedent for `G-VCV-w`?
+
+Filed by the builder, 2026-10-13, building `24GROUND-P58` (`gates/grounding-absence-cap`, reviewer-gated
+this arc, `REVIEW-r288`).
+
+**What I built.** `cmd/scd/attribute.go`'s `assertsAbsence` now requires BOTH an absence-phrasing verb
+(the existing `absenceMarkers` list, plus three new regex shapes for the passive/bare-negation/existential
+forms CONTRACT.md §3 names) AND a self-reference to the corpus/context/documents themselves
+(`absenceSelfReferenceMarkers`) — CONTRACT.md §0's own named over-cap risk, closed. `cmd/scd/verbs_gate.go`
+carries the CONTRACT §2 fixture (four sentences appended to `fixture-known-2`) and the `absencecap` door.
+Verified directly, non-gate: `assertsAbsence` now correctly caps (a)/(b)/(c) and correctly leaves (d)
+("the appliance's installation guide does not mention a warranty period") uncapped —
+`TestAssertsAbsence_NewPhrasingShapes_SelfReferential_Caught`,
+`TestAssertsAbsence_InstallationGuideArtifact_NotCaught`,
+`TestAttribute_AbsenceCap_FiresInternally` (`cmd/scd/attribute_absence_test.go`).
+
+**What is still RED and why, traced not assumed.** `CGO_ENABLED=1 go test -tags gate -count=1 -v -run
+TestGABSCAP ./gates/grounding-absence-cap/...`: G-ABSCAP-d PASSES; G-ABSCAP-a/-b/-c FAIL — "the absencecap
+door did not serve the claim" (the claim IS proposed and IS correctly capped internally, see above, but
+never reaches the wire). Root cause, traced through the real call path: the absence cap fires in
+`attribute()`'s `ok==true` branch (a candidate DID clear threshold — these are verbatim-quote fixtures,
+CONTRACT.md §1/§2's own deliberate construction) and clears `c.Citations`, with no `DowngradeReason` set.
+`services/agent/answer.go` then downgrades the now-citation-less `measured` claim to `ungrounded` with
+`downgradeReason==""` (nothing in `grounding.DowngradeReasonFor` maps this path — it only maps
+`zeroReasonFrameGuard`/`zeroReasonAdjunctGuard`, and this cap runs in a different branch entirely, before
+any zeroReason is ever computed). `cmd/scd/verbs.go`'s `servedOnly` then strips any ungrounded claim whose
+`DowngradeReason` is empty — exactly the `D-30`/`D-36`/`D-37`/`D-38` collision, on a mechanism none of
+those four rulings reach (it is not frame/projection/adjunct — `D-30`; not a corpus-absent citation —
+`D-36`; not `zeroReasonNonEntailment` — `D-37`'s "support"; not a non-canonical class token — `D-38`'s
+"class"). I did NOT add a sixth ad-hoc `DowngradeReason` value myself: `D-38`'s own binding text is
+explicit that a sixth distinct mechanism "triggers the mandatory reframe (option 2)... not a sixth wire
+member," and naming/designing that reframe is exactly the kind of product-API judgment `D-37`/`D-38`
+reserved to the adjudicator, not a builder's unilateral call mid-unit.
+
+**Options:**
+1. **The mandatory reframe happens now** (D-38's "option 2": a mechanism-independent `downgrade_reason`
+   presence signal — "carried a resolved citation to a real chunk" rather than naming every rule family —
+   which would also retroactively resolve the still-pending `D-37` ("support") and `D-38` ("class") staged
+   diffs in one motion instead of three separate wire-vocabulary growths). Largest option; touches
+   `docs/07-APP-API.md` §4's shape, not just its closed-set membership, and every existing
+   `downgrade_reason`-asserting gate (`G-PRJ-*`, `G-FRC-w`, `G-PCC-w`, `G-VCV-w` once built) would need
+   re-authoring against the new shape rather than the old one.
+2. **G-ABSCAP-a/-b/-c stay honestly RED until the reframe (or a seventh/eighth one-off) lands** — matching
+   `D-37`'s own explicit precedent for `G-VCV-w` ("stays honestly RED until then — not re-scoped, not
+   silently marked blocked"). G-ABSCAP-d is unaffected (it is never downgraded) and is the only arm this
+   unit can honestly call green today.
+3. **Narrow G-ABSCAP's own CONTRACT** to not require wire-visibility for a/b/c (e.g. assert only the
+   INTERNAL `attribute()` effect, or `refused_claims` incrementing, the same shape `D-36` accepted for
+   `gates/verbs-substance`'s corrected `G-VSUB-a`) — but `D-37`'s own ruling rejected the analogous move for
+   `G-VCV-w` on the grounds that these witnesses cite a REAL, RESOLVED chunk, which is exactly the property
+   worth showing the operator (`docs/00:105`'s model-independent guarantee) — the same argument applies here
+   verbatim, so narrowing looks like the wrong precedent to set a second time.
+
+**Recommendation:** Option 2, matching `D-37`'s own precedent exactly (same collision family, one
+mechanism later) — this keeps the gate's dishonesty-by-omission risk at zero (no gate claims green it
+isn't) without pre-empting the larger, genuinely-deferred option-1 reframe question `D-38` already bounded
+and handed to a future adjudicator round. Recorded in `TODO-24GROUND-P58-builder.md` ## HOLES.
+
+**Proposer:** builder, 2026-10-13.
 
 <details>
 <summary>D-38 — closed, text preserved for the record</summary>

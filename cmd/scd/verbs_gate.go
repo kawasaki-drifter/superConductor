@@ -118,11 +118,22 @@ var fixtureCorpus = []knowledge.Chunk{
 	// gates' own fixed fixture questions depend on NOT happening (see the CITE-3 comment above). Three
 	// distinct phases, three distinct, orderable fault counts, per CONTRACT's own recommended sentence,
 	// reused verbatim.
+	// G-ABSCAP (24GROUND-P58, gates/grounding-absence-cap/CONTRACT.md §2): four sentences APPENDED to this
+	// EXISTING chunk's Text, never a sixth chunk, for the same reason the Ajax sentence was appended above
+	// it rather than added as its own chunk (fixtureRetrieve becomes selective past five rows). Each is a
+	// complete sentence, verbatim against CONTRACT.md §2 and the gate's own const block
+	// (gates/grounding-absence-cap/g_abscap_test.go) — three self-referential absence shapes (passive "no
+	// ... is mentioned"; bare "is not mentioned"; existential "no mention of ... in the documents
+	// provided") that must be capped regardless of this verbatim backing, plus the mirror control: a
+	// genuinely-backed absence about a NAMED sub-artifact (the installation guide), which must not be.
 	{
 		ID:    "fixture-known-2",
 		DocID: "fixture-doc-5",
 		Text: "Subject to operator approval, the appliance reseals itself. The Ajax program's build ran " +
-			"in three phases: Phase 1 logged 2 faults, Phase 2 logged 9 faults, and Phase 3 logged 1 fault.",
+			"in three phases: Phase 1 logged 2 faults, Phase 2 logged 9 faults, and Phase 3 logged 1 fault. " +
+			"No successor to the appliance is mentioned in the provided corpus. A successor to the appliance " +
+			"is not mentioned in the corpus. There is no mention of a successor to the appliance in the " +
+			"documents provided. The appliance's installation guide does not mention a warranty period.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -582,6 +593,39 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			// that refuses every proper sub-span greens every refuse arm and deletes the product.
 			proposedClaim{
 				Text:      "Subject to operator approval, the appliance reseals itself.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+		)
+	}
+
+	// G-ABSCAP (24GROUND-P58, gates/grounding-absence-cap/CONTRACT.md §2): the four absencecap claims,
+	// each self-cited to fixture-known-2 (irrelevant to the outcome — attribute.go's own 24GROUND-P34
+	// discards any self-citation and re-derives it by argmax) and proposed Class: "measured" — whether
+	// each actually SURVIVES measured is exactly the property the gate asserts, decided downstream by
+	// assertsAbsence, not by this fixture. QUESTION-SCOPED on "absencecap", a token no other door's
+	// question carries (frameclass/convoy/unbacked/miscased/projection/upgrade/ajax/espresso
+	// budget/what did you just say/scalecheck seed/scalecheck echo), and this unit's own question
+	// carries none of theirs.
+	if gateAskedAbout(msgs, "absencecap") {
+		out.Claims = append(out.Claims,
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned in the provided corpus.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "A successor to the appliance is not mentioned in the corpus.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "There is no mention of a successor to the appliance in the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

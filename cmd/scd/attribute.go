@@ -154,6 +154,23 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		// already takes for a different failure shape.
 		if assertsAbsence(c.Text) {
 			c.Citations = nil
+			// G-ABSCAP (24GROUND-P58, gates/grounding-absence-cap/CONTRACT.md §3): the cap fires only
+			// AFTER attributeByArgmax already found a candidate that cleared threshold (`ok == true`,
+			// this branch's own precondition) — unlike the frame/projection/adjunct reasons above,
+			// which fire when NO candidate ever cleared it. servedOnly (cmd/scd/verbs.go) strips any
+			// ungrounded claim whose DowngradeReason is empty, so this claim does NOT survive to the
+			// wire today — CONTRACT.md §3's "served `class==\"ungrounded\"`" outcome is met INTERNALLY
+			// (this function's own output) but not on `/v1/ask`'s terminal envelope. DELIBERATELY NOT
+			// stamping a new DowngradeReason value here: `ops/conductor/DECISIONS-LOG.md` D-37/D-38 rule
+			// that the `downgrade_reason` closed set (`frame`/`projection`/`adjunct`, plus `support` and
+			// `class` each separately ruled and STAGED, not yet built) grows only through that same
+			// adjudicator channel, and D-38 binds that a SIXTH distinct mechanism (which this is —
+			// `ok==true`, a different code path than any zeroReason) "triggers the mandatory reframe...
+			// not a sixth wire member" — a decision this function does not get to make unilaterally.
+			// D-37 set the exact precedent for this situation (`G-VCV-w`, the same servedOnly collision,
+			// one mechanism earlier): "stays honestly RED until then — not re-scoped, not silently
+			// marked blocked." Filed as a DECISIONS-PENDING item rather than resolved here; see
+			// TODO-24GROUND-P58-builder.md ## HOLES.
 			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-absence-capped")
 			continue
 		}
@@ -246,15 +263,60 @@ var absenceMarkers = []string{
 	"no direct comparison", "not explicitly state", "not explicitly provide",
 }
 
-// assertsAbsence reports whether claim asserts that the source lacks some content — see absenceMarkers.
+// absencePassiveNoMention/absenceBareNegMention/absenceExistentialNoMention (24GROUND-P58, G-ABSCAP,
+// gates/grounding-absence-cap/CONTRACT.md §3) cover three phrasing shapes absenceMarkers' plain
+// substring list cannot: the passive "No X is mentioned" (the exact LIVE-measured shape —
+// ops/24GROUND-P58-LIVE-evidence/ — "No plan to replace the SA80 is mentioned in the provided corpus."
+// scored 0.9898 and shipped `class=measured`), the present-tense bare negation "is not mentioned"
+// (absenceMarkers only had the past-tense "was not mentioned"), and the existential "no mention of".
+// Bounded span on the passive form (the negation and the verb can be separated by the claim's own
+// subject, unlike every other marker here, which is a fixed substring) so it does not reach across an
+// unrelated later negation in a long claim.
+var (
+	absencePassiveNoMention     = regexp.MustCompile(`(?i)\bno\b[^.]{0,80}\bis mentioned\b`)
+	absenceBareNegMention       = regexp.MustCompile(`(?i)\bis not mentioned\b`)
+	absenceExistentialNoMention = regexp.MustCompile(`(?i)\bno mention of\b`)
+)
+
+// absenceSelfReferenceMarkers (24GROUND-P58, G-ABSCAP) name the SEARCH SCOPE ITSELF — the corpus,
+// context, or document set handed to the appliance — as opposed to one artifact WITHIN that scope. This
+// is CONTRACT.md §0's own named, pre-existing risk, closed: `assertsAbsence` used to match the verb
+// phrase alone, with no requirement that the absence be ABOUT the corpus's own silence, so a genuinely
+// corpus-backed fact about a NAMED SUB-ARTIFACT's silence (e.g. "the installation guide does not
+// mention a warranty period") was capped to `ungrounded` even though the corpus states it verbatim —
+// measured directly against the shipped veto before this fix (CONTRACT.md §0). A claim naming the
+// corpus/context/documents themselves as what lacks something can never be verified by one matched
+// passage (the 24RETR-P3 comment above this list — a different chunk in the SAME corpus could state
+// exactly what the claim denies); a claim about one named artifact, genuinely backed, is an ordinary
+// fact like any other and must not be capped.
+var absenceSelfReferenceMarkers = []string{
+	"the corpus", "the context", "the documents provided", "the provided corpus",
+	"the provided context", "the provided documents", "documents provided",
+}
+
+// assertsAbsence reports whether claim asserts that the CORPUS/CONTEXT/DOCUMENTS PROVIDED — the search
+// scope itself, not some other named artifact within it — lack some content. Two independent axes, both
+// required (CONTRACT.md §0/§3): WHICH PHRASINGS count (absenceMarkers' substring list, plus the three
+// regex shapes above it) and WHAT THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers). Neither
+// alone is this property — see the var docs above for what each alone misses.
 func assertsAbsence(claim string) bool {
 	lower := strings.ToLower(claim)
+	hasAbsenceShape := false
 	for _, m := range absenceMarkers {
 		if strings.Contains(lower, m) {
-			return true
+			hasAbsenceShape = true
+			break
 		}
 	}
-	return false
+	if !hasAbsenceShape {
+		hasAbsenceShape = absenceBareNegMention.MatchString(claim) ||
+			absenceExistentialNoMention.MatchString(claim) ||
+			absencePassiveNoMention.MatchString(claim)
+	}
+	if !hasAbsenceShape {
+		return false
+	}
+	return containsAny(lower, absenceSelfReferenceMarkers)
 }
 
 // Phase 2b's question-relevance gate (24RETR-P4): DETERMINISTIC, not the incumbent entailer — the

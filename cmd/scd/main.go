@@ -1007,7 +1007,18 @@ func main() {
 			// {"zeroized":true} with Survived=[] in a run that left an open session's edits fully readable.
 			// Unconditional for the same reason as the fifth half: the root is derived, not configured.
 			shredHalves = append(shredHalves, knowledge.CodeMirrorHalf(codeRoot(*runDir)))
-			shredEffect := func() error { return cryptoshred.Shred(shredHalves...) }
+			// `24CODE-P19` (D-11): end any open Code session FIRST, before the shred's own walk runs.
+			// `closeSession` closes the session's Mirror (`m.closed = true`, its root emptied) under the
+			// SAME actMu a task mid-turn holds no lock across (the fixture's own pause is a bare
+			// sleep-poll) — so a write that was going to land in that Mirror after this point now refuses
+			// (`Mirror.WriteFile`'s own closed check) instead of recreating what the shred below removes.
+			// nil-checked: a production boot with no CODE loadout never wires `s.codeAgent` at all.
+			shredEffect := func() error {
+				if s.codeAgent != nil {
+					s.codeAgent.closeSession()
+				}
+				return cryptoshred.Shred(shredHalves...)
+			}
 			if len(keyHalves) == 0 {
 				log.Printf("scd: zeroize is PBKDF2-mode — the box destroys the in-memory key and the working plaintext (observed), but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")
 			}

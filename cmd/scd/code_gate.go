@@ -41,6 +41,20 @@ const (
 	codePausePollInterval = 50 * time.Millisecond
 )
 
+// codeZeroizeMarker is D-11's own fixture-only task text (gates/code/CONTRACT.md Amendment round 14,
+// 24CODE-P19) — the same family as codePauseMarker above (gate-build-only, H-code-f/D-2's own
+// restriction applies identically). Where codePauseMarker's own pausedTurn finalizes the instant it is
+// resumed, THIS marker's resumed turn instead issues one more "edit" tool call, finalizing only on the
+// turn after that — the one piece of scripted behavior 24CODE-P19's own ruling names directly ("after
+// resume it performs one more edit"), so a gate can observe whether that write still lands in a mirror
+// a zeroize ended underneath it.
+const (
+	codeZeroizeMarker         = "CODE_GATE_ZEROIZE_PAUSE"
+	codeZeroizePausedSentinel = "code-gate-zeroize-paused"
+	codeZeroizeResumeSentinel = "code-gate-zeroize-resume"
+	codeZeroizePauseBound     = 10 * time.Second
+)
+
 // codeRefsMarker is D-5's fourth fixture script variant (gates/code/CONTRACT.md Amendment round 8,
 // 24CODE-P3 item 6 / 24CODE-P15 ruling 2) — an orthogonal marker checked against transcript[0]'s
 // trailing text, same convention as codePauseMarker above; the frozen D-2 three-turn script is
@@ -146,6 +160,14 @@ func (m codeScriptedModel) Turn(ctx context.Context, transcript []agent.Message)
 	if len(transcript) == 1 && strings.HasSuffix(transcript[0].Content, "Task: "+codePauseMarker) {
 		return m.pausedTurn(ctx)
 	}
+	if strings.HasSuffix(transcript[0].Content, "Task: "+codeZeroizeMarker) {
+		switch len(transcript) {
+		case 1:
+			return m.zeroizePausedTurn(ctx)
+		default:
+			return agent.Step{Final: "CODE_GATE_ZEROIZE_EDIT_DONE"}, nil
+		}
+	}
 	if strings.HasSuffix(transcript[0].Content, "Task: "+codeRefsMarker) {
 		switch len(transcript) {
 		case 1:
@@ -202,6 +224,34 @@ func (m codeScriptedModel) pausedTurn(ctx context.Context) (agent.Step, error) {
 		}
 	}
 	return agent.Step{}, fmt.Errorf("code_gate: paused turn exceeded %s without a resume sentinel", codePauseBound)
+}
+
+// zeroizePausedTurn is D-11's own lever (24CODE-P19): the same wait shape as pausedTurn above, but a
+// resumed turn returns the ordinary fixture edit as a ToolCall instead of an immediate Final — so
+// Turn's own transcript-length switch sees it again at length 3 and finalizes only then. Whatever a
+// zeroize fired while this turn waited did to the session's Mirror (closed, emptied) is this edit call's
+// own WriteFile to discover, not this model's.
+func (m codeScriptedModel) zeroizePausedTurn(ctx context.Context) (agent.Step, error) {
+	pausedPath := filepath.Join(m.runDir, codeZeroizePausedSentinel)
+	resumePath := filepath.Join(m.runDir, codeZeroizeResumeSentinel)
+	if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+		return agent.Step{}, fmt.Errorf("code_gate: writing zeroize-pause sentinel: %w", err)
+	}
+	deadline := time.Now().Add(codeZeroizePauseBound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(resumePath); err == nil {
+			return agent.Step{ToolCall: &agent.ToolCall{
+				Name: "edit",
+				Args: []byte(`{"ops":[{"op":"modify","path":"a.py","data":"print('CODE_GATE_OK')\n"}]}`),
+			}}, nil
+		}
+		select {
+		case <-ctx.Done():
+			return agent.Step{}, ctx.Err()
+		case <-time.After(codePausePollInterval):
+		}
+	}
+	return agent.Step{}, fmt.Errorf("code_gate: zeroize-paused turn exceeded %s without a resume sentinel", codeZeroizePauseBound)
 }
 
 // codeScriptedProvider binds any verified session to the scripted code model — it never re-verifies

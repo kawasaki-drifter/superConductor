@@ -43,7 +43,7 @@ while IFS= read -r line; do
     PROG="${PROG}${line}
 "
 done <<'PY'
-import json, os, re, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys
 
 mode, root, hooks = sys.argv[1], sys.argv[2], sys.argv[3]
 conductor = os.environ.get("CONDUCTOR", "0") == "1"
@@ -376,6 +376,33 @@ def pre_path(payload):
     return p if os.path.isabs(p) else os.path.join(root, p)
 
 
+def snap_dir(payload):
+    """Where `pre` stows the CONTENT of paths that are already dirty-and-forbidden-for-this-role when a
+    command starts (24CONF-P44/G-RAIL-j). Keyed by sha256 of the repo-relative path, since the path itself
+    may contain `/`."""
+    return pre_path(payload) + "-snap"
+
+
+def snapshot_protected_dirty(payload, before):
+    """Save the CONTENT of every path in `before` (already dirty at pre time) that the current role may
+    not write, so `post` can tell a revert-to-HEAD (or any other loss of those exact bytes) from an
+    honestly untouched file — `post`'s set-membership check (`new = dirty() - before`) cannot see this: a
+    revert makes the path MORE like HEAD, so it never enters `new` regardless of what was lost."""
+    bad = forbidden(before)
+    if not bad:
+        return
+    d = snap_dir(payload)
+    os.makedirs(d, exist_ok=True)
+    for _, p in bad:
+        try:
+            with open(os.path.join(root, p), "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        with open(os.path.join(d, hashlib.sha256(p.encode("utf-8", "surrogateescape")).hexdigest()), "wb") as f:
+            f.write(data)
+
+
 def dirty():
     """Every tracked path that differs from HEAD (worktree or index) — deletions and renames included."""
     return names("diff", "HEAD", "--name-only", "--no-renames", "-z")
@@ -493,30 +520,60 @@ def pre(payload):
     if movers:
         run_checks()
     # remember what already differs from HEAD, so `post` can tell this command's changes from older ones
+    before = dirty()
     with open(pre_path(payload), "wb") as f:
-        f.write(b"\0".join(p.encode("utf-8", "surrogateescape") for p in sorted(dirty())))
+        f.write(b"\0".join(p.encode("utf-8", "surrogateescape") for p in sorted(before)))
+    snapshot_protected_dirty(payload, before)
 
 
 def post(payload):
     p = pre_path(payload)
+    sd = snap_dir(payload)
     if not os.path.exists(p):
+        shutil.rmtree(sd, ignore_errors=True)
         return
     with open(p, "rb") as f:
         before = set(x.decode("utf-8", "surrogateescape") for x in f.read().split(b"\0") if x)
     os.remove(p)
     new = dirty() - before
     bad = forbidden(new)
-    if not bad:
+    # G-RAIL-j (24CONF-P44): a path already dirty-and-forbidden-for-this-role at pre time never enters
+    # `new` by being reverted to HEAD (that makes it LESS different from HEAD, not more) — the set-
+    # membership check above cannot see this loss no matter who caused it. Catch it by content instead of
+    # set membership: did the path's bytes, at pre time, survive this command unchanged?
+    reverted = []
+    if os.path.isdir(sd):
+        for why, bp in forbidden(before):
+            snap_file = os.path.join(sd, hashlib.sha256(bp.encode("utf-8", "surrogateescape")).hexdigest())
+            if not os.path.exists(snap_file):
+                continue
+            with open(snap_file, "rb") as f:
+                snapshot = f.read()
+            try:
+                with open(os.path.join(root, bp), "rb") as f:
+                    current = f.read()
+            except OSError:
+                current = None
+            if current != snapshot:
+                reverted.append((why, bp, snapshot))
+        shutil.rmtree(sd, ignore_errors=True)
+    if not bad and not reverted:
         return
     paths = [x for _, x in bad]
-    git("reset", "-q", "HEAD", "--", *paths)
-    in_head = [x for x in paths if git("cat-file", "-e", "HEAD:" + x).returncode == 0]
-    if in_head:
-        git("restore", "--source=HEAD", "--worktree", "--", *in_head)
+    if paths:
+        git("reset", "-q", "HEAD", "--", *paths)
+        in_head = [x for x in paths if git("cat-file", "-e", "HEAD:" + x).returncode == 0]
+        if in_head:
+            git("restore", "--source=HEAD", "--worktree", "--", *in_head)
+    for _, bp, snapshot in reverted:
+        with open(os.path.join(root, bp), "wb") as f:
+            f.write(snapshot)
     listing = "\n".join("  %s  (%s)" % (x, why) for why, x in bad)
-    block("guard-bash: that command changed files role %s may not write; they have been restored from HEAD:\n%s\n"
+    listing2 = "\n".join("  %s  (%s, lost its uncommitted content — restored)" % (bp, why) for why, bp, _ in reverted)
+    full_listing = "\n".join(x for x in (listing, listing2) if x)
+    block("guard-bash: that command changed files role %s may not write; they have been restored:\n%s\n"
           "A Bash write is held to the same rule as the Write tool (docs/00 §6). If you believe the rule is wrong, "
-          "say so in your report; do not route around it." % (role, listing))
+          "say so in your report; do not route around it." % (role, full_listing))
 
 
 try:

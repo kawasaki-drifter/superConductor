@@ -1,13 +1,18 @@
 #!/bin/sh
 # conduct.sh — THE CONDUCTOR. Dumb driver for the autonomous build pipeline (docs/00 §6, 2026-09-19).
 #
-#   sh conduct.sh --arcs N [--prove-every P] [--audit-every K] [--dry-run]
+#   sh conduct.sh --arcs N [--prove-every P] [--audit-every K] [--review-slots S] [--dry-run]
 #
 # THE DESIGN, one sentence: all intelligence lives in FRESH per-role Claude Code sessions that
 # reconstruct themselves from the tree (the ruled method: state in files and git, never in a context);
 # this script only sequences them, so it can contain no judgement to drift.
 #
-# ONE ARC = adjudicate pending decisions → REVIEW (author/verify the gate) → BUILD (green it).
+# ONE ARC = adjudicate pending decisions → REVIEW (author/verify the gate) → REVIEW again, slot 2
+# (keep a RED gate waiting for the builder — ops/conductor/ARC-SLOT-2.md) → BUILD (green it).
+# The second reviewer slot is the operator's change of 2026-10-13: the reviewer's phases alternate
+# (accept one round, gate the next), so with one reviewer per arc the builder had nothing to build
+# every other arc, and ended two consecutive rounds "no unblocked work". --review-slots 1 restores
+# the old shape.
 # Every P arcs a PROVER pass falsifies from outside; every K arcs an AUDITOR pass reads the frozen
 # docs cold and audits the pipeline itself — the adjudicator included.
 #
@@ -44,7 +49,7 @@ fi
 # and reap them BEFORE the next role spawns onto the same tree.
 set -m
 
-ARCS=0; PROVE_EVERY=3; AUDIT_EVERY=5; DRY=0
+ARCS=0; PROVE_EVERY=3; AUDIT_EVERY=5; DRY=0; REVIEW_SLOTS=2
 CDIR="ops/conductor"
 PEND="${CDIR}/DECISIONS-PENDING.md"
 # A session is wedged only when it makes NO progress on EITHER axis — no new log output AND no CPU
@@ -78,14 +83,16 @@ while [ $# -gt 0 ]; do
     --arcs) ARCS="$2"; shift 2 ;;
     --prove-every) PROVE_EVERY="$2"; shift 2 ;;
     --audit-every) AUDIT_EVERY="$2"; shift 2 ;;
+    --review-slots) REVIEW_SLOTS="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     -h | --help)
-        printf 'usage: sh conduct.sh --arcs N [--prove-every P] [--audit-every K] [--dry-run]\n'
+        printf 'usage: sh conduct.sh --arcs N [--prove-every P] [--audit-every K] [--review-slots S] [--dry-run]\n'
         exit 0 ;;
     *) printf 'CONDUCT: unknown argument `%s`\n' "$1"; exit 2 ;;
     esac
 done
 [ "${ARCS}" -ge 1 ] 2>/dev/null || { printf 'CONDUCT: --arcs N (>=1) is required\n'; exit 2; }
+case "${REVIEW_SLOTS}" in 1 | 2) ;; *) printf 'CONDUCT: --review-slots must be 1 or 2\n'; exit 2 ;; esac
 command -v claude >/dev/null 2>&1 || { printf 'CONDUCT: no `claude` on PATH\n'; exit 2; }
 [ -f "${CDIR}/ADDENDUM.md" ] || { printf 'CONDUCT: %s/ADDENDUM.md missing\n' "${CDIR}"; exit 2; }
 
@@ -130,22 +137,28 @@ kill_group() {
     for _p in ${_victims}; do kill -KILL "${_p}" 2>/dev/null; done
 }
 
-# spawn <role> <prompt-file>: one fresh headless session. The prompt is the role file plus the
-# addendum; the session orients itself from the tree exactly as the attended method always did.
+# spawn <role> <prompt-file> [slot-brief]: one fresh headless session. The prompt is the role file plus
+# the addendum; the session orients itself from the tree exactly as the attended method always did.
+# A slot brief, when given and present, is appended LAST: it says which of an arc's sessions this one
+# is. The role — and so every rail keyed on CONDUCTOR_ROLE — is unchanged by it.
 spawn() {
-    role="$1"; pfile="$2"
+    role="$1"; pfile="$2"; slot="${3:-}"
+    label="${role}"
+    [ -n "${slot}" ] && [ -f "${slot}" ] && label="${role} (slot 2)"
     ts=$(date +%H%M%S)
     log="${CDIR}/logs/$(date +%Y%m%d)-${ts}-${role}.log"
     before=$(git rev-parse HEAD)
     if [ "${DRY}" -eq 1 ]; then
-        printf 'CONDUCT[dry]: would spawn %s (%s)\n' "${role}" "${pfile}"
+        printf 'CONDUCT[dry]: would spawn %s (%s)\n' "${label}" "${pfile}"
         return 0
     fi
     # The prompt goes over STDIN, not argv: as an argument it sat in full in `ps` output, was bound by
     # ARG_MAX, and left stdin open so claude stalled 3s waiting on it. Backgrounded under set -m, so
     # the session owns its process group and any job it abandons stays findable by that group id.
     prompt=$(mktemp) || return 2
-    { cat -- "${pfile}"; printf '\n\n'; cat -- "${CDIR}/ADDENDUM.md"; } > "${prompt}"
+    { cat -- "${pfile}"; printf '\n\n'; cat -- "${CDIR}/ADDENDUM.md"
+      if [ -n "${slot}" ] && [ -f "${slot}" ]; then printf '\n\n'; cat -- "${slot}"; fi
+    } > "${prompt}"
     CONDUCTOR=1 CONDUCTOR_ROLE="${role}" claude -p \
         --permission-mode acceptEdits --output-format text < "${prompt}" > "${log}" 2>&1 &
     cpid=$!
@@ -227,7 +240,7 @@ spawn() {
     dirty=$(git status --porcelain 2>/dev/null | grep -v 'DIGEST-' | wc -l | tr -d ' ')
     [ "${dirty}" != "0" ] && commits="${commits} [dirty:${dirty}]"
     [ "${orphans}" != "0" ] && commits="${commits} [orphans:${orphans}]"
-    printf '| %s | %s | %s | %s | %s |\n' "$(date +%H:%M)" "${arc:-0}" "${role}" "${rc}" "${commits}" >> "${DIGEST}"
+    printf '| %s | %s | %s | %s | %s |\n' "$(date +%H:%M)" "${arc:-0}" "${label}" "${rc}" "${commits}" >> "${DIGEST}"
     return "${rc}"
 }
 
@@ -248,8 +261,12 @@ while [ "${arc}" -le "${ARCS}" ]; do
         spawn adjudicator PROMPT-DECIDE.md || true
     fi
     spawn reviewer PROMPT-REVIEW.md; r1=$?
+    r1b=${r1}
+    if [ "${REVIEW_SLOTS}" -ge 2 ] && [ -f "${CDIR}/ARC-SLOT-2.md" ]; then
+        spawn reviewer PROMPT-REVIEW.md "${CDIR}/ARC-SLOT-2.md"; r1b=$?
+    fi
     spawn builder PROMPT-BUILD.md; r2=$?
-    if [ "${r1}" -ne 0 ] && [ "${r2}" -ne 0 ]; then
+    if [ "${r1}" -ne 0 ] && [ "${r1b}" -ne 0 ] && [ "${r2}" -ne 0 ]; then
         fails=$((fails + 1))
     else
         fails=0

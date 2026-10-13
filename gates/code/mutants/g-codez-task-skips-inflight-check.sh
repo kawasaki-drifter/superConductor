@@ -27,12 +27,22 @@ anchor = '''	e.actMu.Lock()
 		writeCodeTaskRunningRefusal(w)
 		return
 	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		e.actMu.Unlock()
+		writeCodeCheckRunningRefusal(w)
+		return
+	}
 	e.taskRunning = true
 	e.actMu.Unlock()'''
 replacement = '''	e.actMu.Lock()
 	if false { // MUTANT g-codez-task-skips-inflight-check: never refuses a second in-flight task.
 		e.actMu.Unlock()
 		writeCodeTaskRunningRefusal(w)
+		return
+	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		e.actMu.Unlock()
+		writeCodeCheckRunningRefusal(w)
 		return
 	}
 	e.taskRunning = true

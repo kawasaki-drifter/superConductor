@@ -24,6 +24,14 @@ import sys
 path = sys.argv[1]
 anchor = '''	resp, err := s.codeAgent.runCheck(r.Context(), req.Session, req.CheckID, req.Target)
 	if err != nil {
+		if errors.Is(err, errCodeTaskRunning) {
+			writeCodeTaskRunningRefusal(w)
+			return
+		}
+		if errors.Is(err, errCodeCheckRunning) {
+			writeCodeCheckRunningRefusal(w)
+			return
+		}
 		http.Error(w, "code: "+err.Error(), http.StatusUnprocessableEntity)
 		return
 	}

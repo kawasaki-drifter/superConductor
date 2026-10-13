@@ -35,6 +35,8 @@ anchor = '''	e.actMu.Lock()
 		return wireCheckResult{}, errCodeCheckRunning
 	}
 	e.checkRunning = true
+	done := make(chan struct{})
+	e.checkDone = done
 	e.actMu.Unlock()'''
 replacement = '''	e.mu.Lock() // MUTANT g-codead-runcheck-wrong-mutex: wrong mutex, no longer contends with apply's/revert's actMu hold.
 	if e.taskRunning {
@@ -46,6 +48,8 @@ replacement = '''	e.mu.Lock() // MUTANT g-codead-runcheck-wrong-mutex: wrong mut
 		return wireCheckResult{}, errCodeCheckRunning
 	}
 	e.checkRunning = true
+	done := make(chan struct{})
+	e.checkDone = done
 	e.mu.Unlock()'''
 with open(path) as f:
     src = f.read()

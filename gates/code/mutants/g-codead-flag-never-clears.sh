@@ -24,12 +24,16 @@ path = sys.argv[1]
 anchor = '''	defer func() {
 		e.actMu.Lock()
 		e.checkRunning = false
+		e.checkDone = nil
 		e.actMu.Unlock()
+		close(done) // G-CODEag, 24CODE-P28: lets endSessionForZeroize wait on this rather than refuse it.
 	}()'''
 replacement = '''	defer func() {
 		e.actMu.Lock()
 		_ = e.checkRunning // MUTANT g-codead-flag-never-clears: checkRunning is never reset to false.
+		e.checkDone = nil
 		e.actMu.Unlock()
+		close(done) // G-CODEag, 24CODE-P28: lets endSessionForZeroize wait on this rather than refuse it.
 	}()'''
 with open(path) as f:
     src = f.read()

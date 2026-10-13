@@ -25,8 +25,12 @@ python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
 anchor = '''	e.checkRunning = true
+	done := make(chan struct{})
+	e.checkDone = done
 	e.actMu.Unlock()'''
 replacement = '''	_ = e.checkRunning // MUTANT g-codead-runcheck-never-sets-flag: checkRunning is never actually set to true.
+	done := make(chan struct{})
+	e.checkDone = done
 	e.actMu.Unlock()'''
 with open(path) as f:
     src = f.read()

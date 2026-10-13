@@ -29,12 +29,22 @@ anchor = '''	e.actMu.Lock()
 		writeCodeTaskRunningRefusal(w)
 		return
 	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		e.actMu.Unlock()
+		writeCodeCheckRunningRefusal(w)
+		return
+	}
 	e.taskRunning = true
 	e.actMu.Unlock()'''
 replacement = '''	e.mu.Lock() // MUTANT g-codez-task-wrong-mutex: wrong mutex, no longer contends with apply's actMu hold.
 	if e.taskRunning {
 		e.mu.Unlock()
 		writeCodeTaskRunningRefusal(w)
+		return
+	}
+	if e.checkRunning { // D-10 (24CODE-P24): a check is a mirror writer too — same refusal, sibling flag.
+		e.mu.Unlock()
+		writeCodeCheckRunningRefusal(w)
 		return
 	}
 	e.taskRunning = true

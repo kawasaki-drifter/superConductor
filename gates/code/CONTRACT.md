@@ -476,6 +476,101 @@ for and is left as a hole rather than assumed covered by this one reproduction.
 
 ---
 
+## Amendment (round 11) — `24CODE-P22`'s ruling on the prover's `24CODE-P21`
+
+*Written against `24CODE-P22`'s own ruling text and `docs/07-APP-API.md`'s "one writer at a time"
+amendment (the SAME commit, `8ef26d922`) — without reading any further `cmd/scd/code*.go` CHANGE this
+amendment would require. `cmd/scd/code.go` was read at its CURRENT (unfixed) state only to confirm the
+starting RED and to name the exact call sites (`apply`'s/`revert`'s `actMu`-held bodies, `streamTask`'s
+`e.mu`-only session capture) this amendment's gate exercises — the same discipline every prior amendment
+in this file follows.*
+
+`24CODE-P21` (HIGH, prover pass 7): `apply`'s `G-CODEy` change-set id check binds a mirror snapshot, not
+the bytes `codeagent.Apply` actually writes a few lines later — a concurrently in-flight
+`/v1/code/task`'s `edit` tool call can land in that window, since `streamTask` is explicitly excluded
+from D-6's `actMu` (`H-code-k`) and holds no lock of its own. `24CODE-P22` (HIGH, operator's ruling,
+`8ef26d922`): rather than make `apply`'s own read-then-write atomic, **close the window by excluding the
+only writer that can land in it** — a session runs at most one task; while a task is in flight,
+`/v1/code/task`, `/v1/code/apply` and `/v1/code/revert` each answer `409 {error, refusal:"task-running"}`
+and change nothing; a task cannot start while an apply or revert is in flight either. `24CODE-P21` closes
+on this gate's acceptance, not before.
+
+### D-8 — the in-flight flag, held under `actMu` (`24CODE-P22` ruling (iii), restated as the frozen seam)
+
+`24CODE-P22`'s own ruling: **the in-flight flag is set and cleared under `actMu`, and `apply`/`revert`
+read it under `actMu` and hold `actMu` to their last effect, so a task cannot start between an apply's id
+check and its write.** Restated here as D-4/D-6 restated prior rulings' own mechanisms: `apply` and
+`revert` already hold `actMu` for their whole body (D-6); they gain one more check at the top of that
+span, before `checkSession` — if the flag is set, refuse `409` immediately, never reaching the
+change-set-id check, the mirror read, or the write. `streamTask` is explicitly excluded from holding
+`actMu` for its WHOLE body (ruling 1's own words, restated at D-6: "a task runs for minutes... must not
+wait for it") — it instead acquires `actMu` TWICE, briefly: once at the top to check-and-set the flag
+(refusing `409` if already set, the same shape apply/revert's own check uses), once more at its very end
+(every exit path, via `defer`) to clear it. Because both the check-and-set and the check-and-refuse live
+under the SAME mutex, the three actors (a task starting, an apply, a revert) are mutually exclusive by
+construction: whichever reaches `actMu` first wins; none of the other two can observe a state the first
+has not yet committed. This is the mechanism the operator ruled, not one this role invented — restated
+here as the prior D-items were, so the gate's own pass/fail criterion has a named target.
+
+### G-CODEz (C6, C9, C11, D-6, D-8, `24CODE-P21`/`24CODE-P22`)
+
+*Two subtests, the same "one gate id, several subtests" shape `G-CODEp`/`G-CODEm` already use — one per
+direction docs/07's sentence names (task-in-flight excludes apply/revert/a-second-task; apply-in-flight
+excludes a task from starting), because the first direction has a product-code pause lever ready-made
+(`G-CODEp`'s own `codePauseMarker`) and the second reuses a DIFFERENT existing lever (D-4's read-pause,
+the same one `G-CODEv` already pauses `apply` at) — one mechanism per direction, zero new product-code
+levers for this amendment to invent.*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEz (first half)** | a `/v1/code/task` call paused mid-run (`G-CODEp`'s own `codePauseMarker` lever); while it sits paused, `POST /v1/code/apply` (naming the session's own, currently-live change-set id), `POST /v1/code/revert` (naming a REAL apply from *before* the race started) and a third `POST /v1/code/task` each answer `409` with `{error, refusal:"task-running"}`; across all three, the workspace folder's bytes and `/v1/transparency`'s row count are byte-for-byte and count-for-count unchanged. Resuming the paused task lets it end normally (exactly one `result`); AFTER it ends, reverting that same earlier apply succeeds ordinarily (the in-flight flag must clear, not stick) | `24CODE-P22`'s own named property, direction one: "a session runs at most one task" — today nothing stops any of the three calls from proceeding as if no task were running at all |
+| **G-CODEz (second half)** | session A's `/v1/code/apply` is paused mid-flight at D-4's existing read-pause lever (the SAME call site `G-CODEv` already pauses apply at — a different assertion over it, not a new lever); while it sits paused (holding `actMu` for the whole call, D-6), a `POST /v1/code/task` is fired — it must NOT complete within a 3s bound. Resuming the apply lets it complete ordinarily (a usable `apply_id`, the diffed bytes on disk); only THEN may the task itself complete (exactly one `result`) | `24CODE-P21`'s own exact race, closed by exclusion rather than by atomicity: nothing today stops `streamTask` from starting (and running an `edit` tool call) while `apply` is mid-flight between its id check and its write — this is that exact window, reproduced directly, not inferred |
+
+Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -run
+'TestCode$' -v ./gates/code/...`, foreground, to completion, 24.15s–24.44s across two runs):
+`GCODEz_task_in_flight_refuses_apply_revert_and_a_second_task` FAILS at its first assertion — `POST
+/v1/code/apply` while the second task sits paused mid-flight returns `200`
+(`{"apply_id":"","applied":[],"refused":[{"path":"a.py","reason":"stale"}]}`), not `409`, because nothing
+checks for an in-flight task at all today; `GCODEz_apply_in_flight_blocks_a_new_task_from_starting` FAILS
+— a `POST /v1/code/task` call completes in well under the 3s bound while session A's apply still sits
+paused mid-flight, reproducing `24CODE-P21`'s exact window directly (`streamTask` holds no lock `apply`
+waits on). Both FAIL for the reason the finding names, not for an unrelated harness bug — confirmed by
+tracing both subtests' full sequence by hand against the ruling's own three sub-points before this run,
+not only by reading the FAIL line (see "a self-caught authoring bug" below). All 34 pre-existing subtests
+PASS both runs (`G-CODEq`'s own sweep: 21/24 and 23/24 trials usable, 0 corruptions either run), no rot.
+`go vet -tags "gate livegate" ./gates/code/...` clean.
+
+**A self-caught authoring bug, corrected before this round's commit, recorded per this role's "expect to
+be wrong, say so":** the first draft of `GCODEz_task_in_flight_refuses_apply_revert_and_a_second_task`'s
+own post-race control re-applied the SAME change-set id a second time to prove the flag had cleared. That
+is not a race condition at all — it is `services/codeagent`'s own ordinary (non-race) behavior: once an
+apply succeeds, the workspace file equals the mirror's edited content, so `changes.ID(mirror)`'s
+recomputation (which re-reads the WORKSPACE live as its diff base, `G-CODEy`'s own CONTRACT text already
+names this) shifts out from under the id captured before that apply — re-applying the SAME id without an
+intervening revert always goes `stale`, race or no race, which is exactly why `G-CODEw`'s own fresh-apply
+subtest always reverts first. Measured directly (the control returned `200
+{"refused":[{"path":"a.py","reason":"stale"}]}` with NO task in flight at all, confirmed by running the
+draft subtest's control step in isolation) before concluding it was a gate-authoring mistake rather than
+a second defect. Corrected to a post-race REVERT of the earlier apply instead — a route the race also
+refuses, so it exercises the identical "the flag must clear" property without the re-apply landmine.
+
+**What G-CODEz cannot see:** the second half's pause point is D-4's existing lever, which sits AFTER
+`codeagent.Apply` has already written the real bytes (the "capture-after-write" read), not at the
+earlier id-check-to-write window `24CODE-P21` itself measured directly (a disposable, since-deleted
+`services/codeagent` test, not a lever this harness retained). This is the SAME scope limit `G-CODEt`/
+`G-CODEv` already carry for their own lock-span property — accepted there (round 9) on the reasoning that
+`actMu` is one mutex held for apply's WHOLE body, so proving exclusion at ANY point within that held span
+is sufficient evidence the task could not have started at an EARLIER point in the same span either
+(mutual exclusion is all-or-nothing across the duration a lock is held, not merely from the probe's own
+observation point onward) — restated here, not re-derived, because this amendment's second half leans on
+exactly that same argument rather than a new one. A build that let `streamTask` START before its own
+flag-check-and-set (e.g. binding the model or opening the SSE stream first, setting the flag only once a
+tool call is about to fire) would not be caught by a gate that only probes from OUTSIDE apply's pause
+point — named here rather than assumed covered, the same `H-code-k`-shape limit this unit's prior rounds
+already accept for an unobservable INTERNAL ordering.
+
+---
+
 ## Decisions / Holes (carried into `REVIEW-CODE-r3.md`)
 
 - **D-1 (inherited)** — the `SCD_BUILD_TAGS=gate` boot seam (`gates/verbs-substance` D-1, reused verbatim by
@@ -631,6 +726,17 @@ for and is left as a hole rather than assumed covered by this one reproduction.
   (`GCODEq_revert_never_executes_a_superseded_sessions_apply`) stays — it still observes the race NEVER
   landing (0 corruptions), which is the live, positive evidence D-6 closed the window `G-CODEt`/`G-CODEv`
   now also cover deterministically with D-4's pause lever.
+- **H-code-n — `G-CODEz`'s second half pauses `apply` at D-4's existing lever (AFTER the real write, the
+  "capture-after-write" read), not at the earlier id-check-to-write window `24CODE-P21` itself measured
+  with a disposable, since-deleted `services/codeagent` test.** This harness retains no lever at that
+  earlier point — none of D-4/D-6's committed seams reach it. The gate's own evidentiary argument (one
+  mutex held for the whole span, so exclusion proven anywhere inside it proves exclusion everywhere
+  inside it) is the SAME one `G-CODEt`/`G-CODEv` already rely on for their own lock-span property
+  (Amendment round 9) — restated, not re-derived, and accepted there before this round existed. Recorded
+  here rather than silently assumed to need nothing further, per this role's "say so when accepting a
+  scope limit, never fake full coverage." Discharges only if a future round adds a pause seam at the
+  id-check-to-write point itself (builder work) that this gate could then drive directly instead of by
+  this argument.
 
 ## Change log
 
@@ -656,3 +762,4 @@ for and is left as a hole rather than assumed covered by this one reproduction.
 | 2026-10-12 | **Amendment (round 9): `24CODE-P16`'s three rulings.** Ruling 1 — TIGHTENED `G-CODEt` in place (the "supersession answers, revert refuses" branch the operator ruled "no longer a pass" is removed; only "supersession waits" remains correct) and added `G-CODEv` (the same lock-span property, for `apply`, reusing D-4's existing lever on `apply`'s own capture-after-write read — no new lever needed). Ruling 2 — added `G-CODEw` (`H-code-g` discharge): apply and revert each append one linked `computation` record row, per `docs/07`'s now-named shape (same commit as `24CODE-P16`). Ruling 3 — added `G-CODEx`: the recorded row also carries the operator's own task text and each tool call (name, path, digest, outcome), C9's full list read in once rather than piecemeal. Recorded two new holes: `H-code-k` (`streamTask`'s own re-check-to-append window stays unobservable by this harness, per ruling 1's own words — "no gate can pause there"), `H-code-l` (`G-CODEw`'s fault-injection half, the same gap `H-code-b` already names for the task route). Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -run 'TestCode$' -v ./gates/code/...`): `GCODEt_revert_never_writes_after_its_session_is_superseded` and `GCODEv_apply_never_races_a_concurrent_workspace_reopen` both FAIL identically (the superseding `POST /v1/code/workspace` answers `200` while the paused act sits mid-flight — no lock-span exists today); `GCODEw_apply_and_revert_are_recorded_before_served` FAILS (no `computation` row with `act:"apply"` exists — neither `apply` nor `revert` calls `record(...)` at all today); `GCODEx_task_text_and_tool_calls_are_recorded` FAILS (the recorded row's `task` field decodes empty — `codeagent.Result` has no such field). All 25 pre-existing subtests PASS, no rot. `go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round (nothing built yet to mutate against the tightened/new properties — the pre-existing `g-codet-revert-never-rechecks.sh` mutant stays as historical acceptance evidence for the SUPERSEDED branch `r25` accepted; it is not re-certified against the tightened gate this round, and a fresh mutant — "release the lock before the write," `24CODE-P16`'s own suggested shape — is acceptance-round work once D-6's lock lands). | `24CODE-P16` (HIGH, `OPEN-FINDINGS.md`) — the operator's own ruling, filed `b414d5093`, naming the standing order explicitly: "reviewer gates RED, builder builds, mutant pass." |
 | 2026-10-12 | **Same amendment (round 9), separate item: added `G-CODEy` (C6), per `24CODE-P3` item 2 ("the change-set id binds the bytes... Gate it").** Confirmed `handleCodeApply` decodes `req.ChangeSet` and never uses it — `codeEngine.apply` takes no change-set parameter at all. Asserts a mismatched (well-formed, confirmed-different) change-set id does not apply the named file. Verified RED: the current handler applies `a.py` anyway with the wrong id. Positioned to run AFTER `GCODEl`'s revert (not before `GCODEk`'s first apply) so a reproduction here cannot perturb `GCODEn`'s own already-accepted precondition check; the file is force-restored on exit regardless of outcome. 26/26 pre-existing subtests PASS, no rot. | `24CODE-P3` item 2 (`OPEN-FINDINGS.md:398`) — the only remaining fully-specified, actionable HIGH sub-item on that row; items 1/3/4/5/6/7 are each separately closed or satisfied per their own citing rows. |
 | 2026-10-12 | **Acceptance mutant pass for G-CODEt/v/w/x/y (round 10/r28) — the first full `--apply-live` sweep of all 31 recorded mutants to actually RUN TO A VERDICT (r27's own sweep was blocked on a stale exam-residue marker and never executed; the temp-mutant stranded at `ff27f6d5e` between r27 and r28 was a BACKGROUNDED, abandoned sweep, repaired forward by `3166b141a`, not a certifying run). Measured FOUR vacuous mutants, all genuine consequences of this cycle's own prior rounds landing, none a fresh authoring mistake: (1) `g-codet-revert-never-rechecks.sh` — CONTRACT's own round-9 text already named this one SUPERSEDED (the two-branch property it certified was ruled "no longer a pass"); retired, its replacement `g-codet-revert-releases-lock-before-write.sh` certifies the tightened property and is RED. (2) `g-codeq-no-insert-recheck.sh` — D-6's `actMu` now spans `apply`'s entire body, so the insert-recheck it mutates is always-true BY CONSTRUCTION, not by assumption; retired as H-code-m (discharged, see Holes). (3) `g-codek-applied-reports-requested-not-actual.sh` and (4) `g-coden-all-refused-marks-exercised.sh` — both certified correctly through every round up to and including r27's own (unrun) authoring, then went VACUOUS the first time the full sweep actually executed: `GCODEk_stale_apply_refused_and_untouched`'s workspace tamper, which both mutants' only reaching call depended on, ALSO shifts `changes.ID(mirror)` (G-CODEy's own check, added the SAME round, reads every noted file's LIVE workspace bytes via `Files()`'s diff rendering — the identical signal the per-file staleness check at `codeagent.Apply` uses) — so that call now takes G-CODEy's changeSetID-mismatch branch BEFORE ever reaching the code these two mutants target, with an indistinguishable wire response (`Applied` empty, `refused:"stale"` either way). MEASURED, not assumed: traced through `services/codeagent/changeset.go`'s `ID`/`Files`/`renderFile`/`workspaceBaseBytes`, confirmed structurally unavoidable for ANY caller who tampers a NOTED path (the overall id is sensitive to the exact same live-workspace-read signal the per-file check is), so no alternative tamper could have dodged it either. Repaired by adding `GCODEk_not_in_change_set_refused`: an apply naming a NEVER-NOTED path with the session's CURRENT (untouched, matching) change-set id — `codeagent.Apply`'s `cs.fileFor(noted=false)` branch refuses it `not-in-change-set` without reading or touching any noted path's bytes, so `changes.ID(mirror)` cannot shift and the call reaches the `len(rec.Applied)>0` guard and the final `Applied`-field assembly `g-codek`/`g-coden` mutate, same as `GCODEk_stale` did before G-CODEy's own check started intercepting it. Baseline re-run with the new subtest added (`go test -tags "gate livegate" -run 'TestCode$' -v`, unmutated): all subtests PASS including `GCODEk_not_in_change_set_refused`, 23.9s, no regression. Individual mutant re-verification against this committed state and the resulting full-unit sweep are this same round's next step (see `REVIEW-CODE-r28.md` for the actual verdicts — written AFTER they run, not before, per this role's own "your report is not evidence either"). | `24CODE-P16`'s acceptance, carried over three rounds (r26 gated, r27 authored mutants but could not run the sweep, r28 ran it and repaired what it found) — this round's mutant pass, and the rot it measured and fixed rather than assumed away, is what makes the green mean something (this role's §3/§6: "your report is not evidence either"; "run the tree-wide rot check every round"). |
+| 2026-10-13 | **Amendment (round 11): added `G-CODEz` (C6, C9, C11, D-6, D-8), per the operator's ruling `24CODE-P22` on the prover's `24CODE-P21`.** Two new `TestCode` subtests. First half: while a `/v1/code/task` call sits paused mid-run (`G-CODEp`'s own lever), `POST /v1/code/apply`, `POST /v1/code/revert` (naming a real, earlier apply) and a third `POST /v1/code/task` each must answer `409 {error, refusal:"task-running"}` with the folder and the record unchanged; resuming lets the task end normally, and reverting the earlier apply afterward must then succeed ordinarily (the flag must clear). Second half: `apply` paused mid-flight at D-4's existing read-pause lever (the SAME call site `G-CODEv` already uses) must exclude a concurrent `/v1/code/task` from starting for the bound, reproducing `24CODE-P21`'s own exact race directly. Recorded `H-code-n` (the second half's pause point is after apply's real write, not at the earlier id-check-to-write window itself — the same scope limit `G-CODEt`/`G-CODEv` already carry, restated not re-derived). Caught and corrected a self-authored bug before this commit: the first draft's post-race control re-applied the same change-set id, which goes `stale` by ordinary (non-race) `services/codeagent` behavior once an apply has already succeeded, independent of any race — corrected to a post-race revert instead. Verified RED against the real, unfixed handler (`CGO_ENABLED=1 go test -tags "gate livegate" -run 'TestCode$' -v ./gates/code/...`, two runs, 24.15s/24.44s): both new subtests FAIL for the reason the finding names (apply/revert/a-second-task proceed as `200` instead of refusing `409` while a task is in flight; a task completes well inside the 3s bound while an apply sits paused mid-flight). All 34 pre-existing subtests PASS both runs (`G-CODEq`'s own sweep: 21/24 and 23/24 usable, 0 corruptions), no rot. `go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round — nothing built yet to mutate (same reasoning every prior authoring round in this file uses); acceptance-round work once the builder's fix lands. | `24CODE-P22` (HIGH, `OPEN-FINDINGS.md:417`) — the operator's own ruling, filed `8ef26d922`, naming the standing order: "reviewer gates RED (the gate), then builder." `24CODE-P21` (HIGH, `OPEN-FINDINGS.md:416`) closes on this gate's acceptance, not before. |

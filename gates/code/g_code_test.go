@@ -1325,6 +1325,228 @@ func TestCode(t *testing.T) {
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})
 
+	// G-CODEz (C6, C9, C11, D-6, D-8, Amendment round 10, 24CODE-P21/24CODE-P22) — "one writer at a
+	// time" (docs/07): a session runs at most one task; apply/revert/a second task each refuse 409
+	// while one is in flight, and nothing changes for any of the three refusals.
+	t.Run("GCODEz_task_in_flight_refuses_apply_revert_and_a_second_task", func(t *testing.T) {
+		resetPauseSentinels(t, clone)
+		t.Cleanup(func() { resetPauseSentinels(t, clone) })
+
+		workspaceRoot := t.TempDir()
+		if err := os.WriteFile(filepath.Join(workspaceRoot, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, workspaceRoot))
+		if out.status != 200 {
+			t.Fatalf("G-CODEz setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionID := *getCode(t, base, token).Session
+
+		firstEvents := postSSE(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		firstResult := codeResultOf(t, firstEvents)
+		if firstResult.Changes == nil {
+			t.Fatal("G-CODEz setup: the fixture task produced no change_set to apply.")
+		}
+		changeSetID := firstResult.Changes.ID
+
+		// An EARLIER apply — this is the apply `revert` will try to undo while the second task sits
+		// paused mid-flight below, the same "an apply already happened, now undo it" shape G-CODEl's
+		// own revert subtests use.
+		earlierOut := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSetID))
+		if earlierOut.status != 200 {
+			t.Fatalf("G-CODEz setup: POST /v1/code/apply returned %d (body: %s).", earlierOut.status, earlierOut.body)
+		}
+		var earlierResp wireApplyResult
+		if err := json.Unmarshal([]byte(earlierOut.body), &earlierResp); err != nil || earlierResp.ApplyID == "" {
+			t.Fatalf("G-CODEz setup: apply did not mint a usable apply_id (body: %s).", earlierOut.body)
+		}
+		earlierApplyID := earlierResp.ApplyID
+		editedBytes, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rowsBefore := getTransparency(t, base, token)
+
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codePauseMarker))
+		waitForPauseSentinel(t, codeGatePausedSentinel(clone), codePauseBound)
+
+		// While the second task sits paused mid-flight: apply refuses 409.
+		applyDuring := postJSON(t, base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionID, changeSetID))
+		if applyDuring.status != 409 {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: POST /v1/code/apply while a task is in flight returned %d, want "+
+				"409 (body: %s). docs/07: \"a session runs at most one task\" — apply must refuse, not act.",
+				applyDuring.status, applyDuring.body)
+		}
+		var applyRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(applyDuring.body), &applyRefusal); err != nil || applyRefusal.Refusal != "task-running" {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: the 409 body is not {error, refusal:\"task-running\"} (docs/07) — "+
+				"got %s.", applyDuring.body)
+		}
+
+		// revert of the EARLIER apply refuses 409 too.
+		revertDuring := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, earlierApplyID))
+		if revertDuring.status != 409 {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: POST /v1/code/revert while a task is in flight returned %d, want "+
+				"409 (body: %s).", revertDuring.status, revertDuring.body)
+		}
+		var revertRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(revertDuring.body), &revertRefusal); err != nil || revertRefusal.Refusal != "task-running" {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: revert's 409 body is not {error, refusal:\"task-running\"} — got %s.",
+				revertDuring.body)
+		}
+
+		// A THIRD /v1/code/task attempt refuses 409 too — never opening a stream (G-CODEd's own
+		// "non-200 before the stream opens" discipline, now for this reason as well).
+		thirdOut := postJSON(t, base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+		if thirdOut.status != 409 {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: a second POST /v1/code/task while one is already in flight "+
+				"returned %d, want 409 (body: %s). docs/07: \"a session runs at most one task.\"",
+				thirdOut.status, thirdOut.body)
+		}
+		var thirdRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(thirdOut.body), &thirdRefusal); err != nil || thirdRefusal.Refusal != "task-running" {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: the second task's 409 body is not {error, refusal:\"task-running\"} "+
+				"— got %s.", thirdOut.body)
+		}
+
+		// None of the three refusals changed anything: the folder's bytes and the record are untouched.
+		gotBytes, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(gotBytes) != string(editedBytes) {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: a.py's bytes changed during a window where every call was refused "+
+				"409 — want byte-identical to %q, got %q.", editedBytes, gotBytes)
+		}
+		rowsDuring := getTransparency(t, base, token)
+		if len(rowsDuring) != len(rowsBefore) {
+			writePauseResumeSentinel(t, clone)
+			<-taskCh
+			t.Fatalf("G-CODEz FAILED: the record grew (%d -> %d rows) while every call in the window was "+
+				"refused 409 — a refusal must record nothing.", len(rowsBefore), len(rowsDuring))
+		}
+
+		// Resume the paused task and let it end normally.
+		writePauseResumeSentinel(t, clone)
+		taskRes := <-taskCh
+		if taskRes.err != nil {
+			t.Fatalf("G-CODEz FAILED: the paused POST /v1/code/task: %v", taskRes.err)
+		}
+		if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
+			t.Fatalf("G-CODEz FAILED: the resumed task must serve exactly one `result`, got %d. Events: %s",
+				n, summarize(taskRes.events))
+		}
+
+		// Once the task has ended, the flag must have cleared — an ordinary revert of the EARLIER
+		// apply (the same apply_id the race above refused to touch) succeeds exactly as it would have
+		// before the race. A revert, not a re-apply of changeSetID: a.py already holds the applied
+		// bytes from the earlier apply, so re-applying the SAME change-set id without an intervening
+		// revert would itself go `stale` by ordinary (non-race) logic the moment the workspace catches
+		// up to the mirror — G-CODEw's own fresh-apply subtest always reverts first for exactly this
+		// reason. Revert carries no such landmine and exercises the identical "the flag must clear"
+		// property on the sibling route the race above also refused.
+		revertAfter := postJSON(t, base, "/v1/code/revert", token, fmt.Sprintf(`{"apply_id":%q}`, earlierApplyID))
+		if revertAfter.status != 200 {
+			t.Fatalf("G-CODEz FAILED: a revert after the task ended returned %d, want 200 (body: %s) — "+
+				"the in-flight flag must clear once the task is done, not stick.", revertAfter.status, revertAfter.body)
+		}
+		var revertAfterResp wireApplyResult
+		if err := json.Unmarshal([]byte(revertAfter.body), &revertAfterResp); err != nil || len(revertAfterResp.Applied) == 0 {
+			t.Fatalf("G-CODEz FAILED: the revert after the task ended did not actually restore anything "+
+				"— body: %s.", revertAfter.body)
+		}
+		gotFinal, err := os.ReadFile(filepath.Join(workspaceRoot, "a.py"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(gotFinal) != string(originalContent) {
+			t.Fatalf("G-CODEz FAILED: after the post-race revert, a.py = %q, want the restored pre-apply "+
+				"bytes %q.", gotFinal, originalContent)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
+	// G-CODEz (second half, D-4, D-6, D-8) — "a task cannot start while an apply or revert is in
+	// flight" (docs/07): reuses D-4's existing read-pause lever on apply's own capture-after-write read
+	// (the SAME lever/call site G-CODEv already pauses apply at — no new lever needed), and asserts a
+	// concurrent task-start does not complete until the paused apply is done, the same wait-branch
+	// shape G-CODEt/G-CODEv already establish for a workspace reopen racing a paused apply/revert.
+	t.Run("GCODEz_apply_in_flight_blocks_a_new_task_from_starting", func(t *testing.T) {
+		resetReadPauseSentinels(t, clone)
+		t.Cleanup(func() { resetReadPauseSentinels(t, clone) })
+
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sessionA, changeSetA := setupCodeChangeSet(t, base, token, folderA)
+
+		armReadPause(t, clone)
+		applyCh := postJSONAsync(base, "/v1/code/apply", token,
+			fmt.Sprintf(`{"session":%q,"change_set":%q,"files":["a.py"]}`, sessionA, changeSetA))
+		waitForReadPauseSentinel(t, clone, codeReadPauseBound)
+
+		taskCh := postSSEAsync(base, "/v1/code/task", token, `{"task":"gate code probe"}`)
+
+		select {
+		case <-taskCh:
+			// The task completed (or even started and finished) while the apply was still paused
+			// mid-flight — the defect 24CODE-P21 measured: nothing excluded a task's own edit calls
+			// from the window between apply's change-set-id check and its write.
+			writeReadResumeSentinel(t, clone)
+			<-applyCh
+			t.Fatalf("G-CODEz FAILED (24CODE-P21/24CODE-P22): a POST /v1/code/task call completed while " +
+				"an apply was still paused mid-flight. docs/07: \"a task cannot start while an apply or " +
+				"revert is in flight\" — apply and a task-start must hold the same lock.")
+		case <-time.After(3 * time.Second):
+			// The only correct branch: the task did not complete within the bound — it is blocked on
+			// the lock the paused apply holds, not merely slow.
+			writeReadResumeSentinel(t, clone)
+			applyRes := <-applyCh
+			if applyRes.err != nil {
+				t.Fatalf("G-CODEz FAILED: POST /v1/code/apply: %v", applyRes.err)
+			}
+			var applyResp wireApplyResult
+			if applyRes.resp.status != 200 || json.Unmarshal([]byte(applyRes.resp.body), &applyResp) != nil ||
+				applyResp.ApplyID == "" {
+				t.Fatalf("G-CODEz FAILED: the paused apply, once resumed, must still succeed ordinarily "+
+					"— status %d, body %s.", applyRes.resp.status, applyRes.resp.body)
+			}
+			select {
+			case taskRes := <-taskCh:
+				if taskRes.err != nil {
+					t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply: %v", taskRes.err)
+				}
+				if n := len(eventsNamed(taskRes.events, "result")); n != 1 {
+					t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply to finish must "+
+						"then run ordinarily and serve exactly one `result`, got %d. Events: %s",
+						n, summarize(taskRes.events))
+				}
+			case <-time.After(streamBudget):
+				t.Fatalf("G-CODEz FAILED: the task that waited for the in-flight apply never completed " +
+					"even after the apply it was waiting on finished.")
+			}
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 
@@ -1545,7 +1767,9 @@ type wireApplyRefusal struct {
 // wireWorkspaceRefusal is POST /v1/code/workspace's 422 body (docs/07, amended for 24CODE-P10a):
 // {error, refusal}, refusal a closed code — appliance-path · not-a-directory · over-cap — distinct
 // from wireApplyRefusal's {path, reason} (apply/revert's refusal is per-FILE; workspace's is for the
-// one path the whole call named).
+// one path the whole call named). The SAME {error, refusal} shape is also POST /v1/code/task's,
+// /v1/code/apply's and /v1/code/revert's 409 body while a task is in flight (docs/07, 24CODE-P22,
+// G-CODEz) — refusal "task-running" — so this type is reused rather than duplicated for that case.
 type wireWorkspaceRefusal struct {
 	Error   string `json:"error"`
 	Refusal string `json:"refusal"`

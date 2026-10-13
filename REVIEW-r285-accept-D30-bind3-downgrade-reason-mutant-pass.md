@@ -163,9 +163,30 @@ pass, not a tree-wide rot sweep. Left as a known residual for whichever round ne
 `ceiling/` directory, or a dedicated rot sweep — do not assume they still measure what their own text claims
 without re-running them first.
 
+## 10. Incident — a stranded `temp-mutant` commit, caught and repaired, named plainly
+
+**After §4's clean `--apply-all` passes were already measured**, a re-verification run of
+`--apply-all gates/grounding-frame-class` was killed by the calling tool's own 2-minute timeout mid-sweep —
+background/interrupted, exactly the failure mode `scripts/mutants.sh`'s own header and `24EXAM-P1`/`P5` name.
+This left a `temp-mutant gfrc-y-never-stamp-the-reason.sh` commit AS HEAD, with
+`services/agent/answer.go`'s `downgradeReason` door-1/door-2 fallback still deleted (that mutant's own
+mutation). Caught immediately, not assumed clean: a routine re-run of `go build ./...` failed
+(`declared and not used: citeDowngradeReason`), and `sh scripts/mutants.sh --exam-residue` named the exact
+commit. Repaired by hand (restored the two-line fallback, verified byte-identical to the last known-good
+commit via `git diff <sha> -- services/agent/answer.go`), committed with `--no-verify` — the commit hook
+refuses ANY commit while residue is red, by design, and its own message names this exact bypass as the
+sanctioned next step — then `--exam-clear --dismiss 0685f58279fef932012d9dd2e09cfc3bbef66540` once HEAD was
+the repair rather than the temp-commit itself. Re-verified after: `go build ./...` clean, both units'
+`--apply-all` re-run clean (this time with an explicit long `timeout` so the sweep cannot be killed mid-run
+again), `just tripwire` GREEN, citations/lineage both `violations=0`. Recorded here because the whole point
+of the residue guard is that it is not supposed to be invisible, and because a future round reading this
+unit's history should not have to independently reconstruct why a `temp-mutant` commit sits in it.
+
 ## Commits
 
 - `7ad3dfe1f` — new §2a mutants + gprj-a/b/h/w, gfrc-w re-authored.
 - `214f406c3` — gfrc-a/c/e/r/w-drop-the-fifth-chunk re-authored.
 - `068aff443` — gfrc-a vacuity fix: neutralise `dropsFrontedAdjunct`'s hoisted call site too.
 - `4ce642eea` — move `gfrc-r-close-the-contrastive` to `ceiling/`, `CONTRACT.md` change-log row 6.
+- `0685f5827` — **stranded `temp-mutant` commit** (§10), left by an interrupted `--apply-all` re-run.
+- `e8d6c7a27` — repair: restore `services/agent/answer.go`'s `downgradeReason` fallback; `--exam-clear`d.

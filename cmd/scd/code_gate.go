@@ -61,6 +61,14 @@ const (
 // unchanged.
 const codeRefsMarker = "CODE_GATE_REFS"
 
+// codeEvalstressMarker is gates/code-eval/CONTRACT.md §4's own fixture-only task text (G-CEVAL-c,
+// 2026-10-13) — the same family as codePauseMarker above (gate-build-only). Unlike every other
+// marker in this file, its turn never advances by transcript length: it repeats the IDENTICAL `read`
+// call on "a.py" forever, so the agent loop (services/agent/loop.go) exhausts codeMaxSteps without a
+// Final — exercising BOTH of TODO-CODE-EVAL.md item 5's loop triggers on one shape (the step-cap half
+// AND the "same tool call 3+ times" half, since every one of the repeated calls is identical).
+const codeEvalstressMarker = "CODE_GATE_EVALSTRESS"
+
 // codeADTaskCheckMarker and codeADTaskDoubleCheckMarker are G-CODEag's own fixture-only task texts
 // (gates/code/CONTRACT.md Amendment round 17, 24CODE-P28) — the same family as codePauseMarker above
 // (gate-build-only, H-code-f/D-2's own restriction applies identically). Values match
@@ -228,6 +236,12 @@ func (m codeScriptedModel) Turn(ctx context.Context, transcript []agent.Message)
 		default:
 			return agent.Step{Final: "CODE_GATE_AD_TASK_DOUBLE_CHECK_DONE"}, nil
 		}
+	}
+	if strings.HasSuffix(transcript[0].Content, "Task: "+codeEvalstressMarker) {
+		return agent.Step{ToolCall: &agent.ToolCall{
+			Name: "read",
+			Args: []byte(`{"path":"a.py"}`),
+		}}, nil
 	}
 	switch len(transcript) {
 	case 1:

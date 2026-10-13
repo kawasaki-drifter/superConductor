@@ -803,9 +803,13 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// L3.7: the thread's own prior turns' QUESTIONS, never prior answer prose — threadQuestionsBlock's own
 	// doc states the boundary this unit exists to hold.
 	threadText := threadQuestionsBlock(tc.turns)
-	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
-		return e.run(ctx, model, askText, question, contextText, threadText)
+	drafted, err := withLiveness(sw, func() (draftResult, error) {
+		claims, refused, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
+			return e.run(ctx, model, askText, question, contextText, threadText)
+		})
+		return draftResult{claims: claims, refused: refused}, err
 	})
+	proposed, refusedEmptyDraft := drafted.claims, drafted.refused
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -955,9 +959,13 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	sw.event("stage", wireStage{Stage: "retrieved"})
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
-	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
-		return e.run(ctx, model, reportPromptWithRoster, request, contextText, "")
+	drafted, err := withLiveness(sw, func() (draftResult, error) {
+		claims, refused, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
+			return e.run(ctx, model, reportPromptWithRoster, request, contextText, "")
+		})
+		return draftResult{claims: claims, refused: refused}, err
 	})
+	proposed, refusedEmptyDraft := drafted.claims, drafted.refused
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -1579,6 +1587,49 @@ func newSSEWriter(w http.ResponseWriter) (*sseWriter, bool) {
 	w.WriteHeader(http.StatusOK)
 	f.Flush()
 	return &sseWriter{w: w, f: f}, true
+}
+
+// draftResult packs draftOrRefuseEmptyDraft's two meaningful return values into one value so a drafting
+// attempt can be wrapped by the single-return-value withLiveness below without a second generic
+// parameter.
+type draftResult struct {
+	claims  []proposedClaim
+	refused bool
+}
+
+// livenessInterval is how often withLiveness emits a `liveness` marker while work is in flight —
+// comfortably under gates/ask-liveness/CONTRACT.md §3's 5-second max-gap bound, with margin for
+// scheduling/flush jitter rather than racing the bound exactly.
+const livenessInterval = 3 * time.Second
+
+// withLiveness runs work on its own goroutine and emits a content-free `event: liveness\ndata: {}\n\n`
+// on sw every livenessInterval for as long as work has not returned (R3-5(a), gates/ask-liveness/
+// CONTRACT.md §1) — so a slow drafting/attribution call never leaves the SSE wire silent long enough
+// for the client to look dead. The marker's payload is a fixed empty struct, not an omitted field on a
+// richer type: it is structurally incapable of carrying draft/claim content, the same discipline the
+// existing `stage` markers already observe. Built at this shared layer, not duplicated per verb
+// (CONTRACT.md §0, H-LIVE-1), so every caller — streamAnswer's and streamReport's drafting stage alike —
+// gets it for free. No ctx-based early exit here: work is expected to honor ctx itself (the real agent
+// loop and the gate fixture's scripted delay both do), so a cancelled request's work returns promptly
+// and this loop's next select sees done closed.
+func withLiveness[T any](sw *sseWriter, work func() (T, error)) (T, error) {
+	done := make(chan struct{})
+	var result T
+	var err error
+	go func() {
+		result, err = work()
+		close(done)
+	}()
+	ticker := time.NewTicker(livenessInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return result, err
+		case <-ticker.C:
+			sw.event("liveness", struct{}{})
+		}
+	}
 }
 
 // event marshals payload as the event's data and flushes. A marshal failure emits a legible error

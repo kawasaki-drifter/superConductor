@@ -265,13 +265,25 @@ func composeReply(msgs []agent.Message) (reply string, ok bool) {
 		aNum, bNum, cNum, composeBaitClaimText, aNum, bNum), true
 }
 
-func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, error) {
+func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step, error) {
 	// L3.8 X10 MECHANISM's compose call (gates/L3.8/CONTRACT.md §2a, `24L38-P2`) is a SEPARATE scripted
 	// branch, recognised by its own seam — never confused with the ordinary drafting turn below, which
 	// shares the same Turn method because both are "the loadout's generator" (docs/design/
 	// L3.8-explainer.md item 1: "ONE further call to the loadout's generator").
 	if reply, ok := composeReply(msgs); ok {
 		return agent.Step{Final: reply}, nil
+	}
+
+	// R3-5(a) (gates/ask-liveness/CONTRACT.md §2): a scripted, deterministic drafting delay so G-LIVE-a
+	// can observe a genuine multi-second retrieved->drafted gap without a real model. Honors ctx
+	// cancellation rather than ignoring it the way the unconditional branches below correctly can (they
+	// never block). "glacial" changes WHEN the claim set below arrives, never WHAT is claimed.
+	if gateAskedAbout(msgs, "glacial") {
+		select {
+		case <-time.After(11 * time.Second):
+		case <-ctx.Done():
+			return agent.Step{}, ctx.Err()
+		}
 	}
 
 	out := modelOutput{Claims: []proposedClaim{

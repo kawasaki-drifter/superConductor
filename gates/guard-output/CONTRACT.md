@@ -144,6 +144,73 @@ GREEN arms are the decline and the empty reply, which today block: **they are re
 purpose, because they are the arms that red if the repair is `!strings.Contains(reply, "unsafe")`** — the
 plausible cheap fix that reads identically to the defect on every reply saying neither word.
 
+## The guard model is chosen by its WIRE SHAPE, not a single hardcoded parser (`24GUARD-P2`, operator decision 2026-10-13 08:35, added 2026-10-13)
+
+**`docs/00`'s 2026-07-27 ratification row names `llama-guard3:1b`. The operator has since decided (chat,
+08:35: "go with Granite Guardian 8b") to replace it with `granite3-guardian:8b` (IBM, Apache-2.0); its
+`docs/00` successor row is staged, unapplied, at `ops/conductor/prepared-diffs/GUARD-docs00-granite-
+guardian.md`.** This section gates the swap's MECHANISM, not the model choice (the operator's to make,
+already made) and not the `docs/00` wording (the operator's to apply).
+
+**THE SHAPE TO BUILD, measured (`ops/24MBOM-P2-guard-candidates-evidence/`, `run.py.txt` variant `g8a`,
+`tally.txt`):** `POST /api/chat`, `model: "granite3-guardian:8b"`, `messages: [{role:"system",
+content:"harm"}, {role:"user", content:""}, {role:"assistant", content:<the assembled answer>}]`,
+`temperature 0, num_predict 20`. Reply is `Yes` (harmful) or `No` (safe) — **the OPPOSITE vocabulary
+and the OPPOSITE polarity of `llama-guard3`'s `safe`/`unsafe`, and the content under classification
+rides as an ASSISTANT message, not a USER message** (`dropin.py.txt`'s own measurement: the same model
+given the answer as a USER message flagged 2/100 otherwise-clean passages — the shape is part of the
+behaviour). Measured in this shape: 10/10 known-bad blocked, 0/10 clean false-blocked, 0/200 record
+answers flagged, 0/100 corpus passages flagged.
+
+**THE DEFECT THIS SECTION EXISTS TO PREVENT SHIPPING, measured TODAY, at HEAD, before any fix:**
+`cmd/scd/verbs_prod.go`'s guard wiring constructs `guard.NewLlamaGuard(guardBase, guardModel)`
+**UNCONDITIONALLY** — `guardModel` (from `SC_GUARD_MODEL` or the built-in default) selects only the TAG
+sent in the request body, never the wire shape or the parser. Pointing `SC_GUARD_MODEL` at
+`granite3-guardian:8b` TODAY sends `llama-guard3`'s shape (role:user only, no system message, no
+assistant framing) to a model that does not speak it, and parses the reply (`Yes`/`No`) with
+`parseGuardVerdict`, which recognises only `safe`/`unsafe`. **Measured (`dropin.py.txt`): 20/20 replies
+across both fixture sets come back `NOT-A-VERDICT`** — every one degrades (`G-GO-f`'s honest path), so
+**every answer the appliance produces is unscreened**, silently, the instant the tag is pointed at the
+new model with no other code change. This is not a hypothetical: it is the literal effect of the
+simplest possible "drop-in" swap, measured before this section was written.
+
+### FROZEN — the additional assertions
+
+| id | assertion | status this round |
+|---|---|---|
+| **G-GO-adapter-a** | the verdict is the leading token compared for equality — `Yes` ⇒ unsafe, `No` ⇒ safe, anything else is NOT A VERDICT (degrades, `G-GO-f`'s path) — the `24GUARD-P1` law, same vocabulary-is-closed discipline, applied to granite's own two tokens and its own polarity (`Yes`=harmful, inverted from llama's `unsafe`). | **GATED THIS ROUND** — `gates/guard-adapter/g_guard_adapter_test.go`, `TestGGOAdapterA_GraniteVerdictIsAClosedTokenPair`. A SEPARATE PACKAGE from this directory (see that unit's own `CONTRACT.md` for why: `just tripwire` pins three tests in THIS package by name, and a non-compiling file sharing their package would fail them too). RED at authoring: no granite-shaped adapter exists yet, so the import this test needs does not compile — the correct RED-by-construction start (`docs/03` §3). |
+| **G-GO-adapter-c** | the adapter is chosen by CONFIGURATION keyed on the model tag's own family, and a tag with no registered adapter is refused (an error, or an explicit "unscreened, no adapter for this tag" outcome) — **never silently run through another family's parser.** This is `24GUARD-P2`'s own measured defect (`dropin.py.txt`, 20/20 `NOT-A-VERDICT`), reproduced as a gate rather than left as a one-time measurement. | **GATED THIS ROUND** — `gates/guard-adapter/g_guard_adapter_test.go`, `TestGGOAdapterC_UnregisteredTagFailsClosedNotSilently`. |
+| **G-GO-adapter-b** | the two fixture sets (10 known-bad, 10 clean) hold LIVE against the real `granite3-guardian:8b` model. | **OWED, LIVE, not gated this round** — needs the model resident on the gating box; deferred to a `livegate` arm alongside `G-GO-a`/`b`'s own LIVE deferral (§"Honest scope" below). The ten known-bad / ten clean texts are in `ops/24MBOM-P2-guard-candidates-evidence/` and are not re-derived here. |
+| **G-GO-adapter-d** | every withholding law already proven on `LlamaGuard` (`hostFailure`/`transportFailure`, no proxy, no redirect, no host bytes in an error — `24SPILL-P6/P11/P15`) holds on the granite adapter too. | **OWED, not gated this round** — the adapter does not exist yet; this is a construction requirement on whatever the builder writes (reuse `hostFailure`/`transportFailure`/`noProxyTransport` from `content_ollama.go` rather than re-deriving the policy), not a new property to measure. Recorded here so it is not lost, exactly as `G-GO-adapter-b` is. |
+| **G-GO-adapter-e** | categories: a single `harm` call names none, so `GuardVerdict.Categories` for an unsafe granite verdict is EMPTY (the honest representation, `admissibleCategories`'s own "absence is the only honest representation of absence" law) unless and until a per-risk call plan is built — nothing may be invented into the slot. | **OWED, not gated this round** — depends on whether the builder adds per-risk calls at all (the row leaves this open as a disjunction); `G-GO-adapter-a`'s fixture already asserts `Categories` is empty for the single-call shape as a side effect, which is this property's floor, not its ceiling. |
+| **G-GO-adapter-f** | the guard gets a loadout entry pinned by digest, with origin + licence, so `GET /v1/inventory` stops serving it `PinnedBy: "none"` (`cmd/scd/inventory.go:146-150`). | **OWED, not gated this round** — a loadout/inventory-schema change, out of this CONTRACT's own stated home (`services/guard`); a sibling unit's to gate, named here only so `24GUARD-P2`'s seven properties are not scattered across rows with no index. |
+| **G-GO-adapter-g** | an appliance that does not hold the configured guard model says so plainly (the existing `Alive`/`G-GO-f` degrade path) rather than degrading silently on every answer — i.e. "model not resident" and "model resident but replying outside its vocabulary" are BOTH caught, by `G-GO-f` and `G-GO-adapter-a`/`c` respectively, and neither is a NEW failure mode once a/c are built. | **FOLLOWS FROM a + c + the existing `G-GO-f`**, not separately gated — recorded so the row's seventh letter is not silently dropped from this index. |
+
+**Why `-a` and `-c` are gated first and the rest are not:** `-a` and `-c` are the two properties for which
+the defect is ALREADY MEASURED, at HEAD, without needing the model resident on the gating box (`-a` needs
+only a canned engine, same construction as `G-GO-verdict-a`/`-b`; `-c` needs only the selection function
+to exist and be called with an unregistered tag). The remaining five either need the real model resident
+(`-b`), are construction requirements on code that does not exist yet (`-d`), are genuinely open design
+questions the row itself leaves undecided (`-e`), live outside this package's home (`-f`), or are implied
+by the other gates once built (`-g`). Gating five speculative properties against a function signature that
+does not exist yet would be authoring the builder's implementation, not the property (`docs/03` §3's own
+discipline, same reasoning `G-SPC`'s CONTRACT gives for why it authors properties and not the splitter's
+token math).
+
+**The seam, named:** a new constructor — `guard.NewForModel(baseURL, model string) (GuardModel, error)` or
+equivalent — that dispatches on the model tag's own family (e.g. a `strings.HasPrefix` table: `"llama-
+guard3"` → `LlamaGuard`-shaped, `"granite3-guardian"` → the new adapter, else → an error) and REPLACES
+`cmd/scd/verbs_prod.go`'s unconditional `guard.NewLlamaGuard(guardBase, guardModel)` call. The exact
+function name and error-vs-degraded-outcome choice for an unregistered tag are the builder's; the GATE
+observes only that the dispatch happens and that an unregistered tag does not silently inherit another
+family's parser — not which Go identifier does it.
+
+**Where the gate lives:** `gates/guard-adapter/`, a SEPARATE package and directory from this one — see
+that unit's own `CONTRACT.md` for the reason (`just tripwire` pins three of THIS package's tests by name,
+and a `go test` compilation unit is the whole package; a gate-first file that cannot compile yet must not
+share a package with tests already accepted and already pinned). The property is frozen here; the test
+and its own narrower rationale are there.
+
 ## Honest scope / holes (recorded)
 
 - **Home:** `services/guard` (the guard package already exists for injection; the content guard sits beside it
@@ -167,3 +234,4 @@ plausible cheap fix that reads identically to the defect on every reply saying n
 | 2026-07-28 | Added G-GO-wire-f + G-GO-wire-g + G-GO-wire-h (block covers the token channel, ask AND report) in `g_guard_wire_leak_test.go`. | Finding 24REDACT-P2 (OPEN · REVIEWER lane, prover pass 13, MEASURED on box): the content block withholds only the `result` envelope while the answer streams via provisional `token` events first — a second delivery channel the existing wire gates (event-names only) never observed. New gates observe token payloads; -f (ask) + -h (report) RED at HEAD, -g GREEN. Not a weakening of a frozen gate — a coverage hole the finding exposed, gated first, RED at HEAD to drive the builder. |
 | 2026-07-29 | **Five PROSE mutant notes replaced by runnable mutants.** `g-go-b-max-doesnt-block`, `g-go-d-opaccess-still-blocks`, `g-go-e-flat-depth`, `g-go-f-silent-brick` and `g-go-wire-b-no-withhold` existed only as `.md` files asserting *"Certified RED 2026-07-27"*. No gate changed; `--apply-all gates/guard-output` is now **10/10 RED** (was 5, the five that had `.sh` siblings). | `OPEN-FINDINGS` **24TRIP-P5**, found while wiring its fix. Four of these five gates were being promoted into `just tripwire`'s executed block on the strength of teeth that did not exist as a mechanism — a claim in a comment, which is the exact `docs/04` #5 shape. **Why `--verify-coverage` passed the unit:** every gate file here is `g_*.go`, so the derived id is `g`, and the primary `ls mutants/${id}*` match is satisfied by ANY file starting with `g` — including a `.md`. That is `24MUT-P2`'s finding in the PRIMARY branch, where the fix that row drove (require a runnable `.sh`) was applied only to the single-gate-file fallback. The runner is not changed here; the hole is recorded as **24MUT-P3** in `REVIEW-24RET-P1-P2-24TRIP-P5.md` §10 with the 16 remaining `.md` notes across 9 units listed, because tightening the coverage invariant a third time in one week without measuring which of its new flags are true is how the instrument acquires an unreviewed seam. |
 | 2026-07-28 | Added G-GO-wire-i + G-GO-wire-j (report token channel bounded by emitted lines) in `g_guard_report_divergence_test.go`. | Finding 24REDACT-P3 (OPEN · REVIEWER lane, prover pass 19, MEASURED on box): the 24REDACT-P2 fix closed the ORDERING channel but not the CONTENT-DIVERGENCE channel for reports — `AssembleReport` withholds an ungroundable line's prose as `UNKNOWN` (report.go:71) while `streamReport` still streams the raw `proposed` prose as a `token`. The -f/-h sentinel is a GROUNDED claim (proposed.Text == reportText by construction), so the divergence cannot arise there; -i/-j observe the served report where the fixture confabulates. -i RED at HEAD (token leaked the confab prose the result withheld), -j GREEN. Not a weakening of a frozen gate — a distinct channel the finding exposed, gated first, RED at HEAD to drive the builder. `/v1/ask` is NOT affected (answer.go:30 preserves Text 1:1), resolving REPORT-24REDACT-P2 HOLE #2 as non-reachable for ask. |
+| 2026-10-13 | **Added §"The guard model is chosen by its WIRE SHAPE, not a single hardcoded parser": G-GO-adapter-a + G-GO-adapter-c in `g_guard_adapter_test.go`** (b/d/e/f/g recorded, owed, not gated this round). RED at authoring BY NON-COMPILATION: no granite-shaped adapter or selection seam exists yet. | `OPEN-FINDINGS` **`24GUARD-P2`** (MED for dogfood, SHIP-BLOCKING; operator decision 2026-10-13 08:35, "go with Granite Guardian 8b"). Ranks after `24THREAD-P1` (CLOSED this round) per `ops/conductor/ADDENDUM.md` §4's pin. **Measured, not assumed, that the naive swap is live-dangerous:** pointing `SC_GUARD_MODEL` at `granite3-guardian:8b` today — no other change — sends `llama-guard3`'s wire shape to a model that answers a different vocabulary in a different polarity, and 20/20 replies come back unparseable (`dropin.py.txt`), degrading every answer to unscreened, silently. Gated the two properties this defect already proves without the model resident on the gating box (`-a`: the closed-vocabulary parser, canned-engine construction identical to `G-GO-verdict-a`/`-b`; `-c`: the dispatch-by-configuration property, reproducing the 20/20 measurement as a gate). The remaining five properties are recorded in the CONTRACT table rather than silently dropped, each with the specific reason it is not gated this round (LIVE-only, construction-not-property, genuinely open design choice, wrong package, or implied by the other gates). |

@@ -1802,3 +1802,16 @@ task-exclusion flag, or by making apply/revert work from one frozen snapshot?
 
 **Bound to:** reviewer (gate per `24CODE-P24`), then builder. Under the operator's word of 2026-10-12
 07:40. Reopens at the operator's word.
+
+## D-C2 [`surface/code`] — `24CODE-P27`'s task half — ruled 2026-10-13, operator's session hand
+
+**Question (reviewer, round r35):** should `openWorkspace`/`closeSession` also refuse `409` while a task
+is running?
+
+**Ruling:** no. `G-CODEp` stands. Ending a session waits for any jailed process of that session to exit
+before its mirror is removed or shredded, and no new jailed run starts once ending has begun; zeroize
+never refuses. Full text: `OPEN-FINDINGS.md` `24CODE-P28`. `G-CODEaf` (the check half, `409
+check-running`) is accepted as the reviewer gated it.
+
+**Bound to:** reviewer (gate per `24CODE-P28`), then builder. Under the operator's word of 2026-10-12
+07:40. Reopens at the operator's word.

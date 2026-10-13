@@ -171,6 +171,12 @@ the shred) and ended its session with `just tripwire` in the background, uncommi
 (`G-CODEae`) PASS, `TestCode` 46 subtests PASS. Residual named in the commit: the fix releases `actMu`
 after `closeSession` and before the shred.
 
+13 Oct 08:45: ruled the reviewer's D-C2 and filed `24CODE-P28` after prover pass 9 (`24CODE-P27`: a
+check's jailed subprocess keeps writing the mirror after the session is closed or replaced). A running
+task does not block close; ending a session — close, workspace switch or zeroize — waits for any jailed
+process to exit before the mirror is removed or shredded. The reviewer's `G-CODEaf` (`409` on close
+while an operator-started check runs) is accepted as gated.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

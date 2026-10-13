@@ -162,6 +162,48 @@ func codeGateRecordFunc(runDir string, real recordFunc) recordFunc {
 	}
 }
 
+// --- D-12 (gates/code/CONTRACT.md Amendment round 18, 24CODE-P32/24CODE-P33): the gate-build
+// check-announce pause lever. A FOURTH mechanism in the same family as codePauseMarker's model-turn
+// pause, D-4's read-pause and D-9's record-pause: this one pauses runTaskCheck itself at the exact
+// textual point between its supersede check and its taskCheckRunning announcement, inside the actMu
+// span the fix now holds across both. Sentinel names match gates/code/g_code_test.go's own copy
+// exactly — two separate packages, no shared identifier, matched purely by string value (the same
+// convention codeADTaskCheckMarker above already uses).
+const (
+	codeAhAnnounceArmSentinel    = "code-gate-ah-announce-arm"
+	codeAhAnnouncePausedSentinel = "code-gate-ah-announce-paused"
+	codeAhAnnounceResumeSentinel = "code-gate-ah-announce-resume"
+	codeAhAnnouncePauseBound     = 10 * time.Second
+)
+
+// codeGateCheckAnnouncePause wraps a no-op with D-12's lever: while codeAhAnnounceArmSentinel is
+// present under runDir, a call writes codeAhAnnouncePausedSentinel then waits — bounded, giving up
+// silently on expiry, since this hook returns nothing to fail — for codeAhAnnounceResumeSentinel
+// before returning. With no arm sentinel present it returns immediately, indistinguishable from the
+// production composition's own no-op field value.
+func codeGateCheckAnnouncePause(runDir string) func() {
+	return func() {
+		armPath := filepath.Join(runDir, codeAhAnnounceArmSentinel)
+		if _, err := os.Stat(armPath); err != nil {
+			return
+		}
+		pausedPath := filepath.Join(runDir, codeAhAnnouncePausedSentinel)
+		resumePath := filepath.Join(runDir, codeAhAnnounceResumeSentinel)
+		if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+			log.Printf("code_gate: writing ah-announce-pause sentinel: %v", err)
+			return
+		}
+		deadline := time.Now().Add(codeAhAnnouncePauseBound)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(resumePath); err == nil {
+				return
+			}
+			time.Sleep(codePausePollInterval)
+		}
+		log.Printf("code_gate: ah-announce-pause exceeded %s without a resume sentinel", codeAhAnnouncePauseBound)
+	}
+}
+
 // codeFixtureScript is the frozen 3-turn script (gates/code/CONTRACT.md D-2): edit a.py, run_check it,
 // then Final. codeScriptedModel.Turn tells which turn it is on from the growing transcript LENGTH —
 // the loop appends exactly two messages (an assistant tool-call marker + the tool's reply) per
@@ -397,22 +439,23 @@ func (s *server) wireCode() {
 	}
 
 	s.codeAgent = &codeEngine{
-		provider:          codeScriptedProvider{runDir: s.runDir},
-		rtr:               rtr,
-		class:             "unclassified",
-		prompt:            prompt,
-		runner:            runner,
-		limits:            codeLimits,
-		maxSteps:          codeMaxSteps,
-		maxMirrorBytes:    codeMaxMirrorBytes,
-		maxTurns:          codeMaxTurns,
-		forbidden:         applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot(s.runDir)),
-		runDir:            s.runDir,
-		reg:               s.reg,
-		sessions:          codeagent.NewSessions(),
-		now:               time.Now,
-		newID:             genID,
-		readWorkspaceFile: codeGateReadWorkspaceFile(s.runDir),
-		record:            codeGateRecordFunc(s.runDir, s.recordEnvelope),
+		provider:           codeScriptedProvider{runDir: s.runDir},
+		rtr:                rtr,
+		class:              "unclassified",
+		prompt:             prompt,
+		runner:             runner,
+		limits:             codeLimits,
+		maxSteps:           codeMaxSteps,
+		maxMirrorBytes:     codeMaxMirrorBytes,
+		maxTurns:           codeMaxTurns,
+		forbidden:          applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot(s.runDir)),
+		runDir:             s.runDir,
+		reg:                s.reg,
+		sessions:           codeagent.NewSessions(),
+		now:                time.Now,
+		newID:              genID,
+		readWorkspaceFile:  codeGateReadWorkspaceFile(s.runDir),
+		record:             codeGateRecordFunc(s.runDir, s.recordEnvelope),
+		checkAnnouncePause: codeGateCheckAnnouncePause(s.runDir),
 	}
 }

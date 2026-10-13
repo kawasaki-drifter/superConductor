@@ -77,6 +77,13 @@ type codeEngine struct {
 	// in this file. The LIVE composition (code_prod.go) sets this to s.recordEnvelope directly.
 	record recordFunc
 
+	// checkAnnouncePause is D-12 (gates/code/CONTRACT.md Amendment round 18, 24CODE-P32/24CODE-P33):
+	// called unconditionally from runTaskCheck at the exact textual point between its supersede check
+	// and its taskCheckRunning announcement, both now inside the same actMu span — so a //go:build gate
+	// build can pause exactly there (driving G-CODEah) without a call-site change in this file. The
+	// LIVE composition (code_prod.go) sets this to a no-op.
+	checkAnnouncePause func()
+
 	// actMu is D-6 (gates/code/CONTRACT.md Amendment round 9, 24CODE-P16 ruling 1): apply and revert
 	// hold it from their session check through their last effect (folder write, record append,
 	// e.applies insert/delete); openWorkspace and closeSession hold it for their whole body too — so
@@ -1007,15 +1014,26 @@ func appendCodeRef(refs []codeagent.Ref, ref codeagent.Ref) []codeagent.Ref {
 // mid-ending (endingDone != nil), this blocks until that closer's own teardown has fully landed —
 // bounded by the same jail wall limit — so the agent loop's NEXT step (another tool call, or
 // streamTask's own superseded re-check) never races the teardown it is about to run into.
+//
+// D-12 (24CODE-P32/24CODE-P33): the supersede check and the taskCheckRunning announcement are ONE
+// atomic span under actMu — e.mu's session read nested inside it, the same order closeSession/
+// openWorkspace/endSessionForZeroize already take the two locks (actMu outer, mu inner) — so there is
+// no instant at which one of those closers can observe taskCheckRunning still false while this call is
+// about to start the real jailed run. checkAnnouncePause fires at the exact point between the two,
+// regardless of which lock is held there — a no-op in the LIVE composition, a gate-build-only pause
+// lever (G-CODEah) otherwise.
 func (e *codeEngine) runTaskCheck(session *codeagent.Session, invoke func() ([]byte, error)) ([]byte, error) {
+	e.actMu.Lock()
 	e.mu.Lock()
 	superseded := e.session != session
 	e.mu.Unlock()
 	if superseded {
+		e.actMu.Unlock()
 		return nil, fmt.Errorf("code: the workspace session ended or was replaced — refusing a new jailed run")
 	}
 
-	e.actMu.Lock()
+	e.checkAnnouncePause()
+
 	done := make(chan struct{})
 	e.taskCheckRunning = true
 	e.taskCheckDone = done

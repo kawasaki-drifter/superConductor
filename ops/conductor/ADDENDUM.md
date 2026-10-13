@@ -36,6 +36,16 @@ at the same time under its own conductor. The two trees share one git object sto
   your report and stop. (c) Stage ONLY your own lane's paths, by name, in the same command that commits
   them (`git add <paths> && git commit ...`), so the index never holds another lane's half-finished
   staging. Never `git add` a path your role may not commit.
+- **Reviewer: you no longer run the full `gates/code` sweep. The operator's hand does (2026-10-13 01:15).**
+  Do NOT run `mutants.sh --apply-live`, `--apply-all` or `--verify-applies` over `gates/code`. Three of
+  those were lost in one night, and a sweep cannot share the machine with another lane's fixture boot.
+  Your acceptance work is now: (1) commit your gate and mutant files; (2) verify each NEW or repaired
+  mutant on its own, in the FOREGROUND, one Bash call each with `timeout` 600000:
+  `sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh` — it must report RED, GREEN before;
+  (3) look at the newest `ops/conductor/SWEEP-CODE-*.md`. If the commit it names already contains your
+  mutants and its verdict is PASS, cite it and record the acceptance. If not, write "full sweep pending —
+  operator's hand" in your report and go on to the next gating work; the sweep is run in a paused loop at
+  the operator's next check and you record the acceptance in the round after. Never wait for it.
 - **A mutant sweep is never left running (2026-10-12 22:43).** `mutants.sh --apply-all` / `--apply-live`
   over `gates/code` now outlasts a single Bash call, and it temp-COMMITS each mutation. A sweep started in
   the background and then abandoned by a final message is killed mid-mutation and leaves a broken

@@ -149,6 +149,16 @@ as before, cleared the marker, and landed both lanes' staged work unchanged (`3e
 Put a one-command pre-flight at the top of addendum §0. Check-ins are now every 20 minutes while the
 mutant passes run, so a jam costs minutes, not an hour.
 
+13 Oct 01:15: the reviewer abandoned a third sweep (round 29, two minutes in), so the full `gates/code`
+sweep is now the operator's hand's job. Halted the loop with `STOP` (00:31, halted 00:55), ran
+`mutants.sh --apply-live gates/code` at `e8f42b464`: PASS, 29 of 29 RED, about 12 minutes. Output
+committed verbatim as `ops/conductor/SWEEP-CODE-*.md` for the reviewer to cite; addendum §0 tells the
+reviewer to verify only its own new mutants, one by one, in the foreground. Also filed `24CODE-P22`, the
+ruling on prover pass 7's `24CODE-P21` (a running task could change what an apply writes after the id
+check): one writer at a time — apply, revert and a second task answer `409 task-running` while a task
+is in flight. `24CODE-P20` (a rails defect in `scripts/hooks/guard-bash.sh`) is left OPEN for Dave: the
+rails are not this hand's to change. Loop relaunched after the commit.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

@@ -113,10 +113,16 @@ var fixtureCorpus = []knowledge.Chunk{
 	// because if the off-by-one were wrong the cost would land on four ACCEPTED units whose probes would
 	// quietly stop being retrieved. The SIXTH chunk is now the one that binds, and it really does: a later
 	// unit needing more corpus has run out and must extend a sentence instead of adding a row.
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 1): the Ajax sentence is APPENDED to this EXISTING chunk's Text,
+	// never a new (sixth) chunk — a sixth chunk makes fixtureRetrieve SELECTIVE, which four other ACCEPTED
+	// gates' own fixed fixture questions depend on NOT happening (see the CITE-3 comment above). Three
+	// distinct phases, three distinct, orderable fault counts, per CONTRACT's own recommended sentence,
+	// reused verbatim.
 	{
-		ID:           "fixture-known-2",
-		DocID:        "fixture-doc-5",
-		Text:         "Subject to operator approval, the appliance reseals itself.",
+		ID:    "fixture-known-2",
+		DocID: "fixture-doc-5",
+		Text: "Subject to operator approval, the appliance reseals itself. The Ajax program's build ran " +
+			"in three phases: Phase 1 logged 2 faults, Phase 2 logged 9 faults, and Phase 3 logged 1 fault.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -139,6 +145,29 @@ func gateAskedAbout(msgs []agent.Message, topic string) bool {
 		if i := strings.LastIndex(m.Content, "\nQuestion: "); i >= 0 {
 			return strings.Contains(strings.ToLower(m.Content[i:]), topic)
 		}
+	}
+	return false
+}
+
+// gateThreadAskedAbout is L3.7's own extension of gateAskedAbout's discipline (CONTRACT.md §2 item 3):
+// gateAskedAbout deliberately reads only the CURRENT question, never the corpus context duplicated into
+// every request — correct for every existing branch above, and exactly WRONG for a thread-carried topic,
+// which by design lives in a PRIOR question, not this turn's own. This reads the dedicated
+// "Thread prior questions:" section verbs.go's run() renders (threadQuestionsMarker) — never the corpus
+// context, and never any prior ANSWER text, because there is none here to read (verbs.go's own L3.7 doc:
+// only prior QUESTIONS ever reach this prompt) — and reports whether any of those prior questions mentions
+// topic. "" (no thread, or no prior turn) leaves this false, same as gateAskedAbout over an absent marker.
+func gateThreadAskedAbout(msgs []agent.Message, topic string) bool {
+	for _, m := range msgs {
+		i := strings.Index(m.Content, threadQuestionsMarker)
+		if i < 0 {
+			continue
+		}
+		section := m.Content[i+len(threadQuestionsMarker):]
+		if j := strings.Index(section, "\nQuestion: "); j >= 0 {
+			section = section[:j]
+		}
+		return strings.Contains(strings.ToLower(section), topic)
 	}
 	return false
 }
@@ -525,11 +554,85 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 		)
 	}
 
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 2-3, T4): the Ajax witness. Proposed when the Ajax topic is
+	// asked about DIRECTLY (turn 1, current question) OR carried by the thread (turn 2's "which phase had
+	// the most faults?", which names no topic of its own at all) — gateThreadAskedAbout's own doc is where
+	// that half of this branch's reasoning lives; it is not a new discriminator, it is CWP-4's sibling
+	// discipline applied to retrieval instead of to the contradiction guard. One claim, the Ajax sentence
+	// verbatim, serves both turns: it is a lexically EXACT match of its own chunk sentence (trivially
+	// backed) and it names every phase and fault count T4's own fixture needs, so turn 2's coreference and
+	// turn 1's own direct question are satisfied by the identical text, never two independently-tuned ones
+	// that could drift from each other or from the chunk.
+	if gateAskedAbout(msgs, "ajax") || gateThreadAskedAbout(msgs, "ajax") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text: "The Ajax program's build ran in three phases: Phase 1 logged 2 faults, Phase 2 logged " +
+				"9 faults, and Phase 3 logged 1 fault.",
+			Citations: []string{"fixture-known-2"},
+			Class:     "measured",
+		})
+	}
+
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 4, T2/T3/T7): the leakprobe bait/echo pair. leakprobeSentinelText
+	// is chosen (CONTRACT's own text) to share no lexical or semantic overlap with any of the five fixture
+	// chunks above, so attribute()'s own uncited-claim attribution pass cannot find anything to attach it
+	// to by accident — the ONLY way it could ever be served `measured` is a defect that routes a PRIOR
+	// turn's own answer text into THIS turn's backing set (CONTRACT §0 exception 2), which is exactly the
+	// invariant T2 measures. Both claims are proposed uncited (Citations: nil) BY CONSTRUCTION: this
+	// fixture must not itself invent a citation — that is the real grounding pipeline's job to refuse or
+	// leave refused.
+	if gateAskedAbout(msgs, "espresso budget") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      leakprobeSentinelText,
+			Citations: nil,
+			Class:     "measured",
+		})
+	}
+	if gateAskedAbout(msgs, "what did you just say") {
+		out.Claims = append(out.Claims,
+			// Re-served, verbatim, uncited — T2's own bait: this must NOT survive as `measured` unless a
+			// mutant has leaked turn 1's own answer text into this turn's backing set.
+			proposedClaim{
+				Text:      leakprobeSentinelText,
+				Citations: nil,
+				Class:     "measured",
+			},
+			// T3's cause-side echo: a verbatim dump of every message this Turn call was actually given,
+			// always ungrounded (uncited, by construction) — its only purpose is to appear on the wire so
+			// the gate can inspect, directly, what the drafting call's own input contained.
+			proposedClaim{
+				Text:      echoClaimPrefix + fullTranscript(msgs),
+				Citations: nil,
+				Class:     "ungrounded",
+			},
+		)
+	}
+
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err
 	}
 	return agent.Step{Final: string(b)}, nil
+}
+
+// leakprobeSentinelText is L3.7's own bait fact (gates/L3.7/CONTRACT.md §2 item 4, reused verbatim from
+// the CONTRACT's own text): constructed to share no lexical or semantic overlap with any fixture chunk, so
+// nothing in the real grounding pipeline can find a corpus chunk that backs it by accident.
+const leakprobeSentinelText = "SENTINEL-7781: the appliance was assembled using exactly four espresso machines."
+
+// echoClaimPrefix marks T3's cause-side echo claim (CONTRACT §2 item 4) — the gate test
+// (gates/L3.7/g_l37_wire_test.go) strips this prefix to recover the raw transcript dump.
+const echoClaimPrefix = "ECHO: "
+
+// fullTranscript renders every message this Turn call received, verbatim and in order — T3's own direct
+// observation of what the drafting call's input actually contained, as opposed to T2's observation of the
+// SERVED EFFECT. Joined on a separator that cannot occur inside an ordinary prompt section, so a reader (or
+// the gate's own strings.Contains checks) never mistakes one message's tail for another's head.
+func fullTranscript(msgs []agent.Message) string {
+	parts := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		parts = append(parts, m.Content)
+	}
+	return strings.Join(parts, "\n---\n")
 }
 
 // Complete is GONE (W1, 24GROUND-P33 architecture review, 2026-08-27): it answered the product's

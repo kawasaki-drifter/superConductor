@@ -189,6 +189,11 @@ type wireAnswer struct {
 	// wireSpan/toWireSpans for the span shape and services/agent/explain.go for how they are built.
 	Summary []wireSpan `json:"summary"`
 	Body    []wireSpan `json:"body"`
+	// Thread — L3.7 (gates/L3.7/CONTRACT.md §1 T1; ops/conductor/prepared-diffs/L3.7-docs07-thread-field.md),
+	// ADDITIVE: the id of the thread this answer belongs to, always non-empty once an answer is served,
+	// whether the request named one or started fresh. A client that ignores it keeps today's stateless
+	// behaviour exactly.
+	Thread string `json:"thread"`
 }
 
 type wireReport struct {
@@ -202,6 +207,9 @@ type wireReport struct {
 	// Summary / Body — L3.8, X7: the report verb INHERITS the explainer form, same shape as wireAnswer.
 	Summary []wireSpan `json:"summary"`
 	Body    []wireSpan `json:"body"`
+	// Thread — L3.7, same field as wireAnswer's own: /v1/ask's dispatch can route a threaded turn to the
+	// report assembler (T8), and the SAME thread id must come back regardless of which assembler served it.
+	Thread string `json:"thread"`
 }
 
 // wireSpan is L3.8's span (gates/L3.8/CONTRACT.md §1): the rendered prose span, its factual/connective
@@ -288,6 +296,211 @@ func servedOnly(claims []wireClaim) []wireClaim {
 	return out
 }
 
+// --- L3.7: thread memory ("thread, not chat") — gates/L3.7/CONTRACT.md -------------------------------
+//
+// §0 exception 1: the record-side vehicle is Envelope.Domain, read and written from cmd/scd (never a
+// core/services/api package — gates/L2.1's own G2.1a forbids that, and this unit's own CONTRACT names
+// cmd/scd as the one placement that satisfies both that frozen rule and this unit's need). Three Domain
+// keys carry a turn's thread facts: "thread" (the thread id), "parent" (the immediately preceding turn's
+// own envelope id, absent for a thread's root), "question" (the operator's own verbatim question — trusted
+// text, docs/00's 2026-07-27 ruling). A fourth, "citations", carries ONLY the chunk ids a turn's own
+// MEASURED claims survived grounding with — ids, never claim text — so a later turn can re-fetch those
+// exact chunks BY ID (never trusting cached text, CONTRACT §0: "re-fetched... not trusted verbatim")
+// without ever reading Envelope.Body, which carries the claim TEXT and is the one thing CONTRACT §0
+// exception 2 forbids feeding forward (prior answer prose must never re-enter a later turn's drafting
+// context, grounding premises, or known/backing set).
+
+// threadContextN bounds the thread context at a fixed, finite number of a thread's own most recent turns
+// (CONTRACT §0 exception 3, T7) — never "as many as fit a token budget" (non-deterministic) and never
+// unbounded. The exact number is this unit's own choice, not frozen by the CONTRACT.
+const threadContextN = 5
+
+// threadQuestionsMarker opens the dedicated prompt section carrying a thread's prior OPERATOR QUESTIONS
+// (run's own task text, below) — distinct from "\n\nCorpus context:\n" and from the final "\nQuestion: "
+// marker gateAskedAbout already reads, so a thread-aware fixture branch (verbs_gate.go) can recognise a
+// topic carried by a PRIOR question without scanning the corpus context duplicated into every request.
+const threadQuestionsMarker = "\n\nThread prior questions:\n"
+
+// threadTurn is one prior turn of a thread, recovered from the record via its Domain fields alone — never
+// via Envelope.Body (CONTRACT §0 exception 2).
+type threadTurn struct {
+	id        string
+	kind      envelope.Kind
+	question  string
+	citations []string
+}
+
+// threadContext is what handleAsk resolves BEFORE dispatch and hands down to streamAnswer/streamReport: the
+// thread this turn belongs to (freshly minted if the request named none or named one this mission does not
+// recognise — CONTRACT T1: "an unrecognised value starts a fresh thread, never an error"), the immediately
+// preceding turn's own id (empty for a fresh thread), and the thread's own prior turns, newest first,
+// already bounded at threadContextN.
+type threadContext struct {
+	id     string
+	parent string
+	turns  []threadTurn
+}
+
+// resolveThreadContext queries the record for `thread`'s own most recent turns (bounded at
+// threadContextN) and mints a fresh thread id if `thread` is empty or names nothing this mission's record
+// recognises. st may be nil (an unprovisioned verb build never reaches this — handleAsk already refused
+// before calling it — but a nil check here costs nothing and a Query call never guesses).
+func resolveThreadContext(ctx context.Context, st *knowledge.Store, thread string) (threadContext, error) {
+	var turns []threadTurn
+	if thread != "" && st != nil {
+		entries, err := st.Query(ctx, knowledge.Query{Limit: knowledge.MaxLimit})
+		if err != nil {
+			return threadContext{}, err
+		}
+		for _, e := range entries { // Store.Query's own order: most recent first (seq DESC)
+			if len(turns) >= threadContextN {
+				break
+			}
+			if domainString(e, "thread") != thread {
+				continue
+			}
+			turns = append(turns, threadTurn{
+				id:        e.ID,
+				kind:      e.Kind,
+				question:  domainString(e, "question"),
+				citations: domainStringSlice(e, "citations"),
+			})
+		}
+	}
+	// An unrecognised id (non-empty but zero turns found) is NOT an error (CONTRACT T1) — it starts a
+	// fresh thread under the SAME id the caller named, rather than silently substituting a different one
+	// the caller never asked for and cannot correlate against. Only a genuinely EMPTY id mints a fresh one.
+	id := thread
+	if id == "" {
+		id = genID()
+	}
+	var parent string
+	if len(turns) > 0 {
+		parent = turns[0].id
+	}
+	return threadContext{id: id, parent: parent, turns: turns}, nil
+}
+
+// domainString reads one string-valued Domain key, "" if absent or not a JSON string.
+func domainString(e envelope.Envelope, key string) string {
+	raw, ok := e.Domain[key]
+	if !ok {
+		return ""
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return ""
+	}
+	return s
+}
+
+// domainStringSlice reads one []string-valued Domain key, nil if absent or not a JSON string array.
+func domainStringSlice(e envelope.Envelope, key string) []string {
+	raw, ok := e.Domain[key]
+	if !ok {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+// measuredCitationIDs returns the deduplicated chunk ids behind every MEASURED claim in `claims`, in first-
+// seen order — CONTRACT §0 exception 2's own boundary: only a MEASURED claim's citations may ever feed a
+// later turn, and only the ids, never the claim's own text.
+func measuredCitationIDs(claims []grounding.Claim) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, c := range claims {
+		if c.Class != envelope.Measured {
+			continue
+		}
+		for _, id := range c.Citations {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
+// threadDomain builds the Domain map a threaded turn's own envelope carries (CONTRACT §0 exception 1):
+// thread, parent (omitted for a thread's root), question, and citations (omitted when the turn's own
+// claims left nothing measured to carry forward).
+func threadDomain(tc threadContext, question string, claims []grounding.Claim) map[string]json.RawMessage {
+	dom := map[string]json.RawMessage{}
+	setDomainString(dom, "thread", tc.id)
+	if tc.parent != "" {
+		setDomainString(dom, "parent", tc.parent)
+	}
+	setDomainString(dom, "question", question)
+	if ids := measuredCitationIDs(claims); len(ids) > 0 {
+		if b, err := json.Marshal(ids); err == nil {
+			dom["citations"] = b
+		}
+	}
+	return dom
+}
+
+func setDomainString(dom map[string]json.RawMessage, key, value string) {
+	if b, err := json.Marshal(value); err == nil {
+		dom[key] = b
+	}
+}
+
+// threadQuestionsBlock renders a thread's own prior turns' QUESTIONS ONLY — never prior answer prose,
+// CONTRACT §0 exception 2 — as the distinctly-marked prompt section T3/T4's coreference mechanism needs: a
+// threaded follow-up's drafting call can see what was asked before, never what was answered. Oldest first
+// (reading order), even though `turns` itself is newest-first (threadContext's own order, chosen for O(1)
+// access to the immediately preceding turn elsewhere). "" when there is no thread or no prior turn — today's
+// behaviour, byte-for-byte unchanged.
+func threadQuestionsBlock(turns []threadTurn) string {
+	if len(turns) == 0 {
+		return ""
+	}
+	qs := make([]string, 0, len(turns))
+	for i := len(turns) - 1; i >= 0; i-- {
+		if q := turns[i].question; q != "" {
+			qs = append(qs, q)
+		}
+	}
+	if len(qs) == 0 {
+		return ""
+	}
+	return threadQuestionsMarker + strings.Join(qs, "\n")
+}
+
+// threadChunks re-fetches, BY ID, the chunks behind a thread's own prior turns' citations — the current
+// corpus state, never a cached copy (CONTRACT §0: "re-fetched... not trusted verbatim"). A citation whose
+// chunk no longer exists in the corpus is silently skipped, same as any other stale reference: this is a
+// best-effort widening of the retrieved set, never a second source of truth for it.
+func (e *verbEngine) threadChunks(turns []threadTurn) []knowledge.Chunk {
+	if len(turns) == 0 {
+		return nil
+	}
+	byID := make(map[string]knowledge.Chunk, len(e.corpus))
+	for _, c := range e.corpus {
+		byID[c.ID] = c
+	}
+	seen := map[string]bool{}
+	var out []knowledge.Chunk
+	for _, t := range turns {
+		for _, id := range t.citations {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if c, ok := byID[id]; ok {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
 // recordFunc appends one envelope to the append-only record (OPEN-FINDINGS 24REC-P4). It is
 // server.recordEnvelope, and it is PASSED IN rather than held as an engine field — deliberately, and this
 // is the one design note worth reading before changing anything here.
@@ -313,6 +526,10 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Question string `json:"question"`
 		Voice    bool   `json:"voice,omitempty"`
+		// Thread — L3.7 (gates/L3.7/CONTRACT.md §1 T1): absent or empty starts a fresh thread (today's
+		// behaviour, byte-for-byte unchanged); a non-empty value continues the named thread, or starts a
+		// fresh one under that SAME id if this mission's record does not recognise it (never an error).
+		Thread string `json:"thread,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "ask: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
@@ -347,9 +564,23 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	// while leaving both direct doors (/v1/report, /v1/compute) and both assemblers completely untouched
 	// (gates/ask-dispatch/CONTRACT.md §0). classifyAskKind's own doc carries the conservative-default
 	// argument; the two branches below are additive routing, not new pipeline behaviour.
-	switch classifyAskKind(req.Question) {
+	//
+	// L3.7: the thread is resolved BEFORE the dispatch decision, not after — T8 needs to know whether the
+	// thread's own immediately preceding turn was a report BEFORE classifyAskKind decides this one, and
+	// the resolved id/parent/prior-turns (threadContext) feed both the dispatch decision and whichever
+	// assembler is chosen.
+	tc, err := resolveThreadContext(r.Context(), s.store.Load(), req.Thread)
+	if err != nil {
+		http.Error(w, "ask: could not resolve the named thread: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	var priorKind envelope.Kind
+	if len(tc.turns) > 0 {
+		priorKind = tc.turns[0].kind
+	}
+	switch classifyAskKind(req.Question, priorKind) {
 	case envelope.Report:
-		s.verbs.streamReport(w, r, req.Question, s.recordEnvelope)
+		s.verbs.streamReport(w, r, req.Question, tc, s.recordEnvelope)
 		return
 	case envelope.Computation:
 		if s.compute != nil {
@@ -360,7 +591,7 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		// governs ask's contract, and this appliance was in fact asked a question): default conservatively
 		// to the answer path rather than surface a 501 for a verb the caller never named.
 	}
-	s.verbs.streamAnswer(w, r, req.Question, s.recordEnvelope)
+	s.verbs.streamAnswer(w, r, req.Question, tc, s.recordEnvelope)
 }
 
 // classifyAskKind is H-L57-2's dispatch decision (docs/design/L5.7-unified-shell.md P12): a plain-language
@@ -373,12 +604,23 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 // oversight — P12: a wrong "report"/"computation" reading is invisible until the operator reads the result
 // header, while a wrong "answer" reading just costs a rephrase, so the bar to leave the default is high and
 // the bar to stay on it is not.
-func classifyAskKind(question string) envelope.Kind {
+//
+// priorKind is L3.7's own addition (gates/L3.7/CONTRACT.md §1 T8): the thread's immediately preceding
+// turn's kind, or "" with no thread or no prior turn. It is consulted ONLY in the fall-through zone this
+// function already had — a question with its own unambiguous calculation/document signal is classified by
+// that signal exactly as before, whatever the thread says. An ordinary ambiguous request ("Add a section
+// about faults to that.") that would otherwise default to Answer is classified as a REPORT CONTINUATION
+// when the thread's own last turn was one — the thread is the signal the bare question lacks, not a second,
+// looser document-request heuristic.
+func classifyAskKind(question string, priorKind envelope.Kind) envelope.Kind {
 	q := strings.ToLower(question)
 	if looksLikeCalculation(q) {
 		return envelope.Computation
 	}
 	if looksLikeDocumentRequest(q) {
+		return envelope.Report
+	}
+	if priorKind == envelope.Report {
 		return envelope.Report
 	}
 	return envelope.Answer
@@ -492,7 +734,13 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 			http.StatusBadRequest)
 		return
 	}
-	s.verbs.streamReport(w, r, req.Request, s.recordEnvelope)
+	// L3.7: the direct /v1/report door gains no thread FIELD (CONTRACT §0 — "Does not own: /v1/report's
+	// or /v1/compute's own request/response shape as direct doors"; ops/conductor/prepared-diffs/
+	// L3.7-docs07-thread-field.md's own "What this does not decide"), but streamReport is shared code with
+	// the /v1/ask dispatch path and needs SOME threadContext either way — a fresh one, every call, exactly
+	// as if every direct /v1/report request started its own never-continued thread (today's stateless
+	// behaviour for this door, unchanged in substance).
+	s.verbs.streamReport(w, r, req.Request, threadContext{id: genID()}, s.recordEnvelope)
 }
 
 // streamAnswer runs the answer pipeline and streams it. The assembled answer of record is content-screened
@@ -520,7 +768,7 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 // flag: if the append fails, nothing was served, so there is no un-recorded answer to explain afterwards.
 // Serving un-recorded is the 24REC-P4 state re-entering through a failure path — an operator can re-ask a
 // question, and cannot re-create an audit trail.
-func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string, record recordFunc) {
+func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string, tc threadContext, record recordFunc) {
 	ctx := r.Context()
 
 	// Resolve + artefact-verify + bind the model BEFORE opening the stream. A router REFUSAL (the §2.3
@@ -543,14 +791,20 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		return
 	}
 
-	known, admitted, contextText := e.retrieveKnown(question)
+	// L3.7: the thread's own prior turns' CITED chunks are re-fetched BY ID (CONTRACT §0 exception 2 —
+	// never prior answer prose) and unioned into the SAME set-level admission pass as the ordinarily-
+	// retrieved chunks, so coreference through a thread is re-grounded exactly like any other evidence.
+	known, admitted, contextText := e.retrieveKnown(question, e.threadChunks(tc.turns))
 	sw.event("stage", wireStage{Stage: "retrieved"}) // B6: no claim/corpus content, safe to emit now
 	// Roster injection: the model knows what it is and which tier answers this question.
 	// Ten words of context; the model can cite it if the operator asks directly.
 	askText := e.askPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
+	// L3.7: the thread's own prior turns' QUESTIONS, never prior answer prose — threadQuestionsBlock's own
+	// doc states the boundary this unit exists to hold.
+	threadText := threadQuestionsBlock(tc.turns)
 	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
-		return e.run(ctx, model, askText, question, contextText)
+		return e.run(ctx, model, askText, question, contextText, threadText)
 	})
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
@@ -587,6 +841,10 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
 	}
+	// L3.7 (CONTRACT §0 exception 1): the record-side thread/parent/question/citations facts, stamped onto
+	// THIS turn's own envelope before it is screened or recorded — cmd/scd is the one placement gates/L2.1's
+	// own G2.1a permits for a Domain write (verbs.go's own "--- L3.7" doc above).
+	ans.Envelope.Domain = threadDomain(tc, question, ans.Claims)
 
 	// Content screening (docs/01 §6, 24REDACT-P1) runs BEFORE any provisional token crosses the wire
 	// (24REDACT-P2): screen the ASSEMBLED answer of record at a depth graduated by tier + destination. A
@@ -610,7 +868,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		// below already puts on the operator's own wire, and nothing more: the record discloses nothing
 		// the operator was not already told. Recorded BEFORE the `screened` event, by the same rule as the
 		// answer path.
-		if err := recordWithheld(r.Context(), record, ans.Envelope, outcome, depth); err != nil {
+		if err := recordWithheld(r.Context(), record, ans.Envelope, ans.Envelope.Domain, outcome, depth); err != nil {
 			sw.event("error", map[string]string{"error": "ask: the answer was withheld by content screening " +
 				"and the refusal could not be recorded, so the appliance cannot account for it: " + err.Error()})
 			return
@@ -662,6 +920,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 		Refusal:       allRefused,
 		Summary:       toWireSpans(explanation.Summary, infoByID),
 		Body:          toWireSpans(explanation.Body, infoByID),
+		Thread:        tc.id,
 	})
 }
 
@@ -672,7 +931,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 // (*"every question, answer, citation set, computation and report"*), and a writer wired into one verb and
 // not the others records half of what the appliance did — with the omitted half invisible on the operator's
 // own audit surface (G-REC-a3 asks exactly this).
-func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, record recordFunc) {
+func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, tc threadContext, record recordFunc) {
 	ctx := r.Context()
 
 	// Bind before streaming — same reason as streamAnswer: a §2.3 refusal is a non-200, not a 200 stream.
@@ -689,12 +948,15 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	known, admitted, contextText := e.retrieveKnown(request)
+	// L3.7 (CONTRACT §0): the report assembler's own content pipeline is untouched by this unit — no
+	// thread-chunk folding, no thread-questions prompt section, unlike streamAnswer's. T8 is a dispatch
+	// property only; `tc` is used below ONLY for this turn's own record linkage and terminal `thread` field.
+	known, admitted, contextText := e.retrieveKnown(request, nil)
 	sw.event("stage", wireStage{Stage: "retrieved"})
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
 	proposed, refusedEmptyDraft, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
-		return e.run(ctx, model, reportPromptWithRoster, request, contextText)
+		return e.run(ctx, model, reportPromptWithRoster, request, contextText, "")
 	})
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
@@ -722,6 +984,9 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
 	}
+	// L3.7 (CONTRACT §0 exception 1): same record-linkage stamp as streamAnswer's — this is what lets a
+	// thread continue correctly even when /v1/ask dispatched it to the report assembler (T8).
+	rep.Envelope.Domain = threadDomain(tc, request, rep.Lines)
 
 	// Content screening (docs/01 §6) runs BEFORE the terminal event (24REDACT-P2): a BLOCK withholds the
 	// report `result` entirely. B1 deleted the provisional `token` channel this comment used to warn about
@@ -731,7 +996,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	if outcome.Blocked {
 		// F1, report half — see streamAnswer. The withheld report's row carries the refusal note, never
 		// the drafted prose the screen refused.
-		if err := recordWithheld(r.Context(), record, rep.Envelope, outcome, depth); err != nil {
+		if err := recordWithheld(r.Context(), record, rep.Envelope, rep.Envelope.Domain, outcome, depth); err != nil {
 			sw.event("error", map[string]string{"error": "report: the report was withheld by content screening " +
 				"and the refusal could not be recorded, so the appliance cannot account for it: " + err.Error()})
 			return
@@ -780,6 +1045,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		Refusal:       allRefused,
 		Summary:       toWireSpans(explanation.Summary, infoByID),
 		Body:          toWireSpans(explanation.Body, infoByID),
+		Thread:        tc.id,
 	})
 }
 
@@ -808,7 +1074,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 // forged system directive BEFORE the genuine Spotlight header. This loop no longer renders a context
 // line; a function a gate can reach does, because the rule was unreachable from any exam while it was
 // inline in an unexported method of package main.
-func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, []knowledge.Chunk, string) {
+func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk) (grounding.KnownSet, []knowledge.Chunk, string) {
 	// 24RET-P1: run the QUERY-AWARE funnel. The seam returns the kept-set ranked for THIS query
 	// (store.Retrieve dense+BM25→RRF→trim in prod). Only if no seam is wired do we fall back to the
 	// query-blind snapshot fusion — the bug 24RET-P1 records; production always wires the seam.
@@ -829,6 +1095,24 @@ func (e *verbEngine) retrieveKnown(query string) (grounding.KnownSet, []knowledg
 		}
 		for _, id := range knowledge.Trim(knowledge.FuseRRF(cands)) {
 			if c, ok := byID[id]; ok {
+				kept = append(kept, c)
+			}
+		}
+	}
+
+	// L3.7 (gates/L3.7/CONTRACT.md §0): `extra` is a thread's own prior turns' CITED chunks, re-fetched
+	// fresh by id (threadChunks) — unioned here, BEFORE the set-level admission pass below, so a threaded
+	// follow-up's coreference is re-grounded through the EXACT SAME guard.KnownSetForContext call as any
+	// ordinarily-retrieved chunk, never a second, looser path. Deduplicated against `kept` by id; "" (no
+	// thread) leaves this loop a no-op, byte-for-byte today's behaviour.
+	if len(extra) > 0 {
+		seen := make(map[string]bool, len(kept))
+		for _, c := range kept {
+			seen[c.ID] = true
+		}
+		for _, c := range extra {
+			if !seen[c.ID] {
+				seen[c.ID] = true
 				kept = append(kept, c)
 			}
 		}
@@ -910,12 +1194,16 @@ func (e *verbEngine) bind(ctx context.Context) (agent.Model, router.Session, err
 // run drives the bound model through the real agent loop (agent.NewLoop/Run) and parses the model's
 // proposed claims. The loop is bounded; the answer returned is the MODEL's, parsed — never fabricated
 // by the handler. It runs after the stream is open, so a generation failure is a stream error event.
-func (e *verbEngine) run(ctx context.Context, model agent.Model, promptText, question, contextText string) ([]proposedClaim, error) {
+// threadText is L3.7's own addition — "" for an unthreaded call (today's behaviour, byte-for-byte
+// unchanged). See threadQuestionsBlock for its exact shape and the invariant it carries (prior QUESTIONS
+// only, never prior answer prose). Inserted BEFORE the final "\nQuestion: " marker, so gateAskedAbout's
+// own "only the current question" scan (verbs_gate.go) is completely unaffected by its presence.
+func (e *verbEngine) run(ctx context.Context, model agent.Model, promptText, question, contextText, threadText string) ([]proposedClaim, error) {
 	loop, err := agent.NewLoop(model, agent.NewToolRegistry(), 4)
 	if err != nil {
 		return nil, fmt.Errorf("constructing the agent loop: %w", err)
 	}
-	task := promptText + "\n\nCorpus context:\n" + contextText + "\nQuestion: " + question
+	task := promptText + "\n\nCorpus context:\n" + contextText + threadText + "\nQuestion: " + question
 	final, err := loop.Run(ctx, task)
 	if err != nil {
 		return nil, fmt.Errorf("running the agent loop: %w", err)
@@ -1407,7 +1695,11 @@ func screenedEvent(outcome guard.ScreenOutcome, depth guard.ScreeningDepth) map[
 //
 // It goes through envelope.New, the one door: a row that skipped validation could carry an empty id or a
 // zero time onto the operator's audit surface (docs/04 #14).
-func recordWithheld(ctx context.Context, record recordFunc, served envelope.Envelope,
+// domain is L3.7's own addition: the SAME thread/parent/question/citations Domain this turn's served
+// envelope would have carried, so a withheld turn still links into its thread (CONTRACT §0 exception 1
+// does not exempt a refusal — the record's thread chain should not grow a hole just because this turn was
+// screened, any more than it skips a row for one).
+func recordWithheld(ctx context.Context, record recordFunc, served envelope.Envelope, domain map[string]json.RawMessage,
 	outcome guard.ScreenOutcome, depth guard.ScreeningDepth) error {
 	body, err := json.Marshal(map[string]any{
 		"withheld":   true,
@@ -1422,5 +1714,6 @@ func recordWithheld(ctx context.Context, record recordFunc, served envelope.Enve
 	if err != nil {
 		return fmt.Errorf("stamping the withheld-answer record entry: %w", err)
 	}
+	env.Domain = domain
 	return record(ctx, env)
 }

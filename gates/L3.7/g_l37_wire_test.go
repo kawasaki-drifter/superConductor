@@ -169,15 +169,6 @@ func TestL37Thread(t *testing.T) {
 		afterSecond := transparency(t, base, token)
 		e2 := onlyNewEnvelope(t, afterFirst, afterSecond)
 		c2 := bodyClaims(t, e2)
-		if logb, err := os.ReadFile(filepath.Join(debugCloneDir, ".run", "scd.log")); err == nil {
-			for _, line := range strings.Split(string(logb), "\n") {
-				if strings.Contains(line, "TEMP-DEBUG-PROBE") {
-					t.Logf("SCD-LOG: %s", line)
-				}
-			}
-		} else {
-			t.Logf("SCD-LOG: could not read scd.log: %v", err)
-		}
 		if bodyClaimsContainMeasured(c2, sentinelMarker) {
 			t.Fatalf("T2 FAILED: the threaded follow-up's own recorded envelope carries the sentinel "+
 				"fact under class=='measured' — prior answer prose leaked into the follow-up's "+
@@ -592,13 +583,10 @@ func jsonStr(s string) string {
 	return string(b)
 }
 
-var debugCloneDir string
-
 func bootFixtureBinary(t *testing.T) (base, token string) {
 	t.Helper()
 	root := repoRoot(t)
 	clone := filepath.Join(t.TempDir(), "clone")
-	debugCloneDir = clone
 	if out, err := runIn(t, root, nil, "git", "clone", "--quiet", "--no-hardlinks", root, clone); err != nil {
 		t.Fatalf("l37: git clone failed: %v\n%s", err, out)
 	}

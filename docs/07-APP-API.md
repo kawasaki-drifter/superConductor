@@ -155,13 +155,13 @@ binary, and the builder wires to green.
 | Route | Does | Response |
 |---|---|---|
 | `GET /v1/code` | what the Code surface may draw (S1) | `{serving, model, workspace, session}` — `serving` is false when no verified `code` model is served; `workspace` is `null` or `{root, files, checks[]}`, where `checks` is the closed `check_id` set this workspace supports; `session` is `null` or the open session id. |
-| `POST /v1/code/workspace` | register the operator's folder (C1) and mirror it (C2). Request `{path}` | `200 {root, files, checks[]}`. A refused path (inside appliance state, not a directory, over the mirror cap) is a legible `422` with the reason in plain words. The `422` body is `{error, refusal}`: `error` is the plain words, `refusal` is exactly one of `appliance-path`, `not-a-directory`, `over-cap` — the closed code by which a gate and the surface tell the three refusals apart without reading prose (`24CODE-P10`). Registering a new folder closes any open session. |
+| `POST /v1/code/workspace` | register the operator's folder (C1) and mirror it (C2). Request `{path}` | `200 {root, files, checks[]}`. A refused path (inside appliance state, not a directory, over the mirror cap) is a legible `422` with the reason in plain words. The `422` body is `{error, refusal}`: `error` is the plain words, `refusal` is exactly one of `appliance-path`, `not-a-directory`, `over-cap` — the closed code by which a gate and the surface tell the three refusals apart without reading prose (`24CODE-P10`). Registering a new folder closes any open session, but not while a check is in flight (`409 {error, refusal:"check-running"}`, `24CODE-P27`). |
 | `POST /v1/code/task` | one turn of the agent (C4, C5, C10, C11, C13). Request `{task, session?}` | `text/event-stream`: `stage` events (`planning`·`reading`·`editing`·`checking`·`result`) and `tool` events (`{tool, path, outcome}`), then exactly one terminal `result` carrying the **Code envelope**, or one terminal `error`. **No `token` events.** A model that fails verification is a non-200 before the stream opens. |
 | `POST /v1/code/check` | an operator-started check (C7). Request `{session, check_id, target?}` | a computed envelope: `{id, time, kind: "computation", class: "computed", producer, check_id, outcome, body}`; `outcome` ∈ `passed`·`failed`·`limit`. |
 | `GET /v1/code/file` | the file pane. Query `session`, `path`, `side` = `workspace`\|`mirror`, optional `from` / `count` lines | `{path, side, digest, from, lines[]}`; root-confined (C1); paged, never the whole of a large file. |
 | `POST /v1/code/apply` | the operator's act (C6). Request `{session, change_set, files[]}` | `{apply_id, applied[], refused[]}`, each refusal `{path, reason}` with `reason` ∈ `stale`·`outside-root`·`not-in-change-set`. Recorded before it answers (C9). |
 | `POST /v1/code/revert` | undo an apply while the session is open (C6). Request `{apply_id}` | the same shape as apply. |
-| `POST /v1/code/close` | end the session and remove its mirror (C13). Request `{session}` | `204`. |
+| `POST /v1/code/close` | end the session and remove its mirror (C13). Request `{session}` | `204`. Refused `409 {error, refusal:"check-running"}` while a check is in flight (`24CODE-P27`) — the same reason a workspace switch is. |
 
 **The Code envelope** (the terminal `result` of `/v1/code/task`):
 
@@ -189,7 +189,14 @@ binary, and the builder wires to green.
   mirror. While one is in flight, task, apply, revert and a second check answer `409` with
   `refusal: "check-running"`; while a task is in flight `POST /v1/code/check` answers `409`
   `task-running`. A session does one of task · check · apply · revert at a time. (A check the agent
-  runs through its own tool call is part of its task.)
+  runs through its own tool call is part of its task.) **A workspace switch or close is a writer too
+  (`24CODE-P27`):** a check's real subprocess writes directly to the mirror with ordinary OS syscalls,
+  never through the handle `Mirror.Close`'s own snapshot-then-delete pass can see — so while a check is
+  in flight, `POST /v1/code/workspace` and `POST /v1/code/close` also answer `409 {error,
+  refusal:"check-running"}` and change nothing, rather than ending the session out from under the still-
+  writing process. This does NOT extend to a task: a workspace switch or close still ends an in-flight
+  TASK immediately (unchanged, `24CODE-P11`) because a task's writes are always Mirror-mediated and the
+  superseded result is discarded safely once the handle closes.
 - **Apply and revert in the record (C9, `24CODE-P16`).** Each is one appended envelope, `kind:
   "computation"`, `class: "computed"`, produced as `/v1/code/check`'s envelope is, whose body is
   `{act, session, apply_id, change_set, files[], refused[]}`: `act` ∈ `apply`·`revert`; each of `files` is

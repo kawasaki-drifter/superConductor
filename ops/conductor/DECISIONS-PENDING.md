@@ -5,6 +5,46 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+### D-C2 — `24CODE-P27`'s own `taskRunning` half: should `openWorkspace`/`closeSession` also refuse 409 while a task is running?
+
+`24CODE-P27` (`surface/code`, OPEN-FINDINGS.md) names both `checkRunning` and `taskRunning` together as
+flags `openWorkspace`/`closeSession` never consult. `G-CODEaf` (`gates/code/CONTRACT.md` Amendment round
+16) gates only the `checkRunning` half: a check's real subprocess writes directly to the mirror with
+ordinary OS syscalls, so ending its session mid-flight is unsafe (the measured defect). A task's writes
+are always `Mirror.WriteFile`-mediated, and TWO already-accepted, FROZEN subtests —
+`GCODEp_close_while_paused_discards_the_result` and `GCODEp_new_workspace_while_paused_discards_the_result`
+(`G-CODEp`, round 5, accepted `r19`) — require `POST /v1/code/close` and a second
+`POST /v1/code/workspace` to SUCCEED (`204`/`200`) while a task sits paused mid-turn, on the strength
+that the superseded task's result is discarded safely once `Mirror.WriteFile`'s `closed` check starts
+refusing. Reading `24CODE-P27`'s `taskRunning` half literally (refuse 409) would require un-freezing and
+rewriting those two accepted subtests, which this role's §6 ("never weaken a gate... once a unit's code
+exists, its gates are FROZEN") does not let the reviewer lane decide alone.
+
+**Options:**
+1. `taskRunning` stays OUT of scope for `openWorkspace`/`closeSession` — the existing discard-on-
+   supersede behavior (`G-CODEp`) is the correct, already-accepted answer for tasks; `24CODE-P27`'s
+   `taskRunning` mention is read as the finding's own imprecision (its measured reproduction and Reach
+   section both use a CHECK as the live writer, never a task), not a second required fix. `G-CODEp`
+   stays untouched.
+2. `taskRunning` is added to the exclusion too (refuse 409, matching checkRunning) — requires amending
+   `G-CODEp`'s two named subtests to expect `409`/refusal instead of success-with-discard, a change to
+   an already-accepted, frozen gate, with a recorded reason under this role's §6.
+3. Split the difference: `openWorkspace`/`closeSession` WAIT (briefly) for taskRunning the way `apply`/
+   `revert` wait on `actMu` for each other, rather than refusing — but a task runs for the length of a
+   full model turn (unbounded in practice), so waiting would make an ordinary workspace switch hang; this
+   option is likely foreclosed by the same reasoning `D-6`'s own ruling used for apply/revert ("that
+   would make apply/revert/streamTask block for as long as the check runs").
+
+**Recommendation:** option 1. `G-CODEp`'s discard-on-supersede design already makes ending a session
+mid-task SAFE by construction (the Mirror-mediated write path refuses after `closed`), so there is no
+measured defect for `taskRunning` to fix the way there is for `checkRunning` — `24CODE-P27`'s own
+evidence (package-level and real-wiring measurement, Reach section) exclusively exercises a check, never
+a task. Reopening `G-CODEp` on the strength of one finding's own imprecise wording, without a fresh
+measured reproduction against the task case, is the kind of "ruling learns the gate's own prior shape"
+risk this role exists to avoid on the other side of the ledger.
+
+**Proposer:** reviewer, 2026-10-13 (`REVIEW-CODE-r35.md`).
+
 (D-C1 [`surface/code`, `24CODE-P23`] ruled 2026-10-13 04:50 by the operator's session hand — option 1, the
 proposer's own recommendation, and the wire-shape answer it asked for: REFUSE, never wait. The ruling had
 already been filed as `OPEN-FINDINGS.md` `24CODE-P24` (`44f5dcee8`, 04:05) while the proposer's round was

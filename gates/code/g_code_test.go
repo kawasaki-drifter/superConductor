@@ -2139,6 +2139,100 @@ func TestCode(t *testing.T) {
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})
 
+	// G-CODEaf (C13, D-10, 24CODE-P27) — openWorkspace and closeSession are the two actors that END or
+	// SUPERSEDE a session, and `24CODE-P24`'s own "one thing at a time" ruling never named either of
+	// them: task, check, apply and revert each refuse 409 while a check is in flight, but a workspace
+	// switch or a close does not, so a check's real sandboxed subprocess — writing directly to the
+	// mirror via ordinary OS syscalls, never through `Mirror.WriteFile`, by design (`G-L39-C7d`) — keeps
+	// writing after the session it was started on is torn down and its directory snapshot-deleted
+	// (`Mirror.Close`'s one `ReadDir`-then-delete pass has no visibility into, or power over, a live
+	// external process). Reuses the SAME check-pause fixture (`ad_pause_check.py`,
+	// `codeADPausedMarker`/`codeADResumeMarker`) `G-CODEad` already established.
+	t.Run("GCODEaf_check_in_flight_refuses_workspace_switch_and_close", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEaf setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionID := *getCode(t, base, token).Session
+
+		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		_ = os.Remove(pausedPath)
+		_ = os.Remove(resumePath)
+
+		checkCh := postJSONAsync(base, "/v1/code/check", token,
+			fmt.Sprintf(`{"session":%q,"check_id":"python.run","target":%q}`, sessionID, codeADPauseScript))
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+
+		folderB := t.TempDir()
+		switchDuring := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		if switchDuring.status != 409 {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEaf FAILED (24CODE-P27): POST /v1/code/workspace while a check is in flight "+
+				"returned %d, want 409 (body: %s) — a workspace switch must not be allowed to supersede "+
+				"a session whose check is still writing into the mirror it is about to orphan.",
+				switchDuring.status, switchDuring.body)
+		}
+		var switchRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(switchDuring.body), &switchRefusal); err != nil || switchRefusal.Refusal != "check-running" {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEaf FAILED: the workspace switch's 409 body is not {error, refusal:\"check-running\"} "+
+				"— got %s.", switchDuring.body)
+		}
+
+		closeDuring := postJSON(t, base, "/v1/code/close", token, `{}`)
+		if closeDuring.status != 409 {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEaf FAILED (24CODE-P27): POST /v1/code/close while a check is in flight "+
+				"returned %d, want 409 (body: %s) — close ends the session (C13) while its real "+
+				"subprocess is still writing to the mirror that call is about to remove.",
+				closeDuring.status, closeDuring.body)
+		}
+		var closeRefusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(closeDuring.body), &closeRefusal); err != nil || closeRefusal.Refusal != "check-running" {
+			_ = os.WriteFile(resumePath, []byte("go"), 0o644)
+			<-checkCh
+			t.Fatalf("G-CODEaf FAILED: close's 409 body is not {error, refusal:\"check-running\"} — got %s.",
+				closeDuring.body)
+		}
+
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		checkRes := <-checkCh
+		if checkRes.err != nil {
+			t.Fatalf("G-CODEaf FAILED: the paused POST /v1/code/check: %v", checkRes.err)
+		}
+		if checkRes.resp.status != 200 {
+			t.Fatalf("G-CODEaf FAILED: the resumed check returned %d, want 200 (body: %s).",
+				checkRes.resp.status, checkRes.resp.body)
+		}
+		var checkResp wireCheckResult
+		if err := json.Unmarshal([]byte(checkRes.resp.body), &checkResp); err != nil || checkResp.Outcome != "passed" {
+			t.Fatalf("G-CODEaf FAILED: the resumed check did not report outcome=\"passed\" (body: %s).",
+				checkRes.resp.body)
+		}
+
+		switchAfter := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		if switchAfter.status != 200 {
+			t.Fatalf("G-CODEaf FAILED: a workspace switch after the check ended returned %d, want 200 "+
+				"(body: %s) — the in-flight flag must clear once the check is done, not stick.",
+				switchAfter.status, switchAfter.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 

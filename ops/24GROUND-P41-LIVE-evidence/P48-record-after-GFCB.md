@@ -168,3 +168,11 @@ The 38 still refused (`record-lost70-why-d3fa1bcfe.json`): 16 at the frame guard
 1 both. The entailer alone admits all 38. The adjunct guard is now the larger half and no gate names it yet.
 
 `zz_why.go.txt` updated: `sentenceContradicts` takes the preceding sentence since CWP-3.
+
+## Addendum, 13:42 on 13 Oct BST: after FCB-3/FCB-4 (`61f7c340e`, the `24GROUND-P56` fix)
+
+Replays at `4ac70d9f3`: unchanged. Original set 11 of 13 and 3 of 3; record 8 of 46 supported admitted, 8 of
+8 unsupported refused; 203 of 343; main admits nothing the installed build refuses. `24GROUND-P56` closes an
+over-admission (a condition-class operator exempted by the trailing-clause rule) and was not aimed at the 38.
+`gates/grounding-frame-precision` is green at this commit; `gates/L3.8` X10d/X10i red as before. The 22
+adjunct-guard rows still have no gate.

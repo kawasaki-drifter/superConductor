@@ -83,12 +83,14 @@ gate-only composition a real build never reaches (`H-code-f`'s own restriction a
 
 ---
 
-## Mutants — deferred to acceptance, correctly empty now
+## Mutants
 
-`mutants/` is empty (`gates/README.md`: a mutant patches an implementation, so it cannot precede one).
-At acceptance, after the builder's lever lands and G-L58-a is green, the reviewer writes at minimum:
-hardcode `serving: true` regardless of the lever (must red); drop the re-probe so the SECOND call still
-reads `true` while armed (must red, the specific "cached, not re-probed" shape this gate exists for).
+`mutants/g-l58-a-hardcode-serving-true.sh/.gate` — hardcodes `serving: true`/non-empty `model` on the
+failure path of `status()`, regardless of the lever. `mutants/g-l58-a-drop-the-reprobe.sh/.gate` — adds
+a package-level cache to `status()` so the first `e.bind(ctx)` result is reused on every later call
+instead of re-probed, the specific "cached, not re-probed" shape this gate exists for. Both verified
+RED via `sh scripts/mutants.sh --apply gates/L5.8/mutants/<name>.sh` at acceptance (round r40) —
+results recorded in `REVIEW-CODE-r40.md`.
 
 ---
 
@@ -110,3 +112,4 @@ half in Go... after `24CODE-P3` (1) to (5)").*
 | Date | Change | Reason |
 |---|---|---|
 | 2026-10-13 | **Created. Added G-L58-a** (`serving` re-probed, never cached) and its required lever, named as `H-L58-2`. Verified RED against the real `gate`-tagged binary (no lever exists, so the armed call still reports `serving:true`). | `docs/design/L3.9-L5.8-code-surface.md` S1; `cmd/scd/code.go:781-797`'s own "must not report stale" comment, never until now gated. |
+| 2026-10-13 | **Builder landed `H-L58-2`'s lever (`d4f7ce92c`), G-L58-a green. Added its two named mutants** (hardcode `serving:true`; drop the re-probe via a package-level cache). | `gates/README.md`: mutants cannot precede an implementation; one now exists. |

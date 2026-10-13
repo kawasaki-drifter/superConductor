@@ -70,5 +70,30 @@ builder did not). The prover's next pass reads the task set for a check that pas
 
 ## The run (the operator's hand, not a lane)
 
-`sh scripts/eval-run.sh --eval code-bakeoff-v1 --out ops/CODE-EVAL-evidence/run-1/` with the loop paused.
-The hand commits the evidence unread, then the summary. No lane starts the run.
+`sh scripts/eval-run.sh --eval code-bakeoff-v1 --out ops/CODE-EVAL-evidence/run-1.txt` with the loop
+paused. The hand commits the evidence unread, then the summary. No lane starts the run.
+
+**Amended 2026-10-13 16:15, operator's hand — the no-argument mode IS the real run, and the builder writes
+it.** `gates/code-eval/CONTRACT.md` §5 left "how a real run boots three instances" to the hand; the hand
+rules it here so the sanctioned runner is the whole route. `scripts/eval-run.sh` executes the registered
+script with NO arguments, appends its stdout and stderr to the one evidence file, and blackholes every
+proxy except Ollama's. So, builder — invoked with no arguments, `eval/code_bakeoff.py`:
+
+1. Works in a clean clone of `HEAD` under a scratch directory outside this tree (as the LIVE gates do),
+   and builds `scd` there with `-tags codeeval`.
+2. For each registered entrant, in order, one at a time: provisions and boots that binary the way
+   `scripts/run.sh` does (same sequence, a scratch run directory, a free loopback port), with
+   `SC_CODEEVAL_MODEL=<tag>`; confirms `GET /v1/code/_codeeval_models` reports that tag for `code` and
+   that the Code surface reports serving; drives every task five times in attach mode; stops the
+   instance, removes its run directory, and unloads the model before the next entrant, so peak memory
+   is per model.
+3. Prints the rows (one JSON object per line), then the summary table, to stdout.
+
+Rules for that mode: it reaches its own loopback instance with no proxy, whatever the environment says.
+It never touches a running appliance, this tree's or the main tree's `.run/`, `/Applications`, or the
+model store beyond reading it; it pulls nothing; `scripts/run.sh`'s behaviour for an ordinary run does
+not change. An entrant that fails to boot or bind is written as a row saying so and the run goes on to
+the next. A single task run that exceeds ten minutes is stopped and recorded as `error` with that
+reason; no other limit is added to the product's own. Report what was NOT built and what was not tried
+against a real model (the builder does not start a real-model run to find out — `--selfcheck` and the
+gates are its evidence; the first real run is the hand's and is expected to shake out boot problems).

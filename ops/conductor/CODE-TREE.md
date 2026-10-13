@@ -201,6 +201,12 @@ re-decide it: the product's own agent, a model override that exists only under a
 (gated absent from the shipped binary), three resident entrants, five runs a task, executable Python
 checks, task set committed before any run. The run itself is the hand's, with the loop paused.
 
+13 Oct 16:15: reviewer round r41 gated `Q-CODE-EVAL` (four gates RED, eight tasks, registry entry
+`code-bakeoff-v1`) and left "how a real run boots three instances" to the hand. Ruled in
+`TODO-CODE-EVAL.md`: the registered script's no-argument mode is the real run (that is how
+`scripts/eval-run.sh` invokes it), the builder writes it, it boots each entrant in a clean clone the way
+`scripts/run.sh` does, one model at a time. The hand still launches it, loop paused.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

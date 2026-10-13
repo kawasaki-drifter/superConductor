@@ -7513,3 +7513,72 @@ full standing-tripwire re-execution, all 5 LIVE ones individually.
 pass -- its own 6 arms were re-run unmodified (all PASS) but no new mutant was attempted against it.
 `gates/L5.7` remains untouched (standing gap, passes 187-212). `24WALR-P3`/G-WALR-d and `R3-5(a)`/G-LIVE-a
 are builder-greened and not yet mutant-accepted -- out of scope this pass, named for the next one.
+
+## 2026-10-13 -- PROVER PASS 214 (out-of-loop falsifier) at HEAD `d3fa1bcfe` (previous pass: 213 at `c91745529`)
+
+Orientation: 6 commits since pass 213. No mutant-pass acceptance landed in range -- two units gated RED
+at authoring and builder-greened, neither yet mutant-accepted (`gates/grounding-frame-precision` G-FPR
+amendment FPR-3/FPR-4 for `24GROUND-P46`/`P53`, explicitly marked "partial" by its own builder commit;
+`gates/grounding-acronym-lead-scope` G-ALS for `24GROUND-P55`), one reviewer ledger-hygiene commit, one
+`OPERATOR: deploy PENDING` commit not installed. Nothing meets this role's own "accepted since last pass"
+bar under §1, so no fresh falsify-by-execution target existed this pass. Used the gap for the standing
+tripwire re-run (always owed) and for §4b, deferred four consecutive passes per pass 213's own count --
+a fifth deferral would extend the exact streak §4b names as a finding in itself.
+
+**§4b, run this pass.** Re-read `docs/00-PRODUCT.md` fresh and whole (148 lines), not from memory. Self-
+check first: the working summary carried into this session (three verbs, full-lineage rule, L3.7/L3.8,
+the 2026-10-13 guard-model and v1-dogfood pins) matched the file on every point checked -- no self-drift
+to report. Then traced this pass's two in-flight units against the standing `24GROUND-P41` risk named in
+`OPEN-FINDINGS.md` (the frame/adjunct guards were found LEXICAL-BACKEND-ONLY, inert the moment the real
+entailer -- the appliance's normal mode -- is active): is FPR-3/FPR-4's `frameOperatorSenseActive` or
+G-ALS's `leadNamesOwnAcronym` precondition more of that same inert-guard shape, built and gated while
+the mechanism it strengthens does not run in production? Measured by call graph, not assumed:
+`frameOperatorSenseActive` is reached from `frameOperatorsIn` (`api/grounding/support.go:3412`), which
+is called from BOTH `frameGuard` (`support.go:1332`, hoisted into `sentenceBacks`/`sentenceScore` and run
+at `support.go:449-458` BEFORE `v.Entailer.Entails`, "regardless of which Entailer is installed" per the
+24GROUND-P41 fix's own comment at `support.go:2446`) AND the lexical-only `sentenceBacksClaim`
+(`support.go:2599`). `leadNamesOwnAcronym` is reached from `dropsFrontedAdjunct` (`support.go:2727`),
+called from BOTH `adjunctGuard` (`support.go:1413`, same hoist, same pre-Entailer call site) AND
+`sentenceBacksClaim` (`support.go:2653`). Both fixes land on the SHARED, backend-independent guard the
+24GROUND-P41 hoist already put in front of the real entailer -- they strengthen the mechanism that
+actually runs in the appliance's normal mode, tracing directly to `docs/00` §3's immutable over-grounding
+zero via an already-landed fix, not to loop-introduced scaffolding. **CLEARED -- not drift.**
+
+**Independent execution check of the builder's own self-reported HOLE**, rather than trusting the commit
+message: ran `TestGroundingFramePrecision` -- `GFPRlex` FAILS 1/11 on exactly `provided_admit`, `GFPRreal`
+PASSES 11/11, matching `TODO-grounding-frame-precision-amendment-builder.md`'s claim precisely. Ran
+`TestGroundingAcronymLeadScope` -- PASS. Ran `go test ./api/grounding/...` -- the same 5 failures the
+builder's TODO names (`TestChunkEntailmentScoreWithFallbackDocScoped_ProductionWiring`,
+`TestZeroReason_Native_NonEntailment_CarriesRawProb`, `TestZeroReason_Native_EntailerError`,
+`TestZeroReason_Native_ScoreAboveZero_ReasonAbsent`, `TestZeroReason_Native_HighestProbWins_...`),
+confirmed pre-existing (`REVIEW-r255-p41-uncommitted-builder-fix-not-accepted.md`, D-30) and not widened
+by this diff. No new finding -- an honestly-reported HOLE, independently re-measured, holds.
+
+**Tripwires -- all 5 standing LIVE ones individually re-run, not assumed:** `citations.sh --check`
+violations=0 (`cited=440 resolving=435 declared=0`); `lineage.sh --check` violations=0 (files=423);
+`TestG09` PASS; `just tripwire` deterministic subset GREEN. **seal-fails-closed**
+(`TestG_L23[abcd]_SoftwareKeyRefused/SESealRoundTrip/TamperFailsClosed/CryptoShred`) -> PASS, all 4,
+REACHABLE this round. **sandbox-denies-network** (`TestG12a_NetworkDeniedByEnforcement`, `-tags 'gate
+livegate'`) -> PASS. **provenance-never-launders** (`TestG13e_MlxLabelledSwapStillRefused`, same tags) ->
+UNREACHABLE-PER-ROUND, identical diagnosed cause to pass 213 (HTTP 503, "no eligible, available model for
+capability 'reason' at classification 'unclassified'") -- stated as the SAME cause persisting across two
+consecutive passes, not re-diagnosed as new; the roster/loadout precondition has not changed.
+**record-append-only** (`TestG22a_RecordIsAppendOnly`) -> PASS. **no-unauthenticated-file-read**
+(`TestGStoreI_TraversalTagFailsClosed`) -> PASS.
+
+**Probe classes run:** (1) orientation diff against pass 213's recorded HEAD. (2) §4b fresh re-read of
+`docs/00` in full plus a self-drift check against this session's own working summary. (3) call-graph/seam
+probe testing whether this pass's two builder-greened fixes sit on the backend-shared hoisted guard path
+or the lexical-only path -- the specific drift shape the standing `24GROUND-P41` pin names. (4)
+independent execution re-check of the builder's own self-reported HOLE and pre-existing-failure claims,
+rather than trusting the commit message. (5) full standing-tripwire re-execution, all 5 individually, by
+exact function name with the correct build tags (`TestG12a`/`TestG13e` need `-tags 'gate livegate'`,
+silently print "no tests to run" under plain `-tags gate` otherwise -- noted so a future pass does not
+mistake that for a pass).
+
+**No OPEN finding from the classes run this pass.** Not run, gap named: no fresh mutant was written
+against any unit, because nothing met the "accepted since last pass" bar to mutate. `gates/L5.7` remains
+untouched (standing gap, passes 187-214). `24WALR-P3`/G-WALR-d and `R3-5(a)`/G-LIVE-a are now carried
+across THREE consecutive prover passes (212, 213, 214) builder-greened and un-mutant-accepted -- naming
+the length of the carry as a pattern worth a reviewer/adjudicator look, not ruling on it: this role does
+not decide gate-acceptance priority, only that the streak is now long enough to flag.

@@ -217,6 +217,13 @@ prover saw the hand's `ops/conductor/STOP` appear (touched at 17:02 so the revie
 `24CODE-P30` ahead of the ruling) and ended its pass early. `24CODE-P28`'s fix has therefore had no
 completed prover pass; pass eleven owes it. `ops/conductor/ADDENDUM.md` §0 now says what that file is.
 
+13 Oct 19:41: prover pass eleven completed (this time STOP was touched during the reviewer, and the
+prover ran to its end) and found `24CODE-P32`: `runTaskCheck` checks supersession under one mutex and
+announces `taskCheckRunning` under another, so for two instructions a closer can see no run in
+flight; 0 of 3,300 natural trials, 100% under a forced sequence. Ruled as `24CODE-P33`: accepted at
+HIGH by property class; one atomic span under `actMu` as `runCheck` already does; gated as `G-CODEah`
+with a gate-only pause lever at that instant. The bake-off run waits for the fix and the re-sweep.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

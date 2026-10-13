@@ -188,6 +188,13 @@ eleven minutes, and paused the loop. This sweep took 35 minutes (11:37–12:11).
 36 (an audit of the SwiftUI client against `24CODE-P27`/`24CODE-P28`, no source change) was found
 uncommitted after its session ended and was landed unchanged as `832a324ed`.
 
+13 Oct 14:05: third operator full sweep, at `70fff5ffe`, after the reviewer's repair of `24CODE-P29`
+(`8c2f620ec`, round r38: fifteen slash patterns anchored, seven rotted mutants re-anchored) — PASS, 51 of
+51 mutants RED, each gate GREEN before its mutation (`ops/conductor/SWEEP-CODE-20261013-1401.md`,
+13:25–14:01). The hand's half of `24CODE-P29` is done; the reviewer cites that file to close
+`24CODE-P28`, `24CODE-P29` and the pending sweep citations of rounds r36–r37. The loop was halted by
+`ops/conductor/STOP` for the sweep and relaunched after this commit.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

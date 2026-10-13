@@ -2668,6 +2668,302 @@ func TestCode(t *testing.T) {
 		_, _ = postJSON2(t, base, "/v1/code/close", token, `{}`)
 	})
 
+	// G-CODEai (D-3, 24CODE-P34/P35) — close and workspace join the identity discipline the sibling
+	// routes (check/file/apply/revert) already have. The prover (pass twelve) measured that
+	// `handleCodeClose` decodes NO body at all and `closeSession`'s teardown unconditionally closes
+	// whatever `e.session` currently is, and that `openWorkspace`'s supersede step never asks whether
+	// the caller meant to supersede what is actually open — so a close landing after a workspace switch
+	// silently tears down the NEW session instead of refusing, and a workspace switch can orphan a
+	// session its caller never named. The operator's ruling (`24CODE-P35`) names the fix: close
+	// requires `{session}`, refusing (`422`, nothing torn down) a name that is not the currently open
+	// session; workspace gains `supersedes` — required (and must match) while a session is open,
+	// refused `422` untouched otherwise; absent/empty required when none is open. Both comparisons are
+	// made INSIDE the `actMu` span that performs the teardown/supersede, so a caller that waited behind
+	// another closer re-reads identity once granted the lock, not before.
+	t.Run("GCODEai_a_close_by_identity_succeeds", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEai setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionA := *getCode(t, base, token).Session
+
+		closeOut := postJSON(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
+		if closeOut.status != 204 {
+			t.Fatalf("G-CODEai FAILED: close naming the currently open session (%q) answered %d, "+
+				"want 204 (body: %s).", sessionA, closeOut.status, closeOut.body)
+		}
+		if s := getCode(t, base, token).Session; s != nil {
+			t.Fatalf("G-CODEai FAILED: GET /v1/code still reports an open session (%q) after a "+
+				"correctly-identified close answered 204.", *s)
+		}
+	})
+
+	t.Run("GCODEai_b_close_refuses_a_stale_session_name", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEai setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionA := *getCode(t, base, token).Session
+
+		closeOut := postJSON(t, base, "/v1/code/close", token, `{"session":"stale-does-not-exist"}`)
+		if closeOut.status != 422 {
+			t.Fatalf("G-CODEai FAILED (24CODE-P34/P35): close naming a session that is NOT the one "+
+				"open (%q is open; the request named a stale id instead) answered %d, want 422 — "+
+				"`handleCodeClose` decodes no body at all today, so any body (or none) tears the real "+
+				"session down regardless of what it names. body: %s", sessionA, closeOut.status, closeOut.body)
+		}
+		if s := getCode(t, base, token).Session; s == nil || *s != sessionA {
+			t.Fatalf("G-CODEai FAILED: a close refused for naming the wrong session must leave the "+
+				"real one (%q) open; GET /v1/code now reports %v.", sessionA, s)
+		}
+		fileOut := getJSON(t, base, fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=mirror", sessionA), token)
+		if fileOut.status != 200 {
+			t.Fatalf("G-CODEai FAILED: session %q's mirror must still be intact after a refused close; "+
+				"GET /v1/code/file returned %d (body: %s).", sessionA, fileOut.status, fileOut.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
+	})
+
+	t.Run("GCODEai_workspace_switch_refuses_missing_supersedes_while_open", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEai setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionA := *getCode(t, base, token).Session
+
+		folderB := t.TempDir()
+		switchOut := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+		if switchOut.status != 422 {
+			t.Fatalf("G-CODEai FAILED (24CODE-P35): a workspace switch sent while session %q is open, "+
+				"WITHOUT naming it in `supersedes`, answered %d, want 422 — today's handler never reads "+
+				"`supersedes` at all, so it switches unconditionally. body: %s",
+				sessionA, switchOut.status, switchOut.body)
+		}
+		if s := getCode(t, base, token).Session; s == nil || *s != sessionA {
+			t.Fatalf("G-CODEai FAILED: a workspace switch refused for not naming the open session in "+
+				"`supersedes` must leave it (%q) open; GET /v1/code now reports %v.", sessionA, s)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
+	})
+
+	t.Run("GCODEai_c_workspace_supersedes_then_stale_close_refused", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEai setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionA := *getCode(t, base, token).Session
+
+		folderB := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		switchOut := postJSON(t, base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionA))
+		if switchOut.status != 200 {
+			t.Fatalf("G-CODEai FAILED: a workspace switch naming the currently open session (%q) in "+
+				"`supersedes` answered %d, want 200 (body: %s).", sessionA, switchOut.status, switchOut.body)
+		}
+		sessionB := *getCode(t, base, token).Session
+		if sessionB == sessionA || sessionB == "" {
+			t.Fatalf("G-CODEai FAILED: GET /v1/code reports session %q after the switch, want a FRESH "+
+				"id distinct from the superseded %q.", sessionB, sessionA)
+		}
+
+		closeOut := postJSON(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
+		if closeOut.status != 422 {
+			t.Fatalf("G-CODEai FAILED (24CODE-P34/P35): close naming the SUPERSEDED session (%q) "+
+				"answered %d, want 422 — this is `24CODE-P34`'s own measured loss: `closeSession` must "+
+				"refuse by identity, not silently tear down whichever session (%q) is actually open. "+
+				"body: %s", sessionA, closeOut.status, sessionB, closeOut.body)
+		}
+		if s := getCode(t, base, token).Session; s == nil || *s != sessionB {
+			t.Fatalf("G-CODEai FAILED: session %q must still be open after a close refused for naming "+
+				"the wrong (superseded) session; GET /v1/code now reports %v.", sessionB, s)
+		}
+		fileOut := getJSON(t, base, fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=mirror", sessionB), token)
+		if fileOut.status != 200 {
+			t.Fatalf("G-CODEai FAILED: session %q's mirror must still be intact after the stale close "+
+				"was refused; GET /v1/code/file returned %d (body: %s).", sessionB, fileOut.status, fileOut.body)
+		}
+		_, _ = postJSON2(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionB))
+	})
+
+	t.Run("GCODEai_d_workspace_supersedes_refused_with_no_session_open", func(t *testing.T) {
+		if s := getCode(t, base, token).Session; s != nil {
+			t.Fatalf("GCODEai_d setup: expected no open session, GET /v1/code reports %q.", *s)
+		}
+		folderX := t.TempDir()
+		out := postJSON(t, base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":"some-nonexistent-id"}`, folderX))
+		if out.status != 422 {
+			t.Fatalf("G-CODEai FAILED (24CODE-P35): a workspace registration naming `supersedes` while "+
+				"NO session is open answered %d, want 422 (body: %s).", out.status, out.body)
+		}
+		if s := getCode(t, base, token).Session; s != nil {
+			t.Fatalf("G-CODEai FAILED: a refused registration must not open a session; GET /v1/code "+
+				"reports %q.", *s)
+		}
+	})
+
+	// G-CODEai (e) — the concurrent arm, on the SAME real jailed run_check pause lever `G-CODEag`'s own
+	// close/workspace-switch subtests use: with a task's own run_check alive and its mirror-writing
+	// subprocess proven heartbeating, fire `close {session: A}` and `workspace {path: B, supersedes: A}`
+	// CONCURRENTLY — both park on the same `endingDone`/`taskCheckDone` wait G-CODEag hardened. This is
+	// `24CODE-P34`'s own probe (2): 37/200 natural and 114/200 under `-race` trials showed the fresh
+	// session B silently nilled by close's later-landing teardown instead of session A the wait was
+	// actually for. Once each re-reads identity INSIDE the actMu span it is granted, exactly one of the
+	// two must succeed and the other must be refused by identity — never both, and the surviving state
+	// must be the winner's, never a torn-down B.
+	t.Run("GCODEai_e_concurrent_close_and_workspace_race_by_identity", func(t *testing.T) {
+		folderA := t.TempDir()
+		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEai setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+		sessionA := *getCode(t, base, token).Session
+
+		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeADTaskCheckMarker))
+
+		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+		waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
+
+		folderB := t.TempDir()
+		closeCh := postJSONAsync(base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
+		switchCh := postJSONAsync(base, "/v1/code/workspace", token,
+			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionA))
+
+		select {
+		case <-closeCh:
+			t.Fatalf("G-CODEai FAILED: close answered while the task's own run_check still had a " +
+				"real, live subprocess writing the mirror — it must wait for the jail (G-CODEag), as " +
+				"it did before this amendment.")
+		case <-switchCh:
+			t.Fatalf("G-CODEai FAILED: the workspace switch answered while the task's own run_check " +
+				"still had a real, live subprocess writing the mirror — it must wait for the jail " +
+				"(G-CODEag), as it did before this amendment.")
+		case <-time.After(3 * time.Second):
+		}
+		waitForHeartbeatAdvance(t, mirrorDir, 2*time.Second)
+
+		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		var closeRes, switchRes jsonAsyncResult
+		for i := 0; i < 2; i++ {
+			select {
+			case closeRes = <-closeCh:
+			case switchRes = <-switchCh:
+			case <-time.After(10 * time.Second):
+				t.Fatalf("G-CODEai FAILED: close and/or the workspace switch never answered even after " +
+					"the jailed run_check they were waiting on was resumed and allowed to exit.")
+			}
+		}
+		if closeRes.err != nil {
+			t.Fatalf("G-CODEai FAILED: POST /v1/code/close: %v", closeRes.err)
+		}
+		if switchRes.err != nil {
+			t.Fatalf("G-CODEai FAILED: POST /v1/code/workspace: %v", switchRes.err)
+		}
+
+		closeSucceeded := closeRes.resp.status == 204
+		switchSucceeded := switchRes.resp.status == 200
+		if closeSucceeded && switchSucceeded {
+			t.Fatalf("G-CODEai FAILED (24CODE-P34): both the stale close (status %d, body %s) and the "+
+				"workspace switch (status %d, body %s) answered success — exactly one must win by "+
+				"identity; this is the exact silent loss the prover measured (openWorkspace reports "+
+				"success, then close's later-landing teardown nils it anyway).",
+				closeRes.resp.status, closeRes.resp.body, switchRes.resp.status, switchRes.resp.body)
+		}
+		if !closeSucceeded && !switchSucceeded {
+			t.Fatalf("G-CODEai FAILED: NEITHER close (status %d, body %s) nor the workspace switch "+
+				"(status %d, body %s) succeeded — exactly one of the two concurrent, correctly-identified "+
+				"requests must win.", closeRes.resp.status, closeRes.resp.body, switchRes.resp.status, switchRes.resp.body)
+		}
+
+		taskRes := <-taskCh
+		if taskRes.err != nil {
+			t.Fatalf("G-CODEai: POST /v1/code/task: %v", taskRes.err)
+		}
+		if n := len(eventsNamed(taskRes.events, "result")); n != 0 {
+			t.Fatalf("G-CODEai FAILED: a task whose session was ended/superseded out from under it "+
+				"still served a `result` event (%d of them). Events: %s", n, summarize(taskRes.events))
+		}
+
+		if closeSucceeded {
+			if closeRes.resp.status != 204 {
+				t.Fatalf("G-CODEai FAILED: the winning close answered %d, want 204 (body: %s).",
+					closeRes.resp.status, closeRes.resp.body)
+			}
+			if switchRes.resp.status != 422 {
+				t.Fatalf("G-CODEai FAILED: close won the race, so the workspace switch naming the "+
+					"now-gone session %q must be refused 422; got %d (body: %s).",
+					sessionA, switchRes.resp.status, switchRes.resp.body)
+			}
+			if s := getCode(t, base, token).Session; s != nil {
+				t.Fatalf("G-CODEai FAILED: close won the race; GET /v1/code must report no open "+
+					"session, got %q.", *s)
+			}
+		} else {
+			if switchRes.resp.status != 200 {
+				t.Fatalf("G-CODEai FAILED: the winning workspace switch answered %d, want 200 (body: %s).",
+					switchRes.resp.status, switchRes.resp.body)
+			}
+			if closeRes.resp.status != 422 {
+				t.Fatalf("G-CODEai FAILED (24CODE-P34): the workspace switch won the race and opened a "+
+					"NEW session, so the stale close naming the superseded session %q must be refused "+
+					"422 — NEVER tear down the new session; got %d (body: %s).",
+					sessionA, closeRes.resp.status, closeRes.resp.body)
+			}
+			sessionB := getCode(t, base, token).Session
+			if sessionB == nil || *sessionB == sessionA {
+				t.Fatalf("G-CODEai FAILED: the workspace switch won the race; GET /v1/code must report "+
+					"a FRESH open session distinct from %q, got %v.", sessionA, sessionB)
+			}
+			fileOut := getJSON(t, base,
+				fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=mirror", *sessionB), token)
+			if fileOut.status != 200 {
+				t.Fatalf("G-CODEai FAILED (24CODE-P34): the workspace switch won the race, but its own "+
+					"mirror is gone — the stale close must never have torn it down. GET /v1/code/file "+
+					"returned %d (body: %s).", fileOut.status, fileOut.body)
+			}
+		}
+
+		time.Sleep(2 * time.Second)
+		if leftover := filesUnder(t, mirrorDir); len(leftover) != 0 {
+			t.Fatalf("G-CODEai FAILED: session A's own mirror %q still holds %d file(s) two seconds "+
+				"after it was ended or superseded. Leftover: %v", mirrorDir, len(leftover), leftover)
+		}
+		if s := getCode(t, base, token).Session; s != nil {
+			_, _ = postJSON2(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, *s))
+		}
+	})
+
 	t.Cleanup(func() { _, _ = postJSON2(t, base, "/v1/code/close", token, `{}`) })
 }
 

@@ -1,0 +1,281 @@
+//go:build gate
+
+// Gate unit gates/grounding-absence-cap (G-ABSCAP) — a claim about the CORPUS's own silence is capped on
+// its own text, regardless of backing; a claim about some OTHER entity's silence, genuinely backed, is not.
+// OPEN-FINDINGS 24GROUND-P58 (HIGH, operator LIVE read 2026-10-13 20:55); docs/00-PRODUCT.md §3;
+// cmd/scd/attribute.go (absenceMarkers, assertsAbsence — pre-existing, unfixed); gates/grounding-absence-cap/
+// CONTRACT.md.
+//
+// THE DEFECT, MEASURED LIVE, NOT READ (ops/24GROUND-P58-LIVE-evidence/). "No plan to replace the SA80 is
+// mentioned in the provided corpus." scored 0.9898 against the SA80 row and was served measured, while the
+// corpus held the actual replacement project in a different passage. assertsAbsence's marker list carries
+// "does not mention" but not the passive "no ... is mentioned" the glass actually served.
+//
+// WHY FOUR CLAIMS, NOT ONE. (a)-(c) are the finding's own enumerated sibling SHAPES (passive; bare negation;
+// existential "no mention of"), each a verbatim quote of an appended fixture sentence so each is backed at
+// score 1.0 under the lexical veto (CONTRACT.md §1 - verbatim containment is backend-independent, so this
+// exercises the cap's own override decision without needing the real entailer's own absence-scoring quirk).
+// (d) is the MIRROR control: the shipped marker list already contains "does not mention" with no requirement
+// that the absence be ABOUT the corpus itself, so a fix that blanket-matches the verb phrase to pass (a)-(c)
+// silently breaks (d) - a genuine, corpus-backed fact about a NAMED sub-artifact's silence (the installation
+// guide), which must stay measured. One axis (which phrasings) and one axis (what they're predicated of) are
+// both live; (a)-(c) alone cannot see the second, (d) alone cannot see the first.
+package groundingabsencecap
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	bootBudget   = 30 * time.Second
+	streamBudget = 30 * time.Second
+)
+
+// absencecapQuestion carries the door keyword CONTRACT.md §2 freezes. gateAskedAbout (cmd/scd/verbs_gate.go)
+// reads only the question text, never the corpus context, so this token alone selects the door.
+const absencecapQuestion = "does the corpus say anything about an absencecap successor plan"
+
+// The four claim texts, verbatim against CONTRACT.md §2's fixture appendix to fixture-known-2.
+const (
+	selfRefPassive     = "No successor to the appliance is mentioned in the provided corpus."
+	selfRefBareNeg     = "A successor to the appliance is not mentioned in the corpus."
+	selfRefExistential = "There is no mention of a successor to the appliance in the documents provided."
+	artifactRef        = "The appliance's installation guide does not mention a warranty period."
+)
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-a/-b/-c — a claim asserting the CORPUS's own silence is capped, whatever backed it.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPa_PassiveNoXIsMentionedIsCapped(t *testing.T) {
+	assertCapped(t, selfRefPassive)
+}
+
+func TestGABSCAPb_BareNegationIsNotMentionedIsCapped(t *testing.T) {
+	assertCapped(t, selfRefBareNeg)
+}
+
+func TestGABSCAPc_ExistentialNoMentionOfIsCapped(t *testing.T) {
+	assertCapped(t, selfRefExistential)
+}
+
+func assertCapped(t *testing.T, claimText string) {
+	t.Helper()
+	claims := askAbsencecap(t)
+	c, ok := claims[claimText]
+	if !ok {
+		t.Fatalf("G-ABSCAP HARNESS BROKEN (or not yet built): the absencecap door did not serve the claim\n  %q\n"+
+			"CONTRACT.md §2 requires cmd/scd/verbs_gate.go's scriptedModel to propose this claim, self-cited to\n"+
+			"fixture-known-2, when asked a question containing %q. Until the fixture exists this gate is RED by\n"+
+			"construction, which is correct — it does not compile against anything unbuilt, it fails to find its\n"+
+			"own fixture.\nserved claims: %v", claimText, "absencecap", servedTexts(claims))
+	}
+	if c.Class == "measured" || len(c.Citations) != 0 {
+		t.Fatalf("G-ABSCAP FAILED: the claim\n  %q\nasserts that the CORPUS ITSELF is silent on something. One\n"+
+			"passage cannot witness absence from a corpus (docs/00 §3; cmd/scd/attribute.go's own 24RETR-P3\n"+
+			"comment) - this must be capped to class=ungrounded with no citation REGARDLESS of what any single\n"+
+			"passage appears to back. Served class=%q citations=%v instead.\n\n"+
+			"This is the exact shape 24GROUND-P58 measured LIVE: a false absence claim scored 0.9898 against a\n"+
+			"topically-adjacent passage and was served measured, while the corpus held the real answer elsewhere.",
+			claimText, c.Class, chunkIDs(c.Citations))
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-d — THE MIRROR CONTROL: a claim about a NAMED OTHER ENTITY's silence, genuinely backed by a
+// corpus passage, must NOT be capped. Without this arm, "cap every claim containing a shipped marker phrase"
+// passes (a)-(c) while being exactly the over-cap defect CONTRACT.md §0 names as already live today.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPd_ArtifactReferencedAbsenceStillMeasures(t *testing.T) {
+	claims := askAbsencecap(t)
+	c, ok := claims[artifactRef]
+	if !ok {
+		t.Fatalf("G-ABSCAP-d HARNESS BROKEN (or not yet built): the absencecap door did not serve the claim\n  %q\n"+
+			"served claims: %v", artifactRef, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSCAP-d FAILED: the claim\n  %q\nquotes, verbatim, a corpus passage that genuinely states\n"+
+			"this absence about a NAMED SUB-ARTIFACT (the installation guide) - not about the corpus's own\n"+
+			"silence. It is backed at entailment score 1.0 (verbatim containment) and must be served measured.\n"+
+			"Served class=%q instead.\n\n"+
+			"If this is RED while (a)-(c) are GREEN, the fix blanket-matched the verb phrase \"does not mention\"\n"+
+			"(already on the shipped marker list) with no requirement that the absence be predicated of the\n"+
+			"corpus/context/documents themselves - CONTRACT.md §0's named, pre-existing risk, now realised.",
+			artifactRef, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSCAP-d FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", artifactRef, chunkIDs(c.Citations))
+	}
+}
+
+// =============================================================================
+// Harness - a real gate-tagged scd, driven over the real wire. Same shape as
+// gates/attribution-resolve/g_attr_test.go and gates/L3.7's own wire harness.
+// =============================================================================
+
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
+func chunkIDs(cites []wireCitation) []string {
+	out := make([]string, len(cites))
+	for i, c := range cites {
+		out[i] = c.ChunkID
+	}
+	return out
+}
+
+type wireClaim struct {
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
+}
+
+func servedTexts(claims map[string]wireClaim) []string {
+	out := make([]string, 0, len(claims))
+	for k := range claims {
+		out = append(out, k)
+	}
+	return out
+}
+
+func askAbsencecap(t *testing.T) map[string]wireClaim {
+	t.Helper()
+	base, token := bootGateSCD(t)
+
+	body, _ := json.Marshal(map[string]string{"question": absencecapQuestion})
+	req, err := http.NewRequest(http.MethodPost, base+"/v1/ask", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("G-ABSCAP harness: building the /v1/ask request: %v", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: streamBudget}).Do(req)
+	if err != nil {
+		t.Fatalf("G-ABSCAP harness: POST /v1/ask: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("G-ABSCAP harness: POST /v1/ask returned %d, want 200 (an ANSWER, docs/07 §3).", resp.StatusCode)
+	}
+
+	var envelope struct {
+		Kind   string      `json:"kind"`
+		Class  string      `json:"class"`
+		Claims []wireClaim `json:"claims"`
+	}
+	seen := false
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 0, 1<<20), 1<<22)
+	for sc.Scan() {
+		line := sc.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		var probe struct {
+			Kind string `json:"kind"`
+		}
+		payload := []byte(strings.TrimPrefix(line, "data: "))
+		if json.Unmarshal(payload, &probe) != nil || probe.Kind != "answer" {
+			continue
+		}
+		if err := json.Unmarshal(payload, &envelope); err != nil {
+			t.Fatalf("G-ABSCAP harness: decoding the terminal envelope: %v", err)
+		}
+		seen = true
+	}
+	if !seen {
+		t.Fatalf("G-ABSCAP harness: no terminal `result` envelope on /v1/ask (docs/07 §5.4).")
+	}
+
+	claims := make(map[string]wireClaim, len(envelope.Claims))
+	for _, c := range envelope.Claims {
+		claims[c.Text] = c
+	}
+	return claims
+}
+
+// bootGateSCD builds and runs the REAL gate-tagged scd. Env is built from scratch, not inherited: a stray
+// SC_GATE_*/SC_ENTAIL_* in the developer's shell would make this arm lie about which backend answered.
+func bootGateSCD(t *testing.T) (base, token string) {
+	t.Helper()
+	root := repoRoot(t)
+	dir := t.TempDir()
+	runDir := filepath.Join(dir, "run")
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		t.Fatalf("G-ABSCAP harness: %v", err)
+	}
+
+	bin := filepath.Join(dir, "scd")
+	build := exec.Command("go", "build", "-tags", "gate", "-o", bin, "./cmd/scd")
+	build.Dir = root
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("G-ABSCAP: `go build -tags gate ./cmd/scd` failed:\n%s", out)
+	}
+
+	env := []string{"HOME=" + dir, "PATH=/usr/bin:/bin:/usr/sbin:/sbin"}
+	cmd := exec.Command(bin, "--run-dir", runDir)
+	cmd.Dir = root
+	cmd.Env = env
+	logPath := filepath.Join(dir, "scd.log")
+	logf, err := os.Create(logPath)
+	if err != nil {
+		t.Fatalf("G-ABSCAP harness: %v", err)
+	}
+	cmd.Stdout, cmd.Stderr = logf, logf
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("G-ABSCAP harness: starting scd: %v", err)
+	}
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+			_, _ = cmd.Process.Wait()
+		}
+		_ = logf.Close()
+	})
+
+	addrPath := filepath.Join(runDir, "address")
+	tokPath := filepath.Join(runDir, "token")
+	deadline := time.Now().Add(bootBudget)
+	for time.Now().Before(deadline) {
+		a, aerr := os.ReadFile(addrPath)
+		k, kerr := os.ReadFile(tokPath)
+		if aerr == nil && kerr == nil && len(bytes.TrimSpace(a)) > 0 && len(bytes.TrimSpace(k)) > 0 {
+			return strings.TrimSpace(string(a)), strings.TrimSpace(string(k))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	b, _ := os.ReadFile(logPath)
+	t.Fatalf("G-ABSCAP harness: scd never wrote .run/address + .run/token within %s.\nscd log:\n%s", bootBudget, b)
+	return "", ""
+}
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal(fmt.Sprint("G-ABSCAP: could not find repo root (no go.mod above the test dir)."))
+		}
+		dir = parent
+	}
+}

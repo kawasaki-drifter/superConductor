@@ -224,6 +224,15 @@ flight; 0 of 3,300 natural trials, 100% under a forced sequence. Ruled as `24COD
 HIGH by property class; one atomic span under `actMu` as `runCheck` already does; gated as `G-CODEah`
 with a gate-only pause lever at that instant. The bake-off run waits for the fix and the re-sweep.
 
+13 Oct 22:20: prover pass twelve (completed) found `24CODE-P34`: `close` and `workspace` carry no identity
+against each other — close reads no body, so a close that lands after a workspace switch tears down the
+new session (300/300 minimal, 37–114/200 through the ending wait). Ruled as `24CODE-P35`: the two ending
+routes join D-3 — close requires `{session}`, workspace gains `supersedes`, both refused `422` by identity
+inside the `actMu` span; `docs/07` amended; `TODO-L5.8.md` Round 4 for the client; gated as `G-CODEai`
+with a concurrent arm on the existing pause lever. The bake-off run waits again. That is three
+consecutive prover passes each finding one real defect in the ending paths; the hand notes it and does
+not change the method.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

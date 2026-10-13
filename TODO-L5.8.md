@@ -127,3 +127,15 @@ this is new scope; each line is an S-clause or a wire shape that already exists.
 client: `CodeClient.swift`'s refusal decode and `CodeView.swift`'s `anyActionRunning` gating are both
 generic across all eight routes (never endpoint-specific), so both amendments were already covered by
 construction. No Swift file changed. `xcodebuild` Release re-verified `** BUILD SUCCEEDED **`.
+
+## Round 4 — operator-directed, 2026-10-13 22:20 (`24CODE-P35`): the ending routes name their session
+
+After `G-CODEai` is green on the wire (builder's own round first):
+
+- [ ] Close and Discard send `{session}` — the open session id the client already receives from
+      `GET /v1/code` — on `POST /v1/code/close`.
+- [ ] Changing workspace while a session is open sends `supersedes: <that session id>` on
+      `POST /v1/code/workspace`; with no session open it sends none.
+- [ ] A `422` from either route is shown as the plain words the server sent, then the client refreshes
+      `GET /v1/code` and draws what is actually open. No silent retry, no second close.
+- [ ] `xcodebuild` Release still succeeds (`-derivedDataPath "$PWD/build/dd"`); report what was NOT built.

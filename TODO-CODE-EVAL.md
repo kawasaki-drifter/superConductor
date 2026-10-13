@@ -1,0 +1,74 @@
+# TODO-CODE-EVAL — the code-model bake-off instrument (`Q-CODE-EVAL`)
+
+Operator-directed, 2026-10-13 15:40 (the operator's session hand, under the operator's word of 12 Oct
+07:40). Spec: `BUILD-QUEUE.md` `Q-CODE-EVAL`; `docs/design/L3.9-L5.8-code-surface.md` "Units and order",
+step 6; the runner's frozen surface, `gates/eval-runner/CONTRACT.md`. The question the instrument answers
+is one sentence: **through THIS agent, as served on THIS machine, which resident model finishes more
+tasks, and at what cost?** It is diagnostic. It changes no roster and no lane draws a roster conclusion
+from it.
+
+## What is fixed (do not re-decide)
+
+1. **The agent under test is the product's.** The loop, the tool set, the step cap, the jail, the mirror
+   and the decode settings are `cmd/scd` and `services/codeagent` as built. The ONLY thing the instrument
+   varies is which resident model the `code` capability is bound to.
+2. **That variation never exists in the shipped binary.** The model override lives behind a build tag
+   (`codeeval`) in its own file, as the gate composition lives behind `gate`. An untagged build has no
+   such symbol and reads no such setting. This is gated (below), not asserted.
+3. **Entrants:** `gpt-oss:20b`, `gemma4:26b`, `gemma4:31b-it-qat`. All resident. No pull. If
+   `scripts/eval-run.sh` refuses an entrant on lineage, file a `D-C` item with the refusal text and carry
+   on with the other two; do not work round the runner.
+4. **Five runs per task per model, at least.** The product's decode settings, unchanged. If the product
+   pins a seed, the `codeeval` composition varies it by run index and records it; nothing else moves.
+5. **Per run the instrument records:** task id, model, run index, seed; task success (the task's own
+   executable check, run by the driver after the agent stops, never by the model); terminal state
+   (answered · step cap · error · refused); steps used; tool calls issued and how many were schema-valid;
+   a loop flag (the same tool call with the same arguments three times, or the step cap reached with no
+   edit); wall clock; peak resident memory of the model runner, sampled, with the sampling interval
+   written down.
+6. **Committed before graded** (the runner's EV2). The task set and the reference solutions are in `HEAD`
+   before any run exists. Evidence goes under `ops/CODE-EVAL-evidence/`.
+7. **Checks are Python** — v1's only check toolchain.
+
+## Reviewer (authors the exam; first)
+
+- `gates/code-eval/CONTRACT.md`, then gates, RED first:
+  - **G-CEVAL-a — the override is not in the product.** Build untagged; the override symbol is absent and
+    the setting is ignored (the `code` capability still binds the roster's model). Build with `codeeval`;
+    the capability binds the named model.
+  - **G-CEVAL-b — a task's check discriminates.** For every task: the check FAILS on the untouched fixture
+    and PASSES with the reference solution applied. Driven by the driver's self-check mode, no model.
+  - **G-CEVAL-c — the record is whole.** A scripted-model run (the `docs/08` §3 carve-out) through the
+    driver yields one row per task × run with every field of item 5 present and plausible (a run that hit
+    the step cap says so; a scripted repeat sets the loop flag).
+  - **G-CEVAL-d — the model never sees the answer.** The reference solutions and the check's hidden
+    assertions are not inside the workspace handed to the agent.
+- **The task set**, `eval/code-bakeoff/tasks/<id>/`: a fixture workspace, the task text, the check, and
+  a reference solution kept outside the workspace. Eight to twelve tasks. Each is solvable inside the
+  product's step cap by the reference solution in three edits or fewer. Spread them: repair a failing
+  test; implement a function from its docstring and tests; a change that must touch two files
+  consistently; a bug whose symptom and cause are in different files; a change where one tempting edit
+  breaks an existing test; one task whose honest outcome is "no change needed", checked as such. Small
+  files, standard library only.
+- The registry entry (`eval/registry.json`, id `code-bakeoff-v1`) once the driver's path is known.
+- Mutants for the four gates; verify each one individually.
+
+## Builder (after the gates are RED)
+
+- The `codeeval`-tagged composition file (the model override; nothing else).
+- `eval/code_bakeoff.py`, the driver the registry names: for each entrant, each task, each run — copy the
+  fixture to a fresh directory, open that copy as a workspace through the real wire, send the task, let the agent finish, apply its change
+  set, run the task's check, close the session, write the row. A `--selfcheck` mode that needs no model
+  (G-CEVAL-b). A summary table per model at the end: tasks solved of N on a majority of runs, mean and
+  worst wall clock, peak memory, loop count, invalid-tool-call count.
+- Report what was NOT built.
+
+## A separate context verifies the task set
+
+The builder's `--selfcheck` over every task is the first verification (the reviewer wrote the tasks; the
+builder did not). The prover's next pass reads the task set for a check that passes for the wrong reason.
+
+## The run (the operator's hand, not a lane)
+
+`sh scripts/eval-run.sh --eval code-bakeoff-v1 --out ops/CODE-EVAL-evidence/run-1/` with the loop paused.
+The hand commits the evidence unread, then the summary. No lane starts the run.

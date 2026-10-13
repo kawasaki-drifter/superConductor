@@ -25,7 +25,7 @@ and nothing here grants a deploy. **2026-10-12 09:30, operator's hand: the Swift
 in parallel, from `TODO-L5.8.md` — the builder takes it up in any round with no gated L3.9 work. The
 reviewer's wire-half exam still waits for `24CODE-P3` (1) to (5).**
 
-### Q-CODE-EVAL — the code-model bake-off instrument (QUEUED in this tree, after Q-L3.9 is accepted)
+### Q-CODE-EVAL — the code-model bake-off instrument (OPEN in this tree since 2026-10-13 15:40)
 
 A registered eval through `scripts/eval-run.sh`: fixture workspaces with executable pass/fail checks, at
 least five runs per task, recording task success, schema-valid tool calls, loops, wall clock and peak
@@ -33,6 +33,13 @@ memory, driven through the L3.9 agent itself. Task set authored and verified by 
 committed before it is graded. First run: gpt-oss:20b, gemma4:26b and gemma4:31b-it-qat (all resident), diagnostic
 only; the 31B was pulled for this at the operator's word on the review (2026-10-11). Why, and which challengers: `docs/reviews/2026-10-11-code-model-lineage-review.md`. No pull, no
 roster change, no MBOM entry — those are the operator's.
+
+**2026-10-13 15:40, operator's hand: this unit is OPEN NOW.** Its precondition is `Q-L3.9`, not
+`Q-L5.8`'s LIVE read: the reviewer closed the last open row on the verb in round r39 against the 51-of-51
+sweep (`ops/conductor/SWEEP-CODE-20261013-1401.md`). The prover keeps falsifying the verb on its own
+cadence; that does not hold this unit. Who does what is in `TODO-CODE-EVAL.md`. The first RUN is the
+operator's hand's, with the loop paused — three resident models cannot share memory with fixture boots,
+and the run outlasts a lane session.
 
 ---
 

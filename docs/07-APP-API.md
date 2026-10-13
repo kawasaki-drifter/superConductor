@@ -185,6 +185,11 @@ binary, and the builder wires to green.
   with `{error, refusal: "task-running"}` and change nothing; the operator applies when the task has
   ended. A task cannot start while an apply or revert is in flight. So nothing can edit the mirror
   between the moment an apply checks the change-set id and the moment it writes.
+  **An operator-started check is a writer too (`24CODE-P24`):** a jailed check may write inside the
+  mirror. While one is in flight, task, apply, revert and a second check answer `409` with
+  `refusal: "check-running"`; while a task is in flight `POST /v1/code/check` answers `409`
+  `task-running`. A session does one of task · check · apply · revert at a time. (A check the agent
+  runs through its own tool call is part of its task.)
 - **Apply and revert in the record (C9, `24CODE-P16`).** Each is one appended envelope, `kind:
   "computation"`, `class: "computed"`, produced as `/v1/code/check`'s envelope is, whose body is
   `{act, session, apply_id, change_set, files[], refused[]}`: `act` ∈ `apply`·`revert`; each of `files` is

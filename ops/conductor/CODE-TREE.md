@@ -159,6 +159,11 @@ check): one writer at a time — apply, revert and a second task answer `409 tas
 is in flight. `24CODE-P20` (a rails defect in `scripts/hooks/guard-bash.sh`) is left OPEN for Dave: the
 rails are not this hand's to change. Loop relaunched after the commit.
 
+13 Oct 04:15: filed `24CODE-P24`, completing `24CODE-P22` after prover pass 8 (`24CODE-P23`): an
+operator-started check can also write the mirror, so the rule is now one of task, check, apply or
+revert at a time per session. `docs/07` and `TODO-L5.8.md` round 2 amended to match. Also added
+round 2 to `TODO-L5.8.md` at 02:48 so builder rounds with no gated verb work build surface fixes.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

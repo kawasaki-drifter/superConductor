@@ -95,8 +95,9 @@ The server moved under the surface since `REPORT-CODE-b14.md`. These bring the v
 `docs/07` rev 3 as amended (`24CODE-P10`, `P15`, `P16`, `P22`) and close that report's own HOLES. None of
 this is new scope; each line is an S-clause or a wire shape that already exists.
 
-- [ ] **One writer at a time (`24CODE-P22`).** Apply, Revert and Discard are disabled while a task is
-      running, exactly as Run already is. A `409` whose body says `refusal: "task-running"` (from task,
+- [ ] **One thing at a time (`24CODE-P22`, `24CODE-P24`).** Apply, Revert and Discard are disabled while
+      a task is running, exactly as Run already is; check buttons too. While a check is running, Apply,
+      Revert, Discard and Run are disabled. `409 check-running` gets its own plain sentence. A `409` whose body says `refusal: "task-running"` (from task,
       apply or revert) is shown as one plain sentence in the panel it came from — "A task is still running.
       Apply when it has finished." — never as an error state. `CodeClient` decodes `{error, refusal}` on
       `409` and on `422`.

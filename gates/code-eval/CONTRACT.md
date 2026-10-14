@@ -118,6 +118,17 @@ something listening at `--base` bound to that model — this unit does not freez
 `codeeval`-tagged `scd` processes in sequence (that is the operator's-hand run script, `TODO-CODE-
 EVAL.md` "The run"), only that the attach shape above is what both the gate and the real run share.
 
+**`--task-timeout <seconds>` (added `24CODE-P40`/D-14 item 3, `G-CEVAL-f`) — an additive optional flag on
+the attach-mode entry point above, per this section's own "the builder may add flags" allowance.** When
+given, every task in this invocation is driven with that bound as `run_one_task`'s existing
+`task_timeout_s` parameter (already present, already used by the real-run path's `REAL_RUN_TASK_TIMEOUT_S`
+— this flag is attach mode's own door to the SAME mechanism, not a new one). When a task's own watchdog
+fires, that row's `reset_after_timeout` (§2) is `true`, and BEFORE the loop proceeds to the next task or
+run in this SAME invocation, the driver issues `ollama stop <tag>` (`<tag>` is the `--model` argument) —
+the one `ollama` command this driver may issue mid-run, per `TODO-CODE-EVAL.md`'s own 2026-10-14
+amendment. Omitted, behaviour is byte-identical to before this amendment (no watchdog, `reset_after_timeout`
+always `false`) — this flag changes nothing about a real run or any of the three existing gates.
+
 ## §2 The row — frozen schema (TODO-CODE-EVAL.md item 5)
 
 One JSON object per line, UTF-8, no trailing comma, exactly these keys:
@@ -127,8 +138,15 @@ One JSON object per line, UTF-8, no trailing comma, exactly these keys:
  "success": true, "terminal": "answered",
  "steps": 3, "tool_calls": 2, "schema_valid_tool_calls": 2,
  "loop": false, "wall_clock_s": 1.23,
- "peak_rss_bytes": 12345678, "sample_interval_s": 0.5}
+ "peak_rss_bytes": 12345678, "sample_interval_s": 0.5,
+ "reset_after_timeout": false}
 ```
+
+- `reset_after_timeout` (added `24CODE-P40`/D-14 item 3, `G-CEVAL-f`) is `true` on exactly the row whose
+  own per-task watchdog fired (the attach-mode CLI's new `--task-timeout <seconds>` argument, §0a below),
+  `false` on every other row — never sticky across the rest of a run. Present on EVERY row regardless of
+  whether a timeout was ever configured for that invocation (an invocation with no `--task-timeout` never
+  sets it `true`, the same "always present, honestly false" discipline `loop` and `success` already use).
 
 - `bound_model` (added `24CODE-P31`, §0) is read from `GET /v1/code`'s own `model` field, immediately
   before the task would run. Present on EVERY row, including `refused` ones. It is read from the
@@ -250,6 +268,34 @@ Two halves, neither reading the other's result:
    that silently also copied the task root (not just `workspace/`) would pass the static half (which
    never runs the driver) and fail only this one.
 
+**G-CEVAL-f — a timed-out task resets before the next one (§0a, §2, `24CODE-P40`/D-14 item 3).**
+`gates/code-eval/g_ceval_f_reset_after_timeout_test.go`. Boots the same `-tags gate` scripted fixture
+`G-CEVAL-c` uses, over a TWO-task gate-local manifest (never under `eval/code-bakeoff/`) driven by ONE
+attach-mode invocation (no `--task`, so both ids run in manifest order within the same process — the
+shape a real entrant's own per-entrant loop uses, not a per-task re-invocation): task 1's text is
+`cmd/scd/code_gate.go`'s EXISTING `codePauseMarker` ("CODE_GATE_PAUSE", matched by value — no new
+product code needed for the hang itself), which pauses the scripted model's first turn until a resume
+sentinel this gate deliberately never writes appears; task 2 is an ordinary quick probe. `--task-timeout
+2` (well under `code_gate.go`'s own 10s `codePauseBound`, so THIS gate's own watchdog — not scd's
+internal one — is what fires first). A PATH-shimmed `ollama` executable records every invocation it
+receives to a log file. Asserts, on the resulting two rows: row 1 (`ceval-f-timeout`) carries
+`terminal=="error"` and `reset_after_timeout==true`; row 2 (`ceval-f-followup`) carries
+`reset_after_timeout==false` (the flag is not sticky across the rest of the run); and the `ollama` shim's
+log is non-empty and names the entrant's own tag — the reset call actually fired, not merely a field
+that says it did.
+
+**Measured while writing this gate, recorded rather than assumed:** a temporary, never-committed patch to
+`eval/code_bakeoff.py` (reverted before this commit; `git diff` confirmed empty) implementing exactly
+§0a/§2's new contract was built to verify the gate is actually satisfiable, not merely RED-by-construction
+— verified GREEN with the reset call wired, then verified RED AGAIN with only the reset call removed (the
+named mutant shape, `reset_after_timeout` still `true` on the row but no `ollama` invocation reaching the
+shim) — confirming the gate bites the specific defect it names, not a different one.
+
+**RED at authoring, for the correct reason:** `eval/code_bakeoff.py`'s attach-mode CLI has no
+`--task-timeout` flag yet (argparse: `unrecognized arguments: --task-timeout 2`, exit 2, 1.6–1.8s —
+never a hang, the scripted model's pause lever is never even reached). No mutant written this round —
+nothing built yet to mutate (same reasoning `gates/code`'s own first-round amendments use).
+
 ## §5 Not frozen here (left to the builder, or future amendments)
 
 - How a real (non-gate) run boots/tears down three `codeeval`-tagged `scd` processes in sequence
@@ -264,3 +310,4 @@ Two halves, neither reading the other's result:
 |---|---|---|
 | 2026-10-13 | created | `Q-CODE-EVAL`, `TODO-CODE-EVAL.md`, reviewer round r41. All four gates RED for the honest reason (`eval/code_bakeoff.py` and the `codeeval` override file do not exist yet; `CODE_GATE_EVALSTRESS` is not yet a marker `code_gate.go` understands). |
 | 2026-10-13 | §0 replaced, §2 gains `bound_model`, §4 G-CEVAL-a rewritten | `24CODE-P31` ruling `24CODE-P30` (prover pass ten, HIGH): the `codeeval`-tagged override's own confirmation route compared a value with itself and could never detect a mis-provisioned `code` capability. The override lever is withdrawn entirely; the driver now confirms the bound model from `GET /v1/code` instead. `g_ceval_a_override_isolation_test.go` is replaced by `g_ceval_a_model_confirmation_test.go`, RED against `71cec7bc5` (the attach-mode driver does not yet read or compare `GET /v1/code`'s `model` field at all). |
+| 2026-10-14 | §0a added (new `--task-timeout` flag), §2 gains `reset_after_timeout`, §4 gains `G-CEVAL-f` | `24CODE-P40` (HIGH) / D-14 item 3, `TODO-CODE-EVAL.md`'s 2026-10-14 09:23 amendment — run-1's remaining 39 rows were lost to a dead generation holding the inference slot after a task timeout, with no reset between tasks. `G-CEVAL-f` verified RED for the correct reason (`--task-timeout` does not parse yet); the gate's own satisfiability verified with a temporary, reverted patch (both the fix and the "skip the reset" mutant shape measured, not assumed). No mutant committed this round — nothing built yet. |

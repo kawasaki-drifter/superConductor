@@ -1419,6 +1419,96 @@ wall time could itself become a fresh finding if that walk is large against a re
 reviewer lane's own obligation to measure as part of that acceptance, not squeezed into this round's
 RED-only authoring.
 
+### D-14 — the Turn output budget, and the request-cancellation control (`24CODE-P40`'s own ruling, restated as the frozen seam)
+
+`OPEN-FINDINGS.md` `24CODE-P40` (HIGH), ruled by the operator's session hand 2026-10-14 09:23 from the
+aborted `Q-CODE-EVAL` run-1: `gemma4:26b`'s second entrant ran ONE `/chat/completions` turn for ~100
+minutes and 250,392 tokens after the driver's own ten-minute watchdog had closed the client, because
+`services/inference/ollama.go`'s `chatRequest` carries no `max_tokens` at all and `Turn` never inspects
+`finish_reason`. Three obligations, read directly from the unfixed file before writing anything below:
+
+1. **A fixed output bound on every Turn request.** `chatRequest` (ollama.go) gains a `max_tokens` field,
+   set from one named constant `maxTurnTokens` — a number the builder derives from the largest legitimate
+   Turn output the gates' own scripted corpus produces, ×4, rounded up, and records the arithmetic in
+   `docs/07-APP-API.md`. Frozen like `deterministicSeed` two lines above it in the same file, not a knob.
+2. **`finish_reason:"length"` is a Turn ERROR, never a Step.** `chatResponse` must be extended to read
+   each choice's `finish_reason`; a value of `"length"` (or any other signal the engine gives for a
+   budget-truncated reply) must return an error from `Turn`, never `agent.Step{Final: ...}` — so a
+   truncated claim is parsed and applied exactly as never, and the task ends on the bounded, honest
+   incomplete terminal (C11, `cmd/scd/code.go:1615`) the same way a step-cap exhaustion already does.
+3. **The request Turn already builds is the one the caller's context controls.** Read directly:
+   `Turn` already calls `http.NewRequestWithContext(ctx, ...)` — this is NOT a hole to fix, it is the one
+   layer scd actually controls, and G-CODEam below exists to prove it stays that way. **Measured, not
+   assumed, while writing G-CODEam: a fake engine handler that blocks on `<-r.Context().Done()` WITHOUT
+   first reading the request body does not reliably observe that firing on this Go toolchain, even when
+   the CLIENT's own `Do()` call returns immediately on cancellation** — `net/http`'s server-side
+   close-detection is keyed to the connection's read loop, not to the client's cancellation delivery.
+   That is a property of the Go standard library's two ends of an HTTP exchange, not of this package, and
+   it is exactly the shape of "Ollama's non-propagation on its own side" the ruling already named as
+   out-of-box — which is why item 1 (the budget) is the bound that actually holds, not item 3. G-CODEam
+   therefore gates the property that IS reliably scd's own and IS reliably observable: whether `Turn`'s
+   client-side call returns promptly once the caller cancels, not whether a stand-in engine notices.
+
+### G-CODEak / G-CODEal / G-CODEam (D-14, `24CODE-P40`)
+
+*Three standalone `Test` functions (`g_code_ak_al_am_test.go`), plain `//go:build gate` (no `livegate`):
+they drive `services/inference.ollamaModel.Turn` directly against a fake `/chat/completions` responder —
+the same roster-entry shape `gates/remote-host/g_rh_client_test.go` already uses for this exact package
+(`inference.NewOllamaProvider` → `.For` → `.Turn`) — never the `//go:build gate` scripted fixture model
+(`cmd/scd/code_gate.go`), which never calls this package at all. This is a deliberate, named exception to
+this file's own Scope section ("The real inference engine (Ollama) is a LIVE obligation... out of scope
+here") — that line is about NOT re-proving model QUALITY through the full verb; D-14's obligation is
+about the REQUEST SHAPE `services/inference` itself builds, which only a fake standing in for the engine
+can observe, and it needs no live model, no real jail, and no `livegate` tag to see.*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEak** | across repeated `Turn` calls, the chat request body carries a `max_tokens` field that is present, numeric, positive, and IDENTICAL every time (a fixed constant, not a per-request computation) | `24CODE-P40`: `chatRequest` carries no `max_tokens` at all today — an engine whose decode never emits EOS (a grammar-constrained temperature-0 decode can simply never stop) then holds the appliance's single inference slot indefinitely, measured at ~100 minutes / 250,392 tokens on one request |
+| **G-CODEal** | a reply whose `finish_reason` is `"length"`, carrying a SYNTACTICALLY COMPLETE claims JSON, makes `Turn` return a non-nil error — never `Step{Final: ...}` (control, same subtest file: `finish_reason:"stop"` on an otherwise identical body is NOT an error and DOES produce a Final, so the gate bites only on the budget signal, not on every reply) | a model cut off mid-thought by the output cap would otherwise be parsed and (through `loop.Run`/`streamTask`) applied as the model's honest, finished answer |
+| **G-CODEam** (CONTROL — expected GREEN at authoring) | `Turn`, given a context that is cancelled after the fake engine has received the request but before it replies, returns within 2 seconds | the "almost-fix" shape D-14 itself names: swapping `NewRequestWithContext(ctx, ...)` for a plain `NewRequest(...)` would silently stop a client disconnect from ever ending a dead HTTP exchange |
+
+Verified directly against the real, current `services/inference/ollama.go` (before writing the CONTRACT
+text above, not after):
+
+```
+CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeak_TurnCarriesAnOutputBudget$' -v ./gates/code/...
+  FAIL — "request 0 of the chat request carries no max_tokens field at all." Correct starting RED.
+
+CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeal_FinishReasonLengthIsATurnError$' -v ./gates/code/...
+  FAIL — control subtest (finish_reason:"stop") PASSES; length subtest FAILS: "Turn returned it as an
+  ordinary Final... instead of a Turn error." Correct starting RED, and the control proves the gate does
+  not merely flag every reply.
+
+CGO_ENABLED=1 go test -tags gate -count=1 -timeout=30s -run 'TestGCodeam_TurnReturnsPromptlyWhenTheCallersContextIsCancelled$' -v ./gates/code/...
+  PASS (3.0s). Expected GREEN — see D-14 item 3 above.
+```
+
+**G-CODEam's mutant was written and verified this round** (unlike G-CODEak/al, nothing new needs to be
+built for this property to exist — `NewRequestWithContext` is already-shipped code, and gating
+already-shipped code as a regression control is ordinary practice in this file, e.g. D-13's own
+G-CODEaj gates pre-existing `cryptoshred.Shred`): `gates/code/mutants/g-codeam-context-background.{sh,gate}`
+swaps `NewRequestWithContext(ctx, ...)` for a plain `NewRequest(...)`, reverted after measurement.
+
+```
+sh scripts/mutants.sh --apply gates/code/mutants/g-codeam-context-background.sh
+  GREEN before the mutation (3.0s); RED after (gate TestGCodeam_TurnReturnsPromptlyWhenTheCallersContextIsCancelled$
+  caught it: "Turn did not return within 2s of the caller cancelling its context"); tree clean after restore.
+```
+
+**No mutants written for G-CODEak or G-CODEal this round — nothing built yet to mutate** (same reasoning
+every first-round amendment in this file uses). Acceptance-round work once `maxTurnTokens`, the
+`finish_reason:"length"` handling, and `docs/07`'s arithmetic record land.
+
+**What these three gates cannot see:** whether `cmd/scd/code.go`'s `streamTask` actually uses the
+cancellable request context it already has (`r.Context()`, via the verb handler) rather than some
+detached context when it calls `loop.Run` — these three gates construct and cancel their OWN context
+directly against `services/inference`, one layer below the verb; they do not drive a real HTTP SSE
+connection through the verb and close it client-side. That seam is already covered structurally (the
+verb handler's own request context is what Go's `net/http` hands every handler, and nothing in
+`cmd/scd/code.go` is observed to replace it with `context.Background()` — read directly, not assumed),
+but no gate in this file or `gates/L3.9` exercises it as a live SSE disconnect end to end. Worth a fresh
+unit if a future round finds that seam broken; not filed here since nothing measured suggests it is.
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -1461,3 +1551,4 @@ RED-only authoring.
 | 2026-10-14 | **Repair (round 22/r53): `24CODE-P39` — `GCODEai_e`'s own race is now a retry-until-observed loop instead of a single free-for-all attempt.** The operator's hand's sweep (`SWEEP-CODE-20261014-0700.md`, commit `5f7adb7c1`) found `g-codeai-openworkspace-identity-before-actmu.sh` GREEN (VACUOUS) one hour after round 21 measured the SAME unchanged file RED 2/2 — four rounds (r50 3/3 one way, r52 4/4+2/2 the other, the hand 1/1 against r52) had each measured the opposite of at least one prior round, with NO code change between any of them. This is not flakiness to average over: whichever of `closeSession`/`openWorkspace` reacquires `actMu` first once the paused jail resumes is a real OS/goroutine-scheduling race across TWO SEPARATE PROCESSES (the test driver and the fixture-tagged `scd` binary `bootFixtureBinary` execs), and nothing in `gates/code/g_code_test.go` can pin which wins without either touching product code (forbidden — reviewer never writes product code) or leaning on unreliable Go-runtime scheduling internals across a process boundary (considered and rejected: `GOMAXPROCS=1` on the fixture subprocess only biases `recvq`/`runnext` ordering, it does not guarantee it, and the historical measurements already show dispatch order in the test — `closeCh` fired before `switchCh` in every round above — did NOT reliably predict the winner). **Fix, in the test only:** `GCODEai_e`'s entire scenario (fresh folders, fresh session, fresh task/pause, the race, every correctness assertion) now runs inside a bounded loop (`maxRaceAttempts = 15`), re-run from scratch until `closeSession` is OBSERVED to win the reacquisition at least once — the one interleaving the identity-before-`actMu` mutant needs in order to be caught (the other interleaving is unobservable by construction, per the mutant file's own header, unchanged from round 20/21). Every attempt, win or lose, is still run through the full exactly-one-wins correctness contract unweakened; a switch-win attempt is a real, checked measurement, not a discarded one. This embraces the nondeterminism instead of fighting it: each attempt spawns a fresh real jailed subprocess, which gives genuine OS-scheduling entropy per attempt, so a process-level "always the same winner" outcome (which would defeat a retry loop) was judged unlikely — and this round's own measurements below confirm it is not what happens. **Lever, run exactly as `24CODE-P39` specifies, trial-by-trial:** `sh scripts/mutants.sh --apply gates/code/mutants/g-codeai-openworkspace-identity-before-actmu.sh`, five independent trials, each GREEN before the mutation and RED after: **trial 1 RED, trial 2 RED, trial 3 RED, trial 4 RED, trial 5 RED — 5/5.** Also re-verified `g-codeai-close-skips-identity.sh` (the other mutant whose `.gate` pattern reaches `GCODEai_e`) once after the restructuring, to confirm the loop wrapper did not rot a sibling mutant: RED, GREEN before. Tree confirmed clean (`git status --porcelain -- gates cmd services api core scripts superConductor`) after every trial. Per `ops/conductor/ADDENDUM.md` §0 (2026-10-13 01:15), `--verify-applies gates/code` is NOT run by this role — the operator's hand's re-sweep covers it. The newest `ops/conductor/SWEEP-CODE-*.md` on file (`SWEEP-CODE-20261014-0700.md`) predates this commit; per the addendum, that is named here as **full sweep pending — operator's hand**, not invented. `G-CODEai` stays DONE on the same four-mutant set named in round 21 — this round repairs the TEST's own determinism, it does not add or remove a mutant. | `24CODE-P39` (MED, `OPEN-FINDINGS.md`) — the finding's own named repair ("in `gates/code/g_code_test.go`, not in the mutant") and its own named lever ("RED 5/5 consecutive trials... recorded trial-by-trial in `CONTRACT.md`"), both executed as specified. |
 | 2026-10-14 | **Amendment (round 23): added `G-CODEaj` (D-13), per the operator's (delegated, adjudicator) ruling `24CODE-P37`/`D-C5` on the prover's finding `24CODE-P36`.** `handleOperatorZeroize`'s `shredEffect` closure releases `e.actMu` the instant `endSessionForZeroize()` returns, before `cryptoshred.Shred(shredHalves...)` (including the code-mirror half) ever runs — so a brand-new `openWorkspace` call can register into `codeRoot()` while that SAME root's own shred walk is still in flight (measured 91-93%/1800 real concurrent trials by the prover, no fixture needed). New D-13 lever named (`zeroizeShredPause func()`, called from inside the widened `actMu` span the ruling requires, at the exact point after the code-mirror half's real `Destroy()` returns but before its `Gone()` walk runs) — not wired yet (builder work, per Amendment round 8's own "name the lever; the builder wires it; the gate drives it"). One new `Test` function, `TestGCodeajZeroize` (a separate direct-boot shape, the same as `G-CODEae`/`G-CODEag`/`G-CODEah`'s own zeroize halves): `GCODEaj_openworkspace_cannot_register_mid_shred` — a real session's content is planted, zeroize pauses at D-13's lever (code root already destroyed, `Gone` not yet run), a concurrent `POST /v1/code/workspace` must not answer while paused, and once resumed both zeroize (`200 {"zeroized":true}`) and the pending workspace call (`200`, naming only the fresh folder's content) complete, with the code root left holding exactly one entry. Verified RED against the real, unfixed handler (lever absent — the documented "sentinel never appears" shape, not a hang): `CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestGCodeajZeroize$' -v ./gates/code/...` (14.86s) — FAILS at `waitForZeroizeShredPauseSentinel`'s own 10s bound, the race assertion itself never reached; `TestCodeZeroize$|TestGCodeagZeroize$` (26.1s) both still PASS, no rot. `go vet -tags "gate livegate" ./gates/code/...` clean, `gofmt -l gates/code/g_code_test.go` clean. No mutants written this round — nothing built yet to mutate; acceptance-round work once the builder's widened-span fix (`cmd/scd/main.go`, `cmd/scd/code.go`) and D-13's lever (`code_gate.go`) land, including the reviewer's own obligation (named in the ruling) to measure `Destroy`+`Gone`'s wall time against a realistic corpus and file fresh rather than silently accept a widened lock span that turns out expensive. | `24CODE-P37` (MED, `OPEN-FINDINGS.md`) — `D-C5`'s own binding order: "(1) reviewer lane gates the widened `actMu` span... (2) builder lands it... (3) the operator's hand's next `gates/code` sweep re-verifies." This is step (1). |
 | 2026-10-14 | **Acceptance mutant pass for `G-CODEaj` (round 24/r55), after `586b74499` (BUILDER b53: widened `actMu` span across `shredEffect`/`endSessionForZeroize`, D-13's `zeroizeShredPause` lever wired) landed the fix.** Verified GREEN first, against the real fix, not trusted from the builder's own report: `CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestGCodeajZeroize$' -v ./gates/code/...` PASS (7.1s). **`D-C5`'s own named obligation — measure `Destroy`+`Gone`'s wall time against a realistic corpus before accepting the widened lock span as free — done this round, not deferred again.** A disposable scratch test (`gates/code/zzscratch_measure_test.go`, deleted before this commit, tree confirmed clean before/after, never a gate) drove a REAL `/v1/code/workspace` + `/v1/operator/zeroize` round-trip through `bootSealedCodeFixture`, reusing D-13's own ARM/PAUSED/RESUME sentinels as a timing instrument (resume fired immediately on the PAUSED sentinel, so the measured interval is `Destroy`'s own wall time, not wait-for-operator time) against two corpus sizes: 5,000 files / ~78MiB (Destroy=360ms, Gone=2.6ms) and 20,000 files / ~195MiB — near `codeMaxMirrorBytes`' own 256MiB cap (`cmd/scd/code.go:1715`) — (Destroy=724ms, Gone=42ms, total 767ms). Sub-second at near-cap scale, confirming the ruling's own weighing ("zeroize is a rare, deliberate, destructive operator act, not a hot path") rather than falsifying it — **no fresh finding filed; the consideration against does not materialize.** The acceptance mutant itself: `g-codeaj-shrink-span-to-destroy.sh` — reverts `main.go`'s `shredEffect` by one line (`unlockActMu()` called immediately instead of `defer`red past `cryptoshred.Shred`), the exact pre-fix shape `24CODE-P36` measured and the cheapest-looking almost-fix `D-C5`'s own ruling named and rejected (widening only up to `Destroy`, not through `Gone`). `.gate: TestGCodeajZeroize$`. Verified: `sh scripts/mutants.sh --apply gates/code/mutants/g-codeaj-shrink-span-to-destroy.sh` — RED (caught), GREEN before. Re-ran `TestCodeZeroize$|TestGCodeagZeroize$|TestGCodeajZeroize$` after restore (32.6s): all PASS, no rot. `G-CODEaj` is DONE. | `24CODE-P37` step (3) — the operator's hand's next `gates/code` full sweep — is the only remaining binding item; this round closes steps (1)/(2)'s own acceptance obligations (the gate verified green, the wall-time measurement, the mutant). |
+| 2026-10-14 | **Amendment (round 25/r56): added D-14 and `G-CODEak`/`G-CODEal`/`G-CODEam`, per the operator's own ruling `24CODE-P40` (HIGH, filed 09:23 from the aborted `Q-CODE-EVAL` run-1).** `24CODE-P40` is named the FIRST obligation in this tree, ahead of the queue's own `Q-CODE-EVAL` reviewer work — addressed first this round. `g_code_ak_al_am_test.go`, three standalone `//go:build gate` (no `livegate`) `Test` functions driving `services/inference.ollamaModel.Turn` directly against a fake engine, the same roster-entry shape `gates/remote-host` already uses for this package. `G-CODEak`/`G-CODEal` verified RED against the real, unfixed `services/inference/ollama.go` (`chatRequest` carries no `max_tokens`; `Turn` never inspects `finish_reason`); no mutants written for either (nothing built yet). `G-CODEam` is a CONTROL and is GREEN at authoring (`Turn` already threads the caller's context through `NewRequestWithContext`) — its mutant (`g-codeam-context-background.{sh,gate}`) WAS written and verified this round (GREEN before, RED after, tree clean on restore), since nothing new needs to be built for the property it guards to exist. One measured correction to the gate's own first draft, recorded rather than silently fixed: a fake-engine handler blocking on bare `<-r.Context().Done()` (no bound) does not reliably observe cancellation delivered to a request carrying a body, even though the CLIENT's own `Do()` call returns immediately — traced with a disposable scratch repro outside `gates/` (`tmp-ctxrepro-test/`, deleted before this commit, never a gate), not assumed; the shipped gate instead asserts the CLIENT-side property only (`Turn` itself returns within 2s), which is both what D-14 actually needs and what is reliably observable, and bounds the fake handler's own block at 3s purely so a passing run's `httptest.Server.Close()` does not hang. | `24CODE-P40` (HIGH) — the addendum's own binding order for this tree: reviewer gates first (this round), builder lands D-14/driver-reset/docs-07/TODO-CODE-EVAL amendment next, prover falsifies, the hand re-sweeps before `Q-CODE-EVAL` run-2. |

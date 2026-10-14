@@ -90,6 +90,13 @@ func apCapture(t *testing.T) (*httptest.Server, func() []map[string]any) {
 	}
 }
 
+// fixtureToolSchema is a well-formed placeholder `parameters` object for fixtures in this file. Neither
+// G-CODEap nor G-CODEaq inspects a tool's parameters -- they assert on tools[].function.name/type and
+// on the request's tools/response_format shape -- so any well-formed schema satisfies them; D-17
+// (24CODE-P47) made `NewOllamaCodeProvider` refuse construction over an unschemed tool, which these two
+// fixtures predate.
+var fixtureToolSchema = agent.ToolSchema(`{"type":"object","properties":{},"required":[]}`)
+
 func noopTool(t *testing.T, name, desc string) agent.Tool {
 	t.Helper()
 	tool, err := agent.NewTool(name, desc, func(context.Context, []byte) ([]byte, error) {
@@ -104,8 +111,8 @@ func noopTool(t *testing.T, name, desc string) agent.Tool {
 func TestGCodeap_TurnCarriesNativeToolsAndNoResponseFormat(t *testing.T) {
 	reg := agent.NewToolRegistry()
 	for _, name := range []string{"read", "edit"} {
-		if err := reg.Register(noopTool(t, name, "fixture tool "+name)); err != nil {
-			t.Fatalf("Register(%q): %v", name, err)
+		if err := reg.RegisterWithSchema(noopTool(t, name, "fixture tool "+name), fixtureToolSchema); err != nil {
+			t.Fatalf("RegisterWithSchema(%q): %v", name, err)
 		}
 	}
 
@@ -192,8 +199,8 @@ func TestGCodeaq_ToolCallsRoundTripThroughTheRealLoop(t *testing.T) {
 		t.Fatalf("agent.NewTool: %v", err)
 	}
 	reg := agent.NewToolRegistry()
-	if err := reg.Register(tool); err != nil {
-		t.Fatalf("Register: %v", err)
+	if err := reg.RegisterWithSchema(tool, fixtureToolSchema); err != nil {
+		t.Fatalf("RegisterWithSchema: %v", err)
 	}
 
 	var mu sync.Mutex

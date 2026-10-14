@@ -844,7 +844,20 @@ func main() {
 
 	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore}
 	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2). MISSION-ONLY.
-	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
+	s.loadout.Store(&router.Manifest{}) // honest empty roster for an unprovisioned box (24ROSTER-P1 G-ROST-b)
+	// 24ROSTER-P1 (G-ROST-a): a box booted with SC_LOADOUT already routes every /v1/ask through that
+	// loadout (wireVerbs/wireCompute read the same env var) — the roster DISPLAY must reflect it from the
+	// first request too, not only after a later /v1/provision/refresh (Q2) reopens it. Reuses the exact
+	// validated-manifest/read seam provision_refresh_dark.go already owns (rosterManifestFromLoadout)
+	// rather than re-deriving the parse; a malformed SC_LOADOUT is left to wireVerbs's own log.Fatalf,
+	// so this never diverges from the routing boot path's own failure action (CONTRACT.md Holes).
+	if loadoutPath := os.Getenv("SC_LOADOUT"); loadoutPath != "" {
+		if served, lerr := rosterManifestFromLoadout(loadoutPath); lerr == nil {
+			s.loadout.Store(&served)
+		} else {
+			log.Printf("scd: SC_LOADOUT=%s set but could not populate served roster at boot: %v", loadoutPath, lerr)
+		}
+	}
 
 	// The appliance's own documentation (docs/00 §6, self-knowledge corpus arc, step 2). A SEPARATE,
 	// plain (non-atomic) store — never provisioned, never reopened, never a zeroize half (self_knowledge.go).

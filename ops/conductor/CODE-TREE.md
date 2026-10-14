@@ -255,6 +255,8 @@ for the repair and re-sweep. Loop relaunched.
 
 2026-10-14 17:52 (operator's hand): loop halted after PROVER pass 18, which filed `24CODE-P48` (HIGH: `edit` op without `data` silently empties a real file — `EditOp.Data` is a plain string, nested schema still the placeholder). Ruled `D-C10` (frozen nested schema; handler presence check; gates G-CODEaw/ax); one arc then halt → re-sweep → run-2; prover falsifies during run-2. Builder b65 (17:02) answered "I don't see a specific task" and built nothing — a one-off; `PROMPT-BUILD.md` intact; `D-18` (`D-C8`) stays gated-RED/unbuilt until after run-2. r66 gated D-18 (G-CODEar/as). Timeline to Dave: run-2 ~19:30, numbers ~22:30, integration after midnight.
 
+2026-10-14 19:39 (operator's hand): loop halted after b65 built D-19/P48. Sweeps at `bf8b3a443`: `gates/code-eval` PASS 12/12 (`ops/conductor/SWEEP-CODEEVAL-20261014-1847.md`); `gates/code` FAILED 68 RED / 5 rotted anchors (`ops/conductor/SWEEP-CODE-20261014-1937.md`) → `24CODE-P49` (MED exam rails: re-anchor five, reviewer). P39 CLOSED (its mutant RED on my run). P40 stays open until its rotted mutant is re-anchored and re-swept. Decision: P49 does not block run-2 (product unchanged by the repair; the cap is measured live). Q-CODE-EVAL run-2 starts now; loop relaunched alongside (reviewer: P49 re-anchors; prover: P48 falsification; builder: D-18). Hand's run-2 verifications: `n_ctx_slot = 32768`, `n_gen ≤ 16384`, native tool calls flowing.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

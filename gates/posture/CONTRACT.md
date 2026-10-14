@@ -17,6 +17,14 @@ gate below is RED by construction: the route 404s, full stop.*
 > omitted, never guessed. **Requires the §2 token.** Deliberately a NEW route, not new keys on
 > `/v1/status`... Read-only; re-presents, decides nothing (D-15).
 
+**Amendment (2026-10-14, `24SERVE-P1`):** the shipped `docs/07` row above does not yet carry the
+`model_server` field this gate adds — staged as an additive prepared diff,
+`ops/conductor/prepared-diffs/SERVE-P1-docs07-posture-model-server.md`, same channel `R3-5`'s `liveness`
+event and `L3.7`'s `thread` field used ("a gate may exist before its own wire-spec row is formally
+applied, provided the CONTRACT states the field shape itself"). See the amendment section below for the
+full shape; this quote is left as `docs/07` shipped it, not edited in place, so the gap between the two
+is visible rather than silently closed.
+
 ## What the server can actually attest today (read from the running code, not assumed)
 
 **Custody.** `cmd/scd/main.go:780` computes `effectiveSECustody, custodyReason :=
@@ -67,6 +75,10 @@ is `""` when nothing is recorded, never a guess).
 | **G-POST-cold** (control) | `scd` booted with NO `-mission-key-file` (the cold/unsealed branch) serves `custody=="unsealed"`, `network=="unknown"`, `mission_id==""` on the FIRST request — no provisioning, no dark call. Without this control, a fix that hardcodes any non-"unknown"/non-"unsealed"/non-empty triple would pass a sealed-only positive test vacuously. |
 | **G-POST-sealed** | `scd` booted with `-mission-key-file` set, `-se-custody=false` (forced PBKDF2 — the only mechanism this test environment can exercise without real Secure-Enclave/Keychain access), and `-mission-id` set to a value distinguishable from the `"default"` flag default, serves `custody=="pbkdf2"` (never `"se"`, never `"unsealed"`) AND `mission_id` equal to the EXACT value passed — not `"default"`, not `""`. Paired with `G-POST-cold`: a fix that serves a constant triple regardless of boot state fails one arm or the other. |
 | **G-POST-dark-readback** | Before any `POST /v1/provision/dark` call, `GET /v1/posture` reports `network=="unknown"` (never `"online"` — nothing has ever measured that). After one `POST /v1/provision/dark` (200), a SUBSEQUENT, SEPARATE `GET /v1/posture` call reports `network=="dark"` — and a THIRD call, later still, reports `network=="dark"` again. This is P9's "post-dark readback": the acknowledgment must be a persisted fact the server holds, not a value returned only to the request that triggered it. |
+| **G-POST-model-server-ok** | With the appliance's configured model server answering BOTH a budgeted `GET {root}/api/ps` and a budgeted `POST {root}/api/generate` (`root` = `applianceEndpoint()` with its trailing `/v1` stripped — the SAME single resolution `24SPILL-P14` already established, never a second knob), `GET /v1/posture` serves `model_server=="ok"`. |
+| **G-POST-model-server-unresponsive-generate** | With `/api/ps` answering but `/api/generate` exceeding the probe budget (the MEASURED incident shape, `24SERVE-P1`: the server itself is up, generation is wedged), `GET /v1/posture` serves `model_server=="unresponsive"` — never `"ok"` on the strength of `/api/ps` alone. A probe that checks only `/api/ps` passes this exact incident and is the regression this gate exists to catch. |
+| **G-POST-model-server-unresponsive-down** | With the configured model-server address refusing the connection outright (both endpoints), `GET /v1/posture` serves `model_server=="unresponsive"`. |
+| **G-POST-model-server-live** | `model_server` reflects the MOST RECENT probe, not a boot-time-only value: a read taken while the fixture answers both endpoints reports `"ok"`; after the fixture is flipped to hang on `/api/generate` (no restart of `scd`), a LATER read reports `"unresponsive"` within the probe budget plus a small bounded margin — polled, not a single fixed-delay read (the exact flake `gates/superd`'s own change log already names and fixed for the identical shape: a one-shot read racing an async effect). |
 
 ## Why `G-POST-dark-readback` needs three reads, not one
 
@@ -76,7 +88,53 @@ raced the same request's own side effects in a test double, or if a careless fix
 stateful per-request rather than per-process. Reading POSTURE as a SEPARATE, LATER request — twice — is
 what makes "persisted" mean something more than "echoed."
 
+## Amendment (2026-10-14): the `model_server` field (`24SERVE-P1`, the verdict half)
+
+*Reopens this frozen gate (`docs/06-AUDIT.md` §3; reason recorded in the Change log below). `24SERVE-P1`
+(`OPEN-FINDINGS.md`, HIGH for dogfood, operator word 2026-10-14 09:16 "Can I have options 2 and 3?"):
+measured 2026-10-14 07:11–09:07, a foreign job on the host's shared Ollama left generation wedged for
+~2h with no word why on the glass. The row's own words name the mechanism: "scd probes the model server
+on a budget (`/api/ps` + 1-token generate under a timeout) and reports `model_server: ok|unresponsive`
+on `/v1/posture` and in `probe.json`." This amendment gates the `/v1/posture` half only — `probe.json`'s
+half is `gates/L0/CONTRACT.md`'s L0.2a amendment (classification) and is named there as a wiring hole,
+because no production writer of `probe.json` exists yet for ANY field, not just this one.*
+
+**The frozen number this amendment pins:** the probe is overridable via `SC_MODEL_SERVER_PROBE_BUDGET`
+(a Go duration string, e.g. `"300ms"`) — gates set it short so the two unresponsive arms are not slow;
+production's default, absent the override, is **5 seconds**, reusing the bound `gates/ask-liveness`
+already froze for the SSE `liveness` marker (`R3-5(a)`'s `maxSilenceSeconds`) rather than inventing a
+second number for the same "how long is too long to wait" question. The probe root is derived from
+`applianceEndpoint()` — THE ONE RESOLUTION `24SPILL-P14` fixed — by stripping a trailing `/v1` (Ollama's
+native `/api/*` routes sit at the root the OpenAI-compatible `/v1` base is layered over); this is NOT a
+second endpoint knob, it is the same one with the known, fixed suffix removed.
+
+**What "the probe" means, precisely, because both checks matter (the row's own text, and the incident):**
+a budgeted `GET {root}/api/ps` (is the server itself up and tracking models) AND a budgeted
+`POST {root}/api/generate` with any valid small body (does generation actually complete) — BOTH within
+`SC_MODEL_SERVER_PROBE_BUDGET`. `model_server=="ok"` iff both succeed within budget; `"unresponsive"`
+otherwise. **`/api/ps` alone is not sufficient** — `G-POST-model-server-unresponsive-generate` exists
+specifically because the measured incident had the server answering at all (it was not fully down) while
+generation itself hung; a probe that only checks `/api/ps` passes that exact incident and is the
+regression this gate exists to catch.
+
+**No caching policy, model name, or HTTP client shape is prescribed beyond the budget and the two paths
+above** — that is the builder's call (`docs/03-METHOD.md` §3, "a CONTRACT states signatures, not
+mechanism"), bounded only by `G-POST-model-server-live`: whatever the builder does, a state change must
+reach a `/v1/posture` reader within the probe budget plus a small bounded margin, not only at boot.
+
 ## Holes (recorded)
+
+- **`probe.json` / the heal loop's own consumption of this probe is not gated here.** See
+  `gates/L0/CONTRACT.md`'s L0.2a amendment and its own recorded hole: no production writer of
+  `probe.json` exists yet, for any field, so wiring this probe's result into it is follow-on work, not
+  this amendment's.
+- **Which model the `/api/generate` probe names is not pinned.** No fixed roster model exists anywhere
+  in `docs/` to pin against (the same absence `gates/model-server-isolation`'s `OLLAMA_MAX_LOADED_MODELS`
+  hole already names for a different knob); the gate's fixture accepts any request body at `/api/generate`
+  so it exercises "does scd attempt and bound a real generate call," not "does it pick the right model."
+- **The Recovery lifeboat lever ("Restart model server") is not this amendment's.** It is SwiftUI
+  (Track B, not loop work) and depends on `24SERVE-P2` existing first — named in `24SERVE-P1`'s own row
+  and in `gates/L0/CONTRACT.md`'s L0.2a holes.
 
 - **`custody=="se"` is NOT gated end-to-end here.** Forcing real Secure-Enclave custody requires an
   actual signed bundle claiming the keychain entitlement and live Keychain access — unavailable to a
@@ -101,3 +159,4 @@ what makes "persisted" mean something more than "echoed."
 | Date | Change | Reason |
 |---|---|---|
 | 2026-10-14 | Created. `G-POST-auth/-cold/-sealed/-dark-readback`, RED at authoring (route 404s — no handler exists). | `OPEN-FINDINGS` `H-L57-1` (MED, P2+P9), next unblocked item in `ops/conductor/ADDENDUM.md`'s pinned order (`24WALR-P3`, `R3-5` server half, `24ROSTER-P1` all accepted; `/v1/posture` next) — arc slot 2, "keep the builder fed" (fewer than two RED/builder-actionable units existed: `gates/grounding-absence-scope`/`gates/grounding-absence-cap` are RED but D-40-application-blocked, not builder-actionable). |
+| 2026-10-14 | Added the `model_server` field amendment: `G-POST-model-server-ok/-unresponsive-generate/-unresponsive-down/-live`, RED at authoring (no field, no probe exists; `model_server` decodes as `""`, matching neither `"ok"` nor `"unresponsive"`). `SC_MODEL_SERVER_PROBE_BUDGET` pinned, default 5s (reusing `gates/ask-liveness`'s `maxSilenceSeconds` bound). Staged `docs/07` row at `ops/conductor/prepared-diffs/SERVE-P1-docs07-posture-model-server.md` (additive field; same channel `R3-5`/`L3.7`/`H-L57-1` used). | `24SERVE-P1` verdict half (OPEN-FINDINGS.md, HIGH for dogfood, operator word 2026-10-14 09:16 "Can I have options 2 and 3?"), ranked after `24SERVE-P2` per the MODEL SERVER pin — arc slot 2, "keep the builder fed" (same session as the `gates/L0` L0.2a amendment; together they are this round's second gated unit, since only `gates/model-server-isolation` was RED-and-waiting at session start). |

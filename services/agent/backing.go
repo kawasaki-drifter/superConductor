@@ -91,7 +91,7 @@ func (Backing) isAssembleInput() {}
 // AttributionVerdict is one stage-1 (attribution, cmd/scd/attribute.go's scoreCandidates) entailment
 // verdict for a (chunk, claim) pair — 24PERF-P1: stage 1 already asked the identical (premise, claim)
 // question backs() below would otherwise ask again for the same ask's citation veto. Reason is the raw
-// zeroReason (DowngradeReasonFor maps it onto the wire's closed set, same posture as backVerdict.reason).
+// zeroReason (CitationWithheldFor maps it onto D-40's bool, same posture as backVerdict.reason).
 type AttributionVerdict struct {
 	ChunkID      string
 	Claim        string
@@ -134,8 +134,8 @@ type backingKey struct{ premise, claim string }
 
 // backVerdict is one memoised answer: whether the premise backed the claim, whether reaching that
 // answer needed the fallback premise (24ENTAIL-P3/P4) because the primary would have truncated, and
-// (D-30 bind 3) the raw zeroReason the refusal carried, "" when backed or not one of the guards that
-// sets one — grounding.DowngradeReasonFor maps it onto the wire's closed set.
+// the raw zeroReason the refusal carried, "" when backed or not one of the guards that sets one —
+// grounding.CitationWithheldFor maps it onto D-40's bool.
 type backVerdict struct {
 	backed       bool
 	usedFallback bool
@@ -276,12 +276,15 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool, reason stri
 // AssembleAnswer's downgrade and AssembleReport's literal-Unknown are untouched; this is a new, read-only
 // observation layered beside them for the span assembler (explain.go) to use.
 //
-// downgradeReason (D-30 bind 3, docs/07 §4 rev 3) is the FIRST non-empty wire-mapped reason
-// (grounding.DowngradeReasonFor) found among this claim's refused citations — in practice there is one
-// citation per claim on every path that reaches this field today, so "first" is not a real choice among
-// competing reasons. "" when nothing refused maps into the closed set (content-floor, entity-guard, a
-// contradiction, ...), matching the wire rule that the field is absent for every OTHER refusal reason.
-func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string, downgradeReason string) {
+// citationWithheld (D-40, docs/07 §4 rev 4) is true iff this claim carried an ATTEMPTED citation that
+// resolved into `known` and was then declined by a product-side mechanism — either the class-token
+// closure check just below (a citation on a claim the product did not recognise as `measured`), or the
+// support veto (grounding.CitationWithheldFor, mapping b.backs' own refusal reason). In practice there
+// is one citation per claim on every path that reaches this today, so "first mechanism found" is not a
+// real choice among competing ones. False when nothing refused maps to withheld (content-floor,
+// entity-guard, ...) or the claim never attempted a citation at all, matching the wire rule that the
+// field is false/absent for every other case.
+func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string, citationWithheld bool) {
 	for _, cite := range c.Citations {
 		id, ok := grounding.ResolveCitation(cite, known)
 		if !ok {
@@ -300,15 +303,20 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		// two assemblers keep their DIFFERENT dispositions over one shared predicate: the answer downgrades
 		// a claim with no surviving citation, the report turns it into the literal UNKNOWN, and neither has
 		// to learn what a non-canonical class is.
+		//
+		// D-40/D-38: this IS class-token closure, one of the named mechanisms `citation_withheld` must
+		// cover — a resolved citation is being withheld here, from a claim whose own class the product
+		// never recognised, so it sets the same bool the support veto below sets.
 		if !c.Class.Known() {
+			citationWithheld = true
 			continue
 		}
 		if c.Class == envelope.Measured {
 			backed, usedFallback, reason := b.backs(id, c.Text)
 			if !backed {
 				refusedResolved = append(refusedResolved, id)
-				if downgradeReason == "" {
-					downgradeReason = grounding.DowngradeReasonFor(reason)
+				if !citationWithheld {
+					citationWithheld = grounding.CitationWithheldFor(reason)
 				}
 				continue
 			}
@@ -318,5 +326,5 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		}
 		kept = append(kept, id)
 	}
-	return kept, groundedChildOnly, refusedResolved, downgradeReason
+	return kept, groundedChildOnly, refusedResolved, citationWithheld
 }

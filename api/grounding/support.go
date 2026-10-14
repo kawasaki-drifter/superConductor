@@ -214,23 +214,24 @@ const (
 	zeroReasonAdjunctGuard        zeroReason = "adjunct-guard"
 )
 
-// DowngradeReasonFor maps a zeroReason (this file's own internal diagnostic, as returned by the
-// *Reason-suffixed functions below) onto docs/07-APP-API.md §4 rev 3's CLOSED wire set ("frame" |
-// "projection" | "adjunct" | "") — D-30 bind 3, gates/grounding-projection/CONTRACT.md §2a. Only
-// frameGuard and adjunctGuard are anti-confabulation rule families this product names on the wire;
-// every other reason (content-floor, entity-guard, non-entailment/contradiction, a truncation
-// retry...) maps to "", exactly matching the wire's own rule that the field is present ONLY when one
-// of these three families downgraded the claim. "projection" has no distinct reason constant today —
-// CONTRACT §2a is explicit that the arms assert membership in the set, never a specific member, so a
-// mapping that only ever emits "frame" or "adjunct" is a complete, honest implementation of it.
-func DowngradeReasonFor(reason string) string {
+// CitationWithheldFor maps a zeroReason (this file's own internal diagnostic, as returned by the
+// *Reason-suffixed functions below) onto D-40's mechanism-independent bool (docs/07-APP-API.md §4 rev
+// 4, RETIRING the rev-3 closed wire set this function used to populate — see git history for
+// DowngradeReasonFor). frameGuard and adjunctGuard are the anti-confabulation rule families the rev-3
+// set already named; nonEntailment joins them per D-37 (ruled 2026-10-13): the shipped lexical veto
+// can label a refusal only Entailment/Neutral, never Contradiction, so "this chunk flatly denies the
+// claim" and "this chunk does not state it" both surface as zeroReasonNonEntailment, and D-37 found a
+// real case (gates/grounding-veto-coverage's flat-contradiction witness) where that refusal must still
+// read as withheld rather than silently invisible. entityGuard and contentFloor stay false — D-37 bind
+// 2's own scoping, carried forward: those two guards fire when nothing about the candidate related to
+// the claim at all, never on a chunk a citation attempt actually pointed at, and extending them is its
+// own question for whichever lane next measures a concrete gate needing it.
+func CitationWithheldFor(reason string) bool {
 	switch zeroReason(reason) {
-	case zeroReasonFrameGuard:
-		return "frame"
-	case zeroReasonAdjunctGuard:
-		return "adjunct"
+	case zeroReasonFrameGuard, zeroReasonAdjunctGuard, zeroReasonNonEntailment:
+		return true
 	default:
-		return ""
+		return false
 	}
 }
 
@@ -371,14 +372,14 @@ func ChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim string
 }
 
 // ChunkBacksClaimWithFallbackDocScopedReason reports WHY ChunkBacksClaimWithFallbackDocScoped refused
-// the SAME (primary, fallback, docID, claim) — D-30 bind 3, docs/07 §4 rev 3's `downgrade_reason`.
+// the SAME (primary, fallback, docID, claim) — D-40, docs/07 §4 rev 4's `citation_withheld`.
 // services/agent/backing.go's `backs` calls this ONLY when the plain function above already refused,
 // so the common (backed) path pays no extra cost and the two calls are never asked to disagree about
 // backed itself — this function's own backed/usedFallback are DISCARDED by that caller, kept here only
 // because they fall out of the SAME invariant this file already documents (ChunkBacksClaim(t,c) ==
 // ChunkEntailmentScore(t,c) >= Threshold), so asking the score path a second time for a reason can be
 // verified, not merely assumed, to reach the identical verdict. reason is the raw zeroReason string
-// (DowngradeReasonFor maps it onto the wire's closed set); "" whenever the zero reason was never set.
+// (CitationWithheldFor maps it onto D-40's bool); "" whenever the zero reason was never set.
 func ChunkBacksClaimWithFallbackDocScopedReason(primary, fallback, docID, claim string) (backed, usedFallback bool, reason string) {
 	score, usedFallback, reason, _ := ChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim)
 	return score >= defaultVeto.Threshold, usedFallback, reason

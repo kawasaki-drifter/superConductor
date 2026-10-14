@@ -119,7 +119,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 				selfCited = resolved
 			}
 		}
-		id, score, ok, downgradeReason, claimVerdicts := attributeByArgmax(admitted, c.Text, question, selfCited)
+		id, score, ok, citationWithheld, claimVerdicts := attributeByArgmax(admitted, c.Text, question, selfCited)
 		verdicts = append(verdicts, claimVerdicts...)
 		if !ok {
 			// L3.8/X8 (gates/L3.8/CONTRACT.md §1): before discarding the self-citation (24GROUND-P34
@@ -132,11 +132,12 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			if selfCited != "" {
 				c.UnverifiedCitations = []string{selfCited}
 			}
-			// D-30 bind 3 (docs/07 §4 rev 3, gates/grounding-projection/CONTRACT.md §2a — PRJ-2, door 2):
-			// carry WHY no candidate cleared threshold, so AssembleAnswer can tell "a frame/projection/
-			// adjunct rule blocked this attach" from every other refusal reason when it downgrades the
-			// claim below. "" is the ordinary case and sets nothing (grounding.Claim's own zero value).
-			c.DowngradeReason = downgradeReason
+			// D-40 (docs/07 §4 rev 4, gates/grounding-projection/CONTRACT.md §2a — PRJ-2, door 2): carry
+			// WHETHER no candidate cleared threshold because a product-side mechanism withheld one that
+			// came close, so AssembleAnswer can tell that from every other refusal reason when it
+			// downgrades the claim below. false is the ordinary case and sets nothing (grounding.Claim's
+			// own zero value).
+			c.CitationWithheld = citationWithheld
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
 			// either, whatever it was.
@@ -160,23 +161,13 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		// already takes for a different failure shape.
 		if assertsAbsence(c.Text) {
 			c.Citations = nil
-			// G-ABSCAP (24GROUND-P58, gates/grounding-absence-cap/CONTRACT.md §3): the cap fires only
-			// AFTER attributeByArgmax already found a candidate that cleared threshold (`ok == true`,
-			// this branch's own precondition) — unlike the frame/projection/adjunct reasons above,
-			// which fire when NO candidate ever cleared it. servedOnly (cmd/scd/verbs.go) strips any
-			// ungrounded claim whose DowngradeReason is empty, so this claim does NOT survive to the
-			// wire today — CONTRACT.md §3's "served `class==\"ungrounded\"`" outcome is met INTERNALLY
-			// (this function's own output) but not on `/v1/ask`'s terminal envelope. DELIBERATELY NOT
-			// stamping a new DowngradeReason value here: `ops/conductor/DECISIONS-LOG.md` D-37/D-38 rule
-			// that the `downgrade_reason` closed set (`frame`/`projection`/`adjunct`, plus `support` and
-			// `class` each separately ruled and STAGED, not yet built) grows only through that same
-			// adjudicator channel, and D-38 binds that a SIXTH distinct mechanism (which this is —
-			// `ok==true`, a different code path than any zeroReason) "triggers the mandatory reframe...
-			// not a sixth wire member" — a decision this function does not get to make unilaterally.
-			// D-37 set the exact precedent for this situation (`G-VCV-w`, the same servedOnly collision,
-			// one mechanism earlier): "stays honestly RED until then — not re-scoped, not silently
-			// marked blocked." Filed as a DECISIONS-PENDING item rather than resolved here; see
-			// TODO-24GROUND-P58-builder.md ## HOLES.
+			// G-ABSCAP/G-ABSSCO (24GROUND-P58/P59, gates/grounding-absence-cap|scope/CONTRACT.md §2a):
+			// the cap fires only AFTER attributeByArgmax already found a candidate that cleared
+			// threshold (`ok == true`, this branch's own precondition) — a real, resolved citation
+			// attempt the absence cap itself declines to let stand, exactly the shape D-40's bool
+			// covers (docs/07 §4 rev 4). D-39/D-40 named this mechanism the sixth instance of the
+			// pattern that retired the old closed-set `downgrade_reason` in favour of this field.
+			c.CitationWithheld = true
 			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-absence-capped")
 			continue
 		}
@@ -449,7 +440,7 @@ func containsAny(s string, substrs []string) bool {
 // or more than one (24VSUB-P1, 2026-09-15) — see the content-fallback rescue below for what it is used
 // for. It is NEVER trusted directly: the id still has to independently clear the same threshold every
 // other candidate faces, at the same Tier 3 the rest of this function already runs.
-func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool, string, agent.AttributionVerdicts) {
+func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool, bool, agent.AttributionVerdicts) {
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
@@ -587,7 +578,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	}
 	// TIER 3 (verifier score) is the pre-existing argmax below, unchanged — the certification
 	// threshold this phase never moves.
-	bestID, bestScore, downgradeReason, verdicts := scoreCandidates(scored, claim, scoreOf)
+	bestID, bestScore, citationWithheld, verdicts := scoreCandidates(scored, claim, scoreOf)
 
 	// FIRE-RATE + FLIP INSTRUMENTATION (24RETR-P4 "attribute the improvement" directive, 2026-09-08) —
 	// score-neutral, permanent: this log line changes no decision, only reports one. tier2Fired is
@@ -628,14 +619,14 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 		bestScore, grounding.CalibratedThreshold)
 
 	if bestScore >= grounding.CalibratedThreshold {
-		return bestID, bestScore, true, "", verdicts
+		return bestID, bestScore, true, false, verdicts
 	}
 	// bestScore (the nearest candidate's own score, however far under threshold) is still returned on
 	// a refusal — 24RETR-P4 Phase 1 Step 1 logs it so a refused claim's trace line says how close the
-	// nearest admitted chunk came, not just that nothing won. downgradeReason (D-30 bind 3) is still
-	// returned too, same posture: whichever candidate's refusal was a frame/projection/adjunct rule,
-	// independent of whether that candidate was the nearest-scoring one.
-	return "", bestScore, false, downgradeReason, verdicts
+	// nearest admitted chunk came, not just that nothing won. citationWithheld (D-40) is still
+	// returned too, same posture: true iff whichever candidate's refusal was a mechanism D-40's bool
+	// covers, independent of whether that candidate was the nearest-scoring one.
+	return "", bestScore, false, citationWithheld, verdicts
 }
 
 // scoreCandidates is the argmax loop itself, factored out so the fire-rate/flip instrumentation above
@@ -643,12 +634,12 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 // duplicating the loop body or its own tie-breaking rule (first candidate to strictly exceed the
 // running best wins, matching attributeByArgmax's own pre-existing behaviour byte for byte).
 //
-// downgradeReason (D-30 bind 3, docs/07 §4 rev 3): the FIRST candidate's zero reason that maps onto the
-// wire's closed set (grounding.DowngradeReasonFor), across every candidate scored here — not just the
-// argmax winner, since a refused claim HAS no winner and the reason worth reporting is whichever
-// candidate's refusal was a frame/projection/adjunct rule, not whichever scored nearest zero. "" when no
-// candidate's refusal maps (an entity-guard/content-floor/non-entailment refusal, or no candidates).
-func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64, downgradeReason string, verdicts agent.AttributionVerdicts) {
+// citationWithheld (D-40, docs/07 §4 rev 4): true iff ANY candidate's zero reason maps true
+// (grounding.CitationWithheldFor), across every candidate scored here — not just the argmax winner,
+// since a refused claim HAS no winner and what is worth reporting is whether ANY candidate's refusal
+// was a mechanism D-40's bool covers, not whichever scored nearest zero. false when no candidate's
+// refusal maps (an entity-guard/content-floor refusal, or no candidates).
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64, citationWithheld bool, verdicts agent.AttributionVerdicts) {
 	claimHash := agent.ClaimHash(claim)
 	for _, c := range candidates {
 		bt := backingTextOf(c)
@@ -677,8 +668,8 @@ func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(st
 			bestScore = score
 			bestID = c.ID
 		}
-		if score == 0 && downgradeReason == "" {
-			downgradeReason = grounding.DowngradeReasonFor(zeroReason)
+		if score == 0 && !citationWithheld {
+			citationWithheld = grounding.CitationWithheldFor(zeroReason)
 		}
 		// 24PERF-P1: this candidate's own (premise, claim) verdict, exactly as backing.go's backs()
 		// would compute it — ChunkBacksClaimWithFallbackDocScopedReason IS score >= CalibratedThreshold
@@ -693,7 +684,7 @@ func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(st
 			Reason:       zeroReason,
 		})
 	}
-	return bestID, bestScore, downgradeReason, verdicts
+	return bestID, bestScore, citationWithheld, verdicts
 }
 
 // The VETO — "does the chunk actually back this claim" — lives in api/grounding.ChunkBacksClaim /

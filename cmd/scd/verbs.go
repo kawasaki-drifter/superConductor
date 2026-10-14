@@ -115,13 +115,13 @@ type proposedClaim struct {
 	// CONTRACT.md's own text describes the keptCitations mechanism, but measured against the real
 	// `-tags gate` pipeline, THIS is the one that actually fires for the frozen "unbacked" witness.
 	UnverifiedCitations []string
-	// DowngradeReason is D-30 bind 3's wire mechanism (docs/07 §4 rev 3, gates/grounding-projection/
+	// CitationWithheld is D-40's wire mechanism (docs/07 §4 rev 4, gates/grounding-projection/
 	// CONTRACT.md §2a, PRJ-2 door 2), set ONLY by attribute() (attribute.go) when its own argmax could
-	// not attach a citation and the reason was a frame/projection/adjunct rule — never parsed from
-	// model output, so it carries no json tag. Read by toClaims below, which carries it onto the
-	// grounding.Claim AssembleAnswer receives as a candidate-reason HINT (see that field's own doc for
-	// the dual-purpose idiom this mirrors).
-	DowngradeReason string
+	// not attach a citation (or capped one it did attach) for a reason a product-side mechanism
+	// covers — never parsed from model output, so it carries no json tag. Read by toClaims below,
+	// which carries it onto the grounding.Claim AssembleAnswer receives as a candidate HINT (see that
+	// field's own doc for the dual-purpose idiom this mirrors).
+	CitationWithheld bool
 }
 
 // modelOutput is the model's proposed answer/report: a list of claims. Reused for both verbs — Ask
@@ -187,14 +187,14 @@ type wireClaim struct {
 	// CitationStores: a claim that IS its own parent, or whose parent fit, is not a fallback and is never
 	// flagged — flagging those would make the marker noise rather than a fact.
 	GroundedChildOnly bool `json:"grounded_child_only,omitempty"`
-	// DowngradeReason is D-30 bind 3's wire mechanism (docs/07-APP-API.md §4 rev 3, gates/grounding-
-	// projection/CONTRACT.md §2a, gates/grounding-frame-class/CONTRACT.md §2a): additive, omitempty,
-	// present ONLY on a class=ungrounded claim that carried an ATTEMPTED citation -- model-supplied or
-	// product-upgrade-attached -- which a frame, projection or adjunct rule downgraded (one of the
-	// closed set "frame" | "projection" | "adjunct", never a specific mechanism name). servedOnly below
-	// does NOT strip such a claim, even though its class is not measured -- see servedOnly's own doc
-	// comment for why.
-	DowngradeReason string `json:"downgrade_reason,omitempty"`
+	// CitationWithheld is D-40's wire mechanism (docs/07-APP-API.md §4 rev 4, RETIRING the rev-3
+	// closed-set `downgrade_reason` string this field replaces): additive, omitempty, bool, true ONLY
+	// on a class=ungrounded claim that carried an ATTEMPTED citation -- model-supplied or product-
+	// upgrade-attached -- which ANY product-side mechanism (frame/projection/adjunct, the base support
+	// veto, class-token closure, the absence cap, or any later one) declined to let stand as measured.
+	// Asserts PRESENCE ONLY, never WHICH mechanism (docs/04 #5). servedOnly below does NOT strip such
+	// a claim, even though its class is not measured -- see servedOnly's own doc comment for why.
+	CitationWithheld bool `json:"citation_withheld,omitempty"`
 }
 
 type wireAnswer struct {
@@ -309,17 +309,18 @@ func partiality(claims []wireClaim) (refused int, allRefused bool) {
 // count it as "refused". Filtered index-for-index; never sorted, so citation order within a claim is
 // untouched and only whole claims are dropped.
 //
-// EXCEPT a claim carrying DowngradeReason (D-30 bind 3, docs/07 §4 rev 3): gates/grounding-projection and
-// gates/grounding-frame-class both FROZE, before B7 existed, that a frame/projection/adjunct-downgraded
-// claim's text must still reach the operator (CONTRACT §2's anti-refusal floor) — B7's unconditional strip
-// reopened both as regressions. DowngradeReason is non-empty ONLY when attribute()/keptCitations set it,
-// which happens ONLY for a claim that carried an attempted citation AND was downgraded by one of those
-// three rule families (see grounding.Claim.DowngradeReason's own doc) — every other ungrounded claim,
-// attempted-and-refused-for-another-reason or never-attempted alike, is still stripped exactly as before.
+// EXCEPT a claim carrying CitationWithheld (D-40, docs/07 §4 rev 4): gates/grounding-projection and
+// gates/grounding-frame-class both FROZE, before B7 existed, that a withheld-citation claim's text must
+// still reach the operator (CONTRACT §2's anti-refusal floor) — B7's unconditional strip reopened both
+// as regressions, and D-40 generalised the set of mechanisms this covers to every product-side one, not
+// just three. CitationWithheld is true ONLY when attribute()/keptCitations set it, which happens ONLY
+// for a claim that carried an attempted citation AND was downgraded by one of those mechanisms (see
+// grounding.Claim.CitationWithheld's own doc) — every other ungrounded claim, attempted-and-refused-for-
+// another-reason or never-attempted alike, is still stripped exactly as before.
 func servedOnly(claims []wireClaim) []wireClaim {
 	out := []wireClaim{}
 	for _, c := range claims {
-		if c.Class == string(envelope.Measured) || c.DowngradeReason != "" {
+		if c.Class == string(envelope.Measured) || c.CitationWithheld {
 			out = append(out, c)
 		}
 	}
@@ -1414,7 +1415,7 @@ func explainProposedTexts(proposed []proposedClaim) []agent.ProposedClaimLike {
 func toClaims(proposed []proposedClaim) []grounding.Claim {
 	claims := make([]grounding.Claim, len(proposed))
 	for i, p := range proposed {
-		claims[i] = grounding.Claim{Text: p.Text, Citations: p.Citations, Class: envClass(p.Class), DowngradeReason: p.DowngradeReason}
+		claims[i] = grounding.Claim{Text: p.Text, Citations: p.Citations, Class: envClass(p.Class), CitationWithheld: p.CitationWithheld}
 	}
 	return claims
 }
@@ -1618,7 +1619,7 @@ func toWireClaims(claims []grounding.Claim, infoByID map[string]citationInfo) []
 			Citations:         cites,
 			Class:             string(c.Class),
 			GroundedChildOnly: c.GroundedChildOnly,
-			DowngradeReason:   c.DowngradeReason,
+			CitationWithheld:  c.CitationWithheld,
 		}
 	}
 	return out

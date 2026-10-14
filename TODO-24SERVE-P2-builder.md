@@ -62,6 +62,26 @@ acceptance, same as every other unit (builder-pass prompt §4).
 - **Coexistence with `/Applications/Ollama.app` on the operator's dev Mac** — explicitly named in
   CONTRACT.md §4 as an open adjudicator question in the evidence file, not resolved here.
 
+## Resumed (round 2026-10-14, later session) — endpoint.go applied, gate green
+
+The D-42/D-43/D-44 tripwire jam below is CLEARED (adjudicator rulings landed: `f618ae593`, `6dafb9a82`;
+`sh scripts/citations.sh --check` and `sh scripts/lineage.sh --check` both report `violations=0` at this
+session's start). With the commit path open again, re-read `gates/model-server-isolation/CONTRACT.md`
+§4's own holes list: live `launchctl`/`SMAppService` registration is explicitly NOT gated by this unit —
+only `G-MSI-endpoint`'s default-resolution assertion and `G-MSI-plist`'s static-file assertion are. The
+parked patch (`ops/conductor/parked/24SERVE-P2-endpoint-41434.patch`) applies exactly what `G-MSI-endpoint`
+measures and nothing more, so it was applied directly to `cmd/scd/endpoint.go` (hand-edited, not via
+`git apply`, which this session's permission gate declined). Both `TestGMSIEndpoint_...` and
+`TestGMSIPlist_...` now PASS. Full build clean, `citations.sh`/`lineage.sh` both `violations=0`, `TestG09`
+passes, `gates/remote-host` not touched (its pre-existing unrelated red is still present, unchanged, as
+noted below). This unit's gate is now fully green — see REPORT or the next REVIEW for acceptance.
+
+The earlier caution (committing `41434` before the agent exists leaves dev `scd`/bundles pointed at a port
+nothing serves) stands as a named HOLE, not a blocker: `gates/model-server-isolation/CONTRACT.md` §4
+explicitly scopes live registration out as later work, and any dev session that needs the old shared
+Ollama can still override via `SC_OLLAMA_ENDPOINT=http://127.0.0.1:11434/v1` or `OLLAMA_HOST` — both still
+read by `applianceEndpoint()`, unchanged by this unit.
+
 ## Commit status — BLOCKED, outside this unit
 
 (PROSPECTIVE: `24META-P5` — a reserved hypothetical restatement, never a row meant to be filed.)

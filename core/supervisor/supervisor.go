@@ -36,9 +36,10 @@ func Canary(response string, latency time.Duration) bool {
 type Class int
 
 const (
-	Healthy              Class = iota // live and the canary passed
-	Down                              // not answering (or degenerate with no thermal cause): restartable
-	DegenerateByThrottle              // canary failed WHILE thermal telemetry showed pressure
+	Healthy                 Class = iota // live and the canary passed
+	Down                                 // not answering (or degenerate with no thermal cause): restartable
+	DegenerateByThrottle                 // canary failed WHILE thermal telemetry showed pressure
+	ModelServerUnresponsive              // NEW: CanaryOK held, but the model server's own probe did not (24SERVE-P1)
 )
 
 // String renders a Class for gate/diagnostic messages (the gates print `%v`).
@@ -50,6 +51,8 @@ func (c Class) String() string {
 		return "Down"
 	case DegenerateByThrottle:
 		return "DegenerateByThrottle"
+	case ModelServerUnresponsive:
+		return "ModelServerUnresponsive"
 	default:
 		return "Class(unknown)"
 	}
@@ -60,16 +63,25 @@ type Signal struct {
 	Live            bool // the process answered at all (liveness)
 	CanaryOK        bool // Canary(...) held for this service's response
 	ThermalPressure bool // thermal telemetry showed pressure (Moderate/Heavy) at the canary failure
+	ModelServerDown bool // NEW: a budgeted direct probe of the model server itself failed (24SERVE-P1)
 }
 
-// Classify reduces a raw Signal to a Class. A passing canary is Healthy. A canary failure that
-// coincides with thermal pressure is DegenerateByThrottle — NOT Down — because that distinction is the
-// ONLY thing standing between a throttled model and a restart it must never receive (§5.2): restarting
+// Classify reduces a raw Signal to a Class. A passing canary is Healthy — UNLESS a separate, direct probe
+// of the model server itself failed (ModelServerDown), in which case it is ModelServerUnresponsive: scd's
+// own canary can hold while the model server it depends on is independently wedged (measured 2026-10-14,
+// a foreign job left a shared Ollama unresponsive for ~2h while scd itself stayed up). A canary failure
+// that coincides with thermal pressure is DegenerateByThrottle — NOT Down — because that distinction is
+// the ONLY thing standing between a throttled model and a restart it must never receive (§5.2): restarting
 // a throttled model does not cool the chip; it burns the circuit-breaker's budget against a problem
 // restart structurally cannot solve. A canary failure WITHOUT thermal pressure (a genuinely dead or
-// cold-but-degenerate model) folds into Down, where restart is the defensible remedy.
+// cold-but-degenerate model) folds into Down, where restart is the defensible remedy. ModelServerDown is
+// consulted ONLY when CanaryOK holds — once the canary has already failed, the pre-existing
+// throttle/down classification governs, undisturbed (L0.2a's own precedence rule).
 func Classify(s Signal) Class {
 	if s.CanaryOK {
+		if s.ModelServerDown {
+			return ModelServerUnresponsive
+		}
 		return Healthy
 	}
 	if s.ThermalPressure {

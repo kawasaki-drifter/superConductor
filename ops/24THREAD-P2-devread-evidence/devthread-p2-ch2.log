@@ -1,0 +1,18 @@
+Q: Tell me about the Challenger 2 tank.
+  50.9s sent_thread=- returned_thread=3bd149a2 kind=answer class=ungrounded refused=1
+   [summary factual/measured c=1] Challenger 2 is a main battle tank from the United Kingdom and 288 of them exist.
+   [summary factual/unknown c=0] Some aspects of this question could not be fully verified against the corpus; see the gaps marked below.
+   [body factual/measured c=1] Challenger 2 is a main battle tank from the United Kingdom.
+   [body factual/measured c=1] There are 288 Challenger 2 tanks.
+   [body factual/measured c=1] Challenger 2 equips three Regular and one reserve Armoured Regiments of the Royal Armoured Corps.
+   [body factual/measured c=1] No final decision has been made on what will be done with the remaining Challenger 2 tanks, with possibilities including using them for spare parts, holding them in reserve, or using them for training and support.
+   [body factual/unverified c=1] By 2027, 148 Challenger 2 tanks will be upgraded to Challenger 3.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['db03ed85']
+Q: Which regiments does it equip?
+  36.7s sent_thread=3bd149a2 returned_thread=3bd149a2 kind=answer class=measured refused=0
+   [summary factual/measured c=1] Challenger 2 equips three Regular Armoured Regiments of the Royal Armoured Corps and the Royal Wessex Yeomanry reserve Armoured Regiment.
+   [body factual/measured c=1] Challenger 2 equips three Regular Armoured Regiments of the Royal Armoured Corps and the Royal Wessex Yeomanry reserve Armoured Regiment.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['db03ed85']
+DONE

@@ -481,14 +481,18 @@ func transportFailure(ctx context.Context, endpoint string, err error) error {
 	return &engineHostError{op: op, reply: opaque.Wrap(err.Error())}
 }
 
-// openAIRole maps an agent transcript role to the OpenAI chat role. A tool reply is fed back as a user
-// turn (the ask/report path registers no tools, so this is a defensive default, not a live branch).
+// openAIRole maps an agent transcript role to the OpenAI chat role. ToolReply -> "tool" is D-16's own
+// branch (24CODE-P46): the ask/report path registers no tools, so agent.Loop.Run never appends a
+// ToolReply message to ITS transcript and this branch stays unreached there; the Code-bound path
+// (ollama_code.go) is what actually exercises it.
 func openAIRole(r agent.Role) string {
 	switch r {
 	case agent.System:
 		return "system"
 	case agent.Assistant:
 		return "assistant"
+	case agent.ToolReply:
+		return "tool"
 	default:
 		return "user"
 	}

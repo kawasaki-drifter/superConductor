@@ -48,12 +48,18 @@ import (
 // dependency, mirroring computeEngine's own doc note.
 type codeEngine struct {
 	provider agent.ModelProvider
-	rtr      *router.Router
-	class    string
-	prompt   prompts.Prompt
-	runner   sandbox.Runner
-	limits   sandbox.Limits
-	maxSteps int
+	// codeProvider is D-16's (`D-C7`, `24CODE-P46`) per-task Code-bound provider factory: nil in the
+	// //go:build gate composition (code_gate.go's provider field is already a complete, tool-agnostic
+	// fixture), set in the LIVE composition (code_prod.go) to construct
+	// `inference.NewOllamaCodeProvider(endpoint, tools)` fresh for each streamTask call, since the tool
+	// set differs by session and D-16 binds it at construction, never per Turn. See bindCode.
+	codeProvider func(tools *agent.ToolRegistry) (agent.ModelProvider, error)
+	rtr          *router.Router
+	class        string
+	prompt       prompts.Prompt
+	runner       sandbox.Runner
+	limits       sandbox.Limits
+	maxSteps     int
 
 	maxMirrorBytes int64
 	maxTurns       int
@@ -1500,6 +1506,34 @@ func (e *codeEngine) bind(ctx context.Context) (agent.Model, router.Session, err
 	return model, sess, nil
 }
 
+// bindCode is bind's Code-bound analogue (D-16, `D-C7`, `24CODE-P46`): the same router verification,
+// but the model it binds is built from tools' own registered set, bound at construction, never
+// recomputed per Turn and never mutated after (`inference.NewOllamaCodeProvider`'s own invariant) —
+// the Code capability's native tool-calling (C11), not e.bind's ask/report-shaped provider wearing the
+// Code verb's clothes. e.codeProvider is nil in the //go:build gate composition (code_gate.go's
+// codeScriptedProvider is a complete, tool-agnostic agent.ModelProvider already — the scripted fixture
+// gates the LOOP's dispatch, not the wire shape D-16 is about), in which case this falls back to
+// e.provider exactly as bind does.
+func (e *codeEngine) bindCode(ctx context.Context, tools *agent.ToolRegistry) (agent.Model, router.Session, error) {
+	sess, err := e.rtr.Serve(ctx, router.Code, e.class)
+	if err != nil {
+		return nil, router.Session{}, fmt.Errorf("routing a code model: %w", err)
+	}
+	provider := e.provider
+	if e.codeProvider != nil {
+		p, perr := e.codeProvider(tools)
+		if perr != nil {
+			return nil, router.Session{}, fmt.Errorf("building the code-bound provider: %w", perr)
+		}
+		provider = p
+	}
+	model, err := provider.For(ctx, sess)
+	if err != nil {
+		return nil, router.Session{}, fmt.Errorf("binding the model: %w", err)
+	}
+	return model, sess, nil
+}
+
 // streamTask runs one bounded agent.Loop turn over the open session's registered tools and streams
 // exactly one authoritative terminal event (C10, C11): `stage`/`tool` events (never a `token` event —
 // the laundering rule B6 already applies to Ask/Report, restated here for a new verb), then one
@@ -1546,19 +1580,14 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 		return
 	}
 
-	model, sess, err := e.bind(ctx)
-	if err != nil {
-		http.Error(w, "code: cannot serve a verified code model: "+err.Error(), http.StatusServiceUnavailable)
-		return
-	}
-
-	sw, ok := newSSEWriter(w)
-	if !ok {
-		http.Error(w, "code: streaming unsupported", http.StatusInternalServerError)
-		return
-	}
-	sw.codeStage(stagePlanning)
-
+	// D-16 (D-C7, 24CODE-P46): the Code-bound provider binds its tool set AT CONSTRUCTION, so the
+	// registry must exist before e.bindCode is called — the reverse of this function's pre-D-16 order,
+	// where e.bind (no tools involved) ran first and the registry was built only after. sw is declared
+	// here, still nil, and assigned below AFTER the bind succeeds (C11/G-CODEd: a router/provider
+	// refusal must stay a non-200 refusal-to-serve, never a 200 that then errors mid-stream) — emit
+	// closes over the variable itself, not its value at this point, so every call it makes once the
+	// loop is actually running (always after sw is assigned) sees the real writer.
+	var sw *sseWriter
 	var checks []codeagent.CheckSummary
 	var refs []codeagent.Ref
 	var toolCalls []codeagent.ToolCallSummary
@@ -1594,14 +1623,28 @@ func (e *codeEngine) streamTask(w http.ResponseWriter, r *http.Request, task str
 	mirror := session.Mirror()
 	changes := session.ChangeSet()
 	if err := codeagent.RegisterTools(inner, ws, mirror, changes, e.runner, e.limits, emit); err != nil {
-		sw.event("error", map[string]string{"error": "code: wiring the tool registry: " + err.Error()})
+		http.Error(w, "code: wiring the tool registry: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	reg, err := wrapCodeToolsForCheckID(inner, &lastCheckID, e, session)
 	if err != nil {
-		sw.event("error", map[string]string{"error": "code: wrapping the tool registry: " + err.Error()})
+		http.Error(w, "code: wrapping the tool registry: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+
+	model, sess, err := e.bindCode(ctx, reg)
+	if err != nil {
+		http.Error(w, "code: cannot serve a verified code model: "+err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+
+	var ok bool
+	sw, ok = newSSEWriter(w)
+	if !ok {
+		http.Error(w, "code: streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	sw.codeStage(stagePlanning)
 
 	loop, err := agent.NewLoop(model, reg, e.maxSteps)
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"superconductor/api/prompts"
+	"superconductor/services/agent"
 	"superconductor/services/codeagent"
 	"superconductor/services/inference"
 	"superconductor/services/router"
@@ -60,6 +61,13 @@ func (s *server) wireCode() {
 	if err != nil {
 		log.Fatalf("scd: LIVE code provider: %v", err)
 	}
+	// codeProvider is D-16's (`D-C7`, `24CODE-P46`) Code-bound provider factory: a fresh
+	// NewOllamaCodeProvider per streamTask call, bound to that task's own registered tool set at
+	// construction (never per Turn, never mutated after). `provider` above stays wired to
+	// e.bind/status() unchanged — it answers "is a model servable" without needing a live tool set.
+	codeProviderFactory := func(tools *agent.ToolRegistry) (agent.ModelProvider, error) {
+		return inference.NewOllamaCodeProvider(endpoint, tools)
+	}
 	prompt, err := prompts.Get("code")
 	if err != nil {
 		log.Fatalf("scd: LIVE code prompt: %v", err)
@@ -71,6 +79,7 @@ func (s *server) wireCode() {
 
 	s.codeAgent = &codeEngine{
 		provider:           provider,
+		codeProvider:       codeProviderFactory,
 		rtr:                rtr,
 		class:              "unclassified",
 		prompt:             prompt,

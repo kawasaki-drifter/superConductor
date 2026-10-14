@@ -3,20 +3,19 @@
 Gated this arc: `REVIEW-r288-accept-G-RAIL-j-mutant-pass-gate-24GROUND-P58-absence-cap.md`. CONTRACT.md
 freezes four outcomes (a/b/c/d), no mechanism.
 
-## STATUS
+## STATUS — RESOLVED, all four arms GREEN (see REPORT-D40-citation-withheld-builder.md)
 
-**G-ABSCAP-d: GREEN.** The two-axis fix (phrasing + self-reference) correctly leaves a genuinely-backed
-absence about a named sub-artifact ("the installation guide does not mention a warranty period") measured.
+**G-ABSCAP-a/-b/-c/-d: all GREEN.** `D-39`/`D-40` ratified the mechanism-independent `citation_withheld`
+bool (docs/07 §4 rev 4) in place of growing `downgrade_reason`'s closed set; `r318` re-authored this
+unit's CONTRACT §2a against it; this round wired `cmd/scd/attribute.go`'s absence-cap branch to set
+`c.CitationWithheld = true` directly (it is the mechanism, not a zeroReason, so it never flowed through
+`CitationWithheldFor`'s mapping) and fixed `servedOnly`/`keptCitations`/`AssembleAnswer` to key off the
+bool. `CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestGABSCAP ./gates/grounding-absence-cap/...`
+→ a/b/c/d all PASS. Mutant pass still owed (first acceptance) — reviewer, next.
 
-**G-ABSCAP-a/-b/-c: built and internally correct, RED on the wire — blocked, not mine to unblock.** The
-fix caps all three self-referential shapes correctly inside `(*verbEngine).attribute` (verified directly,
-non-gate: `TestAttribute_AbsenceCap_FiresInternally`). They do not reach `/v1/ask`'s terminal envelope
-because of a pre-existing, independently-already-documented collision (`D-30`/`D-36`/`D-37`/`D-38`,
-`ops/conductor/DECISIONS-LOG.md`): `servedOnly` (`cmd/scd/verbs.go`) strips any `class=="ungrounded"` claim
-whose `DowngradeReason` is empty, and this cap's own code path never sets one. Filed as `D-39`
-(`ops/conductor/DECISIONS-PENDING.md`) rather than resolved unilaterally — `D-38`'s own binding text says a
-sixth such mechanism (which this is) "triggers the mandatory reframe... not a sixth wire member," which is
-an adjudicator-level product-API call, not a builder one mid-unit.
+Superseded below (history, kept for the record): the original STATUS said a/b/c were "built and
+internally correct, RED on the wire — blocked, not mine to unblock," filed as `D-39`. That blocker is
+now cleared.
 
 ## WHAT WAS BUILT
 

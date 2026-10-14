@@ -21,7 +21,16 @@
 - Added unit tests (non-gate, `cmd/scd/attribute_absence_test.go`) for the three new paraphrase shapes and
   the new mirror control — these do not count as the gate, they're my own confidence check.
 
-## Measured state — NOT a build defect, matches CONTRACT.md §5 exactly
+## RESOLVED — all four arms GREEN (see REPORT-D40-citation-withheld-builder.md)
+
+`D-40` landed (`docs/07` §4 rev 4, `citation_withheld` bool) and `r318` re-authored this unit's CONTRACT
+§2a against it; a later round wired `cmd/scd/attribute.go`'s absence-cap branch (shared with G-ABSCAP) to
+set `c.CitationWithheld = true` directly, and fixed `servedOnly`/`keptCitations`/`AssembleAnswer` to key
+off the bool instead of the retired string. `CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestGABSSCO
+./gates/grounding-absence-scope/...` → a/b/c/d all PASS. Mutant pass still owed (first acceptance) —
+reviewer, next.
+
+Superseded below (history, kept for the record — the original measured state, before `D-40` landed):
 
 `go test -tags gate -run TestGABSSCO ./gates/grounding-absence-scope/` — **(a)/(b)/(c) still RED, (d)
 green.** Confirmed this is the SAME wire-level cause blocking `G-ABSCAP-a/-b/-c` (re-ran that sibling gate

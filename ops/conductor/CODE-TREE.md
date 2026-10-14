@@ -238,6 +238,11 @@ session is open are amended to name the session in `supersedes`; the reviewer's 
 stays. Option 2 over the proposer's option 1 — the identity rule is total. `24CODE-P35`'s product fix is
 built (`d1c61a5b7`) and answers `422` for that case already.
 
+14 Oct 03:22: `gates/code` sweep at `1f031f85a` FAILED (`SWEEP-CODE-20261014-0320.md`, 02:39–03:20): 50 RED,
+5 INCONCLUSIVE (subtests red in isolation since the D-C4 census), 2 rotted anchors (the P33/P35 fixes), 1
+VACUOUS (`g-codeai-close-identity-before-actmu`). Filed `24CODE-P38` for the reviewer; the bake-off waits
+for the repair and re-sweep. Loop relaunched.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

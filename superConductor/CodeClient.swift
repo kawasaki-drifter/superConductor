@@ -233,8 +233,15 @@ enum CodeAPI {
         try await get("/v1/code", on: run, as: CodeStatus.self)
     }
 
-    static func openWorkspace(path: String, on run: RunHandle) async throws -> CodeWorkspace {
-        try await post("/v1/code/workspace", body: ["path": path], on: run, as: CodeWorkspace.self)
+    // `supersedes` names the session open BEFORE this call (D-3 extended, G-CODEai, 24CODE-P34/P35):
+    // the server refuses unless it names the currently open session, or is empty while none is open.
+    // Omitted from the body entirely when empty (TODO-L5.8.md round 4's "sends none") rather than sent
+    // as an empty string — the server's own struct decode treats a missing field identically, but the
+    // wire then shows the caller's own belief about openness rather than papering over it with "".
+    static func openWorkspace(path: String, supersedes: String = "", on run: RunHandle) async throws -> CodeWorkspace {
+        var body: [String: Any] = ["path": path]
+        if !supersedes.isEmpty { body["supersedes"] = supersedes }
+        return try await post("/v1/code/workspace", body: body, on: run, as: CodeWorkspace.self)
     }
 
     static func check(session: String, checkID: String, target: String?, on run: RunHandle) async throws -> CodeCheckResult {
@@ -273,11 +280,15 @@ enum CodeAPI {
         try await post("/v1/code/revert", body: ["apply_id": applyID], on: run, as: ApplyResult.self)
     }
 
-    static func close(on run: RunHandle) async throws {
-        let req = try run.request("/v1/code/close", method: "POST")
+    // `session` names the open session the caller believes it is ending (TODO-L5.8.md round 4,
+    // 24CODE-P35) — `GET /v1/code`'s own `session` field, never typed. Routed through `codeWireError`
+    // like every other route now that the body can carry a 409 `check-running` refusal, not just the
+    // plain-text 422 the server sends for a stale/mismatched name.
+    static func close(session: String, on run: RunHandle) async throws {
+        let req = try run.request("/v1/code/close", method: "POST", jsonBody: ["session": session])
         let (data, resp) = try await URLSession.shared.data(for: req)
         if let http = resp as? HTTPURLResponse, http.statusCode != 204, http.statusCode != 200 {
-            throw WireError.http(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+            throw codeWireError(http.statusCode, data)
         }
     }
 }

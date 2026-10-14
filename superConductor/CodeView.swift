@@ -98,15 +98,19 @@ final class CodeModel: ObservableObject {
 
     private func openWorkspace(_ path: String) {
         workspaceBusy = true; workspaceError = nil
+        let openSession = session   // round 4 (24CODE-P35): names what THIS client believes is open
         result = nil; liveLines = []; selectedFiles = []; lastApply = nil; checkRuns = []
         Task {
             defer { workspaceBusy = false }
             do {
                 let run = try RunHandle.discover()
-                _ = try await CodeAPI.openWorkspace(path: path, on: run)
+                _ = try await CodeAPI.openWorkspace(path: path, supersedes: openSession, on: run)
                 await refreshStatus()
             } catch {
+                // A 422 means the server's own idea of what is open disagrees with ours (round 4) —
+                // never silently retry or close again; just show the server's words and re-sync.
                 workspaceError = codePlainError(error, attempting: "Register the workspace")
+                await refreshStatus()
             }
         }
     }
@@ -199,16 +203,22 @@ final class CodeModel: ObservableObject {
         guard let root = status?.workspace?.root else { discardConfirming = false; return }
         discardConfirming = false
         applyBusy = true; applyError = nil
+        let openSession = session   // round 4 (24CODE-P35): the session THIS close is ending
         Task {
             defer { applyBusy = false }
             do {
                 let run = try RunHandle.discover()
-                try await CodeAPI.close(on: run)
+                try await CodeAPI.close(session: openSession, on: run)
+                // Close just succeeded, so nothing is open now — supersedes is omitted, not the id
+                // that was just closed.
                 _ = try await CodeAPI.openWorkspace(path: root, on: run)
                 result = nil; liveLines = []; selectedFiles = []; lastApply = nil; checkRuns = []
                 await refreshStatus()
             } catch {
+                // A 422 means the server's own idea of what is open disagrees with ours (round 4) —
+                // never silently retry or close again; just show the server's words and re-sync.
                 applyError = codePlainError(error, attempting: "Discard")
+                await refreshStatus()
             }
         }
     }

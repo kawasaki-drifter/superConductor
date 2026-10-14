@@ -137,6 +137,9 @@ func (s *server) handleProvisionDark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("scd: provision/dark — end-of-provisioning acknowledged (Dark is the resting state; the box takes no network action)")
+	// H-L57-1 P9 (gates/posture G-POST-dark-readback): a PERSISTED fact the server holds, so a LATER,
+	// SEPARATE GET /v1/posture can answer "are we dark" — not a value only ever echoed to this request.
+	s.darkAcknowledged.Store(true)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"acknowledged":true}` + "\n"))

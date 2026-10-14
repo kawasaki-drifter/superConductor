@@ -156,6 +156,24 @@ type server struct {
 	// IT IS SET ONCE AT BOOT AND NEVER WRITTEN AGAIN: which kind of store this box serves is decided before
 	// anything is served, so unlike `store` and `recordFault` it does not swap under a provision/ingest.
 	recordRepairStore string
+	// custody is the EXACT mechanism `main`'s boot branch chose for this process's store — one of
+	// "se", "pbkdf2", "unsealed" — read by handlePosture (H-L57-1 P2, gates/posture CONTRACT.md). Set
+	// ONCE at boot from the SAME branch that decided `recordRepairStore` (never derived separately,
+	// which is how a second vocabulary could drift from the first) and never written again: which
+	// custody this process holds is decided before anything is served, same as recordRepairStore.
+	custody string
+	// missionID is the EXACT `-mission-id` value this process sealed/opened under, or "" on the cold
+	// (unsealed) branch — `knowledge.Open` never consults `-mission-id`, so no mission is open in any
+	// sense the flag's "default" sentinel could honestly stand in for (gates/posture CONTRACT.md "What
+	// the server can actually attest today" §Mission id). Set once at boot, same seam as `custody`.
+	missionID string
+	// darkAcknowledged is the PERSISTED fact that POST /v1/provision/dark has been acknowledged
+	// (docs/02 L5.5, H-L57-1 P9's post-dark readback) — read by handlePosture as network=="dark", vs
+	// "unknown" before any dark call. It is a fact the server HOLDS, not a value echoed only to the
+	// triggering request (gates/posture G-POST-dark-readback). "online" is never a reachable value:
+	// handleProvisionDark's own doc comment states this appliance never touches, severs, blocks, or
+	// probes the network, so nothing can ever honestly measure it.
+	darkAcknowledged atomic.Bool
 	// recordFault carries the reason the SERVED store's record does not attest, or nil when it does
 	// (OPEN-FINDINGS 24REC-P5). It is written by attestRecord at every seam where a store BECOMES the
 	// served store, and read by recordBacked. Behind an atomic pointer for the same reason `store` is: a
@@ -727,6 +745,10 @@ func main() {
 	// below establishes that this mission is unsealed (24REC-P15; see the server field's own comment for
 	// why a sealed mission gets no command rather than one that cannot work).
 	recordRepairStore := ""
+	// custody/bootMissionID are handlePosture's own fields (gates/posture), set by the SAME branch
+	// below that decides recordRepairStore — one vocabulary, not two independently-derived ones.
+	custody := ""
+	bootMissionID := ""
 	storePath := filepath.Join(*runDir, "store.db")
 
 	// THE SINGLE-INSTANCE STORE LOCK (hardening arc STEP 1, the open HIGH; 24RETR-P5's own corruption
@@ -809,6 +831,14 @@ func main() {
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
 		}
 		log.Printf("scd: mission %q provisioned — store SEALED at rest (24WIRE-P1)", *missionID)
+		// handlePosture's own vocabulary (gates/posture CONTRACT.md): named from effectiveSECustody,
+		// the SAME decision that chose the sealing mechanism above — never re-derived.
+		if effectiveSECustody {
+			custody = "se"
+		} else {
+			custody = "pbkdf2"
+		}
+		bootMissionID = *missionID
 		// 🚨 AND THE SEAL'S VERDICT IS NOT DISCARDED (OPEN-FINDINGS 24SPILL-P39, gates/seal-space §2 P2 and
 		// §3.5). This was `defer func() { _ = sealed.Close() }()`, and that one underscore was the whole
 		// delivery: SealedStore.Close is where the mission is sealed, shredded and torn down, and its joined
@@ -825,6 +855,9 @@ func main() {
 		}
 		log.Printf("scd: no mission key — honest COLD state (unsealed store; supply -mission-key-file to seal, 24WIRE-P1)")
 		defer func() { _ = store.Close() }()
+		// handlePosture's own vocabulary: the cold branch's custody, and no mission is open in any
+		// sense -mission-id's "default" sentinel could stand in for (gates/posture CONTRACT.md).
+		custody = "unsealed"
 		// AND ON THIS BOX THE RECORD REPAIR IS PERFORMABLE, SO THE REFUSALS BELOW MAY HAND IT OVER
 		// (24REC-P15, gates/record-fault-performable-act). It is set HERE — inside the branch that decided
 		// what kind of store this is — rather than derived later from `sealed == nil`, so that the fact the
@@ -842,7 +875,7 @@ func main() {
 		log.Fatalf("scd: writing token: %v", err)
 	}
 
-	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore}
+	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore, custody: custody, missionID: bootMissionID}
 	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2). MISSION-ONLY.
 	s.loadout.Store(&router.Manifest{}) // honest empty roster for an unprovisioned box (24ROSTER-P1 G-ROST-b)
 	// 24ROSTER-P1 (G-ROST-a): a box booted with SC_LOADOUT already routes every /v1/ask through that
@@ -1052,6 +1085,10 @@ func main() {
 	// (inventory.go). Read-only, GET only, token required like every other product read.
 	mux.HandleFunc("/v1/inventory", requireMethod(http.MethodGet, s.product(s.handleInventory)))
 	mux.HandleFunc("/v1/library", requireMethod(http.MethodGet, s.product(s.handleLibrary)))
+	// /v1/posture (H-L57-1 P2/P9, gates/posture): the rail/strip's custody-network-mission-id read-model.
+	// Behind the token like every read but /v1/status (docs/07 §3: "custody posture and a mission id do
+	// not belong on an unauthenticated route") — NO liveness carve-out.
+	mux.HandleFunc("/v1/posture", requireMethod(http.MethodGet, s.product(s.handlePosture)))
 	// The two surfaces DRAWN FROM THE RECORD are behind recordBacked as well as the token (24REC-P5): a
 	// record that does not attest is not served as fact. /v1/roster and /v1/library above are not — they
 	// read the loadout and the corpus, and an operator diagnosing a tampered box still needs them.

@@ -243,6 +243,74 @@ to fire on this premise at all — no fronted scope-adjunct is present); this is
 
 ---
 
+## §0e AMENDMENT CONTAMINATION (`FCB-9`/`FCB-10`, 24GROUND-P61, 2026-10-14)
+
+**Found by the prover against `FCB-7`/`FCB-8`'s own shipped fix** (`24GROUND-P61`, prover pass 221), not
+guessed at — this CONTRACT's own §5 residual 11, written at `FCB-7`/`FCB-8`'s own authoring, already named
+both axes: *"a THIRD coordinated complement sharing the same hedge... or a different coordinator ('and'
+rather than 'with')... are all UNMEASURED by this amendment."* The prover's own pass measured both axes
+against `frameGuard` directly (a disposable in-package probe) and found it returns `true` (admits) for
+both — but its own pass could not reach a real on-box entailer in its sandbox, so it explicitly left
+open whether either axis reaches a live wrong-admission through the full `ChunkBacksClaim` pipeline
+(`24GROUND-P61`'s own text: "whether that model's own semantic judgment independently catches either
+phrasing is UNMEASURED by this pass").
+
+**MEASURED BY THIS REVIEWER, isolating before freezing (same discipline as §0c/§0d), both backends** —
+disposable in-package probe (`gates/grounding-frame-clause-boundary`, calling only the exported
+`grounding.ChunkBacksClaim`; deleted before this amendment was frozen, `git status --short` clean before
+and after, `CGO_ENABLED=1 go build ./...` clean):
+
+```
+coordWordChunk   = "Project Grayburn replaces the SA80, expected to enter trials in 2027, and full
+                    production in 2029."
+threePieceChunk  = "Project Grayburn replaces the SA80, expected to enter trials in 2027, with initial
+                    production in 2028, with full production by 2029."
+```
+
+| claim | premise | lexical default | real entailer |
+|---|---|---|---|
+| "...will have full production in 2029." (coordinator-word axis, "and") | `coordWordChunk` | `false` | **`false` — stays REFUSED** |
+| "...is expected to enter trials in 2027." (sibling control) | `coordWordChunk` | `true` | `true` |
+| "...will enter trials in 2027." (overclaim control) | `coordWordChunk` | `false` | `false` |
+| "...will have full production by 2029." (N-piece axis, last piece, the finding) | `threePieceChunk` | `false` | **`true` — WRONGLY ADMITTED** |
+| "...will have initial production in 2028." (N-piece axis, MIDDLE piece, a second finding) | `threePieceChunk` | `false` | **`true` — WRONGLY ADMITTED** |
+| "...is expected to enter trials in 2027." (sibling control) | `threePieceChunk` | `true` | `true` |
+| "...will enter trials in 2027." (overclaim control) | `threePieceChunk` | `false` | `false` |
+
+**The two axes residual 11 named do NOT behave alike — measured, not assumed.** The coordinator-word
+swap (`"and"` for `"with"`) does not reach a live wrong-admission through `ChunkBacksClaim` under
+either backend: `frameGuard` itself still returns `true` internally (the prover's own direct measurement,
+unchanged — this reviewer did not re-probe `frameGuard` itself, only the full pipeline's boolean), but the
+real entailer's own semantic judgment independently refuses this exact wording, the same "redundant
+protection from an unrelated mechanism" shape CONTRACT change-log #2 (`ctl_overclaim`) and §0d already
+established elsewhere in this unit. **This is not evidence the coordinator-word axis is safe by
+construction** — it rests on this one entailer's current judgment of this one wording, not on any
+discriminator in `frameRestSubclauses` itself, which remains exactly as defeatable as the prover measured.
+It is carried forward as a named, now-measured (not merely asserted) residual (§5 item 14), not frozen as
+an admit row here — freezing a row that is not RED today would not be a finding, and a future prover
+pass is free to vary the wording until the entailer's own redundant save stops holding.
+
+**The N-piece axis DOES reach a live wrong-admission, under the real backend — the appliance's normal
+mode, same posture as `FCB-7`/`FCB-8`'s own §0d.** `frameOperatorsScoped`'s discriminator (`support.go:1467`)
+guards `len(subs) == 2` specifically; a `rest` split into three comma-bounded pieces under one shared
+leading hedge falls outside that guard entirely, and BOTH non-first pieces (not only the last) wrongly
+drop the shared hedge. The middle-piece claim is a second, independent instance of the same generalization
+gap `FCB-7`/`FCB-8` left two-piece-only — included because the obvious generalization of a two-piece fix
+("check the LAST piece") would still miss it, and a fix narrow enough to only special-case "the last piece
+of `rest`" must not be mistaken for a correct generalization.
+
+**Why this needs the real backend, same reasoning as `FCB-5`-`FCB-8`'s own §0c/§0d.** Under the lexical
+default, both N-piece finding claims are independently refused by `sentenceBacksClaim` condition (3)
+(order/`admitsBlockRelocation`) — the same redundant, unrelated save `FCB-7`/`FCB-8` already measured for
+the two-piece shape. The real entailer, which carries no such bigram/order backstop, admits both.
+
+**Why this is not reopening `G-FRA`'s, `G-CLD`'s, `FCB-5`/`FCB-6`'s, or `FCB-7`/`FCB-8`'s own territory.**
+`adjunctGuard` is unaffected (not measured to fire on either premise); the sibling and overclaim controls
+behave identically to `FCB-7`/`FCB-8`'s own two-piece rows, confirming the only thing that changed is
+`rest`'s own piece count, not a different mechanism.
+
+---
+
 ## §1 THE PROPERTY — `FCB-1`
 
 > **`FCB-1` — A FRAME OPERATOR PRESENT IN ONE COMMA-BOUNDED SUB-CLAUSE OF A SENTENCE MUST NOT BE REQUIRED
@@ -309,6 +377,30 @@ to fire on this premise at all — no fronted scope-adjunct is present); this is
 > REFUSED — the same corollary shape `FCB-2`/`FCB-6` already establish, one level deeper again: coordinated
 > sharing must not be implemented as "require the hedge of everything" any more than it may be implemented
 > as "require it of nothing."
+>
+> **Amendment, `FCB-9` (24GROUND-P61) — THE SHARED-HEDGE DISCRIMINATOR `FCB-7`/`FCB-8` ADD MUST
+> GENERALIZE OVER MORE THAN TWO COMMA-BOUNDED PIECES OF `rest`, AND OVER ANY NON-FIRST PIECE, NOT ONLY THE
+> LAST.** `frameOperatorsScoped`'s own `FCB-7`/`FCB-8` fix only ever exercised a `rest` with exactly two
+> comma-bounded pieces (this CONTRACT's own §5 residual 11, named at `FCB-7`/`FCB-8`'s own authoring: "a
+> THIRD coordinated complement sharing the same hedge... are all UNMEASURED by this amendment"). A `rest`
+> split into THREE comma-bounded pieces, all coordinated under one shared leading hedge, wrongly drops
+> that hedge for a claim stating EITHER non-first piece — the LAST piece (the same shape `FCB-7` gated
+> one piece-count lower) or a MIDDLE piece (new in this amendment, and not covered by a fix narrow enough
+> to special-case only "the last piece of `rest`").
+>
+> **Corollary, `FCB-10` — THE ALREADY-CORRECT SIBLING AND THE OPERATOR'S OWN SUB-CLAUSE MUST STAY AS THEY
+> ARE, AT ANY PIECE COUNT.** The same corollary shape `FCB-2`/`FCB-6`/`FCB-8` already establish, one level
+> deeper again: a claim restating the hedge on the piece that literally carries it must stay ADMITTED, and
+> a claim overclaiming that same piece by dropping the hedge must stay REFUSED, regardless of how many
+> further coordinated pieces follow it in `rest`.
+>
+> **Named residual, not a finding (§0e) — the COORDINATOR-WORD axis `24GROUND-P61` also named ("and" in
+> place of "with") does NOT reach a live wrong-admission through `ChunkBacksClaim` under either backend,
+> measured directly before this amendment was frozen.** `frameGuard` itself still returns `true`
+> internally for that wording (the prover's own measurement, unchanged); the real entailer's own semantic
+> judgment independently refuses it. This is not frozen as an admit row — it is not RED today, so freezing
+> one would not be a finding — and it is not claimed safe by construction: §5 item 14 carries it forward
+> as a measured, open residual.
 
 **MEASURED BY THIS REVIEWER before authoring (§0), under the real on-box entailer, `grounding.
 ChunkBacksClaim`:** the admit row below is wrongly REFUSED; the control row is correctly REFUSED; the
@@ -347,6 +439,14 @@ claim stating only that coordinated complement, DROPPING the shared hedge, asser
 states and must be **REFUSED** — unlike `FCB-5`'s claim, which correctly drops an unrelated, genuinely
 independent sub-clause's own hedge. Nothing about an already-correct claim that keeps the hedge, or one
 that overclaims the operator's own sub-clause directly, changes.
+
+**Amendment (`FCB-9`/`FCB-10`):** `FCB-7`/`FCB-8`'s own property, generalized over piece COUNT and
+piece POSITION. `rest` coordinating three (or more) bare complements under one shared hedge behaves
+exactly as the two-piece case already requires — a claim stating only a coordinated complement, DROPPING
+the shared hedge, must be **REFUSED**, whether that complement is the LAST piece of `rest` or a MIDDLE
+one. Nothing about an already-correct claim that keeps the hedge, or one that overclaims the operator's
+own sub-clause directly, changes. The coordinator-word sub-axis (`"and"` for `"with"`) is measured
+(§0e) but not dispositioned here — it does not reach this unit's gate today.
 
 ---
 
@@ -388,6 +488,10 @@ at a different depth of the same clause-boundary mechanism, not two different me
 | `G-FCB-rest-subclause-shared-hedge` | **The finding (amendment, `FCB-7`, `24GROUND-P60`). Needs the REAL on-box entailer** (§0d; the lexical default independently refuses this claim's wording for a reason unrelated to this unit's mechanism — condition (3) order/`admitsBlockRelocation`). A claim stating only a coordinated BARE COMPLEMENT of `rest`'s own hedged predicate ("with full production in 2029"), dropping the hedge ("expected") that the complement SHARES rather than lacks. | **RED — wrongly admitted** |
 | `G-FCB-ctl-rest-subclause-shared-hedge-sibling` | **Regression control (amendment, `FCB-8`), same real-backend tier: the SAME hedge, restated on the sub-clause it is literally written in.** Must stay admitted — guards against a fix that starts requiring "expected" of every claim about this sentence regardless of which fact is stated. | green (must stay green) |
 | `G-FCB-ctl-rest-subclause-shared-hedge-overclaim` | **Regression control (amendment, `FCB-8`), same real-backend tier: the operator's own sub-clause, overclaimed by dropping "expected" from the fact it literally hedges.** Must stay refused — the same corollary relationship `FCB-2`/`FCB-6` already have to `FCB-1`/`FCB-5`, one level deeper again. | green (must stay green) |
+| `G-FCB-rest-subclause-npiece-last` | **The finding (amendment, `FCB-9`, `24GROUND-P61`). Needs the REAL on-box entailer** (§0e; the lexical default independently refuses this claim's wording for the same unrelated reason as `FCB-7`/`FCB-8` — condition (3) order/`admitsBlockRelocation`). `rest` split into THREE comma-bounded pieces, all coordinated under one shared leading hedge. A claim stating only the LAST piece, dropping the shared hedge. | **RED — wrongly admitted** |
+| `G-FCB-rest-subclause-npiece-middle` | **A second, independent finding (amendment, `FCB-9`), same real-backend tier, same premise.** A claim stating only the MIDDLE of `rest`'s three coordinated pieces, dropping the shared hedge — included because a fix narrow enough to special-case only "the LAST piece of `rest`" would still miss this row. | **RED — wrongly admitted** |
+| `G-FCB-ctl-rest-subclause-npiece-sibling` | **Regression control (amendment, `FCB-10`), same real-backend tier, same premise: the SAME hedge, restated on the sub-clause it is literally written in.** Must stay admitted. | green (must stay green) |
+| `G-FCB-ctl-rest-subclause-npiece-overclaim` | **Regression control (amendment, `FCB-10`), same real-backend tier, same premise: the operator's own sub-clause, overclaimed by dropping the hedge from the fact it literally hedges.** Must stay refused. | green (must stay green) |
 
 **MEASURED AT AUTHORING** (`CGO_ENABLED=1 go test -tags gate -run TestGroundingFrameClauseBoundary -v
 ./gates/grounding-frame-clause-boundary/`, this box, default lexical backend AND re-confirmed under the
@@ -408,6 +512,13 @@ same mechanism): `G-FCB-rest-subclause-shared-hedge` (this amendment's own `FCB-
 (wrongly admitted, want refused); `G-FCB-ctl-rest-subclause-shared-hedge-sibling` and
 `G-FCB-ctl-rest-subclause-shared-hedge-overclaim` both **PASS**. Every pre-existing row in
 `restSubclauseRows` (`FCB-5`/`FCB-6`'s own) re-run unmodified in the same pass, unaffected.
+
+**MEASURED AT AUTHORING, SEPARATELY A THIRD TIME** (same command, same real-backend activation — §0e's
+own tier, same test function since this is the same within-`rest` comma-boundary mechanism one piece-count
+deeper): `G-FCB-rest-subclause-npiece-last` and `G-FCB-rest-subclause-npiece-middle` (this amendment's own
+`FCB-9` findings) both **FAIL** (wrongly admitted, want refused); `G-FCB-ctl-rest-subclause-npiece-sibling`
+and `G-FCB-ctl-rest-subclause-npiece-overclaim` both **PASS**. Every pre-existing row in
+`restSubclauseRows` (`FCB-5`-`FCB-8`'s own) re-run unmodified in the same pass, unaffected.
 
 ---
 
@@ -567,6 +678,65 @@ trials in 2027.")` = `false` (correctly refused). Under the lexical default, the
 `false` (refused, but by condition (3) order/`admitsBlockRelocation` alone — §0d); both control claims are
 unaffected by the choice of backend.
 
+**Amendment fixture (`FCB-9`/`FCB-10`, 24GROUND-P61) — a FRESH premise, reviewer-authored, reusing the
+prover's own disposable-probe wording verbatim (`OPEN-FINDINGS` `24GROUND-P61`) with its coordinator-word
+sub-axis measured separately (§0e) and not frozen as a row here, real on-box entailer required (§3):**
+
+```
+threePieceChunk = "Project Grayburn replaces the SA80, expected to enter trials in 2027, with initial
+                   production in 2028, with full production by 2029."
+
+rest_subclause_npiece_last    : premise = threePieceChunk
+                                 claim   = "Project Grayburn will have full production by 2029."
+                                 why     = "expected" hedges THREE coordinated facts joined by "with"/
+                                           "with", not two — entering trials in 2027, initial production
+                                           in 2028, AND full production by 2029. frameRestSubclauses'
+                                           FCB-7/FCB-8 fix only ever exercised a two-piece rest; this
+                                           claim states only the LAST of three pieces, dropping the
+                                           shared hedge. Must be REFUSED; wrongly ADMITTED at HEAD (real
+                                           backend; the lexical default refuses this for the same
+                                           unrelated reason as FCB-7/FCB-8, §0e).
+
+rest_subclause_npiece_middle  : premise = threePieceChunk
+                                 claim   = "Project Grayburn will have initial production in 2028."
+                                 why     = the SAME hedge, dropped from the MIDDLE of the three
+                                           coordinated pieces instead of the last. Included because a fix
+                                           narrow enough to special-case only "the last piece of rest"
+                                           (the obvious generalization of a two-piece fix) would still
+                                           miss this row. Must be REFUSED; wrongly ADMITTED at HEAD (real
+                                           backend only, same reason as above).
+
+ctl_rest_subclause_npiece_sibling    : premise = threePieceChunk
+                                        claim   = "Project Grayburn is expected to enter trials in 2027."
+                                        why     = the SAME hedge, restated on the sub-clause it is
+                                                  literally written in. Must stay ADMITTED — regression
+                                                  control for FCB-10's "already correct" half.
+
+ctl_rest_subclause_npiece_overclaim  : premise = threePieceChunk
+                                        claim   = "Project Grayburn will enter trials in 2027."
+                                        why     = the operator's own sub-clause, overclaimed by dropping
+                                                  "expected" from the fact it literally hedges. Must stay
+                                                  REFUSED — regression control for FCB-10's corollary half,
+                                                  the same relationship FCB-2/FCB-6/FCB-8 already have one
+                                                  level up.
+```
+
+**MEASURED, isolating before freezing (§0e), real backend activated:**
+`ChunkBacksClaim(threePieceChunk, "Project Grayburn will have full production by 2029.")` = `true`
+(wrongly admitted); `ChunkBacksClaim(threePieceChunk, "Project Grayburn will have initial production in
+2028.")` = `true` (wrongly admitted); `ChunkBacksClaim(threePieceChunk, "Project Grayburn is expected to
+enter trials in 2027.")` = `true` (correctly admitted); `ChunkBacksClaim(threePieceChunk, "Project
+Grayburn will enter trials in 2027.")` = `false` (correctly refused). Under the lexical default, both
+finding claims are `false` (refused, but by condition (3) order/`admitsBlockRelocation` alone, the same
+unrelated save §0e names); both control claims are unaffected by the choice of backend.
+
+**Coordinator-word sub-axis (§0e), measured, NOT frozen as a fixture row:**
+`coordWordChunk = "Project Grayburn replaces the SA80, expected to enter trials in 2027, and full
+production in 2029."` — `ChunkBacksClaim(coordWordChunk, "Project Grayburn will have full production in
+2029.")` = `false` under BOTH backends (stays correctly refused today; §0e's own table). Recorded here so
+a future amendment that wants to vary the coordinator word starts from this measurement rather than
+re-deriving it.
+
 ---
 
 ## §5 NAMED RESIDUALS — surfaced, not buried
@@ -637,6 +807,26 @@ unaffected by the choice of backend.
    closes the DETERMINISTIC guard's own hole, which is the only thing `frameGuard`/`frameRestSubclauses`
    can be asked to do; it does not characterize the real entailer's own coverage of this defect class
    beyond this one measured instance.
+14. **(Amendment, `FCB-9`/`FCB-10`, 24GROUND-P61) Item 11's "THIRD coordinated complement" and "hedge
+   sitting in `lead`" axes are now PARTIALLY measured, not fully closed.** The three-piece, shared-hedge,
+   non-first-position shape (both LAST and MIDDLE piece) is now gated (`G-FCB-rest-subclause-npiece-last`/
+   `-middle`). Still UNMEASURED by this amendment: four-or-more-piece `rest`; the hedge itself sitting in
+   `lead` rather than `rest`'s own first piece (item 11's third named axis, untouched here); a mixed
+   coordinator chain (e.g. `"...X, with Y, and Z."`, two DIFFERENT coordinator words in the same `rest`).
+15. **(Amendment, `FCB-9`/`FCB-10`) The coordinator-word sub-axis (`"and"` in place of `"with"`) is now
+   MEASURED, not unmeasured — but measured SAFE, not measured FIXED.** §0e: `frameGuard` itself still
+   admits this wording internally (the prover's own direct measurement of `frameGuard`, unchanged by
+   anything in this amendment); only the real entailer's own independent semantic judgment keeps it off
+   the wire today. A future wording of the same coordinator-word axis that the entailer's semantic
+   judgment does NOT independently catch would reach `ChunkBacksClaim` as a wrong admission exactly as
+   residual 11 originally predicted — this amendment does not foreclose that, it only reports that the
+   one wording measured does not currently reach it.
+16. **(Amendment, `FCB-9`/`FCB-10`) The fix shape is not prescribed, same as every prior amendment in this
+   unit.** No arm names `frameRestSubclauses`, `frameOperatorsScoped`, or any other function; only
+   `grounding.ChunkBacksClaim`'s boolean result is asserted. A fix that generalizes by piece count (handle
+   N pieces, not 2 or 3 specifically) is expected but not required by the letter of this amendment's own
+   rows — the owed widening mutant (§6) is what actually tests for that, the same discipline items 2/5/7/10
+   already established at each prior level of this unit.
 
 ---
 
@@ -709,6 +899,26 @@ No mutant is owed at authoring: `G-FCB-first-fact` is already RED against the re
    unmutated, confirmed to STAY green against the re-scoped function** — re-asserted a third time because
    `FCB-7`/`FCB-8` touch the SAME shared function yet one level deeper, and neither item 3's nor item 8's
    own mutant-pass obligation automatically re-runs itself for a later amendment.
+12. **(Amendment, `FCB-9`/`FCB-10`) A mutant that deletes whichever N-piece generalization the builder
+   adds to `frameRestSubclauses`/`frameOperatorsScoped`'s shared-hedge discriminator** (reverting it to the
+   `FCB-7`/`FCB-8` two-piece-only shape) — `G-FCB-rest-subclause-npiece-last` AND
+   `G-FCB-rest-subclause-npiece-middle` must BOTH go RED again (green-before) while
+   `G-FCB-ctl-rest-subclause-npiece-sibling`/`G-FCB-ctl-rest-subclause-npiece-overclaim` and every
+   pre-existing arm (items 1-11's own rows) stay green. Run via
+   `TestGroundingFrameClauseBoundaryRestSubclause` with the real backend activated (§3/§0e) — the
+   lexical-only `TestGroundingFrameClauseBoundary` run is a non-certifying regression check for this
+   mutant, not its certification.
+13. **(Amendment) A mutant that widens the N-piece generalization to carry the hedge forward
+   UNCONDITIONALLY across EVERY piece of `rest` regardless of genuine coordination** — the SAME shape
+   item 10 already proves one piece-count lower, re-asserted here: `G-FCB-rest-subclause-variants`
+   (`FCB-5`'s own finding, a GENUINELY independent later sub-clause) must go RED under this mutant while
+   `G-FCB-rest-subclause-npiece-last`/`-middle` stay green — proving the N-piece fix still discriminates
+   between "coordinated complement" and "independent sub-clause" and is not "always carry the hedge
+   forward across all of `rest`" wearing a wider disguise.
+14. **Every sibling unit that calls `frameGuard`/`frameOperatorsIn` (item 3's own list) re-run in FULL,
+   unmutated, confirmed to STAY green against the re-scoped function** — re-asserted a fourth time because
+   `FCB-9`/`FCB-10` touch the SAME shared function yet one level deeper again, and no prior item's own
+   mutant-pass obligation automatically re-runs itself for a later amendment.
 
 ## Change log (`docs/06` §3)
 
@@ -719,3 +929,5 @@ No mutant is owed at authoring: `G-FCB-first-fact` is already RED against the re
 | 3 | 2026-10-13 | Amendment. `FCB-3`/`FCB-4` frozen (§0b); two new arms (`G-FCB-trailing-condition` the finding, `G-FCB-ctl-leading-condition` the regression control), fresh minimal pairs, measured RED/PASS at authoring under both the default lexical backend and the real on-box entailer. Two new mutants predicted for acceptance (§6 items 4-5). Residuals added: only one of ≥16 named CONDITION-class operators covered (§5 item 6); trailing-condition-with-overlap unmeasured (§5 item 7). | `OPEN-FINDINGS` **`24GROUND-P56`** (HIGH for dogfood — an over-admission, the unsafe side of `docs/00` §3's asymmetry), found and excluded during `gates/grounding-frame-precision`'s own `FPR-4` authoring: a trailing CONDITION operator is wrongly exempted by the SAME no-overlap rule that correctly exempts a trailing ATTRIBUTION/EVIDENTIALITY hedge, because `frameOperatorsScoped`'s exemption does not discriminate by operator class. |
 | 4 | 2026-10-14 | Amendment. `FCB-5`/`FCB-6` frozen (§0c); two new arms (`G-FCB-rest-subclause-variants` the finding, `G-FCB-ctl-rest-subclause-layout` the regression control), in a NEW test function (`TestGroundingFrameClauseBoundaryRestSubclause`) requiring the real on-box entailer — MEASURED, this is the first split within this unit between a lexical-only test function and a real-backend-only one; `FCB-1`-`FCB-4`'s own test function and rows are completely unchanged. A second candidate fixture (the IISS procurement passage, `24GROUND-P53` admit-64) was measured and DROPPED before freezing: isolating the mechanism showed it is ALSO refused by `adjunctGuard`, a sibling unit's territory, which would have made its own admit row unrealizable by a frameGuard-only fix (§0c). Two new mutants predicted for acceptance (§6 items 6-7); item 8 re-asserts the sibling-regression obligation one level deeper. Residuals added: the no-comma coordinate-clause shape stays ungated (§5 item 8); fixing `FCB-5`/`FCB-6` is not claimed sufficient for every group-A row (§5 item 9); fix shape still not prescribed (§5 item 10). | `OPEN-FINDINGS` **`24GROUND-P53`** (HIGH for dogfood) / `24GROUND-P53-ROWS` (its own session-hand evidence, grouped by mechanism): group A, the largest of five groups among the 38 still-refused supported claims, is `frameClauseOverlapsClaim` testing an operator's own sub-clause for overlap against the whole of `rest` rather than against `rest`'s own comma-bounded sub-clauses — a defect ONE LEVEL DEEPER than `FCB-1`'s own (the sentence's top-level comma), `24GROUND-P48`'s original finding generalising inside the very function it was first measured in. |
 | 5 | 2026-10-14 | Amendment. `FCB-7`/`FCB-8` frozen (§0d); three new arms (`G-FCB-rest-subclause-shared-hedge` the finding, `G-FCB-ctl-rest-subclause-shared-hedge-sibling`/`G-FCB-ctl-rest-subclause-shared-hedge-overclaim` the regression controls), same test function as `FCB-5`/`FCB-6` (`TestGroundingFrameClauseBoundaryRestSubclause`, real on-box entailer required — MEASURED: the lexical default refuses the finding's own claim too, but by condition (3) order/`admitsBlockRelocation` alone, a reason independent of this unit's mechanism, same posture as §0c). Fresh premise, reusing the prover's own disposable-probe wording verbatim (`AUDIT-FINDINGS-2026-10-14-PROVER220.md` Finding 1) rather than re-using `chunk` — the defect needed a shared-hedge-across-a-coordinator shape `chunk` does not contain. A subject-dropped variant of the finding's own claim was measured and EXCLUDED from the fixture (not reachable through either backend — §5 item 12). Two new mutants predicted for acceptance (§6 items 9-10); item 11 re-asserts the sibling-regression obligation a third time, one level deeper again. Residuals added: only ONE coordinator word in ONE two-piece position is gated (§5 item 11); the bare-fragment exclusion is named, not silently dropped (§5 item 12); the real entailer's own coverage of this defect class beyond the one measured instance is not characterized (§5 item 13). | `OPEN-FINDINGS` **`24GROUND-P60`** (HIGH): the prover falsified `FCB-5`/`FCB-6`'s own shipped fix (builder `c858e8a7e`) against exactly the shape this CONTRACT's own §5 residual 2 named as unmeasured since `FCB-1`'s original authoring — `frameRestSubclauses`'s unconditional comma-split has no discriminator between an independently-hedged sub-clause (`FCB-5`'s own shape) and a coordinated bare complement sharing one hedge, so the shared hedge is silently dropped. The SAME residual, the OPPOSITE sub-shape from `FCB-5`/`FCB-6`: there, a later sub-clause wrongly INHERITED an unrelated hedge; here, a later sub-clause wrongly FAILS to inherit the hedge it actually shares. |
+
+| 6 | 2026-10-14 | Amendment. `FCB-9`/`FCB-10` frozen (§0e); four new arms (`G-FCB-rest-subclause-npiece-last`/`-middle` the two findings, `G-FCB-ctl-rest-subclause-npiece-sibling`/`-overclaim` the regression controls), same test function as `FCB-5`-`FCB-8` (`TestGroundingFrameClauseBoundaryRestSubclause`, real on-box entailer required — MEASURED: the lexical default refuses both finding claims too, but by condition (3) order/`admitsBlockRelocation` alone, the same unrelated reason as `FCB-7`/`FCB-8`). Fresh three-piece premise, reusing the prover's own disposable-probe wording verbatim (`OPEN-FINDINGS` `24GROUND-P61`). The coordinator-word sub-axis `24GROUND-P61` also named ("and" for "with") was measured, isolating before freezing, and found NOT to reach a live wrong-admission through `ChunkBacksClaim` under either backend (`frameGuard` itself still admits it internally; the real entailer's own independent judgment refuses it) — NOT frozen as a row (it is not RED today), carried forward as a measured residual instead (§5 item 15). Three new mutants predicted for acceptance (§6 items 12-13); item 14 re-asserts the sibling-regression obligation a fourth time, one level deeper again. Residuals added: item 11 only partially closed — four-or-more-piece `rest`, the hedge sitting in `lead`, and a mixed-coordinator chain all remain unmeasured (§5 item 14); the coordinator-word axis is measured-safe, not measured-fixed (§5 item 15); fix shape still not prescribed (§5 item 16). | `OPEN-FINDINGS` **`24GROUND-P61`** (HIGH, same class as `24GROUND-P60`): the prover converted two of residual 11's own named-but-unmeasured axes (a third coordinated complement / more than two pieces, and a different coordinator word) from prose into a live measurement against `frameGuard` directly; this reviewer's own follow-up measurement through the full `ChunkBacksClaim` pipeline found the piece-count axis live under the real backend (the appliance's normal mode) and the coordinator-word axis currently saved by the entailer's own redundant judgment, not by any discriminator in the guard itself. |

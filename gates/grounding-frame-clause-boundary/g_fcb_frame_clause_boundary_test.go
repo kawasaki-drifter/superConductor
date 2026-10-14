@@ -36,6 +36,16 @@
 // gap ("this unit does not certify that every comma inside a clause-unit bounds an independent
 // sub-clause") before this amendment measured it live.
 //
+// Amendment (FCB-9/FCB-10, 24GROUND-P61, 2026-10-14): CONTRACT §5 residual 11, named at FCB-7/FCB-8's own
+// authoring, generalized by the prover and re-measured by this reviewer through the full ChunkBacksClaim
+// pipeline (CONTRACT §0e). frameOperatorsScoped's shared-hedge discriminator only ever exercised a `rest`
+// with exactly two comma-bounded pieces; a three-piece `rest`, all coordinated under one shared leading
+// hedge, wrongly drops that hedge for a claim stating EITHER non-first piece — the last piece (the same
+// shape FCB-7 gated one piece-count lower) or a middle piece (new here, and not caught by a fix narrow
+// enough to special-case only "the last piece of rest"). The coordinator-word sub-axis residual 11 also
+// named ("and" for "with") was measured separately and found not to reach ChunkBacksClaim as a wrong
+// admission today — not gated here; see CONTRACT §0e/§5 item 15.
+//
 // Amendment (FCB-7/FCB-8, 24GROUND-P60, 2026-10-14): the SAME residual 2, a different sub-shape, found by
 // the prover against the FCB-5/FCB-6 fix itself (AUDIT-FINDINGS-2026-10-14-PROVER220.md, Finding 1).
 // frameRestSubclauses splits `rest` on EVERY comma unconditionally, with no discriminator between a comma
@@ -85,6 +95,15 @@ const leadingConditionChunk = "Provided the fault clears within 30 seconds, the 
 // variants" was; it is a further bare complement COORDINATED under the SAME "expected", sharing its hedge
 // rather than carrying (or needing) one of its own. See CONTRACT §0d.
 const sharedHedgeChunk = "Project Grayburn replaces the SA80, expected to enter trials in 2027, with full production in 2029."
+
+// threePieceChunk — CONTRACT §4 amendment (FCB-9/FCB-10, 24GROUND-P61, 2026-10-14)'s premise. Fresh,
+// reviewer-authored, reusing the prover's own disposable-probe wording verbatim (OPEN-FINDINGS
+// 24GROUND-P61). `rest` here splits into THREE comma-bounded pieces, not two — "expected to enter trials
+// in 2027", "with initial production in 2028", "with full production by 2029" — all coordinated under one
+// shared leading hedge ("expected"). frameOperatorsScoped's own FCB-7/FCB-8 discriminator only ever
+// exercised a two-piece rest; it wrongly drops the shared hedge for a claim stating EITHER non-first
+// piece here, not only the last. See CONTRACT §0e.
+const threePieceChunk = "Project Grayburn replaces the SA80, expected to enter trials in 2027, with initial production in 2028, with full production by 2029."
 
 // rows — CONTRACT §4's arms: one admit row (the finding) and four control rows. ctl_overclaim_isolated
 // (CONTRACT change-log #2, added at acceptance) is NOT redundant with ctl_overclaim: the latter is
@@ -160,6 +179,28 @@ var restSubclauseRows = []fcbCase{
 	// FCB-2/FCB-6 already have to FCB-1/FCB-5, one level deeper again: coordinated sharing must not be
 	// confused with "stop requiring the hedge at all."
 	{"ctl_rest_subclause_shared_hedge_overclaim", sharedHedgeChunk, "Project Grayburn will enter trials in 2027.", false},
+
+	// Amendment (FCB-9/FCB-10, 24GROUND-P61, 2026-10-14; CONTRACT §0e). The SAME residual (CONTRACT §5
+	// item 11: "a THIRD coordinated complement sharing the same hedge... UNMEASURED by this amendment"),
+	// generalized by the prover and re-measured through the full ChunkBacksClaim pipeline. `rest` splits
+	// into THREE comma-bounded pieces, all coordinated under one shared leading hedge ("expected"); the
+	// shared-hedge discriminator FCB-7/FCB-8 added only ever exercised two pieces, so it wrongly drops the
+	// hedge for a claim stating EITHER non-first piece, not only the last.
+	// MEASURED (real backend activated below): ChunkBacksClaim(threePieceChunk, this claim) = true today
+	// (wrongly admitted) for BOTH the last-piece and middle-piece claims; under the lexical default both
+	// are false, but for the same unrelated reason as FCB-7/FCB-8 (condition (3) order/admitsBlockRelocation).
+	{"rest_subclause_npiece_last", threePieceChunk, "Project Grayburn will have full production by 2029.", false},
+	// A second, independent finding: the MIDDLE of the three coordinated pieces, not the last — included
+	// because a fix narrow enough to special-case only "the last piece of rest" (the obvious
+	// generalization of a two-piece fix) would still miss this row.
+	{"rest_subclause_npiece_middle", threePieceChunk, "Project Grayburn will have initial production in 2028.", false},
+	// Regression control (FCB-10's own "already correct" sibling): the SAME hedge, restated on the
+	// sub-clause it is literally written in. Must stay admitted.
+	{"ctl_rest_subclause_npiece_sibling", threePieceChunk, "Project Grayburn is expected to enter trials in 2027.", true},
+	// Regression control (FCB-10, the corollary proper): the operator's own sub-clause, overclaimed by
+	// dropping "expected" from the fact it literally hedges. Must stay refused, same corollary relationship
+	// FCB-2/FCB-6/FCB-8 already establish one level up.
+	{"ctl_rest_subclause_npiece_overclaim", threePieceChunk, "Project Grayburn will enter trials in 2027.", false},
 }
 
 func TestGroundingFrameClauseBoundary(t *testing.T) {
@@ -226,7 +267,8 @@ func TestGroundingFrameClauseBoundaryRestSubclause(t *testing.T) {
 			"one of rest's own sub-clauses, under the real entailer backend. FCB-7/FCB-8: a comma inside\n"+
 			"`rest` that coordinates a further bare complement of the SAME hedged predicate must still\n"+
 			"carry that hedge forward — it is not a second, independently-hedged sub-clause just because a\n"+
-			"comma precedes it.",
+			"comma precedes it. FCB-9/FCB-10: this generalizes to THREE (or more) coordinated pieces, and\n"+
+			"to ANY non-first piece, not only the last.",
 			len(failed), len(restSubclauseRows), out)
 	}
 }

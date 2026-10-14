@@ -117,6 +117,18 @@ func TestGroundingVetoCoverage(t *testing.T) {
 				"no invented citation), so a fix that DELETES the claim rather than declassing it also reds here.\n"+
 				"Claims seen: %s", knownID, unbackedWitness, triggerToken, askQuestion, claimsSummary(ans.Claims))
 		}
+
+		for _, c := range ans.Claims {
+			if c.Text != unbackedWitness {
+				continue
+			}
+			if c.Class == "ungrounded" && !c.CitationWithheld {
+				t.Fatalf("G-VCV-w FAILED (CONTRACT §2a): the refused witness is served `ungrounded` but\n"+
+					"`citation_withheld` is not true, per docs/07-APP-API.md §4 rev 4. D-40's wire mechanism is\n"+
+					"what lets `servedOnly` (B7) tell this claim apart from one nobody ever attempted to cite.\n"+
+					"  claim: %q", c.Text)
+			}
+		}
 	})
 
 	// G-VCV-a — THE CENSUS, and the finding. Every claim served `measured` with a citation must have at least
@@ -185,6 +197,12 @@ func TestGroundingVetoCoverage(t *testing.T) {
 				"G-VCV-a's witness from being explainable as a dangling citation.\nClaims: %s",
 				backedClaimText, knownID, knownID, knownID, claimsSummary(ans.Claims))
 		}
+		for _, c := range ans.Claims {
+			if c.Text == backedClaimText && c.Class == "measured" && c.CitationWithheld {
+				t.Fatalf("G-VCV-b FAILED (CONTRACT §2a regression): the backed floor claim is served `measured`\n"+
+					"but ALSO carries `citation_withheld: true`.\n  claim: %q", c.Text)
+			}
+		}
 	})
 
 	// G-VCV-c — THE REPORT HALF. docs/07 §3: a report line is either cited or the literal `UNKNOWN` — never its
@@ -252,6 +270,11 @@ type wireClaim struct {
 	Text      string         `json:"text"`
 	Citations []wireCitation `json:"citations"`
 	Class     string         `json:"class"`
+	// CitationWithheld mirrors cmd/scd/verbs.go's wireClaim field, D-40's reframe (docs/07 §4 rev 4,
+	// CONTRACT §2a): additive, true ONLY on a class=ungrounded claim that carried an attempted citation
+	// and was downgraded by a product-side mechanism (here, the base support veto). servedOnly (B7)
+	// does not strip such a claim.
+	CitationWithheld bool `json:"citation_withheld,omitempty"`
 }
 
 type wireAnswer struct {

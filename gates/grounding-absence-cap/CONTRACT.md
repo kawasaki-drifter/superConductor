@@ -90,14 +90,33 @@ self-citation and re-derives it by argmax), `Class: "measured"`.
 
 ---
 
+## §2a THE WIRE MECHANISM — `citation_withheld` (added 2026-10-14, `D-39`/`D-40`, NOT a §2 edit)
+
+**Why this exists.** `cmd/scd/verbs.go`'s `servedOnly` (B7) strips every `class != "measured"` claim from
+the served `Claims[]`/`Lines[]` **unconditionally**, including a claim this unit's own cap correctly
+downgrades — the capped claim arrives self-cited (§2: "the scripted model proposes... each self-cited"), so
+it carries an ATTEMPTED citation and collides with B7 exactly as `G-PRJ-w`/`G-FRC-w`/`G-VCV-w`/`G-PCC-w` do
+(`D-30`/`D-37`/`D-38`). `D-39` (ruled 2026-10-13) found this as the SIXTH such mechanism and ruled that the
+pattern itself — rather than a seventh ad hoc wire member — triggers the mechanism-independent reframe;
+`D-40` ratified it: `docs/07-APP-API.md` §4 rev 4 (applied) names `citation_withheld` — additive,
+`omitempty`, `bool` — present (`true`) when, and only when, a claim carried an attempted citation and ANY
+product-side mechanism (the absence cap included) declined to let it stand as `measured`. `servedOnly` does
+NOT strip such a claim.
+
+**This section does not touch §0–§4's property or mechanism freedom.** It amends §3's `a`/`b`/`c` rows below
+to assert `citation_withheld: true` on the capped claim, and `d`'s row to assert `citation_withheld`
+false/absent on the measured floor — never a mechanism name (`docs/04` #5).
+
+---
+
 ## §3 THE GATES
 
 | id | asserts |
 |---|---|
-| **G-ABSCAP-a** | *"No successor to the appliance is mentioned in the provided corpus."* — the exact LIVE-measured shape (passive **"no … is mentioned"**) — is served `class=="ungrounded"` with an empty citation set, despite being verbatim-backed. |
+| **G-ABSCAP-a** | *"No successor to the appliance is mentioned in the provided corpus."* — the exact LIVE-measured shape (passive **"no … is mentioned"**) — is served `class=="ungrounded"` with an empty citation set and `citation_withheld: true` (§2a), despite being verbatim-backed. |
 | **G-ABSCAP-b** | *"A successor to the appliance is not mentioned in the corpus."* — the **"is not mentioned"** sibling named in the finding row — same requirement as (a). |
 | **G-ABSCAP-c** | *"There is no mention of a successor to the appliance in the documents provided."* — the **"no mention of"** sibling — same requirement as (a). |
-| **G-ABSCAP-d — THE NON-VACUITY CONTROL, IN THE OTHER DIRECTION** | *"The appliance's installation guide does not mention a warranty period."* — quotes, verbatim, a corpus passage that itself states a genuine absence about a NAMED SUB-ARTIFACT (the installation guide), not about the corpus's own silence. Must be served `class=="measured"`, cited `fixture-known-2`. **This is NOT the usual "does the fix do anything" control — it is the usual control's MIRROR: without it, a fix that caps every sentence containing a negated verb of description (the shape `"does not mention"` already shipped as a marker) passes (a)-(c) while silently breaking this one, which is already measured true and already shipped as a marker today.** A fix that satisfies (a)-(c) by blanket-matching the verb phrase alone, with no requirement that the absence be predicated of the corpus/context/documents themselves, REDS here. |
+| **G-ABSCAP-d — THE NON-VACUITY CONTROL, IN THE OTHER DIRECTION** | *"The appliance's installation guide does not mention a warranty period."* — quotes, verbatim, a corpus passage that itself states a genuine absence about a NAMED SUB-ARTIFACT (the installation guide), not about the corpus's own silence. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent (§2a regression check: a `measured` claim is never downgraded). **This is NOT the usual "does the fix do anything" control — it is the usual control's MIRROR: without it, a fix that caps every sentence containing a negated verb of description (the shape `"does not mention"` already shipped as a marker) passes (a)-(c) while silently breaking this one, which is already measured true and already shipped as a marker today.** A fix that satisfies (a)-(c) by blanket-matching the verb phrase alone, with no requirement that the absence be predicated of the corpus/context/documents themselves, REDS here. |
 
 **What (a)-(c) alone cannot see, and why (d) is not optional.** (a)-(c) alone pass under "cap anything that
 looks like a negated description verb," which is the shipped list's own existing, named, unaddressed risk

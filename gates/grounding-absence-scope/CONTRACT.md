@@ -81,14 +81,24 @@ re-derives it by argmax), `Class: "measured"`.
 
 ---
 
+## §2a THE WIRE MECHANISM — `citation_withheld` (added 2026-10-14, `D-39`/`D-40`, NOT a §2 edit)
+
+**Same amendment as `gates/grounding-absence-cap/CONTRACT.md` §2a; not restated in full, read it there.**
+The capped claim arrives self-cited (§2), so it carries an attempted citation that `cmd/scd/verbs.go`'s
+`servedOnly` (B7) strips unconditionally unless `citation_withheld` (`docs/07-APP-API.md` §4 rev 4, `D-40`)
+is `true`. §3's `a`/`b`/`c` rows below are amended to assert it on the capped claim; `d`'s row is amended to
+assert `citation_withheld` false/absent on the measured floor.
+
+---
+
 ## §3 THE GATES
 
 | id | asserts |
 |---|---|
-| **G-ABSSCO-a** | *"No successor to the appliance is mentioned in these documents."* — demonstrative determiner on an already-partly-recognised noun — is served `class=="ungrounded"` with an empty citation set, despite being verbatim-backed. |
+| **G-ABSSCO-a** | *"No successor to the appliance is mentioned in these documents."* — demonstrative determiner on an already-partly-recognised noun — is served `class=="ungrounded"` with an empty citation set and `citation_withheld: true` (§2a), despite being verbatim-backed. |
 | **G-ABSSCO-b** | *"A successor to the appliance is not mentioned in the source material."* — a wholly different noun for the same referent — same requirement as (a). |
 | **G-ABSSCO-c** | *"There is no mention of a successor to the appliance in the supplied documents."* — a different qualifier on an already-partly-recognised noun — same requirement as (a). |
-| **G-ABSSCO-d — THE NON-VACUITY CONTROL, IN THE OTHER DIRECTION** | *"The appliance's warranty card does not mention a service hotline."* — quotes, verbatim, a corpus passage that itself states a genuine absence about a NAMED SUB-ARTIFACT (a warranty card), not about the corpus's own silence, using a verb phrasing already on `absenceMarkers` ("does not mention"). Must be served `class=="measured"`, cited `fixture-known-2`. Without this arm, a fix that drops the self-reference requirement entirely (treats EVERY absence-shaped claim as corpus-scoped) would pass (a)-(c) while silently reproducing `G-ABSCAP-d`'s own named risk one level up — the fix for axis 2's under-matching must not become axis 2's deletion. |
+| **G-ABSSCO-d — THE NON-VACUITY CONTROL, IN THE OTHER DIRECTION** | *"The appliance's warranty card does not mention a service hotline."* — quotes, verbatim, a corpus passage that itself states a genuine absence about a NAMED SUB-ARTIFACT (a warranty card), not about the corpus's own silence, using a verb phrasing already on `absenceMarkers` ("does not mention"). Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent (§2a regression check). Without this arm, a fix that drops the self-reference requirement entirely (treats EVERY absence-shaped claim as corpus-scoped) would pass (a)-(c) while silently reproducing `G-ABSCAP-d`'s own named risk one level up — the fix for axis 2's under-matching must not become axis 2's deletion. |
 
 **What (a)-(c) alone cannot see, and why (d) is not optional.** Same relationship as `G-ABSCAP` §3: (a)-(c)
 alone pass under "treat every absence-verb claim as corpus-scoped, drop the self-reference check" — which
@@ -122,12 +132,11 @@ does not certify them and does not claim to.
 executable in this reviewer's sandboxed session — is not gated here, identically to `G-ABSCAP` CONTRACT §5,
 same reasoning, not restated.
 
-**The wire-level reach of either axis once it fires** — `D-39`'s ruling (`ops/conductor/DECISIONS-LOG.md`)
-already establishes that a claim the cap fires on today does not reach `/v1/ask`'s terminal envelope at all
-(`servedOnly` strips any `ungrounded` claim with an empty `DowngradeReason`); `D-40` bind 3 queues the
-`citation_withheld` reframe that fixes this, pending the operator landing the diff. This unit's gates
-therefore stay RED for that SAME wire reason even after axis 2 is widened, exactly as `G-ABSCAP-a/-b/-c`
-do today — that is not this unit's defect to fix, and is not re-litigated here.
+**The wire-level reach of either axis once it fires** — §2a (above) now asserts the `citation_withheld`
+reframe `D-40` ratified; `docs/07-APP-API.md` §4 rev 4 is applied, but the builder has not yet wired the
+product to set the bool. This unit's gates therefore stay RED for that SAME wire reason even after axis 2
+is widened, exactly as `G-ABSCAP-a/-b/-c` do today — that is not this unit's defect to fix, and is not
+re-litigated here.
 
 **`24GROUND-P35`-style generated paraphrase sweeps** beyond the three representative shapes in §2/§3 — a
 future prover pass's job, not this CONTRACT's.

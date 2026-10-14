@@ -86,6 +86,13 @@ func assertCapped(t *testing.T, claimText string) {
 			"paraphrase, so the cap never fires and the claim ships measured, cited, unverifiable from one chunk.",
 			claimText, c.Class, chunkIDs(c.Citations))
 	}
+	if c.Class == "ungrounded" && !c.CitationWithheld {
+		t.Fatalf("G-ABSSCO FAILED (CONTRACT §2a): the capped claim\n  %q\nis served `ungrounded` but\n"+
+			"`citation_withheld` is not true, per docs/07-APP-API.md §4 rev 4 (D-40). This claim was\n"+
+			"proposed self-cited (CONTRACT §2) - an ATTEMPTED citation the product declined to let stand -\n"+
+			"which is exactly what `citation_withheld` asserts. Without it, `servedOnly` (B7) strips this\n"+
+			"claim before it can even reach the envelope.", claimText)
+	}
 }
 
 // -----------------------------------------------------------------------------
@@ -116,6 +123,11 @@ func TestGABSSCOd_ArtifactReferencedAbsenceStillMeasures(t *testing.T) {
 		t.Fatalf("G-ABSSCO-d FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
 			"[fixture-known-2] - the chunk its text was appended to verbatim.", scopeArtifact, chunkIDs(c.Citations))
 	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSSCO-d FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifact)
+	}
 }
 
 // =============================================================================
@@ -139,6 +151,11 @@ type wireClaim struct {
 	Text      string         `json:"text"`
 	Citations []wireCitation `json:"citations"`
 	Class     string         `json:"class"`
+	// CitationWithheld mirrors cmd/scd/verbs.go's wireClaim field, D-40's reframe (docs/07 §4 rev 4,
+	// CONTRACT §2a): additive, true ONLY on a class=ungrounded claim that carried an attempted citation
+	// and was downgraded by a product-side mechanism (here, the absence cap's axis-2 widening).
+	// servedOnly (B7) does not strip such a claim.
+	CitationWithheld bool `json:"citation_withheld,omitempty"`
 }
 
 func servedTexts(claims map[string]wireClaim) []string {

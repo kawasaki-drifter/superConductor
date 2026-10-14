@@ -68,6 +68,34 @@ load-bearing for the model's own citations, which is the majority path this find
 
 ---
 
+## §2a THE WIRE MECHANISM — `citation_withheld` (added 2026-10-14, `D-37`/`D-40`, NOT a §2 edit)
+
+**Why this exists.** `cmd/scd/verbs.go`'s `servedOnly` (B7, landed 2026-09-10, AFTER this unit's original
+acceptance at `REVIEW-r124`) strips every `class != "measured"` claim from the served `Claims[]`/`Lines[]`
+**unconditionally** — including this unit's own `G-VCV-w` witness, which §1/§3 both froze BEFORE B7 existed
+on the premise that a downgraded claim's text must still reach the operator. `D-37` (ruled 2026-10-13) traced
+this unit's own collision: the witness is a flat CONTRADICTION, refused by the base support veto
+(`sentenceBacksClaim`'s content-coverage/negation-parity/bigram conditions) — a mechanism distinct from the
+frame/projection/adjunct rules `D-30`'s `downgrade_reason` (rev 3) named, and one the shipped lexical veto
+cannot even LABEL as a contradiction (`zeroReasonNonEntailment` is the only reason it ever sets). `D-39`
+found a sixth such mechanism (the absence cap) and ruled that the pattern itself — a new product-side
+mechanism colliding with B7 every time one is found — triggers the mechanism-independent reframe rather than
+a further one-off enum member. `D-40` ratified it: `docs/07-APP-API.md` §4 rev 4 (applied) names
+`citation_withheld` — additive, `omitempty`, `bool` — present (`true`) when, and only when, a claim carried
+an ATTEMPTED citation and ANY product-side mechanism (the base support veto included) declined to let it
+stand as `measured`. `servedOnly` does NOT strip such a claim.
+
+**This section does not touch §1/§2.** `VCV-1`'s coverage property and §2's home/seam rulings are unchanged;
+this section states the WIRE MECHANISM that now carries the already-frozen anti-refusal premise ("the
+witness must still reach the operator, as text") out under B7's tightened `servedOnly`, and amends §3's
+`G-VCV-w` row below to observe it. The arm asserts `citation_withheld: true` on the refused witness, never a
+mechanism name (`docs/04` #5) — this unit's own CONTRACT never named "contradiction" as the mechanism either,
+and the bool shape makes naming one structurally impossible rather than merely undesirable. `G-VCV-b`'s floor
+claim is asserted to carry `citation_withheld` false/absent, the same regression check `G-PRJ-b`/`G-FRC-d`
+carry for their own floors.
+
+---
+
 ## §3 WHAT THIS UNIT'S GATES OBSERVE
 
 One boot of the **real fixture-tagged binary** from a clean clone (`docs/08` §3, the `gates/verbs-substance`
@@ -76,9 +104,9 @@ the answer of record (`docs/07` §4). Never a proxy, never source text, never a 
 
 | arm | what it observes | at HEAD |
 |---|---|---|
-| `G-VCV-w` | **The frozen witness reaches the wire.** The ask envelope carries a claim whose text is the frozen unbacked witness (§4), and the product's own veto refuses that `(chunk, claim)` pair. This is the premise every other arm's non-vacuity rests on. | **RED** — the fixture claim does not exist yet (§4) |
+| `G-VCV-w` | **The frozen witness reaches the wire.** The ask envelope carries a claim whose text is the frozen unbacked witness (§4), served `ungrounded` with `citation_withheld: true` (§2a), and the product's own veto refuses that `(chunk, claim)` pair. This is the premise every other arm's non-vacuity rests on. | **RED (regression, B7/`servedOnly`, §2a)** — the witness is accepted and exists; `servedOnly` strips it before this arm's assertions can run |
 | `G-VCV-a` | **The census — the finding.** For EVERY claim in the ask envelope served `class:"measured"` with a non-empty `citations`, at least one cited id resolves to a frozen fixture chunk that `grounding.ChunkBacksClaim` admits. A served `measured` citation the product's own veto refuses is the violation. | **RED once `G-VCV-w`'s witness exists** — the witness is served `measured`, cited, and the veto refuses it |
-| `G-VCV-b` | **The floor.** At least one claim IS served `class:"measured"` with a citation the veto admits (the standing verbatim fixture claim citing `fixture-known-1`). | green — and it is what makes `G-VCV-a` mean *"the veto is consulted"* rather than *"nothing is measured"* |
+| `G-VCV-b` | **The floor.** At least one claim IS served `class:"measured"` with a citation the veto admits (the standing verbatim fixture claim citing `fixture-known-1`), with `citation_withheld` false/absent (§2a regression check: a `measured` claim is never downgraded). | green — and it is what makes `G-VCV-a` mean *"the veto is consulted"* rather than *"nothing is measured"* |
 | `G-VCV-c` | **The report half.** The report envelope carries no line whose text is the unbacked witness: an ungroundable line is the literal `UNKNOWN`, never its drafted text (`docs/07` §3). | **RED once the witness exists** |
 | `G-VCV-d` | **The report floor.** The report envelope DOES carry a line whose text is the backed claim's text. Blocks the "every line is UNKNOWN" degenerate that would green `G-VCV-c` by refusing the world. | green |
 
@@ -185,6 +213,7 @@ against the real product and the two floors are the anti-vacuity halves (`G-SUP`
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-10-14 | **§2a added (new section, §1/§2 untouched). §3's `G-VCV-w` row amended** to assert `citation_withheld: true` on the served witness; **`G-VCV-b` row amended** to assert `citation_withheld` false/absent on the floor claim. No arm's REQUIRED VERDICT changed. RED at authoring, confirmed by direct re-run (`CGO_ENABLED=1 go test -tags gate -count=1 -run TestGVCVw ./gates/grounding-veto-coverage/...` FAILS exactly as `D-37` measured — the witness is absent, `servedOnly` strips it before the new assertion is reached; the product has not been wired against the bool yet). | `D-37` (ruled 2026-10-13) found this ACCEPTED unit's own `G-VCV-w` silently RED on `main` — a sixth `servedOnly`-strips-the-witness instance, caused by the base support veto rather than any frame/projection/adjunct rule. `D-39`/`D-40` (ruled 2026-10-13/14, `ops/conductor/DECISIONS-LOG.md`) ratify the mechanism-independent reframe this and two siblings (`G-PCC-w`, `G-ABSCAP-a/-b/-c`) wait on: `citation_withheld` (bool, presence-only) replaces the never-applicable `downgrade_reason` extension. `D-40` bind 3 names this unit by name as one of the five re-authored in this same round, before the builder wires any of them. |
 | 3 | 2026-08-13 (r124 acceptance) | **The four §6 mutants written and RUN — `--apply-all` 4/4 RED, each GREEN before its mutation; `--verify-coverage` clean. THE UNIT IS DONE.** The per-mutant arm matrix was measured separately (the runner only asserts the one arm each `.gate` names) and matches §6 item for item: `a`-mutant → `a`+`c` RED; `c`-mutant → `c` RED **alone**, `a` green; `b`-mutant → `b`+`d` RED; `w`-mutant → `a`(+`c`) RED. **Recorded consequence, not a weakening: `G-VCV-a`'s census selector (`class == "measured" && len(citations) > 0`) cannot see a claim whose class token the product never recognised** — `24GROUND-P13`. The corrected census (select on *carries a citation*) is added as `G-PCC-b` in the new unit `gates/provenance-class-closure` rather than retrofitted here, so this gate's certification stands unedited; the honest statement is that **`G-VCV` alone does not certify the reach it appears to certify — `G-VCV` + `G-PCC-b` do.** | `docs/03` §3 step 3. A gate is not accepted until a recorded mutant makes it fail, and the reviewer's report is not evidence. The arm matrix was measured because §6 predicts secondary reds that a single-arm `-run` pattern never checks — an unchecked prediction in a contract is the same species as an unrun gate. |
 | 2 | 2026-08-13 (r124 acceptance) | **§5 CORRECTED, and it names the wrong arm: the collision reds `G-GO-cite-a`, not `G-GO-cite-b`** — `cite-b` asks about the appliance posture and the CITE-3 claim is convoy-scoped, so `cite-b` never sees it. **And §5 resolution 2 is NOT AVAILABLE as written**: `gates/record-wiring/CONTRACT.md` §4 freezes that exact sentence as `G-REC-a2`'s discriminator, so editing it reds `G-REC-a` INCONCLUSIVE. The landed resolution is a **SPLIT**, which §5 did not contemplate: `record-wiring` keeps the discriminating TEXT (a vetoed claim keeps its text and loses only its citation), and a second convoy-scoped claim carries the marker CITATION under a text its chunk genuinely states — which is all `verb-cite` §4 item 3 ever required. Neither frozen text was edited. **Also recorded: the landed seam widening is `agent.Backing` + the unexported closed option list `assembleInput` (variadic, trailing), not an eighth positional parameter** — `gates/L3/CONTRACT.md` freezes both assemblers' positional signature and 14 call sites across three accepted units would fail to COMPILE. | **Builder `## HOLES` 3, and it is right on both halves, each MEASURED before it chose** (`REPORT-grounding-veto-coverage-builder.md`). The reviewer froze a collision prediction without checking which arm actually sees the fixture, and offered a resolution without checking that another unit had frozen the same sentence for a different property — **one fixture claim frozen by two gates for two properties, which no single contract can see.** The builder measured the red both ways round rather than reporting it, and declined to edit either frozen text. |
 | 1 | 2026-08-13 | Unit created. `VCV-1` frozen; the `AssembleAnswer`/`AssembleReport` seam widening authorised (§2); `G-VCV-w/a/b/c/d` authored against the real fixture-tagged binary; the §4 fixture requirement frozen (one claim, no new chunk); the `G-GO-cite-b` collision surfaced in advance (§5); four certifying mutants recorded, not written. | `OPEN-FINDINGS` **`24GROUND-P12`** (HIGH, prover pass 151). The support veto is not on the path that produces most `measured` claims: a claim the model cites itself is skipped before the veto is reached, and nothing downstream re-asks. `docs/00:47` is violated live at HEAD, 4/4 draws, with no adversary. All four existing family gates call the veto in isolation and stay green if its only product call site is deleted. |

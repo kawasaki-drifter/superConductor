@@ -3,6 +3,65 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-41 — `TestG13e_MlxLabelledSwapStillRefused` (`gates/L1.3`, LIVE half of tripwire #3, provenance-never-launders) has failed identically for SEVEN consecutive prover passes (213–219); is that long enough to become a reviewer-lane repair ticket for the livegate harness, or is there a known reason it should stay unreachable? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE (ordinary build-phase judgement squarely inside the delegation — this is a question about
+when an exam-harness red converts into tracked reviewer-lane work, not a §3 invariant, a constitution doc,
+distribution, a physical act, or MBOM; none of `ops/conductor/ADDENDUM.md` §2's five reserved items name
+it). Option A adopted, as the proposer recommended, with one addition at the bind.**
+
+**Grounds.** `docs/03-METHOD.md` §5's standing rules cut both ways here and both point at A: *"a gate must
+observe the effect, not a proxy for it — and the reviewer's mechanism is not exempt"* and *"prove each new
+gate bites on a real violation before trusting its green"* — read together, a gate's reviewer-owner is on
+the hook for understanding a persistent, unexplained RED exactly as much as a suspicious GREEN; seven
+identical failures with the cause narrowed-but-not-isolated is an unexplained measurement, not a settled
+one. §4's LIVE-gate clause (*"CI green is necessary and not sufficient... declared at design time"*) has an
+inverse the doc doesn't spell out but the method does: a LIVE gate's red must eventually be UNDERSTOOD, not
+just re-run — re-running it an eighth time (the `24META-P5` this D-item exists to pre-empt) would repeat
+exactly the "be more careful is not a fix, the fix is structural" diagnosis `docs/03` §1 opens with. B
+(declare it an accepted standing unknown) and C (downgrade LIVE coverage to the deterministic siblings)
+both resolve the question by *not answering it* — C in particular would retire a named safety tripwire's
+LIVE observation on the strength of a hypothesis ("`Available()` or the tag the swap leaves behind") that
+no pass has yet tested, which is the proxy-measurement shape `docs/04` #10 catalogues, not a disposition
+this ruling should manufacture from a chair.
+
+**Considered against A, before adopting.** The reviewer lane's attention is not free: the standing queue
+(`ADDENDUM` §4, currently `24SERVE-P2`/`P1` ahead of `24GROUND-P53`, with `L3.7` and the rest pinned behind)
+already names what the reviewer works next, and authorising a new ticket here risks reading as the
+adjudicator jumping that queue by fiat — exactly the kind of drift §4's "a MED's round N+1 never outranks a
+HIGH's start" rule was written to prevent, just run from the other lane. Weighed: it doesn't, if the bind
+is written to say so explicitly (below) — this ruling creates a *trackable* unit of work, it does not
+schedule it ahead of anything, and the four deterministic siblings (`L4`/`l41`/`l42`) staying green means no
+live safety regression is in question, only an EXAM capability gap, which is consistent with letting it
+queue normally rather than treating it as an emergency the way a fresh HIGH product finding would.
+
+**Binds.**
+1. The reviewer lane, at its own next turn under the normal `ADDENDUM` §4 ordering (this ruling does **not**
+   reorder the standing queue — `24SERVE-P2`/`P1`, `24GROUND-P53`, and the rest keep their place), authors a
+   bounded diagnostic task against `gates/L1.3`'s own harness: instrument `resolve()`/`Available()`
+   (`services/router/router.go:368-385`, `services/inference/ollama_store.go:568-580`) directly, per pass
+   218's own named next step, to isolate which of the two remaining candidates — `Available()`'s read of the
+   post-swap tag, or `resolve()`'s expectation of what `pointLoadoutAtTag`/the second `ollama cp` leaves
+   behind — is the actual fault. This is diagnosis of the EXAM HARNESS, not a change to `services/router` or
+   `services/inference`'s production behaviour; if the instrumented run implicates product code, that is a
+   fresh finding at whatever severity it measures, not pre-decided here.
+2. File it as its own tracked `OPEN-FINDINGS.md` row (severity assigned by the reviewer per the normal
+   process — this ruling does not pre-set HIGH/MED, though the subject is a named `PROMPT-PROVE.md` §3
+   tripwire, which the reviewer should weigh) so the prover stops re-deriving the same elimination work every
+   pass. Once filed, the prover re-runs `TestG13e` to confirm the symptom still reproduces (cheap, as every
+   pass already has) but cites the new row instead of restating `24META-P3`/`P4`'s text.
+3. Until that ticket lands, the LIVE half of tripwire #3 stays honestly RED and un-downgraded — no
+   `known-unreachable` label, no gate relaxation — exactly as `docs/03` §5 requires ("a red gate is a hard
+   stop with a named remediation. No fake controls, no `|| true`").
+
+**Consequence for the ledger (delegated, applied with this ruling):** `OPEN-FINDINGS.md` rows `24META-P3`,
+`24META-P4`, and `24META-OBS-1` are marked, in their Status columns, that `D-41` is ruled (option A) and the
+diagnostic-ticket + ledger-row obligation now sits with the reviewer lane per bind 1–2 above — the rows
+themselves are not reworded, matching this file's own line-count discipline (`CLAUDE.md`'s OPEN-FINDINGS
+edit recipe).
+
+**Delegated; reopens at operator word.**
+
 ### D-40 — `D-39` bind 3 ordered the reviewer to draft the mechanism-independent `downgrade_reason` reframe (presence-keyed, never diagnosis-keyed), superseding the HELD `D-37`/`D-38` drafts. Draft filed: `ops/conductor/prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md`. Does the adjudicator ratify this shape, and which option (A/B/C)? — RULED 2026-10-14 (delegated)
 
 **Verdict: RULE (same channel as `D-30`/`D-36`/`D-37`/`D-38`/`D-39` — ordinary build-phase product-API

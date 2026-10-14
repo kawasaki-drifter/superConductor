@@ -5,6 +5,12 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-41 ruled 2026-10-14, option A adopted: reviewer-lane diagnostic ticket authorised, queue order
+unchanged; see DECISIONS-LOG.md)
+
+<details>
+<summary>D-41 — closed, text preserved for the record</summary>
+
 ### D-41 — `TestG13e_MlxLabelledSwapStillRefused` (`gates/L1.3`, the LIVE half of tripwire #3, provenance-never-launders) has now failed identically for SEVEN consecutive prover passes (213–219): `HTTP 503 "router: no eligible, available model for capability \"reason\" at classification \"unclassified\""` instead of the required §2.3 digest-mismatch signature. `24META-P2`/`24META-P3`/`24META-P4` (`OPEN-FINDINGS.md`) restated this each pass as a `QUESTION` row rather than routing it through this file, which the auditor's nineteenth pass (`AUDIT-CONFORM-2026-10-14B.md`, `24META-OBS-1`) flagged as parked-item rot in substance even though each individual row is honestly labelled. Filing it here per `ops/conductor/ADDENDUM.md` §1 rather than waiting for a further restatement row
 (PROSPECTIVE: `24META-P5` — a hypothetical fifth restatement of this same tripwire symptom this D-item
 is filed specifically to pre-empt, not a finding being deferred). Is six-then-seven consecutive passes of this ONE symptom long enough to become its own reviewer-lane repair ticket for the `gates/L1.3` livegate harness (the roster/loadout fixture, the post-swap tag `Available()` checks, or `resolve()`'s expectation of it — pass 218 narrowed by elimination but did not isolate which), or is there an operator-known box state (a deliberate deferral, an expected-unreachable precondition) that makes continuing to re-run it every pass the correct behaviour?
@@ -14,6 +20,8 @@ is filed specifically to pre-empt, not a finding being deferred). Is six-then-se
 **Recommendation:** A. Seven consecutive passes of a CONFIRMED-failing (not declined-to-run) safety tripwire, with the cause narrowed but not isolated, and a named next diagnostic step (instrument the livegate harness itself) that no pass has had room to do, is exactly the "operator question that blocks real progress" the D-item channel exists for — restating it as a QUESTION row an eighth time would repeat the same shape `24META-OBS-1` already named as rot. The underlying product tripwire is not in question (the deterministic siblings hold); this is about whether the EXAM can still measure its own LIVE claim, which is squarely reviewer-lane territory (the reviewer owns the gates, including diagnosing when one can no longer run).
 
 **Proposer:** reviewer, 2026-10-14.
+
+</details>
 
 (D-40 ruled 2026-10-14 — option A adopted (`citation_withheld`, bool, presence-keyed), see DECISIONS-LOG.md)
 

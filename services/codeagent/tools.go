@@ -22,7 +22,8 @@ type ToolEvent struct {
 }
 
 // EditOp is one structured mutation `edit` may request. Data is plain UTF-8 text, never base64 and
-// never a command line.
+// never a command line. The struct alone cannot distinguish an absent "data" key from an explicit
+// empty string — editHandler probes the raw per-op JSON for that (D-19, `D-C10`, `24CODE-P48`).
 type EditOp struct {
 	Op   FileOp `json:"op"`
 	Path string `json:"path"`
@@ -59,6 +60,12 @@ type editArgs struct {
 	Ops []EditOp `json:"ops"`
 }
 
+// rawEditArgs mirrors editArgs but keeps each op as a raw key set, solely so editHandler can detect
+// whether a "data" key was present at all — information editArgs's plain-string Data field discards.
+type rawEditArgs struct {
+	Ops []map[string]json.RawMessage `json:"ops"`
+}
+
 type editResult struct {
 	Applied int `json:"applied"`
 }
@@ -81,7 +88,7 @@ var toolSchema = map[string]string{
 	"list":      `{"type":"object","properties":{},"required":[]}`,
 	"read":      `{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}`,
 	"search":    `{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}`,
-	"edit":      `{"type":"object","properties":{"ops":{"type":"array","items":{"type":"object"}}},"required":["ops"]}`,
+	"edit":      `{"type":"object","properties":{"ops":{"type":"array","items":{"type":"object","properties":{"op":{"type":"string","enum":["create","modify","delete"]},"path":{"type":"string"},"data":{"type":"string"}},"required":["op","path"],"description":"data is required for create/modify; omit only for delete. An absent data key is refused as an error; an explicit empty string truncates the file."}}},"required":["ops"]}`,
 	"run_check": `{"type":"object","properties":{"check_id":{"type":"string"},"script":{"type":"string"}},"required":["check_id"]}`,
 }
 
@@ -222,6 +229,23 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 		var a editArgs
 		if err := json.Unmarshal(args, &a); err != nil {
 			return nil, fmt.Errorf("codeagent: edit: %w", err)
+		}
+		var raw rawEditArgs
+		if err := json.Unmarshal(args, &raw); err != nil {
+			return nil, fmt.Errorf("codeagent: edit: %w", err)
+		}
+		// All-or-nothing: refuse the WHOLE call before applying anything if any create/modify op's
+		// raw "data" key is absent (D-19, D-C10, 24CODE-P48) — never conflate absent with "".
+		for i, op := range a.Ops {
+			if op.Op != OpCreate && op.Op != OpModify {
+				continue
+			}
+			if i >= len(raw.Ops) {
+				continue
+			}
+			if _, present := raw.Ops[i]["data"]; !present {
+				return nil, fmt.Errorf("codeagent: edit(%q): op %q requires a \"data\" key, none was present", op.Path, op.Op)
+			}
 		}
 		applied := 0
 		for _, op := range a.Ops {

@@ -255,6 +255,21 @@ open whether either axis reaches a live wrong-admission through the full `ChunkB
 (`24GROUND-P61`'s own text: "whether that model's own semantic judgment independently catches either
 phrasing is UNMEASURED by this pass").
 
+**ACCEPTANCE NOTE (`FCB-9`/`FCB-10`, this reviewer, 2026-10-14) — §6 items 12-13 are certified by
+RE-POINTING, not re-authoring.** The builder's own generalization (`i==1 && len(subs)==2` → `i>0`,
+renaming the local from `prevOps` to `firstOps`) left `FCB-7`/`FCB-8`'s own items-9/10 mutants
+(`gfcb-revert-shared-hedge-discriminator.sh`, `gfcb-widen-shared-hedge-to-every-with-piece.sh`) pointed
+at a name that no longer exists in the source — re-pointing their regex at `firstOps`, with no other
+change, makes the SAME two mutants certify items 12-13 as well: the N-piece generalization is the same
+`if` block FCB-7/FCB-8's own mutants already target, not a new one. `sh scripts/mutants.sh --apply-all
+gates/grounding-frame-clause-boundary` — 8/8 mutants RED, all controls green (full sweep output in
+`REVIEW-24GROUND-P61-accept.md`). Item 14's sibling re-run (`grounding-frame-precision`,
+`grounding-frame-class`, `grounding-frame-position`, `grounding-frame-punctuation`) confirmed green,
+unmutated. **`24GROUND-P62`'s own recommendation is taken as the second of its two offered options**:
+rather than widening items 12-14's mutants to also vary the coordinator word (which would conflate an
+untouched axis with the one this amendment actually closes), the coordinator-word axis at N=3 is named
+as its own residual, explicitly distinct from item 14's piece-count residual (§5 item 17) — see there.
+
 **MEASURED BY THIS REVIEWER, isolating before freezing (same discipline as §0c/§0d), both backends** —
 disposable in-package probe (`gates/grounding-frame-clause-boundary`, calling only the exported
 `grounding.ChunkBacksClaim`; deleted before this amendment was frozen, `git status --short` clean before
@@ -827,6 +842,18 @@ re-deriving it.
    N pieces, not 2 or 3 specifically) is expected but not required by the letter of this amendment's own
    rows — the owed widening mutant (§6) is what actually tests for that, the same discipline items 2/5/7/10
    already established at each prior level of this unit.
+17. **(At `FCB-9`/`FCB-10`'s own acceptance, `24GROUND-P62`) Item 15's coordinator-word residual is now
+   measured-safe at N=2 (§0e) AND at N=3, separately, and the N=3 measurement is NOT subsumed by the
+   mutants §6 items 12-14 certify.** The prover measured a THREE-piece `rest`, every trailing piece
+   `and`-joined (no `with` anywhere) — `frameGuard` returns `true` (admits) directly against
+   `frameOperatorsScoped`, same shape as item 15's own N=2 finding one piece-count deeper. §6 items 12-14's
+   mutants vary piece COUNT on the `with`-joined discriminator only; none of them touches the coordinator
+   WORD, so a clean mutant pass at this acceptance does not and cannot speak to this axis. Whether the real
+   on-box entailer also independently refuses the N=3 wording the way it does item 15's N=2 wording is
+   UNMEASURED (prover's own sandbox has no on-box model access) — named as the open half, not assumed
+   either way in either direction. Carried forward, explicitly distinct from (not merged into) item 14's
+   piece-count residual: a future amendment closing item 14's four-or-more-piece or mixed-coordinator axes
+   does not thereby close this one, and this one closing does not thereby close those.
 
 ---
 

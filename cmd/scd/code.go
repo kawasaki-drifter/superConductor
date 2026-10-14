@@ -91,12 +91,22 @@ type codeEngine struct {
 	checkAnnouncePause func()
 
 	// zeroizeShredPause is D-13 (gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): called
-	// unconditionally from main.go's shredEffect, inside the widened actMu span endSessionForZeroize now
-	// hands back held, at the exact point after the code-mirror half's real Destroy() has returned but
-	// before its Gone() walk runs — so a //go:build gate build can pause exactly there (driving
-	// G-CODEaj) without a call-site change outside main.go. The LIVE composition (code_prod.go) sets
-	// this to a no-op.
+	// unconditionally from main.go's shredEffect, at the exact point after the code-mirror half's real
+	// Destroy() has returned but before its Gone() walk runs — actMu is held across exactly that span
+	// (D-18 below narrows it to only this half; see main.go's own wiring) — so a //go:build gate build
+	// can pause exactly there (driving G-CODEaj) without a call-site change outside main.go. The LIVE
+	// composition (code_prod.go) sets this to a no-op.
 	zeroizeShredPause func()
+
+	// zeroizeStagingPause is D-18's (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8)
+	// own lever, the sixth in this family: called unconditionally from main.go's zeroize composition,
+	// wrapping the STAGING half's Gone (knowledge.StagingHalf, only present when a staging dir is
+	// configured) — at the identical relative placement zeroizeShredPause uses for the code-mirror half,
+	// after that half's own Destroy() has returned but before its Gone() walk runs. Unlike
+	// zeroizeShredPause, actMu is NOT held here (narrowed to the code-mirror half alone, obligation 1) —
+	// the `zeroizing` flag below is what a concurrent openWorkspace refuses on during this half instead.
+	// The LIVE composition (code_prod.go) sets this to a no-op.
+	zeroizeStagingPause func()
 
 	// actMu is D-6 (gates/code/CONTRACT.md Amendment round 9, 24CODE-P16 ruling 1): apply and revert
 	// hold it from their session check through their last effect (folder write, record append,
@@ -141,6 +151,15 @@ type codeEngine struct {
 	// paused) or racing it (24CODE-P27's own hazard one level down).
 	taskCheckRunning bool
 	taskCheckDone    chan struct{}
+
+	// zeroizing is D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): set true
+	// (under actMu) before endSessionForZeroize's own teardown runs, cleared (under actMu, via
+	// main.go's shredEffect defer) only after cryptoshred.Shred(shredHalves...) has fully returned.
+	// This is what makes it SAFE to narrow actMu's span to the code-mirror half alone (obligation 1):
+	// during the sealed/staging/compute halves, actMu is free, but openWorkspace's very first check
+	// (before checkRunning/taskCheckRunning) is this flag, so a concurrent registration still refuses
+	// rather than racing a root that is about to be shredded a few halves later.
+	zeroizing bool
 
 	// endingDone (G-CODEag, 24CODE-P28) is non-nil for exactly as long as a closer is between marking
 	// this session ending and finishing its own teardown. runTaskCheck, once the real subprocess it
@@ -515,6 +534,10 @@ func (s *server) handleCodeWorkspace(w http.ResponseWriter, r *http.Request) {
 			writeCodeCheckRunningRefusal(w)
 			return
 		}
+		if errors.Is(err, errCodeZeroizing) {
+			writeCodeZeroizingRefusal(w)
+			return
+		}
 		writeCodeWorkspaceRefusal(w, err)
 		return
 	}
@@ -570,6 +593,16 @@ func writeCodeCheckRunningRefusal(w http.ResponseWriter) {
 	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: errCodeCheckRunning.Error(), Refusal: "check-running"})
 }
 
+// writeCodeZeroizingRefusal is D-18's (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41,
+// D-C8) 503 for /v1/code/workspace while an operator zeroize is in progress. 503, not 409: this is not
+// "retry once the other actor finishes" — the session this call would have superseded is already gone
+// and will not come back.
+func writeCodeZeroizingRefusal(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_ = json.NewEncoder(w).Encode(wireWorkspaceRefusal{Error: errCodeZeroizing.Error(), Refusal: "zeroize-in-progress"})
+}
+
 func (s *server) handleCodeTask(w http.ResponseWriter, r *http.Request) {
 	if s.codeAgent == nil {
 		s.handleVerbNotBuilt(w, r)
@@ -621,6 +654,14 @@ func (s *server) handleCodeClose(w http.ResponseWriter, r *http.Request) {
 // confirmed closed at call time.
 func (e *codeEngine) openWorkspace(path, supersedes string) (wireCodeWorkspace, error) {
 	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
+	// D-18 (24CODE-P41, D-C8): refuse on the flag FIRST, before anything else below — a zeroize in
+	// progress means codeRoot() is mid-shred (or about to be), and with actMu narrowed off the
+	// sealed/staging/compute halves (obligation 1), the flag — not the lock — is what stops a
+	// concurrent registration from racing it.
+	if e.zeroizing {
+		e.actMu.Unlock()
+		return wireCodeWorkspace{}, errCodeZeroizing
+	}
 	// D-10 (24CODE-P27, G-CODEaf): an OPERATOR-DIRECT check's real sandboxed subprocess writes
 	// mirror.Root() directly, bypassing Mirror's own mu/closed guard entirely — superseding the session
 	// while it runs would orphan the directory it is still writing into. Refuse, not wait (24CODE-P24's
@@ -776,19 +817,18 @@ func (e *codeEngine) closeSession(reqSession string) error {
 // session down exactly like closeSession. No error to return: there is nothing left to report to once
 // the root is about to be shredded wholesale either way.
 //
-// Returns actMu HELD (D-13, gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): unlike
-// closeSession/openWorkspace, this caller (main.go's shredEffect) must keep excluding a fresh
-// openWorkspace/closeSession from codeRoot() through the code-mirror half's own Destroy AND Gone, not
-// only through this call's own return — so the unlock is handed back as a func rather than released
-// here. The caller unlocks only once cryptoshred.Shred(shredHalves...) has fully returned.
-func (e *codeEngine) endSessionForZeroize() (unlockActMu func()) {
+// D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8) narrows actMu's span: unlike
+// the D-13 shape this replaced, actMu is released normally when this call returns, not handed back
+// held — what excludes a fresh openWorkspace from the sealed/staging/compute halves that run next is
+// the `zeroizing` flag, set true here (under actMu, before anything else) and cleared only after
+// cryptoshred.Shred(shredHalves...) has fully returned (main.go's shredEffect, via defer). actMu is
+// re-acquired separately, around only the code-mirror half's own Destroy and Gone (see main.go's own
+// wiring of that half) — the one physical operation on codeRoot() a concurrent openWorkspace could
+// still race if left unlocked.
+func (e *codeEngine) endSessionForZeroize() {
 	e.actMu.Lock()
-	handedOff := false
-	defer func() {
-		if !handedOff {
-			e.actMu.Unlock()
-		}
-	}()
+	e.zeroizing = true
+	defer e.actMu.Unlock()
 	var endingDone chan struct{}
 	if e.checkRunning || e.taskCheckRunning {
 		endingDone = make(chan struct{})
@@ -836,8 +876,17 @@ func (e *codeEngine) endSessionForZeroize() (unlockActMu func()) {
 		e.sessionID = ""
 		e.applies = nil
 	}
-	handedOff = true
-	return e.actMu.Unlock
+}
+
+// clearZeroizing is D-18's own counterpart to endSessionForZeroize (gates/code/CONTRACT.md Amendment
+// round 32/r66, 24CODE-P41, D-C8): called exactly once, via defer in main.go's shredEffect, after
+// cryptoshred.Shred(shredHalves...) has fully returned. By that point the code-mirror half's own
+// Destroy wrapper (main.go) has already locked actMu and held it through Gone — this clears the flag
+// and releases actMu in that SAME hold, so there is no window where the flag is false but actMu is
+// still held, or the flag is true but actMu is free past the point the shred has actually finished.
+func (e *codeEngine) clearZeroizing() {
+	e.zeroizing = false
+	e.actMu.Unlock()
 }
 
 // endingWaitBound bounds how long an ending closer (closeSession, openWorkspace, endSessionForZeroize)
@@ -1198,6 +1247,13 @@ var errCodeCheckRunning = errors.New("code: a check is running for this session 
 // same unconditional way it always has (the pre-D-3 callers this tree's own gates still exercise), and
 // workspace proceeds as an ordinary fresh registration.
 var errCodeSessionMismatch = errors.New("code: named session is not the one currently open")
+
+// errCodeZeroizing is D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): the
+// sentinel openWorkspace returns when an operator zeroize is in progress. Matched via errors.Is, same
+// discipline errCodeTaskRunning's own doc comment states. Unlike errCodeCheckRunning/errCodeTaskRunning
+// (a 409 "retry once the other actor finishes"), this session is not coming back, so the HTTP mapping
+// is 503, not 409 — see writeCodeZeroizingRefusal.
+var errCodeZeroizing = errors.New("code: an operator zeroize is in progress — the code root is being destroyed")
 
 // apply is POST /v1/code/apply's substance (C6, the exact defect 24CODE-P3 names: an apply with no
 // staleness check). codeagent.Apply already performs the per-file staleness/outside-root/not-in-change-

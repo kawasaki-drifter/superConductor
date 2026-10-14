@@ -986,7 +986,23 @@ func main() {
 			// whenever one is configured — never conditioned on whether an ingest has happened, because the
 			// promote that leaves the corpus there is the event nothing else observes.
 			if *provisionStagingDir != "" {
-				shredHalves = append(shredHalves, knowledge.StagingHalf(*provisionStagingDir))
+				stagingHalf := knowledge.StagingHalf(*provisionStagingDir)
+				// D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): the sixth
+				// lever, at the identical relative placement zeroizeShredPause uses for the code-mirror
+				// half below -- after this half's own Destroy() has returned, before its Gone() walk
+				// runs. Unlike the code-mirror half, actMu is NOT acquired here: obligation 1 narrows
+				// actMu to the code-mirror half alone, so G-CODEar drives a concurrent openWorkspace
+				// through this exact window to prove the `zeroizing` flag (not a lock) is what refuses
+				// it. s.codeAgent is checked HERE, inside the closure, for the same reason the
+				// code-mirror wrap below is: wireCode() runs after this block in main()'s own boot order.
+				realStagingGone := stagingHalf.Gone
+				stagingHalf.Gone = func() (bool, error) {
+					if s.codeAgent != nil {
+						s.codeAgent.zeroizeStagingPause()
+					}
+					return realStagingGone()
+				}
+				shredHalves = append(shredHalves, stagingHalf)
 			}
 			// THE FIFTH HALF (CENSUS-TRACKB-SEAL-S1 §4): the COMPUTE working root. The fourth half's own
 			// comment above is the argument, one writer over: the compute root holds the model-generated
@@ -1008,17 +1024,30 @@ func main() {
 			// Unconditional for the same reason as the fifth half: the root is derived, not configured.
 			mirrorHalf := knowledge.CodeMirrorHalf(codeRoot(*runDir))
 			// D-13 (gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): wrap this half's own
-			// Gone so the pause lever fires at the exact point after its Destroy has returned but before
-			// its Gone walk runs — still inside the widened actMu span shredEffect below holds through
-			// this whole call. The LIVE composition's own zeroizeShredPause is a no-op, so this wrapping
-			// is unobservable outside a //go:build gate build. s.codeAgent is checked HERE, inside the
-			// closure, rather than once at wiring time: wireCode() (which sets it) runs AFTER this block
-			// (main.go's own boot order, line ~1087), so s.codeAgent is still nil at this point in main().
+			// Destroy and Gone so the pause lever fires at the exact point after its Destroy has
+			// returned but before its Gone walk runs. The LIVE composition's own zeroizeShredPause is a
+			// no-op, so this wrapping is unobservable outside a //go:build gate build. s.codeAgent is
+			// checked HERE, inside the closure, rather than once at wiring time: wireCode() (which sets
+			// it) runs AFTER this block (main.go's own boot order, line ~1087), so s.codeAgent is still
+			// nil at this point in main().
+			// D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): actMu is now
+			// acquired HERE, immediately before this half's own Destroy runs, rather than held from
+			// endSessionForZeroize's own return -- narrowing its span to only this half (obligation 1).
+			realDestroy := mirrorHalf.Destroy
+			mirrorHalf.Destroy = func() error {
+				if s.codeAgent != nil {
+					s.codeAgent.actMu.Lock()
+				}
+				return realDestroy()
+			}
 			realGone := mirrorHalf.Gone
 			mirrorHalf.Gone = func() (bool, error) {
 				if s.codeAgent != nil {
 					s.codeAgent.zeroizeShredPause()
 				}
+				// actMu stays held past this call -- shredEffect's own defer (clearZeroizing) releases
+				// it only once cryptoshred.Shred(shredHalves...) has fully returned, so there is no
+				// window where the `zeroizing` flag is already false but actMu (or the reverse) is not.
 				return realGone()
 			}
 			shredHalves = append(shredHalves, mirrorHalf)
@@ -1033,17 +1062,24 @@ func main() {
 			// tearing the session down, never racing or skipping it. nil-checked: a production boot with
 			// no CODE loadout never wires `s.codeAgent` at all.
 			//
-			// `24CODE-P37` (D-C5, D-13): `endSessionForZeroize` now hands actMu back HELD rather than
-			// releasing it internally — this closure holds it through the WHOLE call below (including the
-			// code-mirror half's own Destroy/Gone above, where D-13's lever fires), releasing only once
-			// `cryptoshred.Shred` has fully returned. Before this fix, actMu released the instant
-			// `endSessionForZeroize` returned, so a brand-new `openWorkspace` call could register into
-			// `codeRoot()` while this same root's shred walk was still in flight (24CODE-P36, measured
-			// 91-93%/1800 real concurrent trials).
+			// `24CODE-P37` (D-C5, D-13) narrowed by `24CODE-P41`/`D-18` (D-C8): actMu is held only
+			// around the code-mirror half's own Destroy and Gone (wrapped above) — not across the
+			// sealed/staging/compute halves before it, and not past this call's own return otherwise. A
+			// concurrent `openWorkspace` during those earlier halves is excluded by the `zeroizing` flag
+			// (set in `endSessionForZeroize`, cleared only once `cryptoshred.Shred` has fully returned,
+			// below) instead of by holding the lock across work that does not touch `codeRoot()` at all.
+			// Before `D-13`, actMu released the instant `endSessionForZeroize` returned, so a brand-new
+			// `openWorkspace` call could register into `codeRoot()` while this same root's shred walk
+			// was still in flight (24CODE-P36, measured 91-93%/1800 real concurrent trials); before
+			// `D-18`, actMu was held across the whole shred, so every call blocked for the full duration
+			// of halves it did not need to exclude against (24CODE-P41, measured ~0.6s/GiB).
 			shredEffect := func() error {
 				if s.codeAgent != nil {
-					unlockActMu := s.codeAgent.endSessionForZeroize()
-					defer unlockActMu()
+					s.codeAgent.endSessionForZeroize()
+					// D-18 (24CODE-P41, D-C8): clearZeroizing fires once Shred has fully returned -- by
+					// then the code-mirror half's own Destroy wrapper above has already locked actMu and
+					// held it through Gone, so this both clears the flag and releases actMu in one hold.
+					defer s.codeAgent.clearZeroizing()
 				}
 				return cryptoshred.Shred(shredHalves...)
 			}

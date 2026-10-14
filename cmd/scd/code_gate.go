@@ -257,6 +257,49 @@ func codeGateZeroizeShredPause(runDir string) func() {
 	}
 }
 
+// --- D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): the gate-build
+// zeroize-STAGING pause lever. A SIXTH member of this file's lever family, same ARM/PAUSED/RESUME
+// shape as codeGateZeroizeShredPause immediately above, with its OWN sentinel names so it never
+// collides with or perturbs that one — this fires only while the STAGING half is actually present
+// (a configured --provision-staging-dir), wrapped around that half's own Gone at the identical
+// relative placement (after Destroy has returned, before the Gone walk runs). Sentinel names match
+// gates/code/g_code_test.go's own copy exactly — two separate packages, no shared identifier, matched
+// purely by string value.
+const (
+	codeZeroizeStagingArmSentinel    = "code-gate-zeroize-staging-arm"
+	codeZeroizeStagingPausedSentinel = "code-gate-zeroize-staging-paused"
+	codeZeroizeStagingResumeSentinel = "code-gate-zeroize-staging-resume"
+	codeZeroizeStagingPauseBound     = 10 * time.Second
+)
+
+// codeGateZeroizeStagingPause wraps a no-op with D-18's lever: while codeZeroizeStagingArmSentinel is
+// present under runDir, a call writes codeZeroizeStagingPausedSentinel then waits — bounded, giving up
+// silently on expiry, since this hook returns nothing to fail — for codeZeroizeStagingResumeSentinel
+// before returning. With no arm sentinel present it returns immediately, indistinguishable from the
+// production composition's own no-op field value.
+func codeGateZeroizeStagingPause(runDir string) func() {
+	return func() {
+		armPath := filepath.Join(runDir, codeZeroizeStagingArmSentinel)
+		if _, err := os.Stat(armPath); err != nil {
+			return
+		}
+		pausedPath := filepath.Join(runDir, codeZeroizeStagingPausedSentinel)
+		resumePath := filepath.Join(runDir, codeZeroizeStagingResumeSentinel)
+		if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+			log.Printf("code_gate: writing zeroize-staging-pause sentinel: %v", err)
+			return
+		}
+		deadline := time.Now().Add(codeZeroizeStagingPauseBound)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(resumePath); err == nil {
+				return
+			}
+			time.Sleep(codePausePollInterval)
+		}
+		log.Printf("code_gate: zeroize-staging-pause exceeded %s without a resume sentinel", codeZeroizeStagingPauseBound)
+	}
+}
+
 // codeFixtureScript is the frozen 3-turn script (gates/code/CONTRACT.md D-2): edit a.py, run_check it,
 // then Final. codeScriptedModel.Turn tells which turn it is on from the growing transcript LENGTH —
 // the loop appends exactly two messages (an assistant tool-call marker + the tool's reply) per
@@ -492,25 +535,26 @@ func (s *server) wireCode() {
 	}
 
 	s.codeAgent = &codeEngine{
-		provider:           codeScriptedProvider{runDir: s.runDir},
-		rtr:                rtr,
-		class:              "unclassified",
-		prompt:             prompt,
-		runner:             runner,
-		limits:             codeLimits,
-		maxSteps:           codeMaxSteps,
-		maxMirrorBytes:     codeMaxMirrorBytes,
-		maxTurns:           codeMaxTurns,
-		forbidden:          applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot(s.runDir)),
-		runDir:             s.runDir,
-		reg:                s.reg,
-		sessions:           codeagent.NewSessions(),
-		now:                time.Now,
-		newID:              genID,
-		readWorkspaceFile:  codeGateReadWorkspaceFile(s.runDir),
-		record:             codeGateRecordFunc(s.runDir, s.recordEnvelope),
-		checkAnnouncePause: codeGateCheckAnnouncePause(s.runDir),
-		zeroizeShredPause:  codeGateZeroizeShredPause(s.runDir),
+		provider:            codeScriptedProvider{runDir: s.runDir},
+		rtr:                 rtr,
+		class:               "unclassified",
+		prompt:              prompt,
+		runner:              runner,
+		limits:              codeLimits,
+		maxSteps:            codeMaxSteps,
+		maxMirrorBytes:      codeMaxMirrorBytes,
+		maxTurns:            codeMaxTurns,
+		forbidden:           applianceForbiddenPaths(s.runDir, "", storeRoot, applianceAppRoot(s.runDir)),
+		runDir:              s.runDir,
+		reg:                 s.reg,
+		sessions:            codeagent.NewSessions(),
+		now:                 time.Now,
+		newID:               genID,
+		readWorkspaceFile:   codeGateReadWorkspaceFile(s.runDir),
+		record:              codeGateRecordFunc(s.runDir, s.recordEnvelope),
+		checkAnnouncePause:  codeGateCheckAnnouncePause(s.runDir),
+		zeroizeShredPause:   codeGateZeroizeShredPause(s.runDir),
+		zeroizeStagingPause: codeGateZeroizeStagingPause(s.runDir),
 	}
 
 	// D-20 (`D-C11`, `24CODE-P50`): opt-in only, gate-build-only — see codeGateProviderEndpointEnv's

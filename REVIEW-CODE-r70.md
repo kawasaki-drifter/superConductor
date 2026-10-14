@@ -120,6 +120,20 @@ items (2)/(3) would extend, and `--verify-applies` is cheap to run and expensive
 third time rot has reached a hand sweep uncaught — `P29`, `P38`, now this). Naming both items here so
 they are not silently dropped.
 
+## 5a. Correction — `D-C12` was already moot when filed
+
+A concurrent operator's-hand session landed `6cbc58323` ("ADDENDUM — `24CODE-P51` folds into `D-C10`")
+at 22:30:08, BEFORE this round's own first commit (`e76116e36`, 22:43:13) — but AFTER this round's own
+orientation `git log` read, which is why it was missed and `D-C12` was filed proposing a question
+already ruled. Caught it myself, after the fact, by re-running `git log --oneline -5` before writing this
+report and finding a commit between my starting point and my own first commit that I had not read.
+The ruling matches `D-C12`'s own recommended option 1 in substance (null folds into D-C10 as an absent
+value, same unit, no new gate id) — no conflict, but leaving `D-C12` as a live OPEN question would have
+misstated the state to the next pass. Retracted it in `DECISIONS-PENDING.md`, pointed at the real ruling.
+**Lesson for whoever next hits this: re-check `git log` immediately before committing in a tree this
+addendum itself calls "one machine, two loops" — an orientation read from the start of a long round can
+go stale mid-round.**
+
 ## 6. The builder's prior holes
 
 `REPORT-CODE-b67.md`/`b68.md` are this round's immediate predecessors; neither named an open hole for the

@@ -80,9 +80,13 @@ import (
 // SEPARATE, competing generative assertion had already picked over. After W1 there IS no competing
 // generative assertion — argmax-over-NLI is the ONE attribution mechanism, asked identically whether
 // the answer turn self-cited or not, so there is nothing here to "fall back" to instead of.
-func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string) []proposedClaim {
+// The second return value is 24PERF-P1's own (gates/perf-entail-sharing/CONTRACT.md): every stage-1
+// (premise, claim) verdict scoreCandidates computed for this call, carried forward so AssembleAnswer's
+// citation veto (services/agent/backing.go's backs()) can reuse an already-known answer instead of a
+// second, identical entailment dispatch. nil when admitted is empty — nothing was scored.
+func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string) ([]proposedClaim, agent.AttributionVerdicts) {
 	if len(admitted) == 0 {
-		return proposed
+		return proposed, nil
 	}
 	// known is exactly the admitted ids — the strict-naming resolver's own codomain (see selfCited
 	// below), computed once rather than per claim.
@@ -90,6 +94,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 	for _, c := range admitted {
 		known[c.ID] = true
 	}
+	var verdicts agent.AttributionVerdicts
 	for i := range proposed {
 		c := &proposed[i]
 		if strings.TrimSpace(c.Text) == "" {
@@ -114,7 +119,8 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 				selfCited = resolved
 			}
 		}
-		id, score, ok, downgradeReason := attributeByArgmax(admitted, c.Text, question, selfCited)
+		id, score, ok, downgradeReason, claimVerdicts := attributeByArgmax(admitted, c.Text, question, selfCited)
+		verdicts = append(verdicts, claimVerdicts...)
 		if !ok {
 			// L3.8/X8 (gates/L3.8/CONTRACT.md §1): before discarding the self-citation (24GROUND-P34
 			// below, unchanged), preserve it as an UNVERIFIED attempt IF it named a real admitted
@@ -216,7 +222,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		c.Class = string(envelope.Measured)
 		logVerifierTrace(c.Text, id, score, c.Class)
 	}
-	return proposed
+	return proposed, verdicts
 }
 
 // logVerifierTrace emits one line per claim — 24RETR-P4 Phase 1 Step 1's per-claim verifier score
@@ -443,7 +449,7 @@ func containsAny(s string, substrs []string) bool {
 // or more than one (24VSUB-P1, 2026-09-15) — see the content-fallback rescue below for what it is used
 // for. It is NEVER trusted directly: the id still has to independently clear the same threshold every
 // other candidate faces, at the same Tier 3 the rest of this function already runs.
-func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool, string) {
+func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool, string, agent.AttributionVerdicts) {
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
@@ -581,7 +587,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	}
 	// TIER 3 (verifier score) is the pre-existing argmax below, unchanged — the certification
 	// threshold this phase never moves.
-	bestID, bestScore, downgradeReason := scoreCandidates(scored, claim, scoreOf)
+	bestID, bestScore, downgradeReason, verdicts := scoreCandidates(scored, claim, scoreOf)
 
 	// FIRE-RATE + FLIP INSTRUMENTATION (24RETR-P4 "attribute the improvement" directive, 2026-09-08) —
 	// score-neutral, permanent: this log line changes no decision, only reports one. tier2Fired is
@@ -608,7 +614,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 				excluded = append(excluded, c)
 			}
 		}
-		excludedBestID, excludedBestScore, _ := scoreCandidates(excluded, claim, scoreOf)
+		excludedBestID, excludedBestScore, _, _ := scoreCandidates(excluded, claim, scoreOf)
 		if excludedBestScore > bestScore {
 			untieredBestID = excludedBestID
 			changed = true
@@ -622,14 +628,14 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 		bestScore, grounding.CalibratedThreshold)
 
 	if bestScore >= grounding.CalibratedThreshold {
-		return bestID, bestScore, true, ""
+		return bestID, bestScore, true, "", verdicts
 	}
 	// bestScore (the nearest candidate's own score, however far under threshold) is still returned on
 	// a refusal — 24RETR-P4 Phase 1 Step 1 logs it so a refused claim's trace line says how close the
 	// nearest admitted chunk came, not just that nothing won. downgradeReason (D-30 bind 3) is still
 	// returned too, same posture: whichever candidate's refusal was a frame/projection/adjunct rule,
 	// independent of whether that candidate was the nearest-scoring one.
-	return "", bestScore, false, downgradeReason
+	return "", bestScore, false, downgradeReason, verdicts
 }
 
 // scoreCandidates is the argmax loop itself, factored out so the fire-rate/flip instrumentation above
@@ -642,7 +648,8 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 // argmax winner, since a refused claim HAS no winner and the reason worth reporting is whichever
 // candidate's refusal was a frame/projection/adjunct rule, not whichever scored nearest zero. "" when no
 // candidate's refusal maps (an entity-guard/content-floor/non-entailment refusal, or no candidates).
-func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64, downgradeReason string) {
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64, downgradeReason string, verdicts agent.AttributionVerdicts) {
+	claimHash := agent.ClaimHash(claim)
 	for _, c := range candidates {
 		bt := backingTextOf(c)
 		score, usedFallback, zeroReason, zeroProb := scoreOf(bt.Primary, bt.Fallback, c.DocID, claim)
@@ -656,11 +663,15 @@ func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(st
 		// zero_reason (24RETR-P20 Phase 0) is APPENDED, not substituted: absent (field omitted) when
 		// score > 0, exactly the docket's own "(absent when score>0)" — a nonzero score already carries
 		// its own meaning and a reason field on that line would be noise, not signal.
+		//
+		// claim_hash (24PERF-P1, gates/perf-entail-sharing/CONTRACT.md) is agent.ClaimHash, the SAME
+		// frozen fingerprint backing.backs()'s own stage-2 trace line computes — single-sourced so the
+		// two traces can be joined on this field without either side re-deriving the other's claim text.
 		if score > 0 {
-			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v", c.ID, score, usedFallback)
+			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v claim_hash=%s", c.ID, score, usedFallback, claimHash)
 		} else {
-			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v zero_reason=%s zero_prob=%.4f",
-				c.ID, score, usedFallback, zeroReason, zeroProb)
+			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v zero_reason=%s zero_prob=%.4f claim_hash=%s",
+				c.ID, score, usedFallback, zeroReason, zeroProb, claimHash)
 		}
 		if score > bestScore {
 			bestScore = score
@@ -669,8 +680,20 @@ func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(st
 		if score == 0 && downgradeReason == "" {
 			downgradeReason = grounding.DowngradeReasonFor(zeroReason)
 		}
+		// 24PERF-P1: this candidate's own (premise, claim) verdict, exactly as backing.go's backs()
+		// would compute it — ChunkBacksClaimWithFallbackDocScopedReason IS score >= CalibratedThreshold
+		// over this SAME scoreOf call (api/grounding/support.go's own invariant, ChunkBacksClaim(t,c) ==
+		// ChunkEntailmentScore(t,c) >= Threshold) — so caching it here costs nothing further and lets
+		// AssembleAnswer's citation veto skip a second, identical backend dispatch for this pair.
+		verdicts = append(verdicts, agent.AttributionVerdict{
+			ChunkID:      c.ID,
+			Claim:        claim,
+			Backed:       score >= grounding.CalibratedThreshold,
+			UsedFallback: usedFallback,
+			Reason:       zeroReason,
+		})
 	}
-	return bestID, bestScore, downgradeReason
+	return bestID, bestScore, downgradeReason, verdicts
 }
 
 // The VETO — "does the chunk actually back this claim" — lives in api/grounding.ChunkBacksClaim /

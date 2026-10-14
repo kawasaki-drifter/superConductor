@@ -1,9 +1,23 @@
 package agent
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"log"
+
 	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 )
+
+// ClaimHash is the frozen fingerprint CONTRACT.md (gates/perf-entail-sharing) pins for both trace
+// lines below: the first 8 hex chars of sha256(claim text). Single-sourced here so
+// cmd/scd/attribute.go's stage-1 trace and backs()'s stage-2 trace can never drift apart on what
+// "the same claim" hashes to — the exact two-independent-readers shape backing.backs's own doc
+// comment already names as the 207/350 stage-1/stage-2 disagreement's cause, one level up.
+func ClaimHash(claim string) string {
+	sum := sha256.Sum256([]byte(claim))
+	return fmt.Sprintf("%x", sum)[:8]
+}
 
 // THE VETO GOVERNS EVERY `measured` CLAIM THAT CARRIES A CITATION — whoever supplied the citation.
 //
@@ -74,6 +88,27 @@ type Backing map[string]BackingText
 
 func (Backing) isAssembleInput() {}
 
+// AttributionVerdict is one stage-1 (attribution, cmd/scd/attribute.go's scoreCandidates) entailment
+// verdict for a (chunk, claim) pair — 24PERF-P1: stage 1 already asked the identical (premise, claim)
+// question backs() below would otherwise ask again for the same ask's citation veto. Reason is the raw
+// zeroReason (DowngradeReasonFor maps it onto the wire's closed set, same posture as backVerdict.reason).
+type AttributionVerdict struct {
+	ChunkID      string
+	Claim        string
+	Backed       bool
+	UsedFallback bool
+	Reason       string
+}
+
+// AttributionVerdicts is the additive, optional assembleInput carrying every stage-1 verdict computed
+// for this ask (gates/perf-entail-sharing/CONTRACT.md). Omitted (nil) is always safe: splitInputs below
+// seeds nothing, backs() finds no memo hit and dispatches the backend fresh — exactly the pre-24PERF-P1
+// behaviour. This seam never REMOVES backs()'s own dispatch, only skips it when stage 1 already
+// computed the identical (premise, claim) answer.
+type AttributionVerdicts []AttributionVerdict
+
+func (AttributionVerdicts) isAssembleInput() {}
+
 // backing is the assembler-side view of the option list: the texts, plus whether a Backing was supplied at
 // all. The distinction is load-bearing and it is the honest reading of an omitted option — the same rule
 // `stamp` already applies to `Artefact`: an assembler told nothing about the chunks claims no knowledge of
@@ -112,13 +147,31 @@ type backVerdict struct {
 func splitInputs(in []assembleInput) ([]Artefact, backing) {
 	var arts []Artefact
 	var b backing
+	var verdicts AttributionVerdicts
 	for _, opt := range in {
 		switch v := opt.(type) {
 		case Artefact:
 			arts = append(arts, v)
 		case Backing:
 			b = backing{texts: v, supplied: true, memo: make(map[backingKey]backVerdict, len(v))}
+		case AttributionVerdicts:
+			verdicts = v
 		}
+	}
+	// 24PERF-P1: seed the memo from stage 1's own verdicts BEFORE backs() is ever called, so the
+	// citation veto reuses an already-computed (premise, claim) answer instead of a second backend
+	// dispatch. Keyed on premise TEXT (bt.Primary), matching backs()'s own memo key exactly — a
+	// verdict for a chunk this ask's Backing does not carry seeds nothing (fail-closed, same posture
+	// backs() itself takes for an unknown id).
+	for _, v := range verdicts {
+		if b.memo == nil {
+			continue // no Backing supplied at all — backs() never consults memo on that path either
+		}
+		bt, ok := b.texts[v.ChunkID]
+		if !ok {
+			continue
+		}
+		b.memo[backingKey{premise: bt.Primary, claim: v.Claim}] = backVerdict{backed: v.Backed, usedFallback: v.UsedFallback, reason: v.Reason}
 	}
 	return arts, b
 }
@@ -135,13 +188,19 @@ func splitInputs(in []assembleInput) ([]Artefact, backing) {
 // below maps it onto docs/07 §4 rev 3's closed wire set via grounding.DowngradeReasonFor.
 func (b backing) backs(id, claim string) (backed, usedFallback bool, reason string) {
 	if !b.supplied {
+		log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), false)
 		return true, false, "" // nothing was established about the chunks; see the type's doc
 	}
 	bt, ok := b.texts[id]
 	if !ok {
+		log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), false)
 		return false, false, "" // fail closed inside a supplied backing
 	}
+	// G-PERF-instrumented (gates/perf-entail-sharing/CONTRACT.md): this line is UNCONDITIONAL, on
+	// every invocation of backs() regardless of outcome — its absence must mean backs() was never
+	// called, never "it was a hit so nothing was logged".
 	if v, hit := b.memo[backingKey{premise: bt.Primary, claim: claim}]; hit {
+		log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), true)
 		return v.backed, v.usedFallback, v.reason
 	}
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive: stage 2 (this function) must ask the challenger
@@ -179,6 +238,7 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool, reason stri
 	if usedFallback {
 		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed, reason: reason}
 	}
+	log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), false)
 	return backed, usedFallback, reason
 }
 

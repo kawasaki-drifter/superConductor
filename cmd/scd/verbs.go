@@ -871,7 +871,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// establishes at the far end only as far as the engine's own report. docs/00 §3.
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	// 24RETR-P4 Phase 2: question passed through so attributeByArgmax's question-entity guard can run.
-	proposed = e.attribute(ctx, model, proposed, admitted, contextText, question)
+	proposed, attributionVerdicts := e.attribute(ctx, model, proposed, admitted, contextText, question)
 	sw.event("stage", wireStage{Stage: "attributed"})
 
 	// THE BACKING IS WHAT PUTS THE VETO ON THIS PATH (24GROUND-P12). `known` says which ids may be cited;
@@ -881,10 +881,14 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// the product's own veto being asked. Handing the ADMITTED chunks' text across is what makes
 	// grounding.ChunkBacksClaim reachable at the join.
 	back := backingOf(admitted)
+	// 24PERF-P1 (gates/perf-entail-sharing/CONTRACT.md): attributionVerdicts carries forward every
+	// stage-1 (premise, claim) verdict scoreCandidates already computed above, so AssembleAnswer's
+	// citation veto (backing.backs) reuses it instead of a second, identical entailment dispatch for the
+	// exact pair stage 1 just scored.
 	ans, err := agent.AssembleAnswer(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
 		e.askPrompt.Text, toClaims(proposed), known,
 		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
-		back)
+		back, attributionVerdicts)
 	if err != nil {
 		sw.event("error", map[string]string{"error": err.Error()})
 		return
@@ -1022,7 +1026,10 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	// 24RETR-P4 Phase 2: request passed through so attributeByArgmax's question-entity guard can run.
-	proposed = e.attribute(ctx, model, proposed, admitted, contextText, request)
+	// 24PERF-P1's sharing mechanism is NOT wired here: AssembleReport builds its own, separate `backing`
+	// (gates/perf-entail-sharing/CONTRACT.md §"Holes" — this call site is a sibling defect, not this
+	// unit). Discarding the verdicts rather than threading them keeps that scope boundary explicit.
+	proposed, _ = e.attribute(ctx, model, proposed, admitted, contextText, request)
 	sw.event("stage", wireStage{Stage: "attributed"})
 
 	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most

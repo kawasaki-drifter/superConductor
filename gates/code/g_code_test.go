@@ -2851,142 +2851,177 @@ func TestCode(t *testing.T) {
 	// two must succeed and the other must be refused by identity — never both, and the surviving state
 	// must be the winner's, never a torn-down B.
 	t.Run("GCODEai_e_concurrent_close_and_workspace_race_by_identity", func(t *testing.T) {
-		folderA := t.TempDir()
-		if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
-		if out.status != 200 {
-			t.Fatalf("G-CODEai setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
-		}
-		sessionA := *getCode(t, base, token).Session
+		// 24CODE-P39: which of close/workspace reacquires actMu FIRST once the paused jail resumes is a
+		// genuine OS/goroutine-scheduling race this black-box test cannot force — measured directly:
+		// round 50, round 52 and the operator's own sweep each saw a DIFFERENT winner across separate
+		// `go test` process invocations with NO code change between them (gates/code/CONTRACT.md rounds
+		// 20-21, `ops/conductor/SWEEP-CODE-20261014-0700.md`). Pinning dispatch order or adding a sleep
+		// would only dress up a coin flip as a guarantee — the same failure mode this finding exists to
+		// stop. Instead this loops the WHOLE scenario, fresh each time (new folders, new session, new
+		// task/pause), until closeSession is OBSERVED to win that reacquisition at least once — the one
+		// interleaving the identity-before-actMu mutant needs in order to be caught (see that mutant's
+		// own file for why the other ordering is unobservable by construction). EVERY attempt, win or
+		// lose, is run through the full correctness assertions below — a switch-win attempt is not
+		// discarded unchecked, it is still a real correctness measurement, just not the one this gate
+		// needs to see at least once.
+		const maxRaceAttempts = 15
+		closeWinObserved := false
+		for attempt := 1; attempt <= maxRaceAttempts && !closeWinObserved; attempt++ {
+			t.Logf("GCODEai_e: race attempt %d/%d", attempt, maxRaceAttempts)
 
-		taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeADTaskCheckMarker))
+			folderA := t.TempDir()
+			if err := os.WriteFile(filepath.Join(folderA, "a.py"), originalContent, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(folderA, codeADPauseScript), []byte(codeADPauseScriptBody), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+			if out.status != 200 {
+				t.Fatalf("G-CODEai setup (attempt %d): POST /v1/code/workspace returned %d (body: %s).",
+					attempt, out.status, out.body)
+			}
+			sessionA := *getCode(t, base, token).Session
 
-		mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
-		pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
-		resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
-		waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
-		waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
+			taskCh := postSSEAsync(base, "/v1/code/task", token, fmt.Sprintf(`{"task":%q}`, codeADTaskCheckMarker))
 
-		folderB := t.TempDir()
-		// D-C4 (ops/conductor/DECISIONS-LOG.md): the switch-wins branch below reads session B's mirror
-		// for a.py (the same file folderA already carries) — without this write, folderB never has one,
-		// so that branch's own GET fails on a missing file, not on what the branch is actually testing.
-		if err := os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		closeCh := postJSONAsync(base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
-		switchCh := postJSONAsync(base, "/v1/code/workspace", token,
-			fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionA))
+			mirrorDir := codeMirrorDirFor(t, clone, codeADPauseScript)
+			pausedPath := filepath.Join(mirrorDir, codeADPausedMarker)
+			resumePath := filepath.Join(mirrorDir, codeADResumeMarker)
+			waitForPauseSentinel(t, pausedPath, codeADCheckPauseBound)
+			waitForHeartbeatAdvance(t, mirrorDir, codeADCheckPauseBound)
 
-		select {
-		case <-closeCh:
-			t.Fatalf("G-CODEai FAILED: close answered while the task's own run_check still had a " +
-				"real, live subprocess writing the mirror — it must wait for the jail (G-CODEag), as " +
-				"it did before this amendment.")
-		case <-switchCh:
-			t.Fatalf("G-CODEai FAILED: the workspace switch answered while the task's own run_check " +
-				"still had a real, live subprocess writing the mirror — it must wait for the jail " +
-				"(G-CODEag), as it did before this amendment.")
-		case <-time.After(3 * time.Second):
-		}
-		waitForHeartbeatAdvance(t, mirrorDir, 2*time.Second)
+			folderB := t.TempDir()
+			// D-C4 (ops/conductor/DECISIONS-LOG.md): the switch-wins branch below reads session B's mirror
+			// for a.py (the same file folderA already carries) — without this write, folderB never has one,
+			// so that branch's own GET fails on a missing file, not on what the branch is actually testing.
+			if err := os.WriteFile(filepath.Join(folderB, "a.py"), originalContent, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			closeCh := postJSONAsync(base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, sessionA))
+			switchCh := postJSONAsync(base, "/v1/code/workspace", token,
+				fmt.Sprintf(`{"path":%q,"supersedes":%q}`, folderB, sessionA))
 
-		if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-
-		var closeRes, switchRes jsonAsyncResult
-		for i := 0; i < 2; i++ {
 			select {
-			case closeRes = <-closeCh:
-			case switchRes = <-switchCh:
-			case <-time.After(10 * time.Second):
-				t.Fatalf("G-CODEai FAILED: close and/or the workspace switch never answered even after " +
-					"the jailed run_check they were waiting on was resumed and allowed to exit.")
+			case <-closeCh:
+				t.Fatalf("G-CODEai FAILED (attempt %d): close answered while the task's own run_check "+
+					"still had a real, live subprocess writing the mirror — it must wait for the jail "+
+					"(G-CODEag), as it did before this amendment.", attempt)
+			case <-switchCh:
+				t.Fatalf("G-CODEai FAILED (attempt %d): the workspace switch answered while the task's "+
+					"own run_check still had a real, live subprocess writing the mirror — it must wait "+
+					"for the jail (G-CODEag), as it did before this amendment.", attempt)
+			case <-time.After(3 * time.Second):
 			}
-		}
-		if closeRes.err != nil {
-			t.Fatalf("G-CODEai FAILED: POST /v1/code/close: %v", closeRes.err)
-		}
-		if switchRes.err != nil {
-			t.Fatalf("G-CODEai FAILED: POST /v1/code/workspace: %v", switchRes.err)
-		}
+			waitForHeartbeatAdvance(t, mirrorDir, 2*time.Second)
 
-		closeSucceeded := closeRes.resp.status == 204
-		switchSucceeded := switchRes.resp.status == 200
-		if closeSucceeded && switchSucceeded {
-			t.Fatalf("G-CODEai FAILED (24CODE-P34): both the stale close (status %d, body %s) and the "+
-				"workspace switch (status %d, body %s) answered success — exactly one must win by "+
-				"identity; this is the exact silent loss the prover measured (openWorkspace reports "+
-				"success, then close's later-landing teardown nils it anyway).",
-				closeRes.resp.status, closeRes.resp.body, switchRes.resp.status, switchRes.resp.body)
-		}
-		if !closeSucceeded && !switchSucceeded {
-			t.Fatalf("G-CODEai FAILED: NEITHER close (status %d, body %s) nor the workspace switch "+
-				"(status %d, body %s) succeeded — exactly one of the two concurrent, correctly-identified "+
-				"requests must win.", closeRes.resp.status, closeRes.resp.body, switchRes.resp.status, switchRes.resp.body)
-		}
-
-		taskRes := <-taskCh
-		if taskRes.err != nil {
-			t.Fatalf("G-CODEai: POST /v1/code/task: %v", taskRes.err)
-		}
-		if n := len(eventsNamed(taskRes.events, "result")); n != 0 {
-			t.Fatalf("G-CODEai FAILED: a task whose session was ended/superseded out from under it "+
-				"still served a `result` event (%d of them). Events: %s", n, summarize(taskRes.events))
-		}
-
-		if closeSucceeded {
-			if closeRes.resp.status != 204 {
-				t.Fatalf("G-CODEai FAILED: the winning close answered %d, want 204 (body: %s).",
-					closeRes.resp.status, closeRes.resp.body)
+			if err := os.WriteFile(resumePath, []byte("go"), 0o644); err != nil {
+				t.Fatal(err)
 			}
-			if switchRes.resp.status != 422 {
-				t.Fatalf("G-CODEai FAILED: close won the race, so the workspace switch naming the "+
-					"now-gone session %q must be refused 422; got %d (body: %s).",
-					sessionA, switchRes.resp.status, switchRes.resp.body)
+
+			var closeRes, switchRes jsonAsyncResult
+			for i := 0; i < 2; i++ {
+				select {
+				case closeRes = <-closeCh:
+				case switchRes = <-switchCh:
+				case <-time.After(10 * time.Second):
+					t.Fatalf("G-CODEai FAILED (attempt %d): close and/or the workspace switch never "+
+						"answered even after the jailed run_check they were waiting on was resumed and "+
+						"allowed to exit.", attempt)
+				}
+			}
+			if closeRes.err != nil {
+				t.Fatalf("G-CODEai FAILED (attempt %d): POST /v1/code/close: %v", attempt, closeRes.err)
+			}
+			if switchRes.err != nil {
+				t.Fatalf("G-CODEai FAILED (attempt %d): POST /v1/code/workspace: %v", attempt, switchRes.err)
+			}
+
+			closeSucceeded := closeRes.resp.status == 204
+			switchSucceeded := switchRes.resp.status == 200
+			if closeSucceeded && switchSucceeded {
+				t.Fatalf("G-CODEai FAILED (24CODE-P34, attempt %d): both the stale close (status %d, body "+
+					"%s) and the workspace switch (status %d, body %s) answered success — exactly one "+
+					"must win by identity; this is the exact silent loss the prover measured (openWorkspace "+
+					"reports success, then close's later-landing teardown nils it anyway).",
+					attempt, closeRes.resp.status, closeRes.resp.body, switchRes.resp.status, switchRes.resp.body)
+			}
+			if !closeSucceeded && !switchSucceeded {
+				t.Fatalf("G-CODEai FAILED (attempt %d): NEITHER close (status %d, body %s) nor the "+
+					"workspace switch (status %d, body %s) succeeded — exactly one of the two concurrent, "+
+					"correctly-identified requests must win.",
+					attempt, closeRes.resp.status, closeRes.resp.body, switchRes.resp.status, switchRes.resp.body)
+			}
+
+			taskRes := <-taskCh
+			if taskRes.err != nil {
+				t.Fatalf("G-CODEai (attempt %d): POST /v1/code/task: %v", attempt, taskRes.err)
+			}
+			if n := len(eventsNamed(taskRes.events, "result")); n != 0 {
+				t.Fatalf("G-CODEai FAILED (attempt %d): a task whose session was ended/superseded out "+
+					"from under it still served a `result` event (%d of them). Events: %s",
+					attempt, n, summarize(taskRes.events))
+			}
+
+			if closeSucceeded {
+				if closeRes.resp.status != 204 {
+					t.Fatalf("G-CODEai FAILED (attempt %d): the winning close answered %d, want 204 (body: %s).",
+						attempt, closeRes.resp.status, closeRes.resp.body)
+				}
+				if switchRes.resp.status != 422 {
+					t.Fatalf("G-CODEai FAILED (attempt %d): close won the race, so the workspace switch "+
+						"naming the now-gone session %q must be refused 422; got %d (body: %s).",
+						attempt, sessionA, switchRes.resp.status, switchRes.resp.body)
+				}
+				if s := getCode(t, base, token).Session; s != nil {
+					t.Fatalf("G-CODEai FAILED (attempt %d): close won the race; GET /v1/code must report "+
+						"no open session, got %q.", attempt, *s)
+				}
+			} else {
+				if switchRes.resp.status != 200 {
+					t.Fatalf("G-CODEai FAILED (attempt %d): the winning workspace switch answered %d, "+
+						"want 200 (body: %s).", attempt, switchRes.resp.status, switchRes.resp.body)
+				}
+				if closeRes.resp.status != 422 {
+					t.Fatalf("G-CODEai FAILED (24CODE-P34, attempt %d): the workspace switch won the race "+
+						"and opened a NEW session, so the stale close naming the superseded session %q "+
+						"must be refused 422 — NEVER tear down the new session; got %d (body: %s).",
+						attempt, sessionA, closeRes.resp.status, closeRes.resp.body)
+				}
+				sessionB := getCode(t, base, token).Session
+				if sessionB == nil || *sessionB == sessionA {
+					t.Fatalf("G-CODEai FAILED (attempt %d): the workspace switch won the race; GET "+
+						"/v1/code must report a FRESH open session distinct from %q, got %v.",
+						attempt, sessionA, sessionB)
+				}
+				fileOut := getJSON(t, base,
+					fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=mirror", *sessionB), token)
+				if fileOut.status != 200 {
+					t.Fatalf("G-CODEai FAILED (24CODE-P34, attempt %d): the workspace switch won the "+
+						"race, but its own mirror is gone — the stale close must never have torn it down. "+
+						"GET /v1/code/file returned %d (body: %s).", attempt, fileOut.status, fileOut.body)
+				}
+			}
+
+			time.Sleep(2 * time.Second)
+			if leftover := filesUnder(t, mirrorDir); len(leftover) != 0 {
+				t.Fatalf("G-CODEai FAILED (attempt %d): session A's own mirror %q still holds %d file(s) "+
+					"two seconds after it was ended or superseded. Leftover: %v",
+					attempt, mirrorDir, len(leftover), leftover)
 			}
 			if s := getCode(t, base, token).Session; s != nil {
-				t.Fatalf("G-CODEai FAILED: close won the race; GET /v1/code must report no open "+
-					"session, got %q.", *s)
+				_, _ = postJSON2(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, *s))
 			}
-		} else {
-			if switchRes.resp.status != 200 {
-				t.Fatalf("G-CODEai FAILED: the winning workspace switch answered %d, want 200 (body: %s).",
-					switchRes.resp.status, switchRes.resp.body)
-			}
-			if closeRes.resp.status != 422 {
-				t.Fatalf("G-CODEai FAILED (24CODE-P34): the workspace switch won the race and opened a "+
-					"NEW session, so the stale close naming the superseded session %q must be refused "+
-					"422 — NEVER tear down the new session; got %d (body: %s).",
-					sessionA, closeRes.resp.status, closeRes.resp.body)
-			}
-			sessionB := getCode(t, base, token).Session
-			if sessionB == nil || *sessionB == sessionA {
-				t.Fatalf("G-CODEai FAILED: the workspace switch won the race; GET /v1/code must report "+
-					"a FRESH open session distinct from %q, got %v.", sessionA, sessionB)
-			}
-			fileOut := getJSON(t, base,
-				fmt.Sprintf("/v1/code/file?session=%s&path=a.py&side=mirror", *sessionB), token)
-			if fileOut.status != 200 {
-				t.Fatalf("G-CODEai FAILED (24CODE-P34): the workspace switch won the race, but its own "+
-					"mirror is gone — the stale close must never have torn it down. GET /v1/code/file "+
-					"returned %d (body: %s).", fileOut.status, fileOut.body)
-			}
-		}
 
-		time.Sleep(2 * time.Second)
-		if leftover := filesUnder(t, mirrorDir); len(leftover) != 0 {
-			t.Fatalf("G-CODEai FAILED: session A's own mirror %q still holds %d file(s) two seconds "+
-				"after it was ended or superseded. Leftover: %v", mirrorDir, len(leftover), leftover)
+			if closeSucceeded {
+				closeWinObserved = true
+			}
 		}
-		if s := getCode(t, base, token).Session; s != nil {
-			_, _ = postJSON2(t, base, "/v1/code/close", token, fmt.Sprintf(`{"session":%q}`, *s))
+		if !closeWinObserved {
+			t.Fatalf("G-CODEai FAILED (24CODE-P39): closeSession never won the actMu reacquisition race "+
+				"in %d attempts — the interleaving the identity-before-actMu arm needs to be caught was "+
+				"never observed. Every attempt still passed the exactly-one-wins correctness contract "+
+				"above; this is a coverage gap in THIS run, not a correctness failure.", maxRaceAttempts)
 		}
 	})
 

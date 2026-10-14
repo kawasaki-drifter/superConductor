@@ -3,6 +3,114 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-43 — a builder-lane session measured that `CONDUCTOR_ROLE` is fixed per OS process and inherited by every subagent, so no in-session Agent-tool delegation can obtain a real adjudicator context to clear `D-42` — is the read correct, and should `conduct.sh`'s dispatch loop be amended to guarantee a prompt adjudicator run whenever `DECISIONS-PENDING.md` has an OPEN item? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE (ordinary rails/process-mechanics judgement inside the delegation — `ops/conductor/
+ADDENDUM.md` §2 carves rails CODE, `conduct.sh` included, out of the reserved-set's "instructions" clause,
+and this is not a §3 invariant, a constitution doc, distribution, a physical act, or MBOM). The diagnosis
+is RULED CORRECT; the remedy requested is RULED UNNECESSARY — option B, not option A, and not the
+proposer's own weak preference for A.**
+
+**Grounds.** The diagnosis half restates `D-21` (2026-09-23), already settled: "Agent-tool subagent
+delegation is not a substitute for a true `conduct.sh`-spawned process for any `guard-paths.sh` role-scoped
+write," and `D-21` already REJECTED outright deriving role from a caller-supplied persona as a fail-open
+bypass of what `D-19` protects. Nothing in this round's fresh measurement (a builder sub-agent given an
+adjudicator persona, blocked identically) supplies new grounds to revisit that — it is confirming evidence,
+not a new fact.
+
+The remedy half does not, because reading `conduct.sh` directly (not assumed) shows the requested mechanism
+already exists and already ran: `has_open_decisions()` (`conduct.sh:247-250`) checks `DECISIONS-PENDING.md`'s
+`## OPEN` section for any `### D-` row, and the arc loop calls it FIRST, before that arc's reviewer/builder
+turn, on *every* arc (`conduct.sh:260-262` — `if has_open_decisions; then spawn adjudicator PROMPT-DECIDE.md
+...`), with a second, closing check after the arc loop exits (`conduct.sh:287-289`). This is not a proposal
+to evaluate; it is the mechanism that produced the very session answering this D-item — `D-42` and `D-43`
+sat in `## OPEN`, and this adjudicator context is the next arc's dispatched response to exactly that
+condition, per the standing design, not a coincidence or a manual intervention. Option A asks for behaviour
+`conduct.sh` already has; a prepared diff would be inventing a fix for a bug that, read directly, is not
+there.
+
+**Considered against B, before adopting.** A fresh adjudicator should distrust "it already works" when the
+filing session measured a real, reproducible failure — that is exactly the posture that caught `D-30`/`D-37`'s
+camouflaged-red pattern elsewhere in this ledger, and dismissing a filed D-item by reading the driver script
+once risks the same complacency in the other direction. Weighed: the builder's own measurement is narrower
+than its own conclusion — it correctly showed that an in-session Agent-tool persona switch cannot acquire the
+adjudicator role (true, and already ruled), but its inference that therefore *no* path gets an adjudicator
+session dispatched promptly does not follow, and checking the actual driver code (not merely trusting the
+filing) is what resolves the gap: `has_open_decisions()`'s check is unconditional and sits at the very top of
+every arc, which is about as prompt as a batch-dispatched (not long-lived, not interrupt-driven) architecture
+can make it — there is no tighter "next turn" to bind to.
+
+**Binds.**
+1. The read on role immutability stands exactly as `D-21` ruled: no lane may ever treat Agent-tool persona
+   framing, `subagent_type`, or any in-prompt role claim as a substitute credential for a `guard-paths.sh`
+   role-scoped write. This is restated, not re-opened.
+2. No `conduct.sh` amendment is bound by this ruling — the dispatch guarantee requested in option A already
+   exists at `conduct.sh:247-250`/`260-262`/`287-289`. A builder/reviewer/prover session that hits an
+   adjudicator-only block files the D-item and ends its turn cleanly (`ADDENDUM.md` §3's existing
+   instruction — "If your lane cannot green its unit after honest attempts, file the finding... end the
+   session cleanly"); it does not retry the blocked in-session workaround a second time once `D-21`'s
+   precedent is known.
+3. If a future session directly measures `has_open_decisions()` or its call sites FAILING to fire with a
+   non-empty `## OPEN` section (not merely a session choosing, wrongly, to retry a bypass instead of
+   stopping), that is an ordinary `conduct.sh` bug report, filed as a finding at whatever severity the
+   failure mode warrants — not grounds to reopen this ruling absent that evidence.
+
+**Proposer's own options, disposed:** option A (amend the dispatch loop) declined — nothing to amend; option
+B (a sanctioned mechanism already exists, name it) ADOPTED, named above; option C (treat as adjudicator's own
+call whether this is rails work) answered by B directly — it was never a content ruling or a prepared-diff
+candidate, because there is nothing to change.
+
+### D-42 — `D-41`'s own ruling text (`DECISIONS-LOG.md:20`) cites `24META-P5` bare, with no row and no `PROSPECTIVE:` marker at that site, so `sh scripts/citations.sh --check` reports it UNROUTED — should the fix be an in-place `PROSPECTIVE:` annotation (option A) or a repoint of the citation to `24META-P6`, the ticket actually filed (option B)? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE, applied directly** (`ops/conductor/decisions-log.md` is adjudicator-write-only per `D-19`,
+and this is ordinary citation-routing bookkeeping squarely inside the delegation, the same class of direct
+action `D-16`/`D-38`/`D-40` already took on this file). **Option A adopted, AGAINST the reviewer-proposer's
+own recommendation (option B).**
+
+**Grounds.** Read the actual sentence at the cited site, not just its id: "...a LIVE gate's red must
+eventually be UNDERSTOOD, not just re-run — re-running it an eighth time (the `24META-P5` this D-item exists
+to pre-empt) would repeat exactly the 'be more careful is not a fix' diagnosis..." This sentence is talking
+about the AVOIDED hypothetical — the pointless eighth restatement `D-41` was filed specifically so it would
+never have to happen — which is *exactly* `24META-P5`'s declared, reserved sense at its two other sites
+(`REVIEW-r303-no-gate-work-file-D-41.md:35`, the closed `D-41` record in `DECISIONS-PENDING.md`): "a
+hypothetical ... restatement ... this D-item is filed specifically to pre-empt, not a finding being
+deferred." It is NOT talking about `24META-P6`, the real diagnostic ticket `D-41` bind 2 went on to order —
+`D-41` *commissioned* `24META-P6`; it did not exist to pre-empt it. Repointing the citation to `24META-P6`
+(option B) would silently change what the sentence asserts, substituting a referent the prose never meant at
+this specific clause, for the sake of matching the OTHER, unrelated fact that `24META-P6` is what eventually
+got filed. Option A — add a `PROSPECTIVE:` declaration naming `24META-P5` in its original, already-declared
+sense, and touch no other word of the ruling's prose — is not just the smaller edit; it is the one that
+keeps the sentence meaning what it always meant.
+
+**Considered against A, before adopting.** The reviewer-proposer's stated worry is real: a future reader
+hitting `24META-P5` here and `24META-P6` at the row it actually produced has to hold two numbers in mind for
+one underlying episode, which costs a read. Weighed: that cost is inherent to the episode itself (a
+preemptively-reserved placeholder number that was never meant to be filed, and a different, real ticket
+number that was), not an artifact of which fix is chosen — `24META-P6`'s own `OPEN-FINDINGS.md` row already
+spells out the distinction in its own first sentence ("the reviewer-lane diagnostic ticket ... NOT
+`24META-P5`"), so the disambiguation is already written down exactly once, at the row, which is the right
+place for it — duplicating it into `D-41`'s ruling text by repointing would not remove the two-number cost,
+it would just relocate it while also making the ruling assert something false about its own history.
+
+**Binds.**
+1. Applied in this same ruling: `DECISIONS-LOG.md`'s line formerly numbered 20 now carries, on its own line
+   immediately before the citation, `(PROSPECTIVE: \`24META-P5\` — a hypothetical eighth restatement of this
+   tripwire symptom, forestalled by this ruling, never a row meant to be filed.)` — the citation's own line
+   (now 21) and the rest of `D-41`'s ruling prose are untouched. Verified: `sh scripts/citations.sh --check`
+   now reports `violations=0` (previously `UNROUTED 24META-P5 ops/conductor/DECISIONS-LOG.md:20`, the only
+   violation on the tree).
+2. `OPEN-FINDINGS.md`'s `24META-P6` row (the only row citing this site) updated in place, same line count,
+   to mark this sub-issue RESOLVED rather than "SEPARATE, STILL OPEN" — the row's main diagnostic obligation
+   (instrument `resolve()`/`Available()`) is unaffected and stays owed.
+3. **A mechanic worth naming for whichever lane next edits this file:** the citation census's citing-walk
+   reads tracked file content out of the git INDEX, not the working tree (`scripts/citations.sh`'s own "THE
+   COMMIT-TIME CITING WALK" comment) — an edit here must be `git add`ed before re-running `--check`, or the
+   fix will appear, falsely, not to have taken effect.
+
+**Proposer's own options, disposed:** option A ADOPTED, against the proposer's own stated recommendation
+(option B); option B declined for the reason above (wrong referent, not merely a stylistic preference);
+option C not reached.
+
 ### D-41 — `TestG13e_MlxLabelledSwapStillRefused` (`gates/L1.3`, LIVE half of tripwire #3, provenance-never-launders) has failed identically for SEVEN consecutive prover passes (213–219); is that long enough to become a reviewer-lane repair ticket for the livegate harness, or is there a known reason it should stay unreachable? — RULED 2026-10-14 (delegated)
 
 **Verdict: RULE (ordinary build-phase judgement squarely inside the delegation — this is a question about
@@ -17,6 +125,7 @@ the hook for understanding a persistent, unexplained RED exactly as much as a su
 identical failures with the cause narrowed-but-not-isolated is an unexplained measurement, not a settled
 one. §4's LIVE-gate clause (*"CI green is necessary and not sufficient... declared at design time"*) has an
 inverse the doc doesn't spell out but the method does: a LIVE gate's red must eventually be UNDERSTOOD, not
+(PROSPECTIVE: `24META-P5` — a hypothetical eighth restatement of this tripwire symptom, forestalled by this ruling, never a row meant to be filed.)
 just re-run — re-running it an eighth time (the `24META-P5` this D-item exists to pre-empt) would repeat
 exactly the "be more careful is not a fix, the fix is structural" diagnosis `docs/03` §1 opens with. B
 (declare it an accepted standing unknown) and C (downgrade LIVE coverage to the deterministic siblings)

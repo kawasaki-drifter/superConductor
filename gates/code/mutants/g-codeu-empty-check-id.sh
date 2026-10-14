@@ -10,7 +10,14 @@
 # A real ship-able bug: a future refactor that moves the arg-parsing into a shared helper and forgets
 # to thread the `*lastCheckID` out-param through, parsing the id and then silently discarding it.
 #
-# .gate: the narrow subtest name (self-contained, same reasoning as g-codeu-wrong-digest).
+# .gate: widened to the broad TestCode$ anchor (24CODE-P38, repairing the 14 Oct full sweep's
+# INCONCLUSIVE verdict). GCODEu's own setup opens a fresh workspace with a bare `{"path":...}` — no
+# `supersedes` — which 24CODE-P34/P35's total identity rule (D-C4) now refuses whenever a session is
+# already open. Run in isolation (the narrow pattern this file used before), TestCode's shared
+# top-level session (opened by the file's own setup before any t.Run) is still open, so GCODEu's
+# setup call 422s before the check this gate measures ever runs; in the full TestCode$ run, the
+# immediately preceding subtest (G-CODEv) closes its own session as its last line, so GCODEu's setup
+# lands clean.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
 set -eu

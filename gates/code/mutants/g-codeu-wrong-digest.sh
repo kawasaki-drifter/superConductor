@@ -9,8 +9,14 @@
 # file hasn't changed since last time, reuse the old hash") and the memo goes stale on a concurrent
 # edit, silently — the field is still populated, just wrong.
 #
-# .gate: the narrow subtest name, since G-CODEu is self-contained (one workspace, one task) and does
-# not need TestCode$'s broader anchor the way the lock-ordering subtests do.
+# .gate: widened to the broad TestCode$ anchor (24CODE-P38, repairing the 14 Oct full sweep's
+# INCONCLUSIVE verdict). GCODEu's own setup opens a fresh workspace with a bare `{"path":...}` — no
+# `supersedes` — which 24CODE-P34/P35's total identity rule (D-C4) now refuses whenever a session is
+# already open. Run in isolation (the narrow pattern this file used before D-C4), TestCode's shared
+# top-level session is still open at that point and GCODEu's setup call 422s before this gate's own
+# check ever runs; in the full TestCode$ run, the immediately preceding subtest (G-CODEv) closes its
+# own session as its last line, so GCODEu's setup lands clean. Self-contained is no longer sufficient
+# once a bare-path open can itself be refused by state outside this subtest's own control.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
 set -eu

@@ -52,6 +52,16 @@ const (
 	scaleEchoQuestion       = "scalecheck echo: summarize what you just told me."
 	threadScaleCitedID      = "thread-scale-cited-1"
 	threadScaleSentinelText = "SCALESENT-9042: the appliance's thread memory survives a corpus far larger than any retrieval cap."
+
+	// T10 (24THREAD-P2, CONTRACT.md §2 item 7). fuseSeedQuestion must carry threadFuseTrigger into the
+	// thread's recorded prior question; fuseFollowupQuestion must share no token with threadFuseTrigger,
+	// threadFuseSentinelText, or any other reserved keyword, so its OWN bare retrieval cannot surface
+	// threadFuseNewID on its own — only a thread-fused query can.
+	fuseSeedQuestion       = "What is the current status of the Harrow programme?"
+	fuseFollowupQuestion   = "threadfuse echo: has it been finalized yet?"
+	threadFuseNewID        = "thread-fuse-new-1"
+	threadFuseSentinelText = "FUSESENT-4471: the Harrow programme is the designated successor once the legacy unit retires."
+	threadFuseTrigger      = "harrow"
 )
 
 const threadContextCeiling = 20

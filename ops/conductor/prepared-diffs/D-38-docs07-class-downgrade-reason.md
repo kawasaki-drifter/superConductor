@@ -1,3 +1,5 @@
+> **SUPERSEDED by D-40 (applied to `docs/07` as rev 4, 2026-10-14) — never applied; kept for its root-cause analysis.**
+
 # Prepared: `docs/07-APP-API.md` §4 amendment — `downgrade_reason` grows a fifth member, `"class"` (D-38)
 
 > **HELD, 2026-10-13 (D-39 ruling, delegated) — DO NOT APPLY AS-IS.** This diff's own bind 5 named the

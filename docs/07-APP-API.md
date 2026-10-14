@@ -174,7 +174,7 @@ the app:
 - `class` ∈ `measured` | `inferred` | `computed` | `ungrounded` — the **closed set**; the server rejects
   its own attempt to emit anything else (`envelope.New` refuses an unknown/zero Class). The app renders
   the class; it must not collapse `measured` and `inferred` into "sourced". A `class=ungrounded` claim MAY
-  additionally carry `downgrade_reason` (below) — this does not add a fifth class.
+  additionally carry `citation_withheld: true` (below) — this does not add a fifth class.
 - `producer.prompt_version` is **derived** from the prompt text (`prompts.VersionOf`), so what the app
   displays as the provenance of an answer cannot drift from the prompt that produced it.
 - Citations are ids that resolve in the answer's `known` set; a dangling citation was already dropped
@@ -185,15 +185,24 @@ the app:
   `/v1/report`'s `lines[]`, and on `/v1/library`'s rows. It is NOT a fifth `class`: a self-knowledge
   answer is still `measured` (it IS measured against a corpus, `gates/provenance-class-closure`), and
   the distinction rides on the citation, never on the class.
-- `downgrade_reason` — additive, `omitempty`, on each `Claims[]`/`Lines[]` entry (`cmd/scd/verbs.go`'s
-  `wireClaim`, alongside `GroundedChildOnly`). Present ONLY on a `class=ungrounded` claim that carried an
-  ATTEMPTED citation — model-supplied or product-upgrade-attached — which a frame, projection, or adjunct
-  rule (`docs/00` §3's anti-confabulation guards) downgraded; value names which rule family (one of
-  `"frame"` | `"projection"` | `"adjunct"`). **When present, `servedOnly` (`cmd/scd/verbs.go`) does NOT
-  strip the claim from the served array** — its `text` and the attempted `citations` stay visible,
-  `class` stays `ungrounded` (unchanged: the app must not render it as backed). A claim the model never
-  attempted to cite at all — B7's own target, `ops/DEPLOY-WINDOW-RECORD-2026-09-10.md` — carries no
-  `downgrade_reason` and is stripped exactly as today; B7's fix is unchanged for that case.
+- `citation_withheld` — additive, `omitempty`, `bool`, on each `Claims[]`/`Lines[]` entry (`cmd/scd/
+  verbs.go`'s `wireClaim`, alongside `GroundedChildOnly`; REPLACES the rev-3/`D-30` `downgrade_reason`
+  string field — no code or gate ever shipped reading a value other than "present with one of
+  frame/projection/adjunct" or "absent", and no app-side consumer exists, confirmed by repo-wide grep at
+  authoring time). `true` ONLY on a `class=ungrounded` claim that carried an ATTEMPTED citation — model-
+  supplied or product-upgrade-attached — which ANY product-side mechanism (`docs/00` §3's anti-
+  confabulation guards; the base support veto; class-token closure; the absence cap; or any mechanism
+  found after this revision) declined to let stand as `measured`. **The field asserts PRESENCE ONLY —
+  that a product-side mechanism acted — and NEVER which mechanism, and never why.** A field, name, or
+  value implying a diagnosis (e.g. a per-mechanism name, a reason string, a cause code) is OUT OF SCOPE
+  for this signal by design (`docs/04` #5) — a future mechanism found to strip a real, resolved citation
+  sets this same bool; it is never filed as a new wire-vocabulary member. **When `true`, `servedOnly`
+  (`cmd/scd/verbs.go`) does NOT strip the claim from the served array** — its `text` and the attempted
+  `citations` stay visible, `class` stays `ungrounded` (unchanged: the app must not render it as backed).
+  A claim the model never attempted to cite at all — B7's own target, `ops/DEPLOY-
+  WINDOW-RECORD-2026-09-10.md` — carries `citation_withheld: false` (omitted) and is stripped exactly as
+  today; B7's fix is unchanged for that case. `false`/absent on a `class=measured` claim is required,
+  exactly as the retired field's "never non-empty when measured" rule required.
 
 **This is the anti-laundering guarantee stated at the API boundary:** the wire carries provenance, and a
 measured claim that lost its citation arrives as `ungrounded`, not as a bare assertion.
@@ -279,11 +288,23 @@ builder builds each — the method's order is unchanged.
 
 ## 8. Change log
 
+- *(rev 4 — 2026-10-14, operator word in chat, 20:41: "Sort the docs/07 diff please")* Applies
+  `prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md` as written (D-40, ruled 2026-10-14, option A;
+  ordered by D-39 bind 3). §4's `downgrade_reason` (string, closed set `frame`/`projection`/`adjunct`, rev 3) is
+  RETIRED and replaced by `citation_withheld` (`bool`, `omitempty`): presence-keyed — a product-side mechanism
+  declined to let an attempted citation stand as `measured` — never which mechanism, never why (`docs/04` #5).
+  `D-37` (`"support"`) and `D-38` (`"class"`) never landed and are superseded, not applied. `servedOnly`'s
+  keep-the-claim rule and B7's strip-the-uncited-claim rule are unchanged. Consequence, per D-40 binds 2–3:
+  the reviewer re-authors `gates/grounding-frame-class` and `gates/grounding-projection` (frozen, green —
+  mechanical field/type edit, D-40's document is the recorded reason) in the same round as
+  `gates/grounding-veto-coverage` `G-VCV-w`, `gates/provenance-class-closure` `G-PCC-w` and
+  `gates/grounding-absence-cap` `G-ABSCAP-a/-b/-c`, CONTRACT-first, before the builder wires the field.
+  No code changed by this revision.
 - *(rev 3 — 2026-10-12, operator word in chat, 18:08: "apply the inventory route and D-30 diffs")* Applies two
   staged amendments as written. **(a) `prepared-diffs/INV-docs07-inventory-route.md`:** `GET /v1/inventory`
   added to §3 (operator request of 08:06 the same day; built by the session hand, gated after the fact —
   `24INV-P1`). **(b) `prepared-diffs/D-30-docs07-attempted-citation-disposition.md` (D-30 bind 3):** §4 gains
-  the additive, `omitempty` per-claim `downgrade_reason` (`"frame"` | `"projection"` | `"adjunct"`); a
+  the additive, `omitempty` per-claim `downgrade_reason` (`"frame"` | `"projection"` | `"adjunct"`; **retired at rev 4 in favour of `citation_withheld`**); a
   `class=ungrounded` claim that carries it is NOT stripped by `servedOnly`. The closed `class` set is
   unchanged. The inventory route is already built and is not yet gated. `downgrade_reason` is neither built
   nor gated: the reviewer re-authors `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` against it first, then the builder wires

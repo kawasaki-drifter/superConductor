@@ -1,3 +1,5 @@
+> **APPLIED to `docs/07-APP-API.md` as rev 4, 2026-10-14 20:4x BST — operator word in chat 20:41: "Sort the docs/07 diff please"; landed by the operator's session hand.**
+
 # Prepared: `docs/07-APP-API.md` §4 amendment — `downgrade_reason` collapses to a PRESENCE-keyed signal
 # (D-40, authoring the reframe `D-39` bind 3 ordered)
 

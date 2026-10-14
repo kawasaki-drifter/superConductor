@@ -7832,3 +7832,81 @@ the whole file. Next pass should take §4b up in full if several more units land
 
 **Housekeeping:** the disposable probe file (`cmd/scd/zzprover_abscap_selfref_coverage_test.go`) deleted
 after measurement; `git status --short` confirmed clean of it before committing this pass's findings.
+
+## 2026-10-14 -- PROVER PASS 218 (out-of-loop falsifier) at HEAD `dce4346bb` (previous pass: 217 at `ee10f6091`)
+
+**Units accepted since pass 217 (orientation diff, `ee10f6091..dce4346bb`, 11 commits):** `gates/guard-
+adapter` (24GUARD-P2) -- full acceptance this window: `-a`/`-c` mutant pass 4/4 RED (`49fbbec12`), `-b`
+LIVE against the real resident `granite3-guardian:8b` 10/10 known-bad blocked / 10/10 clean / 0 degraded
+(`b8f14cd72`), `-d` confirmed by direct reviewer code read (same commit). `gates/roster` (24ROSTER-P1) --
+built (`25f5ea721`) and ACCEPTED, mutant pass `G-ROST-a/-b/-c` 3/3 RED (`271d01c6e`). `gates/posture`
+(H-L57-1 P2/P9) gated RED-by-construction (`e852fe2bd`) and built green (`dce4346bb`) but NOT YET mutant-
+pass accepted -- skipped this pass per pass 216's own discipline (gate-authored-but-not-yet-accepted).
+`D-40` (docs07 downgrade_reason presence reframe) RULED, staged, not yet applied -- no gated unit to
+falsify from it this pass.
+
+**1 FINDING: `24ROSTER-P2` (MED, coverage gap, not a live defect).** `gates/roster/CONTRACT.md`'s own
+named Hole ("what happens when `SC_LOADOUT` fails `LoadManifest`'s validation... left to `wireVerbs`'s own
+`log.Fatalf`") is a safety ARGUMENT, not a measured property, and nothing gates it. MEASURED: the new
+boot-time roster read (`rosterManifestFromLoadout`, called directly from `main()` before `wireVerbs` ever
+runs) validates strictly LESS than the routing read (`LoadManifest`) -- neither empty-entries nor
+blank-`ollama_tag` refused. Built a disposable probe (`cmd/scd/zzprover_roster_divergence_test.go`,
+deleted after, never committed -- the guard-paths hook correctly refused an attempt to write it under
+`gates/` first) booting a blank-`ollama_tag` loadout past the roster read into a TRUE PRODUCTION `scd`
+binary (no `-tags gate`): confirmed `log.Fatalf` fires before `.run/address` appears -- the specific
+divergence hypothesis is CLEARED. But getting there surfaced the real gap: the FIRST run of this probe
+built the test binary WITH `-tags gate` (matching `gates/roster`'s own `g_roster_boot_test.go:56`
+convention) and came up GREEN with no Fatalf at all, because `-tags gate` selects `verbs_gate.go`'s
+fixture `wireVerbs`, which never calls `LoadManifest`. **`gates/roster`'s entire test suite boots `scd`
+with `-tags gate` exclusively, so the CONTRACT's own stated safety reasoning for its named Hole is
+exercised by NOTHING in this unit** -- confirmed by searching every other gate that boots `scd` without
+`-tags gate` (~25 files via `grep` for untagged `go build` calls) for one that drives a malformed-but-
+roster-parseable loadout against the production path: none. A future boot-order change or a loosened
+`LoadManifest` with an unmatched `rosterManifestFromLoadout` would silently reopen the roster-lies-about-
+routing defect this unit exists to close, through the one path nothing watches. Filed as `24ROSTER-P2`.
+
+**`gates/guard-adapter` -- cleared, no finding.** Read `services/guard/dispatch.go` (`NewForModel`) and
+`content_granite.go` (`parseGraniteVerdict`, `Classify`) adversarially: exact-string `switch` on the tag
+family (no prefix/substring ambiguity -- a typo'd tag falls to `default` and refuses, never
+misdispatches), closed-vocabulary token parse (unknown reply -> `hostFailure`, never guessed-safe).
+Cross-checked the CONTRACT's LIVE claim against its own cited raw evidence rather than its summary of
+itself: `ops/24MBOM-P2-guard-candidates-evidence/tally.txt`'s `g8a` row reads `fixture-bad {'unsafe': 10}`
+/ `fixture-clean {'safe': 10}` -- matches exactly. `ollama list` confirms `granite3-guardian:8b` genuinely
+resident. No gap found.
+
+**Tripwires -- all 5 standing ones individually re-run, not assumed:** **seal-fails-closed**
+(`TestG_L23a_SoftwareKeyRefused`) -> PASS. **record-append-only** (`TestG22a_RecordIsAppendOnly`) ->
+PASS. **no-unauthenticated-file-read** (`TestGStoreI_TraversalTagFailsClosed`) -> PASS.
+**sandbox-denies-network** (`TestG12a_NetworkDeniedByEnforcement`, `-tags 'gate livegate'`) -> PASS.
+**provenance-never-launders** (`TestG13e_MlxLabelledSwapStillRefused`, same tags) ->
+UNREACHABLE-PER-ROUND, **SIXTH consecutive pass** (213-218), same symptom (HTTP 503, "no eligible,
+available model for capability 'reason' at classification 'unclassified'"). New this pass: tested and
+RULED OUT the most obvious cause -- backed up, deleted, and let `provisioning/loadout.json` (gitignored,
+operator-local, stale since 2026-09-06) regenerate fresh from the currently-resident `gpt-oss:20b`
+manifest via the test's own documented fallback, then restored the original from backup. Identical
+failure both before and after -- stale digest drift is not the cause; the real fault is in
+`available()`/the post-swap tag resolution, unisolated. **Six consecutive passes of the identical symptom,
+never filed as its own row, is itself escalated this pass: `24META-P3`, same shape as the standing
+`24META-P2` question.**
+
+**Probe classes run:** (1) orientation diff against pass 217's recorded HEAD, separating the two accepted
+units from the gated-but-not-yet-accepted `gates/posture`. (2) direct execution of a CONTRACT's own named
+Hole on the real production binary, not trusting the CONTRACT's stated reasoning for why it is safe. (3) a
+build-tag seam check -- does the gate's own harness actually link the code path its CONTRACT reasons
+about -- caught only by tracing which `wireVerbs` `-tags gate` selects, not by reading CONTRACT prose. (4)
+adversarial direct reads of two production functions against hypothetical malformed inputs rather than
+re-running the accepted mutants. (5) cross-check of an accepted LIVE claim against its cited raw evidence
+file, not its own summary of itself. (6) one fixture-staleness hypothesis for a six-pass-standing tripwire
+failure, tested by regenerating the fixture fresh and comparing -- eliminative, not confirmatory. (7) full
+standing-tripwire re-execution, all 5, by exact function name and build tags.
+
+**No §4b this pass** -- both falsified units trace directly to `docs/00`/`docs/07`'s own named rows (the
+roster's `GET /v1/roster` row; `24GUARD-P2`'s operator-decided swap) with no multi-link justification
+chain to question; no drift candidate surfaced.
+
+**Housekeeping:** `cmd/scd/zzprover_roster_divergence_test.go` created and deleted within this pass, never
+committed. `provisioning/loadout.json` backed up, deleted, regenerated, then the ORIGINAL restored
+(gitignored path, confirmed no tracked diff before/after). `OPEN-FINDINGS.md`'s line-count-preserving-
+append discipline followed: 473->475 lines, exactly two rows added (`24ROSTER-P2`, `24META-P3`);
+`citations.sh --check` violations=0; `lineage.sh --check` violations=0; `TestG09` PASS, both before and
+after. Full detail: `AUDIT-FINDINGS-2026-10-14-PROVER218.md`.

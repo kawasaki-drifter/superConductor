@@ -1422,6 +1422,16 @@ func frameClauseOverlapsClaim(segment, claim string) bool {
 	return false
 }
 
+// frameRestSubclauses splits rest into its own comma-bounded sub-clauses (FCB-5/FCB-6, 24GROUND-P53 group
+// A). frameClauseSplit only ever cuts the sentence on its FIRST comma, so `rest` can itself carry LATER
+// commas bounding a further sub-clause unrelated to the first — "likely of a conventional layout rather
+// than a bullpup, with up to four variants." is one `rest` but two sub-facts. Splitting here lets
+// frameOperatorsScoped below test an operator's overlap against its OWN sub-clause rather than against
+// all of `rest` undivided, the same way frameClauseSplit itself already separates `lead` from `rest`.
+func frameRestSubclauses(rest string) []string {
+	return strings.Split(rest, ",")
+}
+
 // frameOperatorsScoped reports the frame operators sentence requires claim to carry, after mechanism
 // (c)'s clause-boundary scoping (frameClauseSplit). frameGuard and condition (4) of sentenceBacksClaim
 // both call this — one computation, so the hoisted backend-independent guard and the lexical backend's
@@ -1437,21 +1447,30 @@ func frameOperatorsScoped(sentence, claim string) map[string]bool {
 	if len(restOps) == 0 {
 		return required
 	}
-	if frameClauseOverlapsClaim(rest, claim) {
-		for op := range restOps {
-			required[op] = true
+	// FCB-5/FCB-6 (24GROUND-P53 group A): test overlap per sub-clause of rest, not against the whole of
+	// rest — a later sub-clause's own fact must not drag in an earlier sub-clause's own hedge just
+	// because BOTH sit on the trailing side of the sentence's first comma.
+	for _, sub := range frameRestSubclauses(rest) {
+		subOps := frameOperatorsIn(sub)
+		if len(subOps) == 0 {
+			continue
 		}
-		return required
-	}
-	// FCB-3 (24GROUND-P56): the no-overlap exemption above is correct for an ATTRIBUTION/
-	// EVIDENTIALITY-class trailing hedge (it qualifies only the sub-clause it sits in, so a claim
-	// stating the OTHER sub-clause's fact never had anything to carry it forward from), but a
-	// CONDITION-class operator conditions the WHOLE preceding clause regardless of which side of the
-	// comma it is written on — the same way `lead`'s own operators above are required unconditionally.
-	// A trailing condition with no token overlap is not exempt; it is scoped the same as `lead`.
-	for op := range restOps {
-		if conditionClassOperators[op] {
-			required[op] = true
+		if frameClauseOverlapsClaim(sub, claim) {
+			for op := range subOps {
+				required[op] = true
+			}
+			continue
+		}
+		// FCB-3 (24GROUND-P56): the no-overlap exemption above is correct for an ATTRIBUTION/
+		// EVIDENTIALITY-class trailing hedge (it qualifies only the sub-clause it sits in, so a claim
+		// stating a DIFFERENT sub-clause's fact never had anything to carry it forward from), but a
+		// CONDITION-class operator conditions the WHOLE preceding clause regardless of which side of the
+		// comma it is written on — the same way `lead`'s own operators above are required unconditionally.
+		// A trailing condition with no token overlap is not exempt; it is scoped the same as `lead`.
+		for op := range subOps {
+			if conditionClassOperators[op] {
+				required[op] = true
+			}
 		}
 	}
 	return required

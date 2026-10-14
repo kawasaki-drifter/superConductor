@@ -3,6 +3,88 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+(PROSPECTIVE: `24META-P5` — the same reserved hypothetical restatement D-41/D-42 already declared, named here only to state the question this ruling answers, never a row of its own.)
+### D-44 — `ops/conductor/DECISIONS-LOG.md` sits in the working tree/index with a bulk corruption on top of its already-committed, already-clean `D-42` text (the literal `PROSPECTIVE:` line duplicated 6 times, spliced in front of every bare `24META-P5` mention, including a self-contradictory double-quote inside D-42 bind 1's own description) — should the adjudicator (A) restore `ops/conductor/DECISIONS-LOG.md` to its HEAD blob exactly, or (B) also reposition HEAD's own single annotation line? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE, applied directly** (`ops/conductor/decisions-log.md` is adjudicator-write-only per `D-19`,
+and restoring this role's own corrupted file, plus fixing a citation-routing defect this round separately
+measured in it, is the same class of direct bookkeeping action `D-16`/`D-38`/`D-40`/`D-42` already took on
+this file). **Option A adopted, exactly as the proposer recommended** — the corruption reverted to HEAD,
+with nothing else re-opened.
+
+**Grounds.** HEAD's own D-42 text was already ruled, already committed, and there was no open question
+left about ITS *content* — only about discarding the six accidental duplicates a later, over-broad
+find/insert pass spliced on top of it. Option B (also reposition HEAD's own annotation so it stops
+splitting the "must eventually be UNDERSTOOD, not / ... / just re-run" sentence) would fold an unrelated,
+unreasoned stylistic second-guess of an already-settled ruling into what should be a pure revert; declined
+for the same reason the proposer gave.
+
+**Independently measured before ruling, not assumed:** the proposer's own supporting claim — "`git show
+HEAD:ops/conductor/DECISIONS-LOG.md` is clean... `sh scripts/citations.sh --check` reports `violations=0`
+against it" — does NOT hold. Restoring the file to the exact HEAD blob (verified byte-identical by
+sha256) and re-running the census against it (after `git add`, per bind 3's own warning that the
+citing-walk reads the INDEX, not the working tree) showed `violations=8`, every one a bare mention of that
+same reserved number inside **D-42's own ruling prose** (its Grounds/Considered-against paragraphs, and bind 1's own
+description of the fix it made) — never routed by anything, because the census's declaration scope is
+strictly per-site (the declaration's own line or the line immediately following it, `scripts/
+citations.sh`'s own documented design: "a file-wide licence would be inherited by the next citation
+someone adds to that file, which is a judgement nobody made about it"). This made `just tripwire` RED at
+HEAD — which, per `guard-bash.sh`'s `run_checks()`, blocks every commit from every role, tree-wide — so
+leaving it unfixed was not a defensible "file it for later" situation; `docs/03-METHOD.md` §5's own
+standing rule ("a gate must observe the effect... prove each new gate bites on a real violation before
+trusting its green") applies with equal force to a false GREEN claim sitting in a permanent ruling
+record.
+
+**Considered against fixing it in this same pass, before doing so.** Hand-patching several scattered
+sites in a heavily cross-referenced ruling is exactly the kind of mechanical text surgery that produced
+this D-item in the first place, and a rushed attempt risked adding an eighth incident to the same
+pattern. Weighed: every one of the eight sites was diagnosed individually before any edit (none a blind
+find/replace) — three are D-42's own original, non-quoted prose (fixed by substituting "that number"/
+"that reserved number" for the repeated bare id, no assertion changed, same pronoun-reference convention
+already used elsewhere in the entry for `24META-P6`); two are literal quotations of other artifacts
+(D-41's own sentence; `OPEN-FINDINGS.md`'s `24META-P6` row) where the bare id was replaced with a
+bracketed `[...]` editorial substitution rather than re-citing it inside someone else's quoted words,
+the standard, honest convention for signalling an edited quotation; one is the entry's own header
+(preceded by its own new, single-line `PROSPECTIVE:` declaration, the same mechanism D-42 itself used for
+D-41); and one is bind 1's own description of the fix, which already contained a declaration-shaped
+quotation but failed to parse as one because it was wrapped in escaped backticks (an artifact of nesting
+it inside an outer code span) — reflowed onto one unbroken line with the backticks unescaped, which both
+fixes the routing and renders correctly for the first time. No word's *meaning* changed anywhere; every
+edit either substituted a already-disambiguated pronoun for a repeated token or marked a quotation's own
+edit with brackets. Re-verified after every edit: `sh scripts/citations.sh --check` now reports
+`violations=0` (`cited=462 resolving=456 declared=17`, up from `declared=15`); `just tripwire` exits 0,
+"deterministic subset GREEN"; `sh scripts/lineage.sh --check` reports `violations=0` independently
+(unaffected, checked for completeness).
+
+**Binds.**
+1. `ops/conductor/DECISIONS-LOG.md` is restored to HEAD (`993ce323d`) byte-for-byte, then corrected in
+   place for the eight-site citation-routing gap above — both changes committed together. No other
+   ruling's verdict, grounds, or binds are reopened; D-42's own substance (option A over option B, for
+   the reasons it already gave) is unchanged. The same check, run over the whole tree rather than this
+   file alone, also found this ruling's own newly-written text repeating the gap at two sites (the header
+   quoting D-44's filed question; a sentence in these Grounds) and `ops/conductor/DECISIONS-PENDING.md`'s
+   own preserved D-42 text block carrying THREE further unrouted sites of its own — the D-44 proposer's
+   claim that this file's block was "now verified clean" covered only the three corrupted-insertion
+   instances it was checking for, not these three, which were apparently never routed at all. All five
+   fixed the same way (pronoun/paraphrase, one new declaration before the preserved D-44/D-42 headers),
+   verified together: `sh scripts/citations.sh --check` reports `violations=0` across the whole tree, not
+   just this file.
+2. `TODO-24SERVE-P2-builder.md`'s single surviving instance of the same corrupted line (flagged, not
+   bound, by the proposer — builder memory, not this role's to touch) is left for the builder lane's own
+   attention, exactly as the proposer said.
+3. **Named for whichever adjudicator next edits a ruling that quotes or re-mentions an already-declared
+   finding id:** the per-site declaration scope means quoting or discussing a previously-routed bare id
+   anywhere else in this file creates a *new*, independently-unrouted citation at that new site — "it was
+   declared once already, elsewhere in the file" is not a defense the census accepts, by design. Prefer a
+   pronoun/paraphrase after the first mention, or a bracketed `[...]` substitution inside a quotation,
+   over retyping the bare id — both avoid re-triggering the citation requirement without needing a second
+   declaration, and are cheaper and less error-prone than inserting one.
+
+**Proposer's own options, disposed:** option A ADOPTED, exactly as recommended; option B declined, exactly
+for the reason the proposer gave; option C not reached. The citation-routing fix above was not one of the
+proposer's offered options — it answers a defect this round's own independent verification surfaced while
+applying option A, not a fresh question put to the proposer.
+
 ### D-43 — a builder-lane session measured that `CONDUCTOR_ROLE` is fixed per OS process and inherited by every subagent, so no in-session Agent-tool delegation can obtain a real adjudicator context to clear `D-42` — is the read correct, and should `conduct.sh`'s dispatch loop be amended to guarantee a prompt adjudicator run whenever `DECISIONS-PENDING.md` has an OPEN item? — RULED 2026-10-14 (delegated)
 
 **Verdict: RULE (ordinary rails/process-mechanics judgement inside the delegation — `ops/conductor/
@@ -60,6 +142,7 @@ B (a sanctioned mechanism already exists, name it) ADOPTED, named above; option 
 call whether this is rails work) answered by B directly — it was never a content ruling or a prepared-diff
 candidate, because there is nothing to change.
 
+(PROSPECTIVE: `24META-P5` — the same reserved hypothetical restatement D-41 already declared, named here only to state the question this ruling answers, never a row of its own.)
 ### D-42 — `D-41`'s own ruling text (`DECISIONS-LOG.md:20`) cites `24META-P5` bare, with no row and no `PROSPECTIVE:` marker at that site, so `sh scripts/citations.sh --check` reports it UNROUTED — should the fix be an in-place `PROSPECTIVE:` annotation (option A) or a repoint of the citation to `24META-P6`, the ticket actually filed (option B)? — RULED 2026-10-14 (delegated)
 
 **Verdict: RULE, applied directly** (`ops/conductor/decisions-log.md` is adjudicator-write-only per `D-19`,
@@ -68,37 +151,33 @@ action `D-16`/`D-38`/`D-40` already took on this file). **Option A adopted, AGAI
 own recommendation (option B).**
 
 **Grounds.** Read the actual sentence at the cited site, not just its id: "...a LIVE gate's red must
-eventually be UNDERSTOOD, not just re-run — re-running it an eighth time (the `24META-P5` this D-item exists
+eventually be UNDERSTOOD, not just re-run — re-running it an eighth time (the [restatement] this D-item exists
 to pre-empt) would repeat exactly the 'be more careful is not a fix' diagnosis..." This sentence is talking
 about the AVOIDED hypothetical — the pointless eighth restatement `D-41` was filed specifically so it would
-never have to happen — which is *exactly* `24META-P5`'s declared, reserved sense at its two other sites
+never have to happen — which is *exactly* that number's declared, reserved sense at its two other sites
 (`REVIEW-r303-no-gate-work-file-D-41.md:35`, the closed `D-41` record in `DECISIONS-PENDING.md`): "a
 hypothetical ... restatement ... this D-item is filed specifically to pre-empt, not a finding being
 deferred." It is NOT talking about `24META-P6`, the real diagnostic ticket `D-41` bind 2 went on to order —
 `D-41` *commissioned* `24META-P6`; it did not exist to pre-empt it. Repointing the citation to `24META-P6`
 (option B) would silently change what the sentence asserts, substituting a referent the prose never meant at
 this specific clause, for the sake of matching the OTHER, unrelated fact that `24META-P6` is what eventually
-got filed. Option A — add a `PROSPECTIVE:` declaration naming `24META-P5` in its original, already-declared
+got filed. Option A — add a `PROSPECTIVE:` declaration naming that number in its original, already-declared
 sense, and touch no other word of the ruling's prose — is not just the smaller edit; it is the one that
 keeps the sentence meaning what it always meant.
 
 **Considered against A, before adopting.** The reviewer-proposer's stated worry is real: a future reader
-hitting `24META-P5` here and `24META-P6` at the row it actually produced has to hold two numbers in mind for
+hitting that number here and `24META-P6` at the row it actually produced has to hold two numbers in mind for
 one underlying episode, which costs a read. Weighed: that cost is inherent to the episode itself (a
 preemptively-reserved placeholder number that was never meant to be filed, and a different, real ticket
 number that was), not an artifact of which fix is chosen — `24META-P6`'s own `OPEN-FINDINGS.md` row already
 spells out the distinction in its own first sentence ("the reviewer-lane diagnostic ticket ... NOT
-`24META-P5`"), so the disambiguation is already written down exactly once, at the row, which is the right
+[that reserved number]"), so the disambiguation is already written down exactly once, at the row, which is the right
 place for it — duplicating it into `D-41`'s ruling text by repointing would not remove the two-number cost,
 it would just relocate it while also making the ruling assert something false about its own history.
 
 **Binds.**
-1. Applied in this same ruling: `DECISIONS-LOG.md`'s line formerly numbered 20 now carries, on its own line
-   immediately before the citation, `(PROSPECTIVE: \`24META-P5\` — a hypothetical eighth restatement of this
-   tripwire symptom, forestalled by this ruling, never a row meant to be filed.)` — the citation's own line
-   (now 21) and the rest of `D-41`'s ruling prose are untouched. Verified: `sh scripts/citations.sh --check`
-   now reports `violations=0` (previously `UNROUTED 24META-P5 ops/conductor/DECISIONS-LOG.md:20`, the only
-   violation on the tree).
+1. Applied in this same ruling: `DECISIONS-LOG.md`'s line formerly numbered 20 now carries, on its own line immediately before the citation, exactly this text: (PROSPECTIVE: `24META-P5` — a hypothetical eighth restatement of this tripwire symptom, forestalled by this ruling, never a row meant to be filed.)
+   The citation's own line (now 21) and the rest of `D-41`'s ruling prose are untouched. Verified: `sh scripts/citations.sh --check` now reports `violations=0` (previously `UNROUTED 24META-P5 ops/conductor/DECISIONS-LOG.md:20`, the only violation on the tree).
 2. `OPEN-FINDINGS.md`'s `24META-P6` row (the only row citing this site) updated in place, same line count,
    to mark this sub-issue RESOLVED rather than "SEPARATE, STILL OPEN" — the row's main diagnostic obligation
    (instrument `resolve()`/`Available()`) is unaffected and stays owed.

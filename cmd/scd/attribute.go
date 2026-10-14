@@ -294,11 +294,27 @@ var absenceSelfReferenceMarkers = []string{
 	"the provided context", "the provided documents", "documents provided",
 }
 
+// absenceScopeNounRE (24GROUND-P59, G-ABSSCO, gates/grounding-absence-scope/CONTRACT.md §0/§4) widens
+// axis 2 STRUCTURALLY rather than by enumerating every surface form absenceSelfReferenceMarkers would
+// otherwise need one literal entry per paraphrase for: a determiner (the/these/those/this), optionally
+// followed by one qualifier naming how the scope was handed over (provided/supplied/given, or "source" as
+// in "source material"), immediately before a noun that names the WHOLE search scope rather than one
+// artifact within it. "documents" is plural-only here on purpose — CONTRACT.md §0's own named over-cap
+// risk (G-ABSCAP-d's "installation guide", this unit's own control (d)'s "warranty card") is a claim about
+// ONE named sub-artifact, and "the document"/"a report"/"the strategy" (singular count nouns, bare) are
+// exactly that shape; "the documents" (plural) names the whole set the same way "the corpus" already did.
+// "material"/"information" stay singular-admitted because they are mass nouns in this sense (CONTRACT.md
+// §4's named sibling "the provided material" is singular) and carry no equivalent one-artifact reading.
+var absenceScopeNounRE = regexp.MustCompile(
+	`(?i)\b(?:the|these|those|this)\s+(?:provided\s+|supplied\s+|given\s+|source\s+)?` +
+		`(?:corpus|context|documents|materials?|sources|information)\b`)
+
 // assertsAbsence reports whether claim asserts that the CORPUS/CONTEXT/DOCUMENTS PROVIDED — the search
 // scope itself, not some other named artifact within it — lack some content. Two independent axes, both
 // required (CONTRACT.md §0/§3): WHICH PHRASINGS count (absenceMarkers' substring list, plus the three
-// regex shapes above it) and WHAT THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers). Neither
-// alone is this property — see the var docs above for what each alone misses.
+// regex shapes above it) and WHAT THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers, plus
+// absenceScopeNounRE's structural widening, 24GROUND-P59). Neither alone is this property — see the var
+// docs above for what each alone misses.
 func assertsAbsence(claim string) bool {
 	lower := strings.ToLower(claim)
 	hasAbsenceShape := false
@@ -316,7 +332,7 @@ func assertsAbsence(claim string) bool {
 	if !hasAbsenceShape {
 		return false
 	}
-	return containsAny(lower, absenceSelfReferenceMarkers)
+	return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(claim)
 }
 
 // Phase 2b's question-relevance gate (24RETR-P4): DETERMINISTIC, not the incumbent entailer — the

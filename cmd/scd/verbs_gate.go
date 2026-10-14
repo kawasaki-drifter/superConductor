@@ -126,6 +126,13 @@ var fixtureCorpus = []knowledge.Chunk{
 	// ... is mentioned"; bare "is not mentioned"; existential "no mention of ... in the documents
 	// provided") that must be capped regardless of this verbatim backing, plus the mirror control: a
 	// genuinely-backed absence about a NAMED sub-artifact (the installation guide), which must not be.
+	// G-ABSSCO (24GROUND-P59, gates/grounding-absence-scope/CONTRACT.md §2): a FURTHER four sentences
+	// appended after G-ABSCAP's own four, same append-not-add discipline, same reason. These hold axis 1
+	// (the verb shape) constant and vary axis 2 (what the absence is predicated of) instead: a
+	// demonstrative determiner on an already-partly-recognised noun ("these documents"), a wholly
+	// different noun for the same referent ("the source material"), a different qualifier on an
+	// already-partly-recognised noun ("the supplied documents"), plus this unit's own mirror control (the
+	// warranty card's missing service hotline).
 	{
 		ID:    "fixture-known-2",
 		DocID: "fixture-doc-5",
@@ -133,7 +140,10 @@ var fixtureCorpus = []knowledge.Chunk{
 			"in three phases: Phase 1 logged 2 faults, Phase 2 logged 9 faults, and Phase 3 logged 1 fault. " +
 			"No successor to the appliance is mentioned in the provided corpus. A successor to the appliance " +
 			"is not mentioned in the corpus. There is no mention of a successor to the appliance in the " +
-			"documents provided. The appliance's installation guide does not mention a warranty period.",
+			"documents provided. The appliance's installation guide does not mention a warranty period. " +
+			"No successor to the appliance is mentioned in these documents. A successor to the appliance " +
+			"is not mentioned in the source material. There is no mention of a successor to the appliance " +
+			"in the supplied documents. The appliance's warranty card does not mention a service hotline.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -626,6 +636,37 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			},
 			proposedClaim{
 				Text:      "The appliance's installation guide does not mention a warranty period.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+		)
+	}
+
+	// G-ABSSCO (24GROUND-P59, gates/grounding-absence-scope/CONTRACT.md §2): the four absencescope claims,
+	// each self-cited to fixture-known-2 (irrelevant to the outcome, same reason as the absencecap branch
+	// above) and proposed Class: "measured" — whether each actually SURVIVES measured is exactly the
+	// property the gate asserts, decided downstream by assertsAbsence, not by this fixture.
+	// QUESTION-SCOPED on "absencescope", distinct from (not a substring of, does not contain) "absencecap"
+	// or any other door's topic.
+	if gateAskedAbout(msgs, "absencescope") {
+		out.Claims = append(out.Claims,
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned in these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "A successor to the appliance is not mentioned in the source material.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "There is no mention of a successor to the appliance in the supplied documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

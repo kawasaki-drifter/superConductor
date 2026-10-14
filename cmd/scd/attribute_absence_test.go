@@ -107,6 +107,45 @@ func TestAssertsAbsence_InstallationGuideArtifact_NotCaught(t *testing.T) {
 	}
 }
 
+// 24GROUND-P59 (G-ABSSCO, gates/grounding-absence-scope/CONTRACT.md §3): axis 2's own under-matching,
+// held constant on axis 1 (the same verb shapes G-ABSCAP already proved). Each paraphrase names the whole
+// scope a different way than absenceSelfReferenceMarkers' literal list: a demonstrative determiner on an
+// already-partly-recognised noun, a wholly different noun for the same referent, and a different
+// qualifier on an already-partly-recognised noun.
+func TestAssertsAbsence_ScopeNounParaphrases_SelfReferential_Caught(t *testing.T) {
+	for _, claim := range []string{
+		"No successor to the appliance is mentioned in these documents.",                 // demonstrative determiner
+		"A successor to the appliance is not mentioned in the source material.",          // synonym noun
+		"There is no mention of a successor to the appliance in the supplied documents.", // qualifier variant
+	} {
+		if !assertsAbsence(claim) {
+			t.Errorf("expected assertsAbsence(%q) = true (24GROUND-P59 scope-noun paraphrase, self-referential)", claim)
+		}
+	}
+}
+
+// The exact G-ABSSCO-d fixture sentence: a genuinely-backed absence about a NAMED SUB-ARTIFACT, not the
+// corpus/context/documents themselves. Must not be capped — the mirror control that catches a fix which
+// widens axis 2 by deleting the self-reference requirement rather than recognising more paraphrases of it.
+func TestAssertsAbsence_WarrantyCardArtifact_NotCaught(t *testing.T) {
+	claim := "The appliance's warranty card does not mention a service hotline."
+	if assertsAbsence(claim) {
+		t.Fatal("expected assertsAbsence = false (named sub-artifact, CONTRACT.md §3's own over-cap risk, G-ABSSCO-d)")
+	}
+}
+
+// 24GROUND-P59's own named over-cap risk, re-pinned directly: a bare SINGULAR count noun ("the document"/
+// "the report"/"the strategy") must stay uncapped even though absenceScopeNounRE's alternation includes
+// "documents" — plural only, on purpose (attribute.go's own doc comment on absenceScopeNounRE). A regex
+// that matched singular "document" too would regress TestAssertsAbsence_NamedArtifactNotSelfReferential_NotCaught
+// above by a different mechanism than the one that test already guards.
+func TestAssertsAbsence_SingularDocumentStillNotScopeNoun(t *testing.T) {
+	claim := "The document does not mention a warranty period."
+	if assertsAbsence(claim) {
+		t.Fatal("expected assertsAbsence = false (bare singular \"document\" names ONE artifact, not the whole scope — absenceScopeNounRE requires the plural)")
+	}
+}
+
 // TestAttribute_AbsenceCap_FiresInternally proves assertsAbsence's EFFECT inside (*verbEngine).attribute
 // itself — the citation is cleared, which is this function's own, sole responsibility for this cap (the
 // downgrade-on-uncited-measured enforcement that turns an empty citation set into class=ungrounded is

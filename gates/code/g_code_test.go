@@ -4338,6 +4338,215 @@ func TestGCodeagZeroize(t *testing.T) {
 	})
 }
 
+// --- G-CODEaj (24CODE-P36/24CODE-P37, D-13) helpers: the zeroize-shred pause lever -------------------
+//
+// A FIFTH mechanism, the same family as G-CODEp's model-turn pause, D-4's read-pause, D-9's record-pause
+// and D-12's check-announce pause: this one pauses the zeroize shred ITSELF (cmd/scd/main.go's
+// shredEffect, through the widened actMu span 24CODE-P37/D-C5 requires) at the exact textual point after
+// the code-mirror half's real Destroy() has returned but before its Gone() walk runs — the one placement
+// that can tell a widened-but-truncated span (actMu released right after Destroy, the cheapest-looking
+// almost-fix) apart from the ruling's own full span ("through Destroy AND Gone"). Unlike D-11/D-12's
+// levers, nothing here pauses the MODEL or a task's own jailed subprocess — this fires on EVERY zeroize,
+// so it needs an ARM sentinel the same way D-12's does, or every other zeroize subtest in this file would
+// start pausing unexpectedly.
+
+const (
+	codeZeroizeShredArmSentinel    = "code-gate-zeroize-shred-arm"
+	codeZeroizeShredPausedSentinel = "code-gate-zeroize-shred-paused"
+	codeZeroizeShredResumeSentinel = "code-gate-zeroize-shred-resume"
+	codeZeroizeShredPauseBound     = 10 * time.Second
+)
+
+func codeZeroizeShredArmPath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeShredArmSentinel)
+}
+func codeZeroizeShredPausedPath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeShredPausedSentinel)
+}
+func codeZeroizeShredResumePath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeShredResumeSentinel)
+}
+
+// resetZeroizeShredPauseSentinels clears all three sentinels — called before arming (so a stale
+// PAUSED/RESUME left by an earlier subtest cannot produce a false positive) and on t.Cleanup (so the ARM
+// sentinel never outlives this subtest and perturbs a later, unrelated zeroize call).
+func resetZeroizeShredPauseSentinels(t *testing.T, runDir string) {
+	t.Helper()
+	_ = os.Remove(codeZeroizeShredArmPath(runDir))
+	_ = os.Remove(codeZeroizeShredPausedPath(runDir))
+	_ = os.Remove(codeZeroizeShredResumePath(runDir))
+}
+
+func armZeroizeShredPause(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeZeroizeShredArmPath(runDir), []byte("arm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitForZeroizeShredPauseSentinel polls for the lever's own PAUSED sentinel, bounded, and fails the
+// SUBTEST (not the whole Test) on expiry — a pre-fix build has no zeroize-shred pause hook at all, so
+// this never appears, which is the correct starting RED (gates/README.md), not a hang.
+func waitForZeroizeShredPauseSentinel(t *testing.T, runDir string, bound time.Duration) {
+	t.Helper()
+	path := codeZeroizeShredPausedPath(runDir)
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("G-CODEaj FAILED: sentinel %q never appeared within %s — D-13's zeroize-shred-pause lever "+
+		"never paused (or does not exist yet).\n(Until code_gate.go gains the widened-actMu-span hook, "+
+		"this is correctly RED.)", path, bound)
+}
+
+func writeZeroizeShredResumeSentinel(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeZeroizeShredResumePath(runDir), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestGCodeajZeroize is G-CODEaj (24CODE-P36/24CODE-P37, D-13) — a SEPARATE Test function from TestCode,
+// the same direct-boot shape TestCodeZeroize/TestGCodeagZeroize already use. REVIEWER-authored against
+// the CURRENT, unfixed cmd/scd/main.go/cmd/scd/code.go (shredEffect releases actMu the instant
+// endSessionForZeroize returns, before the code-mirror half's Destroy/Gone ever run) — RED is expected
+// until the builder widens the span and wires D-13's lever.
+func TestGCodeajZeroize(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, token, runDir, stop := bootSealedCodeFixture(t, pub)
+	defer stop()
+
+	fireZeroize := func(t *testing.T, nonce string) <-chan jsonAsyncResult {
+		t.Helper()
+		grant := auth.Grant{Gate: auth.Zeroize, Payload: []byte("codeaj"), Nonce: []byte(nonce)}
+		sig := ed25519.Sign(priv, auth.SigningInput(grant))
+		zBody, err := json.Marshal(map[string]any{
+			"gate": string(grant.Gate), "payload": grant.Payload, "nonce": grant.Nonce, "sig": sig,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return postJSONAsync(base, "/v1/operator/zeroize", token, string(zBody))
+	}
+
+	t.Run("GCODEaj_openworkspace_cannot_register_mid_shred", func(t *testing.T) {
+		resetZeroizeShredPauseSentinels(t, runDir)
+		t.Cleanup(func() { resetZeroizeShredPauseSentinels(t, runDir) })
+
+		folderA := t.TempDir()
+		const oldMarker = "g-codeaj-old-session-file"
+		if err := os.WriteFile(filepath.Join(folderA, oldMarker), []byte("old session content\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderA))
+		if out.status != 200 {
+			t.Fatalf("G-CODEaj setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+		}
+
+		armZeroizeShredPause(t, runDir)
+		zCh := fireZeroize(t, "n-codeaj-1")
+		waitForZeroizeShredPauseSentinel(t, runDir, codeZeroizeShredPauseBound)
+
+		// D-13's lever fires AFTER the code-mirror half's real Destroy has already run, BEFORE its Gone
+		// walk — so by this instant the OLD session's content must already be gone from disk, even
+		// though the operator has not yet been told so.
+		if leftover := filesUnder(t, codeRootUnderRunDir(runDir)); len(leftover) != 0 {
+			t.Fatalf("G-CODEaj setup: expected the code root to already be destroyed once D-13's lever "+
+				"pauses (it fires after Destroy, before Gone), found %d file(s): %v", len(leftover), leftover)
+		}
+
+		folderB := t.TempDir()
+		const newMarker = "g-codeaj-new-session-file"
+		if err := os.WriteFile(filepath.Join(folderB, newMarker), []byte("new session content\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		wsCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folderB))
+
+		select {
+		case wsRes := <-wsCh:
+			writeZeroizeShredResumeSentinel(t, runDir)
+			<-zCh
+			t.Fatalf("G-CODEaj FAILED (24CODE-P36): a concurrent POST /v1/code/workspace answered "+
+				"(status %d, body %s) while zeroize's own code-mirror shred sat paused between Destroy "+
+				"and Gone — actMu's widened span must exclude it until the shred is actually done.",
+				wsRes.resp.status, wsRes.resp.body)
+		case <-time.After(3 * time.Second):
+		}
+
+		writeZeroizeShredResumeSentinel(t, runDir)
+
+		var zRes jsonAsyncResult
+		select {
+		case zRes = <-zCh:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("G-CODEaj FAILED: zeroize never answered even after D-13's shred-pause lever was resumed.")
+		}
+		if zRes.err != nil {
+			t.Fatalf("G-CODEaj FAILED: /v1/operator/zeroize: %v", zRes.err)
+		}
+		var zResp struct {
+			Zeroized bool `json:"zeroized"`
+		}
+		if json.Unmarshal([]byte(zRes.resp.body), &zResp) != nil || !zResp.Zeroized {
+			t.Fatalf("G-CODEaj FAILED: zeroize answered %d (body: %s), want 200 {\"zeroized\":true}.",
+				zRes.resp.status, zRes.resp.body)
+		}
+
+		var wsRes jsonAsyncResult
+		select {
+		case wsRes = <-wsCh:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("G-CODEaj FAILED: the concurrent POST /v1/code/workspace never answered even after " +
+				"zeroize's shred completed — actMu's widened span must have released by then.")
+		}
+		if wsRes.err != nil {
+			t.Fatalf("G-CODEaj FAILED: POST /v1/code/workspace: %v", wsRes.err)
+		}
+		if wsRes.resp.status != 200 {
+			t.Fatalf("G-CODEaj FAILED: the concurrent POST /v1/code/workspace, once zeroize's shred had "+
+				"actually finished, answered %d (body: %s), want 200 — a fresh registration into a root "+
+				"that is now provably empty must succeed.", wsRes.resp.status, wsRes.resp.body)
+		}
+		var wsOut wireCodeWorkspaceView
+		if err := json.Unmarshal([]byte(wsRes.resp.body), &wsOut); err != nil {
+			t.Fatalf("G-CODEaj: POST /v1/code/workspace response is not valid JSON: %v\nbody: %s",
+				err, wsRes.resp.body)
+		}
+		foundNew := false
+		for _, f := range wsOut.Files {
+			if f == newMarker {
+				foundNew = true
+			}
+			if f == oldMarker {
+				t.Fatalf("G-CODEaj FAILED: the fresh post-shred registration's own file listing names "+
+					"%q — the OLD session's own marker, which must never appear in a brand-new mirror.",
+					oldMarker)
+			}
+		}
+		if !foundNew {
+			t.Fatalf("G-CODEaj FAILED: the fresh post-shred registration's file listing does not name "+
+				"%q (got %v).", newMarker, wsOut.Files)
+		}
+
+		root := codeRootUnderRunDir(runDir)
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			t.Fatalf("G-CODEaj: reading code root %q: %v", root, err)
+		}
+		if len(entries) != 1 {
+			t.Fatalf("G-CODEaj FAILED: the code root %q holds %d top-level entries after the race "+
+				"settles, want exactly 1 (the new session's own mirror, nothing left over from the old "+
+				"one): %v", root, len(entries), entries)
+		}
+	})
+}
+
 // registerFreshCodeWorkspace opens a brand-new, ordinary workspace — the same self-contained setup
 // GCODEm's accept control uses. Registering closes/supersedes whatever session was open before it
 // (docs/07: "registering a new folder closes any open session"), which is exactly the interference

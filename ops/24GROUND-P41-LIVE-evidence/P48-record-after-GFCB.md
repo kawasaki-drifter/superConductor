@@ -225,3 +225,14 @@ mechanism the amendment targets — and **0 of 14 controls** admitted. Original 
 red as before. Group A's other eleven rows (17, 19, 20, 21, 42, 60, 64, 24, 26, 27, 28) did not move; their
 frames are "may", "can", "approximately", "could" — the amendment's FCB-5/6 shapes cover "likely". Not in the
 l38e bundle (`efee5c603`).
+
+## Addendum, 18:10 on 14 Oct BST: after FCB-7/FCB-8 (`b42812bdf`, `24GROUND-P60`)
+
+Replays at `b42812bdf` (the builder's FCB-7/FCB-8 amendment closing prover 220's `24GROUND-P60` hole — a hedge
+shared across a coordinated complement inside one of `rest`'s sub-clauses was dropped by the every-comma split of
+FCB-5/6; mutant pass `849215f8e`): **held.** Record 10 of 46 supported admitted, 8 of 8 unsupported refused; 205 of
+343. Candidate set 2 of 38 (rows 07, 12 — the FCB-5/6 gains kept), 0 of 14 controls. Original set 11 of 13 and
+3 of 3. `gates/L3.8` X10d/X10i red as before. So the P60 closure cost none of the P53 group-A gain. Also in this
+range, not touching the veto: `475815979` (24SERVE-P2 + P1 verdict half: `defaultOllamaEndpoint` → `41434`,
+`com.superconductor.ollama` plist, model-server probe, `model_server` on `/v1/posture`) — the replay harness does
+not boot `scd` so it is unaffected; the dev instance pins `SC_OLLAMA_ENDPOINT=…:11434`.

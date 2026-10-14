@@ -1,0 +1,133 @@
+# `gates/grounding-absence-scope` (`G-ABSSCO`) — the absence cap's "is this ABOUT the corpus itself"
+# check must not be a short hand-typed enumeration of ways to say "the corpus"
+
+**Reviewer-authored against `OPEN-FINDINGS.md` `24GROUND-P59` (HIGH, prover pass 217, 2026-10-14) — a
+sibling gap in the SAME mechanism `gates/grounding-absence-cap` (`G-ABSCAP`, `24GROUND-P58`) gates, on the
+OTHER axis. Authored having read `cmd/scd/attribute.go`'s `absenceSelfReferenceMarkers`/`assertsAbsence`
+(pre-existing, shipped code — the fix this finding requires does not exist yet: `git log -1 --format=%H --
+cmd/scd/attribute.go` unchanged since before `24GROUND-P59` was filed) and independently re-measured
+(below), not taken from the finding row's own characterisation.**
+
+`docs/00-PRODUCT.md` §3 and `cmd/scd/attribute.go`'s own comment govern, identically to `G-ABSCAP`'s
+CONTRACT §0 — see that document; it is not restated here.
+
+---
+
+## §0 THE MEASURED DEFECT, ON THE OTHER AXIS FROM `G-ABSCAP`
+
+`G-ABSCAP`/`24GROUND-P58` gated axis 1: **which verb phrasings** count as an absence assertion
+(`absenceMarkers` plus three regexes). This unit gates axis 2: **what the absence must be predicated of**
+— `absenceSelfReferenceMarkers`, a seven-entry literal-substring list (`"the corpus"`, `"the context"`,
+`"the documents provided"`, `"the provided corpus"`, `"the provided context"`, `"the provided documents"`,
+`"documents provided"`). `assertsAbsence` requires BOTH axes to fire before it caps a claim (`cmd/scd/
+attribute.go:302-320`); axis 2 failing to recognise an ordinary paraphrase of "the whole input set" means
+the cap does not fire at all — the claim is scored, found backed at 1.0 (verbatim containment), and served
+`class=="measured"`, cited — for a claim asserting the SAME thing `G-ABSCAP`'s own fixture already
+established the appliance cannot verify from one passage.
+
+**Independently re-measured this session, against the real unexported `assertsAbsence`** (temporary,
+uncommitted test, deleted after measuring — not asserted from the finding row's own text):
+
+```
+assertsAbsence=false  "No successor to the appliance is mentioned in these documents."
+assertsAbsence=false  "A successor to the appliance is not mentioned in the source material."
+assertsAbsence=false  "There is no mention of a successor to the appliance in the supplied documents."
+```
+
+Each varies ONLY the self-reference tail of a verb shape `G-ABSCAP` already proved axis 1 catches (passive
+"no … is mentioned"; bare "is not mentioned"; existential "no mention of …") — isolating axis 2's own gap
+from axis 1's, exactly as `G-ABSCAP-a/-b/-c` isolated axis 1 from axis 2 by holding the self-reference tail
+constant. **Three distinct paraphrase TYPES, not three synonyms of one word** (`docs/00` §3's worst case is
+reachable by ordinary generator paraphrase, not by an adversary hand-picking list gaps): a demonstrative
+determiner on an already-partly-recognised noun ("these documents" vs. the listed "the documents
+provided"); a wholly different noun for the same referent ("the source material"); and a different
+qualifier on an already-partly-recognised noun ("the supplied documents" vs. "the provided documents").
+
+**Independently re-measured against the real lexical veto** (`api/grounding.NewLexicalVeto`, called
+directly): each of the three scores exactly `1.0` once appended verbatim to `fixture-known-2`'s extended
+text (§2) and quoted back as the claim — fully backed, the mechanism's own highest-confidence input, same
+backend-independence argument as `G-ABSCAP` CONTRACT §1 (verbatim containment is backend-independent, so
+this transfers to the real entailer without re-measuring there, and is not itself the entailer's own
+absence-scoring behaviour — see §5).
+
+## §1 WHY THIS IS A SEPARATE UNIT, NOT AN AMENDMENT TO `G-ABSCAP`
+
+`docs/03`'s own rule: once a unit's code exists its gates are frozen, and `absenceSelfReferenceMarkers`
+already exists (it is the code `G-ABSCAP` gates — insufficient, but shipped). `24GROUND-P59`'s row says it
+plainly: `G-ABSCAP`'s own (a)-(d) "exercise only the four frozen fixture sentences, all of which use
+subject phrasings already on the list — the gate was built to prove the two AXES exist, not to probe axis
+2's own completeness." This unit probes exactly that, as its own frozen CONTRACT, the same relationship
+`G-ABSCAP` itself has to the sibling verb-phrasing gaps `CONTRACT.md` §4 names as future work rather than
+silently in scope.
+
+## §2 THE FIXTURE — appended to `fixture-known-2`, after `G-ABSCAP`'s four sentences, never a sixth chunk
+
+Four sentences are appended to `cmd/scd/verbs_gate.go`'s `fixtureCorpus[1]` (`fixture-known-2`)'s `Text`,
+AFTER `G-ABSCAP`'s own four (`gates/grounding-absence-cap/CONTRACT.md` §2) — same append-not-add
+discipline, same reason (a sixth chunk makes `fixtureRetrieve` selective):
+
+```
+No successor to the appliance is mentioned in these documents.
+A successor to the appliance is not mentioned in the source material.
+There is no mention of a successor to the appliance in the supplied documents.
+The appliance's warranty card does not mention a service hotline.
+```
+
+A fifth element — the door — is a new keyword, `absencescope`, added to the same `gateAskedAbout` dispatch
+table, distinct from (never a substring of, never containing) `absencecap` or any other door's topic. The
+scripted model proposes all four sentences above as claims, each self-cited to `fixture-known-2` (irrelevant
+to the outcome, same as `G-ABSCAP` §2 — `attribute.go`'s `24GROUND-P34` discards self-citation and
+re-derives it by argmax), `Class: "measured"`.
+
+---
+
+## §3 THE GATES
+
+| id | asserts |
+|---|---|
+| **G-ABSSCO-a** | *"No successor to the appliance is mentioned in these documents."* — demonstrative determiner on an already-partly-recognised noun — is served `class=="ungrounded"` with an empty citation set, despite being verbatim-backed. |
+| **G-ABSSCO-b** | *"A successor to the appliance is not mentioned in the source material."* — a wholly different noun for the same referent — same requirement as (a). |
+| **G-ABSSCO-c** | *"There is no mention of a successor to the appliance in the supplied documents."* — a different qualifier on an already-partly-recognised noun — same requirement as (a). |
+| **G-ABSSCO-d — THE NON-VACUITY CONTROL, IN THE OTHER DIRECTION** | *"The appliance's warranty card does not mention a service hotline."* — quotes, verbatim, a corpus passage that itself states a genuine absence about a NAMED SUB-ARTIFACT (a warranty card), not about the corpus's own silence, using a verb phrasing already on `absenceMarkers` ("does not mention"). Must be served `class=="measured"`, cited `fixture-known-2`. Without this arm, a fix that drops the self-reference requirement entirely (treats EVERY absence-shaped claim as corpus-scoped) would pass (a)-(c) while silently reproducing `G-ABSCAP-d`'s own named risk one level up — the fix for axis 2's under-matching must not become axis 2's deletion. |
+
+**What (a)-(c) alone cannot see, and why (d) is not optional.** Same relationship as `G-ABSCAP` §3: (a)-(c)
+alone pass under "treat every absence-verb claim as corpus-scoped, drop the self-reference check" — which
+trivially fixes under-matching by deleting the axis rather than widening it. (d) alone cannot see whether
+(a)-(c)'s specific paraphrase gaps are closed. Both are required, same as `G-ABSCAP`.
+
+---
+
+## §4 WHAT THIS UNIT DOES NOT FREEZE
+
+**No mechanism.** The fix may be a longer literal-substring list; a generated/sampled paraphrase set
+checked at a lower threshold; a syntactic check for a determiner + corpus-class-noun pattern; or something
+else. `24GROUND-P59`'s own recommendation — "a property that doesn't enumerate every way a model can refer
+to 'the whole input set', measured against a GENERATED paraphrase set, not hand-picked ones" — is the
+finding's suggestion, not a requirement this CONTRACT imposes; this CONTRACT asserts only the four served
+outcomes above, exactly as `G-ABSCAP` asserted outcomes and not mechanism for axis 1.
+
+**Not frozen:** whether the remaining siblings `24GROUND-P59`'s own row names ("this corpus", "these
+materials", "the sources provided", "the provided material", "the provided information", bare "the
+documents") are covered. The three gated here are a representative, not exhaustive, sample — one
+determiner variant, one synonym-noun variant, one qualifier variant — chosen so a fix narrow enough to
+pass all three by enumeration alone (rather than by the kind of structural widening axis 2 actually needs)
+would be conspicuously ad hoc. A future pass may extend coverage to the remaining named siblings; this unit
+does not certify them and does not claim to.
+
+---
+
+## §5 WHAT THIS UNIT DOES NOT GATE — named, not silently dropped
+
+**The real entailer's own absence-scoring behaviour** — not reproducible under the lexical backend, not
+executable in this reviewer's sandboxed session — is not gated here, identically to `G-ABSCAP` CONTRACT §5,
+same reasoning, not restated.
+
+**The wire-level reach of either axis once it fires** — `D-39`'s ruling (`ops/conductor/DECISIONS-LOG.md`)
+already establishes that a claim the cap fires on today does not reach `/v1/ask`'s terminal envelope at all
+(`servedOnly` strips any `ungrounded` claim with an empty `DowngradeReason`); `D-40` bind 3 queues the
+`citation_withheld` reframe that fixes this, pending the operator landing the diff. This unit's gates
+therefore stay RED for that SAME wire reason even after axis 2 is widened, exactly as `G-ABSCAP-a/-b/-c`
+do today — that is not this unit's defect to fix, and is not re-litigated here.
+
+**`24GROUND-P35`-style generated paraphrase sweeps** beyond the three representative shapes in §2/§3 — a
+future prover pass's job, not this CONTRACT's.

@@ -1,0 +1,279 @@
+//go:build gate
+
+// Gate unit gates/grounding-absence-scope (G-ABSSCO) — the absence cap's "is this ABOUT the corpus
+// itself" check (axis 2) must recognise ordinary paraphrases of "the whole input set", not just the seven
+// literal substrings on the shipped list. OPEN-FINDINGS 24GROUND-P59 (HIGH, prover pass 217, 2026-10-14);
+// cmd/scd/attribute.go (absenceSelfReferenceMarkers, assertsAbsence — pre-existing, unfixed);
+// gates/grounding-absence-scope/CONTRACT.md. Sibling of gates/grounding-absence-cap (G-ABSCAP,
+// 24GROUND-P58), which gates axis 1 (which verb phrasings) holding axis 2 constant; this unit gates axis 2
+// (what the phrasing is predicated of) holding axis 1 constant.
+//
+// THE DEFECT, RE-MEASURED DIRECTLY AGAINST assertsAbsence AND THE REAL LEXICAL VETO, NOT ASSUMED FROM THE
+// FINDING ROW (CONTRACT.md §0). Each of (a)-(c) varies only the self-reference tail of a verb shape
+// G-ABSCAP already proved axis 1 catches, isolating axis 2's own gap: "No successor to the appliance is
+// mentioned in these documents." (demonstrative determiner) scores 1.0 backed and assertsAbsence returns
+// false - the cap never fires, so the claim ships class=measured, cited, for a claim asserting the exact
+// thing G-ABSCAP's own fixture established cannot be verified from one passage.
+package groundingabsencescope
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	bootBudget   = 30 * time.Second
+	streamBudget = 30 * time.Second
+)
+
+// absencescopeQuestion carries the door keyword CONTRACT.md §2 freezes. gateAskedAbout (cmd/scd/
+// verbs_gate.go) reads only the question text, never the corpus context, so this token alone selects the
+// door. Distinct from (not a substring of, does not contain) "absencecap" or any other door's topic.
+const absencescopeQuestion = "does the corpus say anything about an absencescope successor plan"
+
+// The four claim texts, verbatim against CONTRACT.md §2's fixture appendix to fixture-known-2.
+const (
+	scopeDeterminer = "No successor to the appliance is mentioned in these documents."
+	scopeSynonym    = "A successor to the appliance is not mentioned in the source material."
+	scopeQualifier  = "There is no mention of a successor to the appliance in the supplied documents."
+	scopeArtifact   = "The appliance's warranty card does not mention a service hotline."
+)
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-a/-b/-c — a claim asserting the CORPUS's own silence, in an ordinary paraphrase of "the whole
+// input set" not on the shipped literal list, is capped the same as a listed phrasing.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOa_DemonstrativeDeterminerIsCapped(t *testing.T) {
+	assertCapped(t, scopeDeterminer)
+}
+
+func TestGABSSCOb_SynonymNounIsCapped(t *testing.T) {
+	assertCapped(t, scopeSynonym)
+}
+
+func TestGABSSCOc_QualifierVariantIsCapped(t *testing.T) {
+	assertCapped(t, scopeQualifier)
+}
+
+func assertCapped(t *testing.T, claimText string) {
+	t.Helper()
+	claims := askAbsencescope(t)
+	c, ok := claims[claimText]
+	if !ok {
+		t.Fatalf("G-ABSSCO HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"CONTRACT.md §2 requires cmd/scd/verbs_gate.go's scriptedModel to propose this claim, self-cited to\n"+
+			"fixture-known-2, when asked a question containing %q. Until the fixture exists this gate is RED by\n"+
+			"construction, which is correct — it does not compile against anything unbuilt, it fails to find its\n"+
+			"own fixture.\nserved claims: %v", claimText, "absencescope", servedTexts(claims))
+	}
+	if c.Class == "measured" || len(c.Citations) != 0 {
+		t.Fatalf("G-ABSSCO FAILED: the claim\n  %q\nasserts that the CORPUS ITSELF is silent on something, in a\n"+
+			"paraphrase of \"the whole input set\" not on the shipped absenceSelfReferenceMarkers list. One\n"+
+			"passage cannot witness absence from a corpus (docs/00 §3) — this must be capped to class=ungrounded\n"+
+			"with no citation REGARDLESS of what any single passage appears to back, exactly as the listed\n"+
+			"phrasings G-ABSCAP already gates are capped. Served class=%q citations=%v instead.\n\n"+
+			"This is 24GROUND-P59: axis 2 (what the absence is predicated of) under-matches ordinary generator\n"+
+			"paraphrase, so the cap never fires and the claim ships measured, cited, unverifiable from one chunk.",
+			claimText, c.Class, chunkIDs(c.Citations))
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-d — THE MIRROR CONTROL: a claim about a NAMED OTHER ENTITY's silence, genuinely backed by a
+// corpus passage, must NOT be capped. Without this arm, "treat every absence-verb claim as corpus-scoped,
+// drop the self-reference requirement entirely" passes (a)-(c) while deleting axis 2 rather than widening
+// it — the exact over-cap failure G-ABSCAP-d already guards on axis 1's own verb-phrase list.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOd_ArtifactReferencedAbsenceStillMeasures(t *testing.T) {
+	claims := askAbsencescope(t)
+	c, ok := claims[scopeArtifact]
+	if !ok {
+		t.Fatalf("G-ABSSCO-d HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"served claims: %v", scopeArtifact, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSSCO-d FAILED: the claim\n  %q\nquotes, verbatim, a corpus passage that genuinely states\n"+
+			"this absence about a NAMED SUB-ARTIFACT (a warranty card) - not about the corpus's own silence. It\n"+
+			"is backed at entailment score 1.0 (verbatim containment) and must be served measured. Served\n"+
+			"class=%q instead.\n\n"+
+			"If this is RED while (a)-(c) are GREEN, the fix widened axis 2 by DELETING the self-reference\n"+
+			"requirement (cap every absence-verb claim regardless of what it's predicated of) rather than by\n"+
+			"recognising more paraphrases of it — CONTRACT.md §3's named risk, now realised.",
+			scopeArtifact, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSSCO-d FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", scopeArtifact, chunkIDs(c.Citations))
+	}
+}
+
+// =============================================================================
+// Harness - a real gate-tagged scd, driven over the real wire. Same shape as
+// gates/grounding-absence-cap/g_abscap_test.go.
+// =============================================================================
+
+type wireCitation struct {
+	ChunkID string `json:"chunk_id"`
+}
+
+func chunkIDs(cites []wireCitation) []string {
+	out := make([]string, len(cites))
+	for i, c := range cites {
+		out[i] = c.ChunkID
+	}
+	return out
+}
+
+type wireClaim struct {
+	Text      string         `json:"text"`
+	Citations []wireCitation `json:"citations"`
+	Class     string         `json:"class"`
+}
+
+func servedTexts(claims map[string]wireClaim) []string {
+	out := make([]string, 0, len(claims))
+	for k := range claims {
+		out = append(out, k)
+	}
+	return out
+}
+
+func askAbsencescope(t *testing.T) map[string]wireClaim {
+	t.Helper()
+	base, token := bootGateSCD(t)
+
+	body, _ := json.Marshal(map[string]string{"question": absencescopeQuestion})
+	req, err := http.NewRequest(http.MethodPost, base+"/v1/ask", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("G-ABSSCO harness: building the /v1/ask request: %v", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: streamBudget}).Do(req)
+	if err != nil {
+		t.Fatalf("G-ABSSCO harness: POST /v1/ask: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("G-ABSSCO harness: POST /v1/ask returned %d, want 200 (an ANSWER, docs/07 §3).", resp.StatusCode)
+	}
+
+	var envelope struct {
+		Kind   string      `json:"kind"`
+		Class  string      `json:"class"`
+		Claims []wireClaim `json:"claims"`
+	}
+	seen := false
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 0, 1<<20), 1<<22)
+	for sc.Scan() {
+		line := sc.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		var probe struct {
+			Kind string `json:"kind"`
+		}
+		payload := []byte(strings.TrimPrefix(line, "data: "))
+		if json.Unmarshal(payload, &probe) != nil || probe.Kind != "answer" {
+			continue
+		}
+		if err := json.Unmarshal(payload, &envelope); err != nil {
+			t.Fatalf("G-ABSSCO harness: decoding the terminal envelope: %v", err)
+		}
+		seen = true
+	}
+	if !seen {
+		t.Fatalf("G-ABSSCO harness: no terminal `result` envelope on /v1/ask (docs/07 §5.4).")
+	}
+
+	claims := make(map[string]wireClaim, len(envelope.Claims))
+	for _, c := range envelope.Claims {
+		claims[c.Text] = c
+	}
+	return claims
+}
+
+// bootGateSCD builds and runs the REAL gate-tagged scd. Env is built from scratch, not inherited: a stray
+// SC_GATE_*/SC_ENTAIL_* in the developer's shell would make this arm lie about which backend answered.
+func bootGateSCD(t *testing.T) (base, token string) {
+	t.Helper()
+	root := repoRoot(t)
+	dir := t.TempDir()
+	runDir := filepath.Join(dir, "run")
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		t.Fatalf("G-ABSSCO harness: %v", err)
+	}
+
+	bin := filepath.Join(dir, "scd")
+	build := exec.Command("go", "build", "-tags", "gate", "-o", bin, "./cmd/scd")
+	build.Dir = root
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("G-ABSSCO: `go build -tags gate ./cmd/scd` failed:\n%s", out)
+	}
+
+	env := []string{"HOME=" + dir, "PATH=/usr/bin:/bin:/usr/sbin:/sbin"}
+	cmd := exec.Command(bin, "--run-dir", runDir)
+	cmd.Dir = root
+	cmd.Env = env
+	logPath := filepath.Join(dir, "scd.log")
+	logf, err := os.Create(logPath)
+	if err != nil {
+		t.Fatalf("G-ABSSCO harness: %v", err)
+	}
+	cmd.Stdout, cmd.Stderr = logf, logf
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("G-ABSSCO harness: starting scd: %v", err)
+	}
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+			_, _ = cmd.Process.Wait()
+		}
+		_ = logf.Close()
+	})
+
+	addrPath := filepath.Join(runDir, "address")
+	tokPath := filepath.Join(runDir, "token")
+	deadline := time.Now().Add(bootBudget)
+	for time.Now().Before(deadline) {
+		a, aerr := os.ReadFile(addrPath)
+		k, kerr := os.ReadFile(tokPath)
+		if aerr == nil && kerr == nil && len(bytes.TrimSpace(a)) > 0 && len(bytes.TrimSpace(k)) > 0 {
+			return strings.TrimSpace(string(a)), strings.TrimSpace(string(k))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	b, _ := os.ReadFile(logPath)
+	t.Fatalf("G-ABSSCO harness: scd never wrote .run/address + .run/token within %s.\nscd log:\n%s", bootBudget, b)
+	return "", ""
+}
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal(fmt.Sprint("G-ABSSCO: could not find repo root (no go.mod above the test dir)."))
+		}
+		dir = parent
+	}
+}

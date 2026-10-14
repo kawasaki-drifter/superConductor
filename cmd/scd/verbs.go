@@ -488,19 +488,41 @@ func setDomainString(dom map[string]json.RawMessage, key, value string) {
 // access to the immediately preceding turn elsewhere). "" when there is no thread or no prior turn — today's
 // behaviour, byte-for-byte unchanged.
 func threadQuestionsBlock(turns []threadTurn) string {
-	if len(turns) == 0 {
+	qs := priorQuestionsOldestFirst(turns)
+	if len(qs) == 0 {
 		return ""
 	}
+	return threadQuestionsMarker + strings.Join(qs, "\n")
+}
+
+// priorQuestionsOldestFirst extracts a thread's own prior turns' QUESTION text, oldest first (reading
+// order) — `turns` itself is newest-first (threadContext's own order, chosen for O(1) access to the
+// immediately preceding turn elsewhere). Shared by threadQuestionsBlock (the prompt section) and
+// threadFusedRetrievalQuery (T10's retrieval fusion, below) so the two cannot drift on what "a thread's
+// prior questions" means.
+func priorQuestionsOldestFirst(turns []threadTurn) []string {
 	qs := make([]string, 0, len(turns))
 	for i := len(turns) - 1; i >= 0; i-- {
 		if q := turns[i].question; q != "" {
 			qs = append(qs, q)
 		}
 	}
+	return qs
+}
+
+// threadFusedRetrievalQuery is T10's own mechanism (gates/L3.7/CONTRACT.md §1 T10, `24THREAD-P2`):
+// ORDINARY retrieval's own query must carry the thread's prior-turn text, not just the bare current-turn
+// question — otherwise a follow-up whose own text shares no token with any corpus passage can never
+// retrieve a passage the thread's PRIOR question's own terms point at, even when that passage was never
+// previously cited (a cited chunk's own re-fetch is T9's threadChunks, a different mechanism — see
+// CONTRACT.md's own table note distinguishing the two axes). No prior turns (or none carrying a non-empty
+// question) leaves this exactly the bare question — today's unthreaded behaviour, byte-for-byte.
+func threadFusedRetrievalQuery(question string, turns []threadTurn) string {
+	qs := priorQuestionsOldestFirst(turns)
 	if len(qs) == 0 {
-		return ""
+		return question
 	}
-	return threadQuestionsMarker + strings.Join(qs, "\n")
+	return question + " " + strings.Join(qs, " ")
 }
 
 // threadChunks re-fetches, BY ID, the chunks behind a thread's own prior turns' citations — the current
@@ -838,7 +860,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// L3.7: the thread's own prior turns' CITED chunks are re-fetched BY ID (CONTRACT §0 exception 2 —
 	// never prior answer prose) and unioned into the SAME set-level admission pass as the ordinarily-
 	// retrieved chunks, so coreference through a thread is re-grounded exactly like any other evidence.
-	known, admitted, contextText := e.retrieveKnown(question, e.threadChunks(tc.turns))
+	known, admitted, contextText := e.retrieveKnown(threadFusedRetrievalQuery(question, tc.turns), e.threadChunks(tc.turns))
 	sw.event("stage", wireStage{Stage: "retrieved"}) // B6: no claim/corpus content, safe to emit now
 	// Roster injection: the model knows what it is and which tier answers this question.
 	// Ten words of context; the model can cite it if the operator asks directly.

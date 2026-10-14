@@ -171,6 +171,27 @@ var threadScaleChunk = knowledge.Chunk{
 	InjectionTag: "",
 }
 
+// threadFuseNewID/threadFuseSentinelText are T10's own fixture chunk identity and text
+// (gates/L3.7/CONTRACT.md §2 item 7; `24THREAD-P2`) — frozen by the gate's own test
+// (gates/L3.7/g_l37_wire_test.go), reproduced here verbatim so the fixture and the gate cannot drift.
+const (
+	threadFuseNewID        = "thread-fuse-new-1"
+	threadFuseSentinelText = "FUSESENT-4471: the Harrow programme is the designated successor once the legacy unit retires."
+)
+
+// threadFuseChunk is T10's own fixture chunk: reachable through `e.retrieve` ONLY when the query it is
+// actually called with carries the trigger term "harrow" (case-insensitive) — never a member of
+// `fixtureCorpus`/`e.corpus`, and never cited by any turn (unlike T9's threadScaleChunk), so the ONLY
+// path a follow-up can reach it through is ordinary retrieval seeing a FUSED query — T9's threadChunks
+// re-fetch-by-citation-id has nothing to re-fetch here by construction.
+var threadFuseChunk = knowledge.Chunk{
+	ID:           threadFuseNewID,
+	DocID:        "fixture-doc-7",
+	Text:         threadFuseSentinelText,
+	Provenance:   "fixture-corpus",
+	InjectionTag: "",
+}
+
 // scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
 // any transcript. It proposes two MEASURED claims — one citing the corpus-KNOWN id (must survive
 // grounding as measured) and one citing a corpus-ABSENT id (must be downgraded to ungrounded by the
@@ -751,6 +772,20 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 		})
 	}
 
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 7, T10): `threadfuse echo` is this unit's own cause-side echo
+	// (T3's idiom), dumping the full transcript this Turn call actually received — the gate inspects it
+	// for `threadFuseSentinelText` to observe whether ordinary retrieval's own query was thread-fused
+	// (`24THREAD-P2`). `fuseFollowupQuestion`'s own bare text shares no token with the trigger or the
+	// sentinel (CONTRACT §2 item 7), so this claim carries no citation of its own — same discipline T9's
+	// "scalecheck echo" branch uses.
+	if gateAskedAbout(msgs, "threadfuse echo") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      echoClaimPrefix + fullTranscript(msgs),
+			Citations: nil,
+			Class:     "ungrounded",
+		})
+	}
+
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err
@@ -855,17 +890,31 @@ func (s *server) wireVerbs() {
 	// and makes `threadChunks`'s own re-fetch the ONLY path `threadScaleChunk` can reach a follow-up's
 	// drafting context through — which is what T9 is actually for.
 	threadScaleSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadScaleChunk)
+	// T10's own superset (CONTRACT §2 item 7) — `threadFuseChunk` reachable ONLY under a query carrying
+	// "harrow", independent of T9's own "scalecheck seed" superset above. Combined into one map for
+	// chunksByID below (a plain lookup table — harmless that it also knows a chunk no turn ever cites).
+	threadFuseSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadFuseChunk)
+	allSupersets := append(append([]knowledge.Chunk{}, threadScaleSuperset...), threadFuseChunk)
 	plainRetrieve := fixtureRetrieve(fixtureCorpus)
 	scaleSeededRetrieve := fixtureRetrieve(threadScaleSuperset)
+	fuseSeededRetrieve := fixtureRetrieve(threadFuseSuperset)
 	s.verbs = &verbEngine{
 		corpus: fixtureCorpus,
 		retrieve: func(query string, k int) []knowledge.Chunk { // 24RET-P1: query-aware over the fixture (same seam as prod)
-			if strings.Contains(strings.ToLower(query), "scalecheck seed") {
+			q := strings.ToLower(query)
+			switch {
+			case strings.Contains(q, "scalecheck seed"):
 				return scaleSeededRetrieve(query, k)
+			case strings.Contains(q, "harrow"):
+				// T10 (24THREAD-P2): fired whenever the ACTUAL query string carries the trigger term —
+				// true for a bare question that names it directly (turn 1) AND for a follow-up query
+				// fused with a thread's prior-turn text that named it (turn 2, only if the fix fuses).
+				return fuseSeededRetrieve(query, k)
+			default:
+				return plainRetrieve(query, k)
 			}
-			return plainRetrieve(query, k)
 		},
-		chunksByID:    fixtureChunksByID(threadScaleSuperset),
+		chunksByID:    fixtureChunksByID(allSupersets),
 		provider:      scriptedProvider{},
 		rtr:           rtr,
 		class:         "unclassified",

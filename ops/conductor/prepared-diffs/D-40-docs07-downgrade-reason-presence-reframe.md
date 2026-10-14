@@ -1,10 +1,16 @@
 # Prepared: `docs/07-APP-API.md` §4 amendment — `downgrade_reason` collapses to a PRESENCE-keyed signal
 # (D-40, authoring the reframe `D-39` bind 3 ordered)
 
-> **NOT YET RULED.** Filed as `D-40` in `ops/conductor/DECISIONS-PENDING.md` for adjudicator ratification
-> (`D-39` bind 3: the reframe "returns through this same `D-15`/`D-30`/`D-37`/`D-38` channel for
-> adjudicator ratification before the operator applies it"). Proposer never equals decider — the reviewer
-> drafts, the reviewer does not rule. Staged, not applied.
+> **RATIFIED 2026-10-14 (D-40 ruling, delegated) — option A adopted as drafted.** See
+> `ops/conductor/DECISIONS-LOG.md` D-40. `downgrade_reason` is retired; `citation_withheld` (bool,
+> `omitempty`, presence-keyed) replaces it, exactly as written below. Options B and C are declined — a
+> bool with no enum to extend is the structural fix; a string, sentinel or otherwise, is the discipline
+> that already failed twice (`D-37`/`D-38`). Staged, not applied: the operator's own word still lands this
+> on `docs/07-APP-API.md` §4, same channel as `D-15`/`D-30`/`D-37`/`D-38`. Once applied, the reviewer
+> lane re-authors `gates/grounding-frame-class/CONTRACT.md` and `gates/grounding-projection/CONTRACT.md`
+> against `citation_withheld` in the SAME round, then `gates/grounding-veto-coverage/CONTRACT.md`,
+> `gates/provenance-class-closure/CONTRACT.md`, and `gates/grounding-absence-cap/CONTRACT.md` — each
+> CONTRACT-first, before the builder wires any of the three (D-40 binds 2–3).
 
 `docs/07-APP-API.md` §4's own header rule routes this through the same prepared-diff channel `D-30`/
 `D-37`/`D-38` already used. It does not touch `docs/07-APP-API.md` directly.

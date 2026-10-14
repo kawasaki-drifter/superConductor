@@ -3,6 +3,78 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-40 — `D-39` bind 3 ordered the reviewer to draft the mechanism-independent `downgrade_reason` reframe (presence-keyed, never diagnosis-keyed), superseding the HELD `D-37`/`D-38` drafts. Draft filed: `ops/conductor/prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md`. Does the adjudicator ratify this shape, and which option (A/B/C)? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE (same channel as `D-30`/`D-36`/`D-37`/`D-38`/`D-39` — ordinary build-phase product-API
+scoping under `docs/07-APP-API.md` §4's own header rule, not reserved-set territory; nothing here relaxes
+a `docs/00` §3 invariant, touches a constitution doc, or is a physical/distribution/MBOM act). Option
+**A** adopted as drafted: `downgrade_reason` (string, closed 3-member set) is RETIRED; `citation_withheld`
+(bool, `omitempty`) replaces it, asserting presence only — never which mechanism, never why.**
+
+**Independently verified before ruling, not taken from the draft's own characterisation.**
+`grep -rn "downgrade_reason\|DowngradeReason\|downgradeReason" --include=*.go --include=*.swift .`
+confirms every hit is internal (`cmd/scd/attribute.go`, `cmd/scd/verbs.go`, `api/grounding/*.go`,
+`services/agent/*.go`) or test/gate code — zero Swift call sites, zero non-gate consumer branching on a
+specific member value. Read `gates/grounding-frame-class/g_frc_the_frame_is_a_class_not_a_word_list_test.go:450-452`
+and `gates/grounding-projection/g_prj_a_projection_is_not_a_citation_test.go:539-542` directly: both
+gates' own comments state "asserts MEMBERSHIP, never a specific member" against an identical
+`validDowngradeReasons = map[string]bool{"frame": true, "projection": true, "adjunct": true}` — confirming
+the draft's claim that re-authoring both CONTRACTs for this reframe is a type/membership-line edit, not a
+re-derivation of either gate's property. Read `docs/07-APP-API.md` §4 directly (lines 177-196, 286-288):
+HEAD still carries the original three-member string set; neither `D-37`'s `"support"` nor `D-38`'s
+`"class"` has landed, consistent with both being HELD per `D-39`.
+
+**The one consideration against, weighed before adopting.** The draft's own Option B (retype only, keep
+the name `downgrade_reason`) is cheaper in diff size than A — zero rename churn across `cmd/scd/verbs.go`'s
+JSON tag and every doc reference — and ships the identical structural guarantee (a bool has no slot to
+grow a seventh enum member into, which is the property this reframe actually needs). If the field's NAME
+carried no normative weight, B would be the lower-cost choice for the same effect. It does carry weight:
+`D-39` bind 3's own mandate reads "never diagnosis-keyed... applies with full force to rejecting any name
+... that implies WHY a given mechanism fired," and `downgrade_reason` — kept as a name while the field
+stops carrying a reason — is not a cosmetic mismatch, it is the exact `docs/04` #5 shape (a name asserting
+behaviour the field does not carry) that `D-37` already invoked once in this same arc to reject
+`"contradiction"` and that `D-38` invoked again to force a disclaimer onto `"class"`. A rule that polices
+every member name for this failure and then leaves it standing in the CONTAINER's own name would be
+inconsistent with itself. B is therefore not an equally-good cheaper alternative; it reintroduces, at the
+field-name level, the precise defect the member-name level was just cleaned of. C (keep `string`, collapse
+to one sentinel) fails the same test more directly: a string sentinel is a convention a future author can
+extend by adding a second one, the exact one-case-at-a-time growth `D-37` flagged and `D-38` tried to cap
+by rule ("the last single-member extension") — a rule that held for roughly one sitting before a sixth
+mechanism arrived anyway. `docs/03` §1's own diagnosis applies here without modification: *"Be more
+careful is not a fix. The fix is structural."* A bool is the structural fix; a disciplined string
+convention is the thing that already failed twice.
+
+**Why this is in-delegation.** `docs/07-APP-API.md` is not one of the four constitution documents
+(`docs/00`/`02`/`03`/`04`) mechanically denied to conductor roles, and its own §4 header routes
+product-API invention through the prepared-diff channel precisely because it is an ordinary,
+frequently-revised wire spec, not a frozen invariant. `D-30`/`D-37`/`D-38`/`D-39` already established this
+exact class of question (closed-set membership / wire shape for `downgrade_reason`) as adjudicator-rulable;
+this is the same class, one level up (the shape of the signal itself, not a new member of it), decided by
+the same reasoning.
+
+**Binds:**
+1. `ops/conductor/prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md`'s Option A text is
+   RATIFIED — staged, not applied. The operator's own word lands it on `docs/07-APP-API.md` §4, same
+   channel as `D-15`/`D-30`/`D-37`/`D-38`.
+2. `ops/conductor/prepared-diffs/D-37-docs07-support-downgrade-reason.md` and
+   `.../D-38-docs07-class-downgrade-reason.md` stay HELD, superseded by this ratification — their
+   root-cause analyses (the base support veto; class-token closure) remain valid as two of the mechanisms
+   `citation_withheld` must cover; their literal enum-string application is retired, not merely postponed.
+3. Once the operator applies the diff, the reviewer lane — in the SAME round, so the wire is never left
+   half-migrated — re-authors `gates/grounding-frame-class/CONTRACT.md` §2a/§3 and
+   `gates/grounding-projection/CONTRACT.md` §2a/§3 against `citation_withheld` (mechanical: the type/
+   membership-check lines named above, no fixture's PASS/FAIL outcome moves), THEN authors
+   `gates/grounding-veto-coverage/CONTRACT.md` (`G-VCV-w`), `gates/provenance-class-closure/CONTRACT.md`
+   (`G-PCC-w`), and `gates/grounding-absence-cap/CONTRACT.md` (`G-ABSCAP-a/-b/-c`) against the same bool,
+   CONTRACT-first, before the builder wires any of the three. Each of the five gates owes its own
+   certifying mutant at acceptance, per `docs/03` §3 — none is written here.
+4. `OPEN-FINDINGS.md`'s `24CONF-P45` and `24GROUND-P58` rows' Status updated to point at this ruling,
+   marked `delegated`.
+5. The internal, server-only `zeroReason` diagnostic (`api/grounding/support.go`) is untouched by this
+   ruling and may continue to distinguish mechanisms for logging/debugging — this binds the WIRE only.
+
+**Proposer:** reviewer, 2026-10-13 (filed as `D-40`).
+
 ### D-39 — `gates/grounding-absence-cap`'s G-ABSCAP-a/-b/-c require the absence-capped claim to be SERVED on `/v1/ask`'s terminal envelope — a SIXTH distinct `servedOnly`-strips-the-witness cause, and `D-38`'s own ruling binds that a sixth mechanism "triggers the mandatory reframe... not a sixth wire member." Does the reframe happen now, or does G-ABSCAP-a/-b/-c stay honestly RED until it lands, matching `D-37`'s own precedent for `G-VCV-w`? — RULED 2026-10-13 (delegated)
 
 **Verdict: RULE (same channel as `D-30`/`D-36`/`D-37`/`D-38` — ordinary build-phase product-API scoping, not reserved-set territory). The mandatory reframe (`D-38` bind 5 / this item's own option 1) is triggered NOW. G-ABSCAP-a/-b/-c stay honestly RED in the interim, matching `D-37`'s established immediate-state precedent — but NOT as a seventh one-off wire member, and NOT by filing another enum-growth D-item. `D-37`'s and `D-38`'s own staged diffs (`"support"`, `"class"`) are HELD, not applied, and feed into the reframe rather than landing first.**

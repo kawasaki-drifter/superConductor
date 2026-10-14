@@ -5,6 +5,13 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(no items open)
+
+(D-40 ruled 2026-10-14 — option A adopted (`citation_withheld`, bool, presence-keyed), see DECISIONS-LOG.md)
+
+<details>
+<summary>D-40 — closed, text preserved for the record</summary>
+
 ### D-40 — `D-39` bind 3 ordered the reviewer to draft the mechanism-independent `downgrade_reason` reframe (presence-keyed, never diagnosis-keyed), superseding the HELD `D-37`/`D-38` drafts. Draft filed: `ops/conductor/prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md`, collapsing the growing named-mechanism closed set (`frame`/`projection`/`adjunct` landed, `support`/`class` held, absence-cap triggering) into one bool, `citation_withheld`. Does the adjudicator ratify this shape (and which option — A/B/C, the draft's own §"Options")?
 
 **Options:** (A, the draft's recommendation) rename+retype to `citation_withheld` (bool) — cleanest, forecloses the "reason" misreading, but touches two ALREADY-ACCEPTED green gates (`G-FRC`, `G-PRJ`) whose tests assert the current 3-member string set, named in the draft's own "cost" section, not buried; (B) retype only, keep the name `downgrade_reason` — same mechanical cost to `G-FRC`/`G-PRJ`, but ships a bool still named "reason", which the draft argues re-commits the exact `docs/04` #5 shape this reframe exists to retire; (C) keep `string` type, collapse values to one sentinel — avoids a JSON type change for a consumer that does not exist (confirmed: zero Swift/app call sites today), and leaves a string slot a future author could be tempted to extend, the failure mode this reframe exists to foreclose; (D) decline to ratify, send back for a different shape entirely.
@@ -12,6 +19,8 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 **Recommendation:** A. No shipped or designed app consumer reads this field today (verified by repo-wide grep before drafting), so the type change costs nothing externally; the two already-green gates' own CONTRACT text (§2a) already states their property is "membership in the set, never a specific member," so retyping them to a bool is a mechanical edit to the membership-check lines, not a re-derivation of either property — the draft spells out exactly which lines change and asserts no fixture's PASS/FAIL outcome moves. B is strictly worse than A at equal cost (ships the same "reason"-shaped name problem this diff exists to fix). C reopens the one-case-at-a-time extension risk `D-37`/`D-38` each had to resist once already, for a compatibility concern that does not exist.
 
 **Proposer:** reviewer, 2026-10-13.
+
+</details>
 
 (D-39 ruled 2026-10-13, see DECISIONS-LOG.md)
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"os"
 	"strings"
@@ -30,6 +31,21 @@ func modelServerRoot() string {
 	return strings.TrimSuffix(strings.TrimRight(applianceEndpoint(), "/"), "/v1")
 }
 
+// modelServerProbeModel names the model the probe's /api/generate leg asks for. A real Ollama rejects a
+// body with no (or empty) "model" field outright (24SERVE-P3, measured: POST {} -> 404 "model '' not
+// found"), so the probe must name one the loadout actually guarantees is loaded, not an arbitrary string
+// — a cold model load on an otherwise-healthy server would blow modelServerProbeBudget() for a reason
+// unrelated to the thing being measured. Reuses SCD_EMBED_MODEL (same env var and default scd's own
+// embedder resolves, verbs_prod.go) rather than inventing a second knob for "which model is pinned
+// resident": the embed model is the one this appliance already keeps loaded via keep_alive (docs/05 §3.1,
+// "Embed model always-resident").
+func modelServerProbeModel() string {
+	if m := strings.TrimSpace(os.Getenv("SCD_EMBED_MODEL")); m != "" {
+		return m
+	}
+	return "nomic-embed-text"
+}
+
 // probeModelServer reports "ok" iff a budgeted GET {root}/api/ps (is the server itself up and tracking
 // models) AND a budgeted POST {root}/api/generate (does generation actually complete) both succeed
 // within modelServerProbeBudget(); "unresponsive" otherwise. /api/ps alone is not sufficient — the
@@ -55,7 +71,20 @@ func probeModelServer() string {
 		return "unresponsive"
 	}
 
-	genReq, err := http.NewRequest(http.MethodPost, root+"/api/generate", bytes.NewReader([]byte("{}")))
+	genBody, err := json.Marshal(struct {
+		Model   string `json:"model"`
+		Prompt  string `json:"prompt"`
+		Stream  bool   `json:"stream"`
+		Options struct {
+			NumPredict int `json:"num_predict"`
+		} `json:"options"`
+	}{Model: modelServerProbeModel(), Prompt: "", Stream: false, Options: struct {
+		NumPredict int `json:"num_predict"`
+	}{NumPredict: 1}})
+	if err != nil {
+		return "unresponsive"
+	}
+	genReq, err := http.NewRequest(http.MethodPost, root+"/api/generate", bytes.NewReader(genBody))
 	if err != nil {
 		return "unresponsive"
 	}

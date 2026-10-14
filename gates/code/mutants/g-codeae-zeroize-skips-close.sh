@@ -27,14 +27,16 @@ import sys
 path = sys.argv[1]
 anchor = '''			shredEffect := func() error {
 				if s.codeAgent != nil {
-					s.codeAgent.endSessionForZeroize()
+					unlockActMu := s.codeAgent.endSessionForZeroize()
+					defer unlockActMu()
 				}
 				return cryptoshred.Shred(shredHalves...)
 			}'''
 replacement = '''			shredEffect := func() error {
 				// MUTANT g-codeae-zeroize-skips-close: the session-close guard never runs.
 				if false {
-					s.codeAgent.endSessionForZeroize()
+					unlockActMu := s.codeAgent.endSessionForZeroize()
+					defer unlockActMu()
 				}
 				return cryptoshred.Shred(shredHalves...)
 			}'''

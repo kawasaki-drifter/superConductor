@@ -15,7 +15,7 @@ if [ ! -f "${target}" ]; then
     exit 1
 fi
 
-perl -0pi -e 's/(\tsw\.codeStage\(stagePlanning\)\n)\n(\tvar checks \[\]codeagent\.CheckSummary)/$1\n\tsw.event("token", map[string]string{"token": task}) \/\/ MUTANT g-codea: a draft leaks onto the wire\n\n$2/' "${target}"
+perl -0pi -e 's/(\tsw\.codeStage\(stagePlanning\)\n)\n(\tloop, err := agent\.NewLoop)/$1\n\tsw.event("token", map[string]string{"token": task}) \/\/ MUTANT g-codea: a draft leaks onto the wire\n\n$2/' "${target}"
 
 # Verify against CODE (docs/04 #5), not a comment.
 if ! grep -q 'MUTANT g-codea' "${target}"; then

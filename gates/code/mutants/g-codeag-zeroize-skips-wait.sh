@@ -20,9 +20,21 @@ python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
 anchor = '''	e.actMu.Lock()
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			e.actMu.Unlock()
+		}
+	}()
 	var endingDone chan struct{}
 	if e.checkRunning || e.taskCheckRunning {'''
 replacement = '''	e.actMu.Lock()
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			e.actMu.Unlock()
+		}
+	}()
 	var endingDone chan struct{}
 	if false { // MUTANT g-codeag-zeroize-skips-wait: zeroize never waits for an in-flight jailed run.'''
 with open(path) as f:

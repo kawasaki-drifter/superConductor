@@ -26,7 +26,7 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''			shredHalves = append(shredHalves, knowledge.CodeMirrorHalf(codeRoot(*runDir)))'''
+anchor = '''			shredHalves = append(shredHalves, mirrorHalf)'''
 replacement = '''			// MUTANT g-codes: the sixth half (code mirror root) is never appended to shredHalves'''
 with open(path) as f:
     src = f.read()

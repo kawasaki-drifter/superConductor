@@ -17,8 +17,8 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-field_anchor = '\tMaxTokens      int            `json:"max_tokens"`\n'
-literal_anchor = "\t\tMaxTokens:      maxTurnTokens,\n"
+field_anchor = '\tMaxTokens       int            `json:"max_tokens"`\n'
+literal_anchor = "\t\tMaxTokens:       maxTurnTokens,\n"
 with open(path) as f:
     src = f.read()
 if src.count(field_anchor) != 1:

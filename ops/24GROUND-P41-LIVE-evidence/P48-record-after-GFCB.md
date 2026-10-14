@@ -213,3 +213,15 @@ fused into `retrieveKnown`'s query): unchanged. Original set 11 of 13 and 3 of 3
 admitted, 8 of 8 unsupported refused; 203 of 343. Candidate set 0 of 38 admitted, 0 of 14 controls admitted.
 Expected for both: PERF-P1 reuses the verdict the veto already agreed with, and the record set is single-turn so
 thread fusion cannot touch it. `gates/L3.8` X10d/X10i red as before.
+
+## Addendum, 12:40 on 14 Oct BST: after the frame-clause-boundary amendment FCB-5/FCB-6 (`c858e8a7e`, `24GROUND-P53` group A)
+
+Replays at `e541aaf45` (includes `c858e8a7e`, the builder's FCB-5/FCB-6 amendment to `api/grounding/support.go`
+gated by r301 against the real on-box entailer; accepted by r305): **the first movement since the record set was
+cut.** Record **10 of 46** supported admitted (was 8), 8 of 8 unsupported still refused; 205 of 343 (was 203).
+Candidate set **2 of 38** admitted — rows 07 and 12, both group A (frame / other clause, "likely"), exactly the
+mechanism the amendment targets — and **0 of 14 controls** admitted. Original set unchanged, 11 of 13 and 3 of 3
+(the two L22A2 dog-handler sentences still refused — group C adjunct scope, not group A). `gates/L3.8` X10d/X10i
+red as before. Group A's other eleven rows (17, 19, 20, 21, 42, 60, 64, 24, 26, 27, 28) did not move; their
+frames are "may", "can", "approximately", "could" — the amendment's FCB-5/6 shapes cover "likely". Not in the
+l38e bundle (`efee5c603`).

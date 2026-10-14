@@ -102,3 +102,22 @@ the next. A single task run that exceeds ten minutes is stopped and recorded as 
 reason; no other limit is added to the product's own. Report what was NOT built and what was not tried
 against a real model (the builder does not start a real-model run to find out — `--selfcheck` and the
 gates are its evidence; the first real run is the hand's and is expected to shake out boot problems).
+
+## Amendment 2026-10-14 09:23 (operator's hand, from run-1 ABORTED — `24CODE-P40`)
+
+Run-1 was aborted at 09:20: the `gemma4:26b` entrant's first turn ran ~100 minutes and 250k tokens on a single
+`/chat/completions` request after the driver's ten-minute watchdog had closed the client, because Ollama's
+non-streaming path does not stop a generation when the client goes, and the product sends no `max_tokens`.
+Two things change, both the builder's:
+
+1. **Reset after timeout.** When a task run is stopped by the ten-minute limit, the driver issues `ollama stop <tag>`
+   for THAT entrant's tag before starting the next task, waits for `/api/ps` to no longer list the tag (bounded,
+   30 s), and records `"reset_after_timeout": true` on the stopped task's row. This is the one `ollama` command the
+   driver may issue mid-run; it never stops a tag it did not bind. Gated as G-CEVAL-f with a scripted shape.
+2. **The product bound comes first.** `24CODE-P40`'s D-14 (`max_tokens` = `maxTurnTokens` on every Turn;
+   `finish_reason:length` is a Turn error) lands in the product before run-2; the driver does not add a second
+   cap of its own ("no other limit is added to the product's own" stands).
+
+Run-2 uses a fresh `--out` (`ops/CODE-EVAL-evidence/run-2.txt`); run-1's files stay as the record of the defect.
+A model that hits the cap in run-2 scores a fail on that task — that is evidence about the entrant, not an
+instrument fault.

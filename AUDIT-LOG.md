@@ -7739,3 +7739,96 @@ pass should take §4b up again if several more units land first without one runn
 **Housekeeping:** both disposable test files (`api/grounding/zzprover_challenger_test.go`, `services/
 agent/zzprover_challenger_test.go`) deleted after measurement; `git status --short` confirmed clean of
 them before committing this pass's findings.
+
+## 2026-10-14 -- PROVER PASS 217 (out-of-loop falsifier) at HEAD `ee10f6091` (previous pass: 216 at `8def1211d`)
+
+**Units accepted since pass 216 (orientation diff, `8def1211d..ee10f6091`, 18 commits):** `gates/
+conductor-rails` G-RAIL-j (24CONF-P44, content-snapshot dirty-revert detection) -- ACCEPTED `c5db52ba7`,
+10/10 mutants RED. `gates/retrieval-corpus-disjointness` G-RCD (24RETR-P25) -- ACCEPTED `032fe4382`.
+`gates/orphan-publish` G-P41-ORPHAN (24SPILL-P41) -- ACCEPTED `37cc0f92c`. `D-38` (provenance-class-
+closure downgrade_reason extension) and `D-39` (holds `D-38`'s diff, triggers a mechanism-independent
+reframe instead) both RULED. `gates/grounding-absence-cap` (G-ABSCAP, 24GROUND-P58): only G-ABSCAP-d is
+green; a/b/c are correctly NOT YET accepted (RED on their own gate's scripted-model fixture, not on the
+underlying logic -- confirmed by direct execution this pass, see below). `gates/guard-adapter` (24GUARD-P2
+dispatch) is gate-authored and builder-greened (`9687a9d47`) but has no recorded mutant pass yet --
+correctly not yet falsifiable, noted and skipped, same discipline passes 215/216 used for their own
+in-flight items.
+
+**Filed `24GROUND-P59` (HIGH).** Read `gates/grounding-absence-cap/CONTRACT.md` end to end against the
+real `cmd/scd/attribute.go` source (not trusting the CONTRACT's own narrative) and found the fix for
+`24GROUND-P58` (the operator's own 2026-10-13 20:55 LIVE-measured false absence claim) is a TWO-AXIS
+check -- which verb phrasings count, and whether the subject is the corpus/context/documents themselves
+(`absenceSelfReferenceMarkers`, seven hand-typed literal substrings). First ran the actual gate
+(`go test -tags gate -run TestGABSCAP -v ./gates/grounding-absence-cap/...`) to separate "wire-blocked"
+from "logic-wrong" for a/b/c -- confirmed the RED is a scripted-model fixture gap (the door only proposes
+2 of the 4 CONTRACT-named claims), not a defect in `assertsAbsence` itself, which reads as fully correct
+for all four CONTRACT.md §3 fixture sentences by direct source inspection. Then probed the SECOND axis the
+same way `24GROUND-P58` itself was discovered -- generator paraphrase diversity -- rather than re-checking
+the four fixture sentences the CONTRACT already covers: a disposable probe (`cmd/scd/
+zzprover_abscap_selfref_coverage_test.go`, `!gate`, same package/convention as the ACCEPTED `attribute_
+absence_test.go`, deleted after) called the real unexported `assertsAbsence` directly, holding the exact
+live-measured verb shape constant and varying only the self-reference tail across 13 ordinary near-
+synonyms. **10 of 13 return `false` (not capped)** -- "these documents", "this corpus", "these materials",
+"the source material", "the sources provided", "the supplied documents", "the provided material/
+information", bare "the documents" -- true only for the two phrasings containing a listed substring
+verbatim ("the corpus provided", "the context"). Each is a verbatim quote (score 1.0 under the lexical
+veto; backend-independent by the CONTRACT's own §1 reasoning, so this transfers to the real entailer
+without re-measuring there). Same reachability class as `24GROUND-P58` (ordinary paraphrase, no
+adversary), same IMMUTABLE violation (`docs/00` §3), same file -- graded HIGH to match. Composes with,
+does not restate, the already-filed/already-ruled `D-39` wire gap: today neither covered nor uncovered
+absence claims reach the wire as `measured` (capped internally or `servedOnly`-stripped), so this finding
+is about the mechanism's own completeness once `D-39`'s reframe lands. Full detail:
+`AUDIT-FINDINGS-2026-10-14-24GROUND-P59.md`.
+
+**Cleared, not disputed, this pass:** `gates/retrieval-corpus-disjointness` -- traced the one mention of a
+DIFFERENT, uncommitted "round 2" training corpus (`eval/phase2/BAKEOFF-RESULTS.md`) and confirmed it is
+moot (`24RETR-P21` CLOSED 2026-09-27, student model never shipped either round); the gate's own scope (the
+one frozen, committed corpus file) is sound for its stated purpose. `services/knowledge.
+SweepOrphanedPublish` (G-P41-ORPHAN) -- hypothesised a cross-process race mirroring the `24RETR-P5`
+corpus-loss incident (a second `scd`'s boot-time sweep deleting a first, still-alive `scd`'s legitimate
+in-flight publish temp); traced `cmd/scd/main.go`'s actual call order and confirmed `knowledge.
+AcquireStoreLock` (flock, `LOCK_NB`) is acquired before `OpenSealed`/`SweepOrphanedPublish` on the exact
+same path and held through the entire close via LIFO defer ordering -- a second process fails the lock and
+exits before ever reaching the sweep, so the race does not materialise; also checked the other two
+`.tmp-*` creators (`dekblob.go`, `seal_commitment.go`) for a glob-pattern collision -- both scope to their
+own target file's basename, no collision. `gates/conductor-rails` G-RAIL-j's actual mechanism (`post()`'s
+content-snapshot-and-restore in `scripts/hooks/guard-bash.sh`) read line-by-line against several adjacent
+edge cases (already-deleted protected files, multi-step single-command reverts, cross-session concurrency)
+-- all either structurally impossible given the hook's own keying or already handled by the
+restore-on-content-mismatch logic (broader than a revert-to-HEAD check), no fresh gap found.
+
+**Tripwires -- all 5 standing ones individually re-run, not assumed:** **seal-fails-closed**
+(`TestG_L23a_SoftwareKeyRefused`, `-tags gate`) -> PASS. **record-append-only**
+(`TestG22a_RecordIsAppendOnly`) -> PASS. **no-unauthenticated-file-read**
+(`TestGStoreI_TraversalTagFailsClosed`) -> PASS. **sandbox-denies-network**
+(`TestG12a_NetworkDeniedByEnforcement`, `-tags 'gate livegate'`) -> PASS. **provenance-never-launders**
+(`TestG13e_MlxLabelledSwapStillRefused`, same tags) -> **UNREACHABLE-PER-ROUND, same diagnosed cause as
+passes 213/214/215/216 (now FIVE consecutive passes)**: HTTP 503, "no eligible, available model for
+capability 'reason' at classification 'unclassified'", not the DIGEST-mismatch signature the oracle
+requires -- the roster/loadout precondition is unchanged across five consecutive passes now; flagged again
+per this role's own §3 discipline -- a staleness this long is itself worth a reviewer/adjudicator look, not
+re-diagnosed as new.
+
+**Probe classes run:** (1) orientation diff against pass 216's recorded HEAD, separating ACCEPTED units
+from gate-authored-but-not-yet-mutant-passed ones (`gates/guard-adapter`) and correctly skipping the
+latter. (2) direct execution of a gate believed (per its own commit message) to be partially RED for a
+specific, named reason -- confirmed the reason by running it, rather than trusting the commit message.
+(3) direct execution of the real unexported production function behind an accepted CONTRACT's central
+claim, reading the source line-by-line first rather than reasoning from the CONTRACT's prose. (4) a
+paraphrase-coverage sweep of a newly-introduced enumeration, mirroring the exact discovery axis
+(generator paraphrase diversity) the finding this unit fixes was itself found on, instead of re-running
+the CONTRACT's own frozen fixtures. (5) two seam/race hypotheses chased to ground via call-order tracing
+in real boot code (`cmd/scd/main.go`, `services/knowledge/sealed_open.go`) rather than left as untested
+suspicion -- both cleared, recorded as such. (6) full standing-tripwire re-execution, all 5 individually,
+by exact function name and build tags. (7) full-tree integrity (`sh scripts/citations.sh --check`,
+`sh scripts/lineage.sh --check`, `TestG09`) confirmed clean both before and after the disposable probe
+file existed, and again after `OPEN-FINDINGS.md`'s line-count-preserving-append discipline (472->473
+lines, exactly one row added).
+
+**No §4b this pass** (deep re-read of `docs/00`) -- this pass's falsification effort went to the newly-
+accepted/newly-adjacent-to-accepted grounding-absence-cap surface instead, itself a §1 property-level
+question reached by reading `docs/00` §3's own asymmetry as cited by the CONTRACT, not by a fresh read of
+the whole file. Next pass should take §4b up in full if several more units land first without one running.
+
+**Housekeeping:** the disposable probe file (`cmd/scd/zzprover_abscap_selfref_coverage_test.go`) deleted
+after measurement; `git status --short` confirmed clean of it before committing this pass's findings.

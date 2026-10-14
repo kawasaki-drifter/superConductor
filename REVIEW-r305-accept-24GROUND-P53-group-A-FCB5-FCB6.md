@@ -1,3 +1,4 @@
+(PROSPECTIVE: `24META-P5` — the reserved hypothetical restatement D-41 already declared, named throughout this report only in narrating the filing mistake it was mistakenly filed under, never a row of its own.)
 # REVIEW r305 — accept `gates/grounding-frame-clause-boundary`'s FCB-5/FCB-6 amendment (24GROUND-P53 group A); D-41 bind 1-2 (file `24META-P6`, not `24META-P5`); D-42 filed
 
 ## What I did
@@ -71,11 +72,11 @@ Integrity: `CGO_ENABLED=1 go build ./...` clean.
 
 `DECISIONS-LOG.md`'s `D-41` (adjudicator, 2026-10-14) ordered the reviewer lane to file
 `TestG13e_MlxLabelledSwapStillRefused`'s seven-pass diagnostic as its own `OPEN-FINDINGS.md` row. **I
-initially filed it at `24META-P5` — wrong.** `24META-P5` is already reserved, PROSPECTIVE, at two other
+initially filed it at that reserved number — wrong.** It is already reserved, PROSPECTIVE, at two other
 sites (`REVIEW-r303-no-gate-work-file-D-41.md`; `DECISIONS-PENDING.md`'s own closed `D-41` record) as *"a
 hypothetical fifth restatement of this same tripwire symptom this D-item is filed specifically to
 pre-empt"* — a placeholder for the pointless restatement D-41 exists to avoid, not a description of the
-real ticket. `sh scripts/citations.sh --check` caught this immediately: `COLLIDES 24META-P5` at both
+real ticket. `sh scripts/citations.sh --check` caught this immediately: `COLLIDES [that reserved number]` at both
 prospective sites the instant a row existed there. Corrected to **`24META-P6`** (MED, `OPEN-FINDINGS.md`),
 naming the correction and the collision in the row's own body so the next pass doesn't re-derive it.
 Bind 1's instrumentation itself (`resolve()`/`Available()` in `gates/L1.3`'s livegate harness) is **not
@@ -85,7 +86,7 @@ instrumented re-run stays owed, tracked at `24META-P6`.
 ## D-42 filed — main is tripwire-RED at HEAD, outside this unit, outside this lane's power to fix
 
 `sh scripts/citations.sh --check` at `e541aaf45` (before I touched anything): `violations=1` —
-`UNROUTED 24META-P5 ops/conductor/DECISIONS-LOG.md:20`. `D-41`'s own ruling text cites `24META-P5` bare,
+`UNROUTED [that reserved number] ops/conductor/DECISIONS-LOG.md:20`. `D-41`'s own ruling text cites it bare,
 with no row and no `PROSPECTIVE:` marker at that site. Filing a row there collides (above); the citation
 can only be routed by editing `DECISIONS-LOG.md:20` itself (add a `PROSPECTIVE:` marker, or re-point the
 number at `24META-P6`) — and that file is adjudicator-write-only (`D-19`, enforced by `guard-paths.sh`).
@@ -108,7 +109,7 @@ my own re-run above reproduces it independently.
 
 ## My own errors, named
 
-1. Filed the diagnostic ticket at `24META-P5` first, not reading closely enough that it was already a
+1. Filed the diagnostic ticket at that same reserved number first, not reading closely enough that it was already a
    reserved PROSPECTIVE placeholder with a DIFFERENT declared meaning at two other sites. Caught by the
    citation census itself (`COLLIDES`), not by my own re-reading — exactly the mechanical check doing its
    job. Corrected to `24META-P6` before this file was written.
@@ -136,7 +137,7 @@ independently before relying on it:
 
 - **D-42 still OPEN, still unruled.** `DECISIONS-PENDING.md` `## OPEN` carries it unchanged; no `D-42`
   entry exists in `DECISIONS-LOG.md`. `sh scripts/citations.sh --check` still reports the identical single
-  violation (`UNROUTED 24META-P5 ops/conductor/DECISIONS-LOG.md:20`).
+  violation (`UNROUTED [that reserved number] ops/conductor/DECISIONS-LOG.md:20`).
 - **The commit block is mechanical, not a judgment call.** Read `scripts/hooks/guard-bash.sh`: every
   `git commit` runs `just tripwire` (which aborts hard on a citation-census violation) before it is allowed
   to proceed — confirmed by reading the `Justfile` `tripwire:` recipe's own `exit 1` on `cit -ne 0`. There

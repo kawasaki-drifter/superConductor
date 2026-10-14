@@ -19,17 +19,25 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '\t\t\t\tParameters:  schema,\n'
+decl_anchor = '\t\tschema, ok := tools.Schema(name)\n'
+param_anchor = '\t\t\t\tParameters:  schema,\n'
 with open(path) as f:
     src = f.read()
-if src.count(anchor) != 1:
-    print("g-codeat-placeholder-schema: anchor not found exactly once -- rotted", file=sys.stderr)
+if src.count(decl_anchor) != 1:
+    print("g-codeat-placeholder-schema: decl anchor not found exactly once -- rotted", file=sys.stderr)
     sys.exit(1)
-replacement = '\t\t\t\tParameters:  agent.ToolSchema(`{"type":"object"}`), // MUTANT g-codeat-placeholder-schema\n'
-src = src.replace(anchor, replacement, 1)
+if src.count(param_anchor) != 1:
+    print("g-codeat-placeholder-schema: param anchor not found exactly once -- rotted", file=sys.stderr)
+    sys.exit(1)
+# `schema` must still be declared (the `ok` refusal branch stays real and reachable), but the wire
+# value it mutates away from must not reference it, else `schema` reads as declared-and-unused.
+src = src.replace(decl_anchor,
+    '\t\t_, ok := tools.Schema(name) // MUTANT g-codeat-placeholder-schema: schema value discarded\n', 1)
+src = src.replace(param_anchor,
+    '\t\t\t\tParameters:  agent.ToolSchema(`{"type":"object"}`), // MUTANT g-codeat-placeholder-schema\n', 1)
 with open(path, "w") as f:
     f.write(src)
 PYEOF
 
-[ "$(grep -cF 'MUTANT g-codeat-placeholder-schema' "${target}")" = "1" ] || { echo "g-codeat-placeholder-schema: expected 1 marker -- mutation did not fully apply" >&2; exit 1; }
+[ "$(grep -cF 'MUTANT g-codeat-placeholder-schema' "${target}")" = "2" ] || { echo "g-codeat-placeholder-schema: expected 2 markers -- mutation did not fully apply" >&2; exit 1; }
 exit 0

@@ -236,3 +236,14 @@ FCB-5/6; mutant pass `849215f8e`): **held.** Record 10 of 46 supported admitted,
 range, not touching the veto: `475815979` (24SERVE-P2 + P1 verdict half: `defaultOllamaEndpoint` → `41434`,
 `com.superconductor.ollama` plist, model-server probe, `model_server` on `/v1/posture`) — the replay harness does
 not boot `scd` so it is unaffected; the dev instance pins `SC_OLLAMA_ENDPOINT=…:11434`.
+
+## Addendum, 00:05 on 15 Oct BST: after FCB-9/FCB-10 (`179bb6716`, `24GROUND-P61`)
+
+Replays at `8afcdc371` (includes `179bb6716`, the builder's FCB-9/FCB-10 amendment generalising `rest`-piece hedge
+inheritance to N pieces, prover 221's `24GROUND-P61`; accepted `2b8a46232`, mutant pass 8/8): **held.** Record 10 of
+46 supported admitted, 8 of 8 unsupported refused; 205 of 343. Candidate set 2 of 38 (rows 07, 12), 0 of 14
+controls. Original set 11 of 13 and 3 of 3. `gates/L3.8` X10d/X10i red as before. Prover 222 has since filed
+`24GROUND-P62` (HIGH) on the same amendment family — the coordinator-word axis, one piece count deeper than
+residual 15's N=2 measurement — so this family is not yet closed. Also since the last addendum: `docs/07` rev 4
+(`f9fdfe5ca`, D-40 applied on the operator's 20:41 word) retires `downgrade_reason` for `citation_withheld`;
+the builder wired it at `8a1104624` (replayed separately, next addendum).

@@ -194,3 +194,13 @@ aimed at the 38. `gates/grounding-absence-cap` G-ABSCAP-d green; a/b/c honestly 
 `downgrade_reason` presence reframe (D-38, D-40) lands on the wire. `gates/L3.8` X10d/X10i red as before.
 First arc on the two-reviewer shape: the slot-2 reviewer accepted one mutant pass and authored this gate in
 one session; the builder greened it the same arc.
+
+## Addendum, 05:20 on 14 Oct BST: after the absence-scope widening (`1e02fefc6`, `24GROUND-P59`)
+
+Replays at `271d01c6e` (includes `1e02fefc6`, the structural widening of `absenceSelfReferenceMarkers` after
+the auditor's HIGH finding that "No X is mentioned in these materials / this corpus / the supplied documents"
+slipped past the seven-literal list): unchanged. Original set 11 of 13 and 3 of 3; record 8 of 46 supported
+admitted, 8 of 8 unsupported refused; 203 of 343. Candidate set 0 of 38 admitted, 0 of 14 controls admitted.
+Expected: like `24GROUND-P58`, this is a refusal-side fix (a wider net for claims about the corpus's silence)
+and none of the 38 asserts absence. `gates/grounding-absence-scope` G-ABSSCO-a/-b/-c/-d built the same arc the
+slot-2 reviewer authored them. `gates/L3.8` X10d/X10i red as before.

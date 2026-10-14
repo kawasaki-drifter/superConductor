@@ -22,7 +22,7 @@ import sys
 path = sys.argv[1]
 src = open(path).read()
 pattern = re.compile(
-    r'if len\(prevOps\) > 0 && frameHedgeTakesInfinitive\(subs\[0\]\) &&\s*'
+    r'if len\(firstOps\) > 0 && frameHedgeTakesInfinitive\(subs\[0\]\) &&\s*'
     r'strings\.HasPrefix\(strings\.TrimSpace\(sub\), "with "\) \{'
 )
 new_src, n = pattern.subn('if false { // mutant gfcb-revert-shared-hedge-discriminator: discriminator deleted', src, count=1)

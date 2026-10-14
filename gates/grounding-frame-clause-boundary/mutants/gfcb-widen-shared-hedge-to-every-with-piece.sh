@@ -24,11 +24,11 @@ import sys
 path = sys.argv[1]
 src = open(path).read()
 pattern = re.compile(
-    r'if len\(prevOps\) > 0 && frameHedgeTakesInfinitive\(subs\[0\]\) &&\s*'
+    r'if len\(firstOps\) > 0 && frameHedgeTakesInfinitive\(subs\[0\]\) &&\s*'
     r'strings\.HasPrefix\(strings\.TrimSpace\(sub\), "with "\) \{'
 )
 new_src, n = pattern.subn(
-    'if len(prevOps) > 0 && strings.HasPrefix(strings.TrimSpace(sub), "with ") { '
+    'if len(firstOps) > 0 && strings.HasPrefix(strings.TrimSpace(sub), "with ") { '
     '// mutant gfcb-widen-shared-hedge-to-every-with-piece: infinitive discriminator dropped',
     src, count=1,
 )

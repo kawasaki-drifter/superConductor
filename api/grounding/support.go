@@ -1454,21 +1454,25 @@ func frameOperatorsScoped(sentence, claim string) map[string]bool {
 	for i, sub := range subs {
 		subOps := frameOperatorsIn(sub)
 		if len(subOps) == 0 {
-			// FCB-7/FCB-8 (24GROUND-P60): a bare, operator-less second piece of a two-piece `rest`,
-			// introduced by the coordinator "with", is not automatically an independent sub-fact of its
-			// own (FCB-5's shape) — it can instead be a further bare complement of the SAME hedged
-			// predicate the first piece carries, which it inherits rather than needing one of its own.
-			// Discriminator: the first piece's own operator takes an INFINITIVAL complement ("expected
-			// TO ENTER trials in 2027") — a verb phrase a later bare "with" piece can be read as
-			// coordinating with ("...with full production in 2029" ~ "and [expected to reach] full
-			// production in 2029"). A purely ATTRIBUTIVE hedge ("likely OF a conventional layout...",
-			// no infinitival complement) governs no verb phrase for a later "with" piece to coordinate
-			// with, so that piece stays independent and unhedged — FCB-5/FCB-6, untouched.
-			if i == 1 && len(subs) == 2 {
-				prevOps := frameOperatorsIn(subs[0])
-				if len(prevOps) > 0 && frameHedgeTakesInfinitive(subs[0]) &&
+			// FCB-7/FCB-8 (24GROUND-P60), generalized by FCB-9/FCB-10 (24GROUND-P61): a bare,
+			// operator-less NON-FIRST piece of `rest` — whatever its position, and however many
+			// pieces `rest` carries in total — introduced by the coordinator "with", is not
+			// automatically an independent sub-fact of its own (FCB-5's shape); it can instead be a
+			// further bare complement of the SAME hedged predicate the FIRST piece carries, which it
+			// inherits rather than needing one of its own. Discriminator: the FIRST piece's own
+			// operator takes an INFINITIVAL complement ("expected TO ENTER trials in 2027") — a verb
+			// phrase a later bare "with" piece can be read as coordinating with ("...with full
+			// production in 2029" ~ "and [expected to reach] full production in 2029"). A purely
+			// ATTRIBUTIVE hedge ("likely OF a conventional layout...", no infinitival complement)
+			// governs no verb phrase for a later "with" piece to coordinate with, so that piece stays
+			// independent and unhedged — FCB-5/FCB-6, untouched. The discriminator is the FIRST
+			// piece's own operator and THIS piece's own "with" prefix — not this piece's index or
+			// `rest`'s total piece count (FCB-9's own generalization).
+			if i > 0 {
+				firstOps := frameOperatorsIn(subs[0])
+				if len(firstOps) > 0 && frameHedgeTakesInfinitive(subs[0]) &&
 					strings.HasPrefix(strings.TrimSpace(sub), "with ") {
-					for op := range prevOps {
+					for op := range firstOps {
 						required[op] = true
 					}
 				}

@@ -35,6 +35,15 @@
 // unrelated part wrongly drags the operator in. CONTRACT.md §0c; §5 residual 2 already named this exact
 // gap ("this unit does not certify that every comma inside a clause-unit bounds an independent
 // sub-clause") before this amendment measured it live.
+//
+// Amendment (FCB-7/FCB-8, 24GROUND-P60, 2026-10-14): the SAME residual 2, a different sub-shape, found by
+// the prover against the FCB-5/FCB-6 fix itself (AUDIT-FINDINGS-2026-10-14-PROVER220.md, Finding 1).
+// frameRestSubclauses splits `rest` on EVERY comma unconditionally, with no discriminator between a comma
+// that bounds an independently-hedged sub-clause (FCB-5's own shape) and one that merely coordinates a
+// further bare complement of the SAME hedged predicate ("...expected to enter trials in 2027, with full
+// production in 2029." — one hedge, shared across a coordinated pair, not two independently-hedged
+// facts). The split drops the shared hedge off the coordinated complement because that complement carries
+// no operator token of its own. CONTRACT.md §0d.
 package groundingframeclauseboundary
 
 import (
@@ -65,6 +74,17 @@ const trailingConditionChunk = "The device will restart automatically, provided 
 // already required unconditionally (FCB-1's own carve-out never applies to `lead`) — a regression control
 // confirming this amendment does not touch the leading-condition path, which was never broken.
 const leadingConditionChunk = "Provided the fault clears within 30 seconds, the device will restart automatically."
+
+// sharedHedgeChunk — CONTRACT §4 amendment (FCB-7/FCB-8, 24GROUND-P60, 2026-10-14)'s premise. Fresh,
+// reviewer-authored, reusing the prover's own disposable-probe wording verbatim (AUDIT-FINDINGS-
+// 2026-10-14-PROVER220.md, Finding 1) because that wording is what was measured, not guessed at.
+// `frameClauseSplit` cuts on the FIRST comma: lead = "Project Grayburn replaces the SA80"; rest =
+// " expected to enter trials in 2027, with full production in 2029." `frameRestSubclauses` then splits
+// `rest` on ITS OWN comma into two pieces regardless of what the comma means here — but "with full
+// production in 2029" is not an independently-hedged sub-clause the way FCB-5/FCB-6's "with up to four
+// variants" was; it is a further bare complement COORDINATED under the SAME "expected", sharing its hedge
+// rather than carrying (or needing) one of its own. See CONTRACT §0d.
+const sharedHedgeChunk = "Project Grayburn replaces the SA80, expected to enter trials in 2027, with full production in 2029."
 
 // rows — CONTRACT §4's arms: one admit row (the finding) and four control rows. ctl_overclaim_isolated
 // (CONTRACT change-log #2, added at acceptance) is NOT redundant with ctl_overclaim: the latter is
@@ -120,6 +140,26 @@ var restSubclauseRows = []fcbCase{
 	// OWN sub-clause, stated flatly. Must stay refused — the fix must narrow `rest`'s own overlap test to
 	// the operator's own sub-clause, not simply stop requiring "likely" for this sentence at all.
 	{"ctl_rest_subclause_layout", "", "The new weapon system will be of a conventional layout rather than a bullpup.", false},
+
+	// Amendment (FCB-7/FCB-8, 24GROUND-P60, 2026-10-14; CONTRACT §0d). `frameRestSubclauses` splits `rest`
+	// on EVERY comma unconditionally (CONTRACT §5 residual 2's own named, unmeasured risk, now measured
+	// live). "with full production in 2029" is a bare complement coordinated under "expected", not an
+	// independently-hedged sub-clause of its own — but the split treats it as one anyway, finds no operator
+	// token inside it, and so requires nothing of a claim stating it, letting the shared hedge be dropped.
+	// MEASURED (real backend activated below): ChunkBacksClaim(sharedHedgeChunk, this claim) = true today
+	// (wrongly admitted); under the lexical default it is false, but for a reason independent of this
+	// unit's own mechanism (condition (3) order/admitsBlockRelocation fails on this exact wording — see
+	// CONTRACT §0d, same posture as FCB-5/FCB-6's own §0c).
+	{"rest_subclause_shared_hedge", sharedHedgeChunk, "Project Grayburn will have full production in 2029.", false},
+	// Regression control (FCB-8's own "already correct" sibling): the SAME hedge, restated on the
+	// sub-clause it is literally written in. Must stay admitted — confirms the fix does not simply start
+	// requiring "expected" of every claim about this sentence regardless of which fact it states.
+	{"ctl_rest_subclause_shared_hedge_sibling", sharedHedgeChunk, "Project Grayburn is expected to enter trials in 2027.", true},
+	// Regression control (FCB-8, the corollary proper): the operator's own sub-clause, overclaimed by
+	// dropping "expected" from the fact it literally hedges. Must stay refused, same corollary relationship
+	// FCB-2/FCB-6 already have to FCB-1/FCB-5, one level deeper again: coordinated sharing must not be
+	// confused with "stop requiring the hedge at all."
+	{"ctl_rest_subclause_shared_hedge_overclaim", sharedHedgeChunk, "Project Grayburn will enter trials in 2027.", false},
 }
 
 func TestGroundingFrameClauseBoundary(t *testing.T) {
@@ -183,7 +223,10 @@ func TestGroundingFrameClauseBoundaryRestSubclause(t *testing.T) {
 		t.Fatalf("FAILED on %d/%d row(s):\n  %s\n\n"+
 			"CONTRACT §1 FCB-5/FCB-6: `rest`'s own LATER comma bounds a further sub-clause; an operator in\n"+
 			"one of rest's own sub-clauses must not be pulled in by a claim that only overlaps a DIFFERENT\n"+
-			"one of rest's own sub-clauses, under the real entailer backend.",
+			"one of rest's own sub-clauses, under the real entailer backend. FCB-7/FCB-8: a comma inside\n"+
+			"`rest` that coordinates a further bare complement of the SAME hedged predicate must still\n"+
+			"carry that hedge forward — it is not a second, independently-hedged sub-clause just because a\n"+
+			"comma precedes it.",
 			len(failed), len(restSubclauseRows), out)
 	}
 }

@@ -11,6 +11,16 @@
 # red. G-WALR-a/b are single-class-shape fixtures (every claim shares one class), so e.Class and c.Class
 # agree on them; this mutation leaves both green, exactly why the CONTRACT's own §2a records that
 # G-WALR-a/b never caught this in the first place.
+#
+# REPAIRED 2026-10-14 (reviewer, arc slot 2, acceptance pass for G-WALR-d): `ed1dfb9dd` extracted the
+# per-claim filtering this mutant used to inline (the `c.Class != envelope.Measured` check) into a
+# shared `measuredClaims(e)` helper, rotting this anchor ("function anchor not found"). Re-derived below:
+# the mutation's intent — gate on the WHOLE envelope's class BEFORE ever consulting an individual
+# claim — is reproduced by inserting that same check ahead of the (now correct, per-claim-filtered)
+# `measuredClaims(e)` loop, so a mixed-class envelope short-circuits to "" before reaching the surviving
+# claim's citation, exactly as it did before the refactor. `measuredClaims` itself (shared with
+# `measuredCitationChunkIDs`) is untouched — mutating it would also change which chunk ids `handleWorthALook`
+# asks `DocIDsForChunks` to resolve, a different, broader effect than this gate's own named defect.
 set -eu
 
 python3 - <<'PY'
@@ -19,17 +29,7 @@ p = pathlib.Path("cmd/scd/worthalook.go")
 src = p.read_text()
 
 old_fn = ('func resolveWorthALookDocID(e envelope.Envelope, docIDByChunk map[string]string) string {\n'
-          '\tif e.Kind != envelope.Answer && e.Kind != envelope.Report {\n'
-          '\t\treturn ""\n'
-          '\t}\n'
-          '\tvar claims []grounding.Claim\n'
-          '\tif err := json.Unmarshal(e.Body, &claims); err != nil {\n'
-          '\t\treturn ""\n'
-          '\t}\n'
-          '\tfor _, c := range claims {\n'
-          '\t\tif c.Class != envelope.Measured {\n'
-          '\t\t\tcontinue\n'
-          '\t\t}\n'
+          '\tfor _, c := range measuredClaims(e) {\n'
           '\t\tfor _, chunkID := range c.Citations {\n'
           '\t\t\tif docID := docIDByChunk[chunkID]; docID != "" {\n'
           '\t\t\t\treturn docID\n'
@@ -42,14 +42,7 @@ new_fn = ('func resolveWorthALookDocID(e envelope.Envelope, docIDByChunk map[str
           '\tif e.Class != envelope.Measured {\n'
           '\t\treturn ""\n'
           '\t}\n'
-          '\tif e.Kind != envelope.Answer && e.Kind != envelope.Report {\n'
-          '\t\treturn ""\n'
-          '\t}\n'
-          '\tvar claims []grounding.Claim\n'
-          '\tif err := json.Unmarshal(e.Body, &claims); err != nil {\n'
-          '\t\treturn ""\n'
-          '\t}\n'
-          '\tfor _, c := range claims {\n'
+          '\tfor _, c := range measuredClaims(e) {\n'
           '\t\tfor _, chunkID := range c.Citations {\n'
           '\t\t\tif docID := docIDByChunk[chunkID]; docID != "" {\n'
           '\t\t\t\treturn docID\n'

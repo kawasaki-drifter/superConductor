@@ -7,6 +7,19 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 (none)
 
+(D-C5 [`surface/code`, `24CODE-P36`/`24CODE-P37`] ruled 2026-10-14 by the adjudicator (delegated) —
+option 1, the proposer's own recommendation, independently re-weighed: `handleOperatorZeroize`'s shred
+step holds `codeEngine.actMu` for its FULL span, through `Destroy` AND `Gone`, not only through
+`endSessionForZeroize`'s return, closing the confusing-survivor-response shape at the lock the same way
+D-C2/D-C3/D-C4 each chose to tighten a race rather than document it as intended. Consideration against,
+stated and weighed: holding `actMu` across the full shred walk is the kind of broadened lock span
+`24CODE-P27`/D-C2 were careful to scope narrowly elsewhere in this file; the reviewer lane measures
+`Destroy`/`Gone`'s wall time against a realistic corpus as part of landing the fix and files fresh if it
+is large. Staged verbatim at `ops/conductor/D-C5-RULING-STAGED.md` pending a `conduct.sh`-spawned
+adjudicator session landing it into `DECISIONS-LOG.md` (this session's `CONDUCTOR_ROLE` was not
+`adjudicator`, the `D-20`/`D-21` interactive-use gap `ops/CONDUCTOR-RUNBOOK.md` already names). See
+DECISIONS-LOG.md once landed; `OPEN-FINDINGS.md` `24CODE-P37` records the binding now.)
+
 (D-C4 [`surface/code`] ruled 2026-10-13 by the adjudicator (delegated) — option 2, `D-C3`'s own option 2
 with its site count corrected rather than reversed: `24CODE-P35`'s ruling prose ("while a session is open,
 a request must name it in `supersedes` or it is refused `422`") carves out no exception for sites a prior

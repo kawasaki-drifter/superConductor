@@ -1873,6 +1873,195 @@ shown above. `gofmt -l gates/code/g_code_at_au_av_test.go` clean. `CGO_ENABLED=1
 
 ---
 
+## Amendment (round 32/r66) — `D-C8`'s ruling (`24CODE-P41`) on the prover's pass fifteen
+
+*Written against the CURRENT, unfixed `cmd/scd/main.go`/`cmd/scd/code.go` — `endSessionForZeroize` hands
+`actMu` back HELD (round 23/D-13's own accepted span, line `cmd/scd/code.go:784`), and `shredEffect`
+(`cmd/scd/main.go:1043`) defers its release past the ENTIRE `cryptoshred.Shred(shredHalves...)` call —
+every half, not only the code-mirror one. `openWorkspace` has no concept of a zeroize in progress at all
+beyond whatever `actMu` happens to be doing.*
+
+### D-18 — the zeroize-in-progress flag, and `actMu`'s narrowed span (`D-C8`'s own ruling, `24CODE-P41`)
+
+**Numbering note:** `D-17` (this file, Amendment round 30) already claimed the number `D-C8`'s own ruling
+text used for itself — the same "collision blocks nothing" precedent `D-17`'s own numbering note
+recorded (`docs/07-APP-API.md`'s `D-C6`/`D-15` collision, repeated here one ruling later). This section is
+`D-18`, the next number actually added to this file.
+
+`OPEN-FINDINGS.md`/`DECISIONS-LOG.md` `D-C8` (`24CODE-P41`, MED, ruled 2026-10-14 15:20, operator's
+session hand, on the prover's pass fifteen): round 23's own acceptance measured `Destroy`+`Gone`'s wall
+time against `bootSealedCodeFixture`'s EMPTY sealed store, staging dir and compute root, and found it
+sub-second — but the widened span `D-13` actually ships holds `actMu` across the SEALED, STAGING and
+COMPUTE halves too (`shredEffect`'s `defer unlockActMu()` wraps the whole `cryptoshred.Shred` call, and
+those three halves run BEFORE the code-mirror one in `shredHalves`' own order), and the prover measured
+those halves, over REAL durable-disk corpora, at ~0.6s/GiB — so every `/v1/code/apply`/`revert`/
+`workspace`/`close` call (and any task mid-turn waiting per `G-CODEag`) now blocks for the FULL zeroize
+duration on any appliance that has actually ingested a corpus or run COMPUTE, where before `24CODE-P37`
+it blocked only for `endSessionForZeroize`'s own small bounded body.
+
+`D-C8`'s ruling, restated here as the frozen properties — read directly against the files above before
+writing anything below, same discipline every amendment in this file uses:
+
+1. **`actMu` is held ONLY around the code-mirror half's own `Destroy` AND `Gone`** — the same per-half
+   wrapping `D-13` already applies to `Gone` (the pause lever's own placement), now applied to `Destroy`
+   too (acquire `actMu` immediately before the code-mirror half's `Destroy` runs; release it immediately
+   after its `Gone` returns). `actMu` is NOT held before this point (across `keyHalves`, `sealed`,
+   `staging`, `compute`) and NOT held after this point returns. Builder's exact internal decomposition
+   (what replaces `endSessionForZeroize`'s "hand back held" return, what wraps the code-mirror half's
+   `Destroy`) is the builder's own choice; this CONTRACT pins the OBSERVABLE span, not the method names.
+
+2. **The gap the narrowing opens is real, and the ruling's own fix for it is a FLAG, not a second lock.**
+   During the sealed/staging/compute halves, with `actMu` released, a concurrent `POST /v1/code/workspace`
+   would otherwise succeed and register a fresh session under `codeRoot()` — a root the code-mirror half
+   (still to come) then shreds seconds later, the same "confusing survivor" shape `24CODE-P36` named,
+   reached by a different route. So: `codeEngine` gains a new field, `zeroizing bool`, guarded by `actMu`
+   the same way every other flag in this file's own family (`checkRunning`, `taskCheckRunning`) is. It is
+   set `true` (under a brief `actMu` hold) BEFORE `endSessionForZeroize`'s own teardown runs, and cleared
+   (under another brief `actMu` hold) AFTER `cryptoshred.Shred(shredHalves...)` has fully returned —
+   success or failure, via a `defer`, so a half that fails never leaves the flag stuck `true`. This spans
+   the WHOLE shred (all six halves), independent of where `actMu` itself is or is not held — the flag, not
+   the lock, is what makes the earlier halves safe to leave unlocked.
+
+3. **`openWorkspace` refuses on the flag, immediately, before anything else.** The check is the FIRST
+   thing `openWorkspace` does once it is granted `actMu` (before the `checkRunning`/`taskCheckRunning`
+   logic that follows it today, `cmd/scd/code.go:622-653`): `if e.zeroizing { e.actMu.Unlock(); return
+   wireCodeWorkspace{}, errCodeZeroizing }`. New sentinel error, same family as `errCodeCheckRunning`/
+   `errCodeSessionMismatch` (`cmd/scd/code.go:1181-1193`): `errCodeZeroizing = errors.New("code: an
+   operator zeroize is in progress — the code root is being destroyed")`. New HTTP refusal, same
+   `{error, refusal}` shape every other one in this file uses (`writeCodeCheckRunningRefusal`'s own
+   pattern): `writeCodeZeroizingRefusal` answers `503` (not `409` — this is not a "retry once the other
+   actor finishes," it is "this session is already gone and will not come back") with
+   `{error: errCodeZeroizing.Error(), refusal: "zeroize-in-progress"}`. Wired into
+   `handleCodeWorkspace`'s existing `errors.Is` switch, alongside `errCodeCheckRunning`. `docs/07`'s
+   `POST /v1/code/workspace` row gains this refusal (this amendment, done inline above).
+
+4. **`apply`/`revert`/`close` need nothing new.** `endSessionForZeroize` has already ended the session by
+   the time any other half runs, so all three already refuse on no-open-session exactly as today — the
+   ruling's own point: "the lock is replaced by a flag" costs one bool and one check, not a second flag
+   threaded through every actor.
+
+5. **`G-CODEaj` (`D-13`) is UNCHANGED and UNTOUCHED.** Its own pause lever still fires at the same place
+   (after the code-mirror half's `Destroy`, before its `Gone`), `actMu` is still held there exactly as it
+   is today — narrowing the span to "only the code-mirror half" does not move or weaken anything
+   `G-CODEaj` already asserts; it only removes the span's coverage of the THREE halves before it. Nothing
+   in this amendment reopens or re-verifies `G-CODEaj`.
+
+### A sixth lever, for `G-CODEar` only — `zeroizeStagingPause func()`
+
+The same gate-composition-pause family D-9/D-11/D-12/D-13 already use (a fifth member was D-13 itself),
+needed because `G-CODEar` must prove the refusal comes from the FLAG rather than incidentally from
+`actMu` still being held somewhere during the STAGING half — a deterministic window, not a timing
+guess, is the only way to make that claim mechanically reliable. Wired the same way D-13's own lever is:
+called from inside `main.go`'s zeroize composition, wrapping `knowledge.StagingHalf(*provisionStagingDir)`
+`.Gone` (ONLY when `s.codeAgent != nil`, the same nil-check D-13's own wrap uses, and ONLY when
+`*provisionStagingDir != ""` — i.e. exactly where that half is already conditionally appended), at the
+identical relative placement D-13 uses for the code-mirror half: after that half's own `Destroy()` has
+returned, before its `Gone()` walk runs. Production composition: no-op (`code_prod.go`). Gate composition
+(`code_gate.go`): a real lever, the identical ARM/PAUSED/RESUME shape, with its OWN sentinel names so it
+can never collide with or perturb D-13's own (every other zeroize subtest in this file, including
+`G-CODEar` itself when unarmed, must never pause on this): `codeZeroizeStagingArmSentinel`
+(`"code-gate-zeroize-staging-arm"`), `codeZeroizeStagingPausedSentinel`
+(`"code-gate-zeroize-staging-paused"`), `codeZeroizeStagingResumeSentinel`
+(`"code-gate-zeroize-staging-resume"`), bounded at ten seconds like every sibling lever in this file. **No
+lever exists yet** (same "name it here, the builder wires it, the gate drives it" precedent every prior
+first-round lever amendment in this file records).
+
+`G-CODEas` needs NO new lever — the ruling's own deliberate second proof technique, a REAL measurement
+rather than a synthetic pause, matching the prover's own methodology directly: `ComputeHalf` is
+UNCONDITIONAL (always present, no flag to configure), so a fixture that pads the real compute root with a
+large file and fires a real zeroize, then fires a concurrent `openWorkspace` and TIMES it, needs nothing
+invented — only real bytes and a clock.
+
+### G-CODEar (D-18, 24CODE-P41)
+
+*A SEPARATE `Test` function (`TestGCodeArZeroize`), the same real-binary `bootSealedCodeFixture`-family
+boot every zeroize test in this file uses, extended with `--provision-staging-dir` (a new boot helper,
+`bootSealedCodeFixtureWithStaging`, a deliberately separate function body rather than a shared refactor of
+`bootSealedCodeFixture` — zero risk to the five already-accepted, frozen gates that call it).*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEar** | a valid zeroize grant pauses at the new staging-half lever (`actMu` NOT held at this instant, by design); a CONCURRENT `POST /v1/code/workspace` naming a fresh folder, fired while paused, answers `503 {error, refusal:"zeroize-in-progress"}` — not a hang, not a `200` — within the same few-hundred-millisecond order `G-CODEaf`'s own immediate refusals answer in; resuming lets the shred finish and zeroize answer `200 {"zeroized":true}` | `24CODE-P41`: with `actMu` narrowed off the staging half but NO flag check, nothing stops a concurrent registration from succeeding while the staging corpus is mid-shred — the exact "confusing survivor" shape `24CODE-P36` named, reached through the staging half instead of the code-mirror one |
+
+Verified RED against the real, unfixed `cmd/scd/main.go` (no staging-half pause hook exists at all — the
+documented "sentinel never appears" shape every first-round lever amendment in this file uses, not a
+hang): `CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestGCodeArZeroize$' -v
+./gates/code/...` — `GCODEar_openworkspace_refused_mid_staging_shred_by_flag_not_lock` FAILS at
+`waitForZeroizeStagingPauseSentinel`'s own 10s bound ("D-18's zeroize-staging-pause lever never paused (or
+does not exist yet)") — the refusal assertion itself never reached, the correct starting RED. Re-ran
+`TestCodeZeroize$|TestGCodeagZeroize$|TestGCodeajZeroize$` separately (confirmed unaffected, no rot — a
+new, additive boot helper and a new, additive sentinel family, neither touches any existing one).
+`gofmt -l gates/code/g_code_test.go` clean, `CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...`
+clean. No mutants written this round — nothing built yet to mutate (the same reasoning every first-round
+amendment in this file uses).
+
+### G-CODEas (D-18, 24CODE-P41)
+
+*A SEPARATE `Test` function (`TestGCodeAsZeroize`), the plain `bootSealedCodeFixture` boot (no staging
+flag needed — `ComputeHalf` is unconditional). A SPARSE file (`os.Truncate`, no real bytes written at
+creation — the shred's own `overwriteInWindows`, `services/knowledge/seal_db.go`, reads the file's
+logical size via `Stat` and overwrites the FULL length regardless of what was actually allocated, so the
+fixture costs nothing to create but the shred still pays the full cost) padded under the compute root
+before firing zeroize. The ruling names 256 MiB as a floor ("≥ 256 MiB, so the old span would be
+measurably slow"); a DIRECT measurement on the authoring box at that size answered in 214.7ms — only
+14ms over the 200ms bound, too thin a margin to trust against ordinary disk-speed variance (the opposite
+failure this gate must avoid: a false GREEN on a faster run, at the very state it must start RED against).
+1 GiB is used instead — measured 1.247s on the same box, comfortable margin on BOTH sides: solidly over
+200ms today (unfixed), and once the fix lands the flag check is O(1) regardless of half size, so the
+fixed state still answers in single-digit milliseconds. A fixed 50ms stagger between firing the zeroize
+request (async) and firing the workspace request (synchronous, timed) is NOT a lever — it is the same
+bounded-nondeterminism this file already accepts elsewhere (`docs/03`'s own posture on real-clock races)
+for "request A's handler has certainly begun running before request B is sent," chosen because the two
+requests have no synchronization point of their own and could otherwise race at the TCP accept layer;
+50ms is negligible next to the ~1.2s the padded half itself costs, so it does not narrow the window being
+measured.*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEas** | a zeroize is fired over a REAL ~1 GiB compute-root artefact; ~50ms later, `POST /v1/code/workspace` is fired and its OWN wall-clock answer time is measured: it must answer `503 {error, refusal:"zeroize-in-progress"}` in UNDER 200ms — far less than the real shred's own measured cost for this corpus size — proving the call never waited on `actMu` for the compute half at all; the zeroize itself must still separately complete `200 {"zeroized":true}` once its own (unpaused, real) shred finishes | `24CODE-P41`: round 23's own acceptance measured this half's cost against an EMPTY fixture and found it free; against a REAL corpus it is not, and a caller still serialized behind the old (unfixed) whole-span lock would wait for the padded half's actual completion, not answer in well under 200ms |
+
+Verified RED against the real, unfixed `cmd/scd/main.go` (today's `shredEffect` holds `actMu` across the
+WHOLE `cryptoshred.Shred` call, round 23/D-13's own accepted span — there is no `zeroizing` flag and no
+narrowing at all yet): `CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run 'TestGCodeAsZeroize$' -v
+./gates/code/...` (4.90s) — `TestGCodeAsZeroize` FAILS on the 200ms bound: "POST /v1/code/workspace,
+fired ~50ms after a zeroize over a 1073741824-byte padded compute half, took 1.247373167s to answer
+(status 200), want under 200ms" — the concurrent call blocks on `actMu` for as long as the padded compute
+half's own real shred takes, a measured wait, not a hang (`actMu` is eventually released once the whole
+`Shred` call returns and the call then answers, late and `200`, never `503`, since no refusal exists yet
+either). Re-ran `TestCodeZeroize$|TestGCodeagZeroize$|TestGCodeajZeroize$|TestGCodeArZeroize$`
+separately (confirmed unaffected, no rot). `gofmt -l gates/code/g_code_test.go` clean,
+`CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round —
+nothing built yet to mutate.
+
+### What G-CODEar/G-CODEas cannot see
+
+- **A symmetric lever for the SEALED-store half specifically** — `G-CODEar` proves the flag governs the
+  STAGING half; `G-CODEas` proves it (by timing) for the COMPUTE half; neither drives a deterministic
+  pause inside the SEALED half (`sealed.ShredHalf()`, first in `shredHalves`' own order). The ruling's own
+  reach statement does not single out the sealed half separately, and `bootSealedCodeFixture`'s sealed
+  store is never populated with content large enough to make its own shred slow — a fresh finding, not
+  assumed covered by inference from the other two.
+- **Whether the code-mirror half's OWN `Destroy` (not just its `Gone`) is correctly brought under the
+  widened-to-Destroy-too lock** — `G-CODEaj` (D-13, unchanged) only ever asserted the state AFTER
+  `Destroy` had already run (its own pause fires between `Destroy` and `Gone`); neither it nor this
+  amendment's two new gates observes whether `actMu` is ALSO held during `Destroy` itself (the builder's
+  own obligation 1 above), since no lever in this file pauses BEFORE the code-mirror half's `Destroy`
+  runs. A regression here (e.g. `Destroy` running unlocked, `Gone` locked) would not go red on any gate in
+  this file today.
+- **A second concurrent caller during the SAME paused window** (two simultaneous `openWorkspace` calls, or
+  one `openWorkspace` racing one `closeSession`, while `zeroizing` is true) — both gates here drive exactly
+  one concurrent call each; `G-CODEz`'s own in-flight-flag precedent (Amendment round 11) is the nearest
+  analogue for a "two concurrent callers, one flag" shape, not reused here because the ruling's own named
+  gap is singular ("a concurrent `POST /v1/code/workspace`").
+- **The 200ms bound's own margin under load** — `G-CODEas`'s bound is sized against this box's own
+  measured disk throughput (the prover's table); a box whose disk is dramatically slower (or faster) could
+  shift the 1.247s measurement without invalidating the PROPERTY (never wait on the lock), making the bound
+  occasionally too tight rather than the fix wrong — named here as a known flakiness vector, not silently
+  hidden. (256 MiB was tried first and rejected for the OPPOSITE reason: 214.7ms, too close to 200ms to
+  trust — recorded in `G-CODEas`'s own doc comment.)
+
+---
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -1922,3 +2111,5 @@ shown above. `gofmt -l gates/code/g_code_at_au_av_test.go` clean. `CGO_ENABLED=1
 | 2026-10-14 | **Amendment (round 29/r61): added D-16 and `G-CODEap`/`G-CODEaq`, per `D-C7`'s ruling (operator's hand, 12:53) on the prover's `24CODE-P46` (HIGH).** `24CODE-P46` is named alongside `24CODE-P44` as the tree's obligations ahead of `Q-CODE-EVAL` run-2. New file `g_code_ap_aq_test.go`, same package, same deliberate scripted-fake exception D-14/D-15 established. Freezes one new, additive entry point: `inference.NewOllamaCodeProvider(endpoint string, tools *agent.ToolRegistry) (agent.ModelProvider, error)` — `NewOllamaProvider`/`ollamaModel` (ask/report) untouched. G-CODEap drives the new provider directly against a fake engine (same roster-entry shape as `akalamTurn`), asserting the request's `tools` array names exactly the registered set (`type:"function"`, `function.name`) and that no `response_format` key is present. G-CODEaq drives a REAL `agent.Loop` (not `code_gate.go`'s scripted fixture) over a two-turn fake engine (`tool_calls` naming the one registered tool, then an ordinary `stop`), asserting the tool is invoked exactly once through the registry with its arguments intact and that the SECOND request's messages carry a `role:"tool"` entry with the tool's own result. Recorded `H-code-m` (not gated: `agent.Tool` has no `parameters` JSON-schema field today, so a tool entry's `function.parameters` cannot be derived from the registry — left to the builder's report which of the two honest options it took; G-CODEap does not check `parameters` either way). Verified RED against the real, unfixed `services/inference` package: `inference.NewOllamaCodeProvider` does not exist (`grep -n "NewOllamaCodeProvider" services/inference/*.go` → no match), so `CGO_ENABLED=1 go vet -tags gate ./gates/code/...` fails to compile (`undefined: inference.NewOllamaCodeProvider`) — the correct starting RED for a unit whose implementation does not exist yet, same precedent `gates/L3.9`'s r1/r3 CONTRACTs set for `services/codeagent` before that package existed. `gofmt -l gates/code/g_code_ap_aq_test.go` clean. No mutants written this round — nothing built yet to mutate. | `D-C7` (`24CODE-P46`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates `G-CODEap`/`G-CODEaq` next round, builder builds, prover falsifies; this and `24CODE-P44` ... both precede the re-sweep and run-2." This round is the reviewer's step, named as the tree's next builder-unblocking item in `REPORT-CODE-b59.md` §4. |
 | 2026-10-14 | **Amendment (round 30/r64): added D-17 and `G-CODEat`/`G-CODEau`/`G-CODEav`, per `D-C9`'s ruling (operator's hand, 15:20) on the prover's `24CODE-P47` (HIGH, pass 17).** `24CODE-P47` is named the tree's FIRST obligation, ahead of `D-C8` and ahead of run-2. New file `g_code_at_au_av_test.go`, same package, reusing `apCapture`/`codeApAqProvider` from `g_code_ap_aq_test.go` for G-CODEat; a new scripted-`agent.Model` fixture and a new real-registry fixture (`atauavRealRegistry`, built via the actual `codeagent.RegisterTools` — not a noop stand-in, since the schema and the handler error under test must be the real tools' own) for G-CODEau/av. Freezes two new, additive entry points on `agent.ToolRegistry` — `RegisterWithSchema`/`Schema` — plus a behavior change to `agent.Loop.Run`'s tool-error branch and to `codeagent.confine`'s empty/whitespace-ref handling; discharges `H-code-m`. Verified RED against the real, unfixed state of all three touch points, without any compile failure (`CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeat_ToolsCarryRealSchemasMatchingTheFrozenTable$\|TestGCodeau_ToolHandlerErrorBecomesATurnNotADeath$\|TestGCodeav_EmptyOrWhitespacePathIsRefusedNeverResolvesToRoot$' -v ./gates/code/...` — all three FAIL for the exact reasons named in the ruling: `edit`'s wire parameters carries no `ops` property (the hardcoded placeholder); `loop.Run` returns the registry's error directly instead of continuing; `confine("","")`'s failure is a downstream `os.ReadFile` error, not a `"path required"` refusal). Confirmed no rot: the full non-`livegate` suite's 8 pre-existing subtests still PASS. No mutants written this round — nothing built yet to mutate. | `D-C9` (`24CODE-P47`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates `G-CODEat`/`G-CODEau`/`G-CODEav` next round, builder builds, prover falsifies, the hand re-sweeps." This round is the reviewer's step, named ahead of `D-C8` per the ruling's own clause (6): "run-2 and the LIVE session wait for it." |
 | 2026-10-14 | **Acceptance mutant pass for `G-CODEat`/`G-CODEau`/`G-CODEav` (round 31/r65), after `6b16defe1` (BUILDER b63: `RegisterWithSchema`/`Schema`, the real per-tool schema table, the tool-error-as-turn widening, `confine`'s empty/whitespace refusal) landed D-17's product change.** Verified GREEN first, against the real fix — but the builder's own report (`REPORT-CODE-b63.md` §3) named a REGRESSION it found and declined to fix itself (gates/ is reviewer-owned): D-17's construction-time refusal over an unschemed tool (item 1's own explicit clause) correctly caught `G-CODEap`/`G-CODEaq`'s pre-D-17 fixtures (`gates/code/g_code_ap_aq_test.go`), which register their fixture tools via plain `reg.Register` (no schema) — a gap `REVIEW-CODE-r64.md` §2's own rot check missed (it checked `gates/L3`/`gates/compute`, not this unit's own sibling file). Fixed first, before the mutant pass: both fixtures now use `RegisterWithSchema` with a well-formed placeholder (`fixtureToolSchema`, `{"type":"object","properties":{},"required":[]}`) — confirmed neither `G-CODEap` nor `G-CODEaq` inspects a tool's `parameters` at all (`grep -n "parameters" gates/code/g_code_ap_aq_test.go` → no hits), so this is a pure fixture repair with zero risk to either gate's own asserted property, not a weakening. Re-ran the full non-`livegate` suite after the repair: 13/13 PASS (11 pre-existing + the three D-17 gates), zero rot. Four mutants added: `g-codeat-placeholder-schema.sh` (reverts the wire `parameters` to H-code-m's universal `{"type":"object"}` placeholder — first draft left `schema` declared-and-unused under the mutation, a compile failure caught by hand via a direct `--apply` run returning exit 4 "0 tests ran" before any commit of the false mutant; corrected to discard the value explicitly via `_, ok := tools.Schema(name)`, re-verified); `g-codeat-drop-required.sh` (drops `"path"` from the `read` tool's frozen `required` list, properties untouched — proves G-CODEat's required-list check independently of its properties-keys check); `g-codeau-handler-error-fatal.sh` (restores the pre-D-17 early-return-on-tool-error, replacing the whole `errJSON`/`marshalErr`/`reply` block with a discard-and-return so `encoding/json` stays referenced and no unreachable code results); `g-codeav-restore-empty-to-root.sh` (removes `confine`'s empty/whitespace guard entirely). All four verified individually via foreground `--apply`: RED (caught), GREEN before, tree confirmed clean after each restore. `G-CODEat`/`G-CODEau`/`G-CODEav` are all DONE. Per `ops/conductor/ADDENDUM.md` §0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code` is run by this role — the operator's hand's next sweep covers it; each mutant here was verified individually. Full build/gate/integrity suite re-run clean after: `go build ./...`, `gates/code`+`gates/L3`+`gates/compute`+`gates/L3.9` all green, `citations.sh --check` violations=0, `lineage.sh --check` violations=0, `TestG09` ok, `just tripwire` deterministic subset GREEN. | `D-C9` (`24CODE-P47`, HIGH) — acceptance step named in `REPORT-CODE-b63.md` §6: "fix `gates/code/g_code_ap_aq_test.go`'s two fixtures... re-verify green; the mutant pass... per `REVIEW-CODE-r64.md` §8." Both done this round. `D-C8`'s own gates (`G-CODEar`/`G-CODEas`) are next, per the ruling's binding order. |
+| 2026-10-14 | **Correction (round 32/r66): round 23's own wall-time measurement (the row above, "Acceptance mutant pass for `G-CODEaj` (round 24/r55)") was measured against the WRONG corpus.** It timed `Destroy`+`Gone` over `bootSealedCodeFixture`'s sealed store, staging dir and compute root EMPTY (5,000/20,000 files under the CODE-MIRROR root only — the one half that row actually padded) and reported "no fresh finding filed; the consideration against does not materialize." The prover (pass fifteen, `24CODE-P41`) measured the other three halves `D-13`'s own widened span ALSO covers — sealed/staging/compute, which run BEFORE the code-mirror half — over REAL durable-disk corpora: ~0.6s/GiB, non-trivial at any realistic ingest/compute scale. The consideration DOES materialize; round 23's own "done, no fresh finding" sentence is WRONG as a claim about the shipped span (the code-mirror-only measurement itself is not wrong, just scoped narrower than the row's own prose claimed). No text in that historical row is edited — appended here per this file's own `round 21/r52` correction precedent (history is not rewritten, a correction is appended beside it). | `24CODE-P41` (MED) — the prover's own finding, ruled `D-C8` 2026-10-14 15:20; this amendment's own D-18/`G-CODEar`/`G-CODEas` is the fix this correction motivates. |
+| 2026-10-14 | **Amendment (round 32/r66): added D-18 and `G-CODEar`/`G-CODEas`, per `D-C8`'s ruling (operator's hand, 15:20) on the prover's `24CODE-P41` (MED, pass fifteen).** `D-C9`/`24CODE-P47` precedes this in the tree's binding order and is fully accepted (`REVIEW-CODE-r65.md`); this is the next reviewer-lane obligation named in `REPORT-CODE-b64.md` §5. Narrows `actMu`'s span (round 23/D-13's own accepted "held across the whole `Shred` call") to the code-mirror half's own `Destroy`+`Gone` alone, replacing the lock elsewhere with a new `codeEngine.zeroizing` flag that `openWorkspace` checks first and refuses on immediately (`503 {error, refusal:"zeroize-in-progress"}`, new sentinel `errCodeZeroizing`) — `docs/07-APP-API.md`'s `POST /v1/code/workspace` row amended inline. A sixth lever, `zeroizeStagingPause func()` (same ARM/PAUSED/RESUME shape as D-13's own, independent sentinel names), named for `G-CODEar`'s deterministic staging-half window; `G-CODEas` needs no lever at all — a real ~1 GiB padded compute-root artefact (256 MiB, the ruling's own named floor, measured only 214.7ms — too thin a margin against disk-speed variance, so 1 GiB is used instead) and a 200ms wall-clock bound, the ruling's own second, measurement-based proof technique. Both are new `Test` functions in `g_code_test.go` (`TestGCodeArZeroize`/`TestGCodeAsZeroize`), the real-binary boot shape every zeroize test in this file already uses; `G-CODEar` needed one new, additive boot helper (`bootSealedCodeFixtureWithStaging`, a separate function body, zero risk to the five existing zeroize gates). Verified RED against the real, unfixed state: `G-CODEar` fails at its own pause-sentinel's 10s bound (lever does not exist, the correct "never appears" shape, not a hang); `G-CODEas` fails the 200ms bound (today's whole-span lock makes the concurrent call wait for the padded compute half's own real shred — measured 1.247s — then answer late and `200`, never `503`, since no refusal exists yet either). Re-ran `TestCodeZeroize$\|TestGCodeagZeroize$\|TestGCodeajZeroize$` after adding both new tests: unaffected, no rot — confirmed by direct run, not inferred from "additive." `gofmt -l gates/code/g_code_test.go` clean; `CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round — nothing built yet to mutate (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's narrowed span, the `zeroizing` flag, and the staging-pause lever land. | `D-C8` (`24CODE-P41`, MED) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "(1) reviewer lane gates the narrowed `actMu` span... PLUS the gap the narrowing opens... (2) builder lands it... reviewer measures the ruling's own consideration-against... (3) order: after the re-sweep and run-2 start." This round is the reviewer's step (1). |

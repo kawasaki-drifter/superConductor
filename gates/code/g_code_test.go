@@ -4547,6 +4547,340 @@ func TestGCodeajZeroize(t *testing.T) {
 	})
 }
 
+// --- G-CODEar (24CODE-P41, D-18) helpers: the zeroize-staging-half pause lever --------------------------
+//
+// D-18 narrows D-13's widened actMu span to the code-mirror half ALONE (gates/code/CONTRACT.md's own D-18
+// section) — actMu is no longer held across the sealed/staging/compute halves at all, so G-CODEar needs a
+// SEPARATE deterministic window inside the STAGING half specifically, to prove the new `zeroizing` flag
+// (not the lock) is what refuses a concurrent openWorkspace there. Same ARM/PAUSED/RESUME sentinel shape
+// as D-13's own lever (Amendment round 23) — a SIXTH member of this file's lever family — with its own
+// sentinel names so it never collides with or perturbs D-13's.
+
+const (
+	codeZeroizeStagingArmSentinel    = "code-gate-zeroize-staging-arm"
+	codeZeroizeStagingPausedSentinel = "code-gate-zeroize-staging-paused"
+	codeZeroizeStagingResumeSentinel = "code-gate-zeroize-staging-resume"
+	codeZeroizeStagingPauseBound     = 10 * time.Second
+)
+
+func codeZeroizeStagingArmPath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeStagingArmSentinel)
+}
+func codeZeroizeStagingPausedPath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeStagingPausedSentinel)
+}
+func codeZeroizeStagingResumePath(runDir string) string {
+	return filepath.Join(runDir, codeZeroizeStagingResumeSentinel)
+}
+
+// resetZeroizeStagingPauseSentinels clears all three sentinels — called before arming and on
+// t.Cleanup, the same discipline resetZeroizeShredPauseSentinels uses for D-13's own lever.
+func resetZeroizeStagingPauseSentinels(t *testing.T, runDir string) {
+	t.Helper()
+	_ = os.Remove(codeZeroizeStagingArmPath(runDir))
+	_ = os.Remove(codeZeroizeStagingPausedPath(runDir))
+	_ = os.Remove(codeZeroizeStagingResumePath(runDir))
+}
+
+func armZeroizeStagingPause(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeZeroizeStagingArmPath(runDir), []byte("arm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitForZeroizeStagingPauseSentinel polls for the lever's own PAUSED sentinel, bounded, and fails the
+// SUBTEST (not the whole Test) on expiry — a pre-fix build has no staging-half pause hook at all, so this
+// never appears, which is the correct starting RED (gates/README.md), not a hang.
+func waitForZeroizeStagingPauseSentinel(t *testing.T, runDir string, bound time.Duration) {
+	t.Helper()
+	path := codeZeroizeStagingPausedPath(runDir)
+	deadline := time.Now().Add(bound)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("G-CODEar FAILED: sentinel %q never appeared within %s — D-18's zeroize-staging-pause lever "+
+		"never paused (or does not exist yet).\n(Until code_gate.go gains the staging-half pause hook, "+
+		"this is correctly RED.)", path, bound)
+}
+
+func writeZeroizeStagingResumeSentinel(t *testing.T, runDir string) {
+	t.Helper()
+	if err := os.WriteFile(codeZeroizeStagingResumePath(runDir), []byte("go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// bootSealedCodeFixtureWithStaging is bootSealedCodeFixture (G-CODEae's own boot), extended with
+// `--provision-staging-dir` so the zeroize composition's STAGING half (knowledge.StagingHalf) is actually
+// present in shredHalves — bootSealedCodeFixture alone never configures that flag, so no existing zeroize
+// test (G-CODEae/ag/ah/ai/aj) ever exercises it. Deliberately a SEPARATE function body (not a shared
+// refactor of bootSealedCodeFixture) so this amendment carries zero risk to those five already-accepted,
+// frozen gates.
+func bootSealedCodeFixtureWithStaging(t *testing.T, operatorPub []byte, stagingDir string) (base, token, runDir string, stop func()) {
+	t.Helper()
+	root := repoRoot(t)
+	dir := t.TempDir()
+	runDir = filepath.Join(dir, "run")
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pubFile := filepath.Join(dir, "op.pub")
+	if err := os.WriteFile(pubFile, operatorPub, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(dir, "mission.key")
+	if err := os.WriteFile(keyFile, []byte("test-mission-key-material-0000000000ar"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	bin := filepath.Join(dir, "scd")
+	build := exec.Command("go", "build", "-tags", "gate", "-o", bin, "./cmd/scd")
+	build.Dir = root
+	build.Env = append(os.Environ(), "CGO_ENABLED=1")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("G-CODEar: build scd -tags gate: %v\n%s", err, out)
+	}
+	cmd := exec.Command(bin, "--run-dir", runDir,
+		"--mission-key-file", keyFile, "--mission-id", "codear",
+		"--op-pubkey-file", pubFile,
+		"--provision-staging-dir", stagingDir)
+	cmd.Dir = root
+	logf, logErr := os.Create(filepath.Join(dir, "scd.log"))
+	if logErr != nil {
+		t.Fatal(logErr)
+	}
+	cmd.Stdout, cmd.Stderr = logf, logf
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("G-CODEar: start scd: %v", err)
+	}
+	stop = func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }
+
+	deadline := time.Now().Add(bootBudget)
+	for time.Now().Before(deadline) {
+		a, e1 := os.ReadFile(filepath.Join(runDir, "address"))
+		tk, e2 := os.ReadFile(filepath.Join(runDir, "token"))
+		if e1 == nil && e2 == nil && len(a) > 0 && len(tk) > 0 {
+			return strings.TrimSpace(string(a)), strings.TrimSpace(string(tk)), runDir, stop
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "scd.log"))
+	stop()
+	t.Fatalf("G-CODEar: scd did not come up within %s.\n%s", bootBudget, b)
+	return "", "", "", nil
+}
+
+// TestGCodeArZeroize is G-CODEar (24CODE-P41, D-18, D-C8) — a SEPARATE Test function, the real-binary
+// boot shape every zeroize test in this file uses. REVIEWER-authored against the CURRENT, unfixed
+// cmd/scd/main.go (no staging-half pause hook exists, and openWorkspace has no `zeroizing` flag at all) —
+// RED is expected until the builder narrows actMu's span and wires both seams.
+func TestGCodeArZeroize(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stagingDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(stagingDir, "g-codear-staging-marker.txt"),
+		[]byte("staged corpus content\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	base, token, runDir, stop := bootSealedCodeFixtureWithStaging(t, pub, stagingDir)
+	defer stop()
+
+	fireZeroize := func(t *testing.T, nonce string) <-chan jsonAsyncResult {
+		t.Helper()
+		grant := auth.Grant{Gate: auth.Zeroize, Payload: []byte("codear"), Nonce: []byte(nonce)}
+		sig := ed25519.Sign(priv, auth.SigningInput(grant))
+		zBody, err := json.Marshal(map[string]any{
+			"gate": string(grant.Gate), "payload": grant.Payload, "nonce": grant.Nonce, "sig": sig,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return postJSONAsync(base, "/v1/operator/zeroize", token, string(zBody))
+	}
+
+	t.Run("GCODEar_openworkspace_refused_mid_staging_shred_by_flag_not_lock", func(t *testing.T) {
+		resetZeroizeStagingPauseSentinels(t, runDir)
+		t.Cleanup(func() { resetZeroizeStagingPauseSentinels(t, runDir) })
+
+		armZeroizeStagingPause(t, runDir)
+		zCh := fireZeroize(t, "n-codear-1")
+		waitForZeroizeStagingPauseSentinel(t, runDir, codeZeroizeStagingPauseBound)
+
+		// D-18's own ruling: actMu is narrowed to the code-mirror half alone, so the STAGING half (like
+		// sealed/compute) runs with actMu RELEASED — if the `zeroizing` flag check were dropped (the
+		// mutant this gate exists to catch), nothing else would stop this call from succeeding.
+		folder := t.TempDir()
+		wsCh := postJSONAsync(base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folder))
+
+		var wsRes jsonAsyncResult
+		select {
+		case wsRes = <-wsCh:
+		case <-time.After(3 * time.Second):
+			writeZeroizeStagingResumeSentinel(t, runDir)
+			<-zCh
+			t.Fatalf("G-CODEar FAILED: a concurrent POST /v1/code/workspace fired while zeroize's own " +
+				"STAGING half sat paused never answered at all within 3s — it must answer IMMEDIATELY " +
+				"with a refusal (actMu is not held during this half under D-18's narrowed span), not " +
+				"block the way it would if a lock were still (incorrectly) guarding this half.")
+			return
+		}
+		if wsRes.err != nil {
+			writeZeroizeStagingResumeSentinel(t, runDir)
+			<-zCh
+			t.Fatalf("G-CODEar FAILED: POST /v1/code/workspace: %v", wsRes.err)
+		}
+		if wsRes.resp.status != 503 {
+			writeZeroizeStagingResumeSentinel(t, runDir)
+			<-zCh
+			t.Fatalf("G-CODEar FAILED (24CODE-P41): a concurrent POST /v1/code/workspace fired while "+
+				"zeroize's own STAGING half sat paused answered %d (body: %s), want 503 — with actMu no "+
+				"longer held during this half, only the `zeroizing` flag stands between this call and a "+
+				"confusing mid-shred registration.", wsRes.resp.status, wsRes.resp.body)
+		}
+		var refusal wireWorkspaceRefusal
+		if err := json.Unmarshal([]byte(wsRes.resp.body), &refusal); err != nil || refusal.Refusal != "zeroize-in-progress" {
+			writeZeroizeStagingResumeSentinel(t, runDir)
+			<-zCh
+			t.Fatalf("G-CODEar FAILED: the 503 body is not {error, refusal:\"zeroize-in-progress\"} — got %s.",
+				wsRes.resp.body)
+		}
+
+		writeZeroizeStagingResumeSentinel(t, runDir)
+		var zRes jsonAsyncResult
+		select {
+		case zRes = <-zCh:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("G-CODEar FAILED: zeroize never answered even after D-18's staging-pause lever was resumed.")
+			return
+		}
+		if zRes.err != nil {
+			t.Fatalf("G-CODEar FAILED: /v1/operator/zeroize: %v", zRes.err)
+		}
+		var zResp struct {
+			Zeroized bool `json:"zeroized"`
+		}
+		if json.Unmarshal([]byte(zRes.resp.body), &zResp) != nil || !zResp.Zeroized {
+			t.Fatalf("G-CODEar FAILED: zeroize answered %d (body: %s), want 200 {\"zeroized\":true}.",
+				zRes.resp.status, zRes.resp.body)
+		}
+	})
+}
+
+// computeRootUnderRunDir mirrors cmd/scd/compute.go's own unexported computeRootName constant
+// ("compute") — the same cross-package mirroring codeRootUnderRunDir already does for "code".
+func computeRootUnderRunDir(runDir string) string { return filepath.Join(runDir, "compute") }
+
+// padWithSparseFile creates one file of size bytes under dir (created if absent) via Truncate rather than
+// a real write — the file's LOGICAL size is what services/knowledge's shred walk reads via Stat and
+// overwrites via overwriteInWindows (seal_db.go), so creating the fixture costs nothing but the shred
+// itself still pays the full size's real write cost (G-CODEas's own point: a slow shred must never make
+// openWorkspace wait).
+func padWithSparseFile(t *testing.T, dir string, size int64) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(filepath.Join(dir, "g-codeas-padding.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := f.Truncate(size); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestGCodeAsZeroize is G-CODEas (24CODE-P41, D-18, D-C8) — a SEPARATE Test function, the plain
+// bootSealedCodeFixture boot G-CODEae/ag/ah/ai/aj already use (ComputeHalf is UNCONDITIONAL, so no extra
+// flag is needed the way G-CODEar's staging half needs one). REVIEWER-authored against the CURRENT,
+// unfixed cmd/scd/main.go (actMu is held across the WHOLE shred today, round 23/D-13's own accepted
+// span) — RED is expected until D-18 narrows it, because today's openWorkspace call BLOCKS on actMu for
+// as long as the padded compute half's own shred takes, not the sub-200ms this gate requires.
+func TestGCodeAsZeroize(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, token, runDir, stop := bootSealedCodeFixture(t, pub)
+	defer stop()
+
+	// The ruling names 256 MiB as a floor ("≥ 256 MiB, so the old span would be measurably slow"), but a
+	// direct measurement on THIS box at that size answered in 214.7ms — only 14ms over the 200ms bound,
+	// too thin a margin to trust against ordinary disk-speed variance (the opposite failure: a false
+	// GREEN on a slightly faster run, at the very state this gate must start RED against). 1 GiB
+	// (measured 24CODE-P41's own table: ~774ms at this size) gives a comfortable margin on BOTH sides —
+	// solidly over 200ms today (unfixed), and once the fix lands the flag check is O(1) regardless of
+	// half size, so the fixed state still answers in single-digit milliseconds.
+	const padBytes = 1 << 30
+	padWithSparseFile(t, computeRootUnderRunDir(runDir), padBytes)
+
+	grant := auth.Grant{Gate: auth.Zeroize, Payload: []byte("codeas"), Nonce: []byte("n-codeas-1")}
+	sig := ed25519.Sign(priv, auth.SigningInput(grant))
+	zBody, err := json.Marshal(map[string]any{
+		"gate": string(grant.Gate), "payload": grant.Payload, "nonce": grant.Nonce, "sig": sig,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	zCh := postJSONAsync(base, "/v1/operator/zeroize", token, string(zBody))
+
+	// A fixed 50ms stagger, not a lever: the zeroize request and the workspace request share no
+	// synchronization point of their own, so without it the two could race at the TCP accept layer in
+	// either direction. 50ms is negligible next to the ~377ms the padded half itself costs.
+	time.Sleep(50 * time.Millisecond)
+
+	folder := t.TempDir()
+	start := time.Now()
+	wsOut, wsErr := postJSON2(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, folder))
+	elapsed := time.Since(start)
+
+	if wsErr != nil {
+		t.Fatalf("G-CODEas FAILED: POST /v1/code/workspace: %v", wsErr)
+	}
+	if elapsed > 200*time.Millisecond {
+		t.Fatalf("G-CODEas FAILED (24CODE-P41): POST /v1/code/workspace, fired ~50ms after a zeroize over "+
+			"a %d-byte padded compute half, took %s to answer (status %d) — want under 200ms. actMu must "+
+			"not be held during the compute half under D-18's narrowed span; this call waited for the "+
+			"shred the way it would if the pre-D-18 whole-span lock were still in place.",
+			padBytes, elapsed, wsOut.status)
+	}
+	if wsOut.status != 503 {
+		t.Fatalf("G-CODEas FAILED (24CODE-P41): a concurrent POST /v1/code/workspace fired while the "+
+			"padded compute half's shred was certainly still running (answered in %s), got status %d "+
+			"(body: %s), want 503 — the `zeroizing` flag, not the lock, must be what refuses this call.",
+			elapsed, wsOut.status, wsOut.body)
+	}
+	var refusal wireWorkspaceRefusal
+	if err := json.Unmarshal([]byte(wsOut.body), &refusal); err != nil || refusal.Refusal != "zeroize-in-progress" {
+		t.Fatalf("G-CODEas FAILED: the 503 body is not {error, refusal:\"zeroize-in-progress\"} — got %s.",
+			wsOut.body)
+	}
+
+	var zRes jsonAsyncResult
+	select {
+	case zRes = <-zCh:
+	case <-time.After(30 * time.Second):
+		t.Fatalf("G-CODEas FAILED: zeroize never answered within 30s even over a padded compute half.")
+		return
+	}
+	if zRes.err != nil {
+		t.Fatalf("G-CODEas FAILED: /v1/operator/zeroize: %v", zRes.err)
+	}
+	var zResp struct {
+		Zeroized bool `json:"zeroized"`
+	}
+	if json.Unmarshal([]byte(zRes.resp.body), &zResp) != nil || !zResp.Zeroized {
+		t.Fatalf("G-CODEas FAILED: zeroize answered %d (body: %s), want 200 {\"zeroized\":true}.",
+			zRes.resp.status, zRes.resp.body)
+	}
+}
+
 // registerFreshCodeWorkspace opens a brand-new, ordinary workspace — the same self-contained setup
 // GCODEm's accept control uses. Registering closes/supersedes whatever session was open before it
 // (docs/07: "registering a new folder closes any open session"), which is exactly the interference

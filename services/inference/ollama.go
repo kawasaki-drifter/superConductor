@@ -197,29 +197,53 @@ type chatMessage struct {
 	Content string `json:"content"`
 }
 
-type chatRequest struct {
-	Model          string         `json:"model"`
-	Messages       []chatMessage  `json:"messages"`
-	Stream         bool           `json:"stream"`
-	Temperature    float64        `json:"temperature"`
-	Seed           int            `json:"seed"`
-	MaxTokens      int            `json:"max_tokens"`
-	ResponseFormat map[string]any `json:"response_format,omitempty"`
+// chatOptions carries Ollama's engine-level request options. NumCtx lives here (Ollama's native
+// `/api/chat` endpoint takes it nested inside "options"; the OpenAI-compatible endpoint this client
+// calls accepts the same object as a passthrough) rather than at the top level, matching D-15/D-C6's
+// own wire note that the field's path is the builder's choice and only its name is pinned.
+type chatOptions struct {
+	NumCtx int `json:"num_ctx"`
 }
 
-// maxTurnTokens is the fixed output bound on every Turn request (24CODE-P40/D-14, HIGH). Run-1 of
-// Q-CODE-EVAL measured a real engine run ONE `/chat/completions` turn for ~100 minutes and 250,392
-// tokens after the driver's own watchdog had closed the client, because this request carried no bound
-// at all and an engine whose decode never emits EOS (a grammar-constrained temperature-0 decode can
-// simply never stop) then holds the appliance's single inference slot indefinitely.
+type chatRequest struct {
+	Model           string         `json:"model"`
+	Messages        []chatMessage  `json:"messages"`
+	Stream          bool           `json:"stream"`
+	Temperature     float64        `json:"temperature"`
+	Seed            int            `json:"seed"`
+	MaxTokens       int            `json:"max_tokens"`
+	ReasoningEffort string         `json:"reasoning_effort"`
+	Options         chatOptions    `json:"options"`
+	ResponseFormat  map[string]any `json:"response_format,omitempty"`
+}
+
+// reasoningEffort and turnContextWindow are D-15/D-C6's frozen candidate-definition constants
+// (`24CODE-P44`, HIGH; ruled by the operator's hand 2026-10-14 12:08, recorded in full at
+// docs/07-APP-API.md's D-C6 entry). C11 names an explicit context window and a pinned reasoning
+// level "requirements, not tuning" — gpt-oss's published coding scores were reproduced only with
+// native tool-calling, an explicit window AND a pinned reasoning level together, and until this
+// change neither field existed anywhere on the wire, so every real Turn call ran at whatever Ollama's
+// own unset default was. Frozen like deterministicSeed below, not a knob.
+const reasoningEffort = "high"
+const turnContextWindow = 32768
+
+// maxTurnTokens is the fixed output bound on every Turn request (24CODE-P40/D-14, HIGH; re-derived
+// under D-15/D-C6, 24CODE-P44). Run-1 of Q-CODE-EVAL measured a real engine run ONE `/chat/completions`
+// turn for ~100 minutes and 250,392 tokens after the driver's own watchdog had closed the client,
+// because this request carried no bound at all and an engine whose decode never emits EOS (a
+// grammar-constrained temperature-0 decode can simply never stop) then holds the appliance's single
+// inference slot indefinitely.
 //
-// The arithmetic (recorded in full at docs/07-APP-API.md's D-14 entry): the largest legitimate Turn
-// output the gates' own scripted corpus is measured to produce today is 1,638 bytes
-// (gates/L3.8/g_l38_x10_composed_prose_test.go's `l38ComposeQuestion`, the widest real combined-topic
-// question any committed gate drives through `cmd/scd/verbs_gate.go`'s scripted model) — roughly 410
-// tokens at 4 bytes/token. ×4 headroom over that measured ceiling is 1,640, rounded up to 2048.
-// Frozen like deterministicSeed just below it in the same file, not a knob.
-const maxTurnTokens = 2048
+// D-14's original arithmetic (recorded in full at docs/07-APP-API.md's D-14 entry) sized this off the
+// largest legitimate Turn output the gates' own NON-REASONING scripted corpus is measured to produce —
+// 1,638 bytes (gates/L3.8/g_l38_x10_composed_prose_test.go's `l38ComposeQuestion`), roughly 410 tokens
+// at 4 bytes/token, ×4 headroom, rounded up to 2048. That arithmetic never priced in reasoningEffort
+// above: a model reasoning at HIGH effort spends output tokens on a chain-of-thought BEFORE its
+// answer, a cost no non-reasoning corpus measurement can see. D-15/D-C6 re-derives the floor to 16384 —
+// 8x D-14's original ceiling, comfortably above the 8192 floor the ruling names, sized to cover a
+// high-reasoning chain-of-thought on top of the same scripted-corpus answer ceiling D-14 measured.
+// Frozen like deterministicSeed below, not a knob.
+const maxTurnTokens = 16384
 
 // deterministicSeed is fixed, not random: Temperature 0 alone does not guarantee byte-identical
 // output across separate calls on a batched/parallel inference backend (llama.cpp/Metal's
@@ -260,13 +284,15 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 	}
 
 	body, err := json.Marshal(chatRequest{
-		Model:          m.tag,
-		Messages:       msgs,
-		Stream:         false,
-		Temperature:    0,
-		Seed:           deterministicSeed,
-		MaxTokens:      maxTurnTokens,
-		ResponseFormat: map[string]any{"type": "json_schema", "json_schema": claimsSchema},
+		Model:           m.tag,
+		Messages:        msgs,
+		Stream:          false,
+		Temperature:     0,
+		Seed:            deterministicSeed,
+		MaxTokens:       maxTurnTokens,
+		ReasoningEffort: reasoningEffort,
+		Options:         chatOptions{NumCtx: turnContextWindow},
+		ResponseFormat:  map[string]any{"type": "json_schema", "json_schema": claimsSchema},
 	})
 	if err != nil {
 		return agent.Step{}, fmt.Errorf("inference: marshalling chat request: %w", err)

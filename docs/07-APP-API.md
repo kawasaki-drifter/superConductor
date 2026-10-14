@@ -228,6 +228,27 @@ binary, and the builder wires to green.
   does. The request Turn builds already carries the caller's context (`http.NewRequestWithContext`), so
   a client disconnect ends scd's own half of the HTTP exchange promptly; Ollama's own non-propagation on
   its side is the separate, out-of-box reason the fixed bound above is the one that actually holds.
+- **Every engine turn carries an explicit context window and a pinned reasoning level, and the output
+  bound is re-derived to cover a HIGH reasoning level's chain-of-thought cost (`24CODE-P44`, ruled `D-C6`
+  — this entry is tagged `D-C6`, not the plain `D-15` the ruling's own text names, because `D-15` is
+  already in use in this same file, §8 rev 2 / `H-L57-1`, for an unrelated 2026-09-21 decision; a fresh
+  adjudicator pass should correct the ruling text and `gates/code/CONTRACT.md`'s own prose at its
+  convenience — the gates themselves assert only field shape, never this label, so the collision blocks
+  nothing).** `docs/design/L3.9-L5.8-code-surface.md` C11 names an explicit context window ("the runtime
+  default is never relied on") and a pinned reasoning level as "requirements, not tuning" — gpt-oss's
+  published coding scores were reproduced only with native tool-calling, an explicit window AND a pinned
+  reasoning level together. `services/inference/ollama.go`'s `chatRequest` now sends `reasoning_effort:
+  "high"` (top level) and `options: {num_ctx: 32768}` (nested, matching Ollama's native `/api/chat`
+  options shape) on every `/chat/completions` call Turn makes, both frozen constants, identical on every
+  call, never a per-request or per-caller choice — `reasoning_effort` per the model-lineage review's own
+  line 137 (gpt-oss needs high reasoning to reproduce its published scores); `num_ctx` at 32768, a power
+  of two, comfortably past Ollama's own too-small-for-agents runtime default and within gpt-oss's
+  supported window; the operator's hand verifies the served engine's actual `n_ctx_slot` against this
+  value on the box in `Q-CODE-EVAL` run-2, per the ruling. **`maxTurnTokens` (D-14, above) is re-derived
+  from 2048 to 16384:** D-14's arithmetic was sized off the gates' own NON-REASONING scripted corpus
+  ceiling, before a pinned HIGH reasoning level was a requirement — a HIGH-effort model spends output
+  tokens on a chain-of-thought before its answer, a cost that arithmetic never priced in. 16384 is 8x
+  D-14's original ceiling, comfortably clear of the 8192 floor the ruling names.
 - **§5's conformance gate gains one step:** boot the real binary, register a fixture workspace, run a task
   with the gate's scripted model, and assert the terminal envelope's `kind` and `class`, the absence of
   `token` events and of any citation field, a stale apply refused with the folder untouched, and a fresh

@@ -150,9 +150,21 @@ func (s *server) wireVerbs() {
 	// screening the assembled answer before the terminal envelope. Same endpoint as the reasoning provider.
 	// SC_GUARD_MODEL overrides the resident guard tag. op-access reads the operator shell's engaged state
 	// (defaults not-engaged until the 24OPACC engage-trigger wires it — the honest screening posture).
+	//
+	// 24GUARD-P2 (f): absent an SC_GUARD_MODEL override, the loadout's OWN guard-capability entry chooses
+	// the resident tag — not the hardcoded default — so the attested provenance record (24MBOM-P2) and
+	// the tag actually serving content guard never drift apart (GET /v1/inventory, gates/guard-adapter's
+	// G-GO-pin-f). A loadout with no guard entry falls through to the hardcoded default unchanged
+	// (G-GO-pin-g's already-honest cold state).
 	guardModel := os.Getenv("SC_GUARD_MODEL")
 	if guardModel == "" {
 		guardModel = "llama-guard3:1b"
+		for _, e := range manifest.Entries {
+			if e.Capability == router.Guard {
+				guardModel = e.Name
+				break
+			}
+		}
 	}
 	// LlamaGuard uses Ollama's NATIVE /api/chat + /api/version (root-relative), not the OpenAI-compatible
 	// /v1 base the reasoning provider uses — strip the /v1 suffix so the guard resolves the right host.

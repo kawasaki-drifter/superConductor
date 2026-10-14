@@ -64,6 +64,7 @@ acceptance, same as every other unit (builder-pass prompt §4).
 
 ## Commit status — BLOCKED, outside this unit
 
+(PROSPECTIVE: `24META-P5` — a reserved hypothetical restatement, never a row meant to be filed.)
 `sh scripts/citations.sh --check` reports `violations=1` (`UNROUTED 24META-P5
 ops/conductor/DECISIONS-LOG.md:20`) at HEAD — filed as `D-42` (`ops/conductor/DECISIONS-PENDING.md`,
 reviewer, 2026-10-14), still OPEN. `just tripwire`/the commit hook are RED for every lane tree-wide as a

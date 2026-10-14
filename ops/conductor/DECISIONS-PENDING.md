@@ -7,6 +7,8 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 (none)
 
+(D-C10 [`surface/code`, `24CODE-P48`] ruled 2026-10-14 17:52 by the operator's hand (delegated) — frozen nested `ops[]` schema (`op` enum, `path`, `data`; `required` op+path), handler presence check (`create`/`modify` without a `data` KEY is refused, all-or-nothing per call; explicit "" truncates), gates G-CODEaw/ax; one arc, precedes run-2; D-18 after — see DECISIONS-LOG.md)
+
 (D-C9 [`surface/code`, `24CODE-P47`] ruled 2026-10-14 15:20 by the operator's hand (delegated) — real per-tool JSON schemas with `required`, tool-handler errors returned to the model as `role: tool` results instead of ending the loop, `confine(root, "")` refused; gates G-CODEat/au/av; precedes run-2 and the LIVE session — see DECISIONS-LOG.md)
 
 (D-C8 [`surface/code`, `24CODE-P41`] ruled 2026-10-14 15:20 by the operator's hand (delegated) — option 2, narrow `actMu` to the code-mirror half, PLUS a `zeroizing` flag that makes `openWorkspace` refuse `zeroize-in-progress` (503, D-17) for the whole shred so the survivor shape cannot return by the earlier halves; gates G-CODEar/as; lands after run-2 starts, does not hold up the bake-off/LIVE/integration — see DECISIONS-LOG.md)

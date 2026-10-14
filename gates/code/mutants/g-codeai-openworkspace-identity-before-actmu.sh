@@ -1,17 +1,25 @@
 #!/usr/bin/env sh
-# MUTANT (G-CODEai, D-3, 24CODE-P34/P35) — openWorkspace's identity comparison moves to BEFORE the
-# taskCheckRunning wait (and before actMu is held across it) instead of being re-read once actMu is
-# actually granted. This is the EXACT regression the product comment above the real check names and
-# warns against ("not trusted to a comparison made before the wait, or the window 24CODE-P34 measured
-# just moves rather than closes") and the third mutant shape `24CODE-P35`'s own ruling names verbatim
-# ("the identity is compared before actMu is taken rather than inside the span").
+# MUTANT (G-CODEai, D-3, 24CODE-P34/P35) -- openWorkspace's identity comparison moves to BEFORE the
+# taskCheckRunning wait (and before actMu is re-granted) instead of being re-read once actMu is
+# actually held after the wait. This is the EXACT regression the product comment above the real check
+# names and warns against ("not trusted to a comparison made before the wait, or the window
+# 24CODE-P34 measured just moves rather than closes") and the third mutant shape 24CODE-P35's own
+# ruling names verbatim ("the identity is compared before actMu is taken rather than inside the span").
+#
+# RE-ANCHORED round r70 (24CODE-P51 round, following D-18/b73a39e11): D-18 (obligation 1) inserted
+# the unconditional zeroizing-flag refusal at the very top of openWorkspace, before the D-10
+# checkRunning check this mutant's anchor used to open on -- the function body is otherwise
+# unchanged, so the anchor now spans from actMu.Lock() through the new zeroizing block and into
+# the unchanged checkRunning/taskCheckRunning/identity-check body. Same mutation intent (move the
+# identity re-check to before the wait), new anchor, generated programmatically from the real source
+# (python repr round-trip) rather than hand-retyped, to avoid an em-dash/ASCII transcription mismatch.
 #
 # EMPIRICAL NOTE, not assumed: traced by hand before writing this file. GCODEai_e's own race has two
 # orderings depending on which of the concurrent close/switch calls re-acquires actMu FIRST once the
 # paused jail resumes. If close wins first, this mutation is visible (switch's stale pre-wait "allowed"
-# decision survives close's later teardown, so both answer success — RED). If switch wins first, this
-# mutation is invisible (switch's pre-wait decision was correct at the time and nothing moved it)): close's
-# own UNMUTATED re-check still fires fresh and correctly refuses it — GREEN, indistinguishable from the
+# decision survives close's later teardown, so both answer success -- RED). If switch wins first, this
+# mutation is invisible (switch's pre-wait decision was correct at the time and nothing moved it): close's
+# own UNMUTATED re-check still fires fresh and correctly refuses it -- GREEN, indistinguishable from the
 # fix. Measured empirically below, not just reasoned: --apply reports the single real outcome, run
 # independently across several loops to check for exactly this flakiness rather than trusting one pass.
 #
@@ -20,14 +28,22 @@ set -eu
 
 target=cmd/scd/code.go
 if [ ! -f "${target}" ]; then
-    echo "g-codeai-openworkspace-identity-before-actmu: ${target} missing — CODE unbuilt." >&2
+    echo "g-codeai-openworkspace-identity-before-actmu: ${target} missing -- CODE unbuilt." >&2
     exit 1
 fi
 
-python3 - "${target}" <<'PYEOF'
+python3 - "${target}" <<'PYEOF2'
 import sys
 path = sys.argv[1]
 anchor = '''	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
+	// D-18 (24CODE-P41, D-C8): refuse on the flag FIRST, before anything else below — a zeroize in
+	// progress means codeRoot() is mid-shred (or about to be), and with actMu narrowed off the
+	// sealed/staging/compute halves (obligation 1), the flag — not the lock — is what stops a
+	// concurrent registration from racing it.
+	if e.zeroizing {
+		e.actMu.Unlock()
+		return wireCodeWorkspace{}, errCodeZeroizing
+	}
 	// D-10 (24CODE-P27, G-CODEaf): an OPERATOR-DIRECT check's real sandboxed subprocess writes
 	// mirror.Root() directly, bypassing Mirror's own mu/closed guard entirely — superseding the session
 	// while it runs would orphan the directory it is still writing into. Refuse, not wait (24CODE-P24's
@@ -83,6 +99,14 @@ anchor = '''	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before s
 	defer e.mu.Unlock()
 '''
 replacement = '''	e.actMu.Lock() // D-6: wait for any in-flight apply/revert before superseding its session.
+	// D-18 (24CODE-P41, D-C8): refuse on the flag FIRST, before anything else below — a zeroize in
+	// progress means codeRoot() is mid-shred (or about to be), and with actMu narrowed off the
+	// sealed/staging/compute halves (obligation 1), the flag — not the lock — is what stops a
+	// concurrent registration from racing it.
+	if e.zeroizing {
+		e.actMu.Unlock()
+		return wireCodeWorkspace{}, errCodeZeroizing
+	}
 	// D-10 (24CODE-P27, G-CODEaf): an OPERATOR-DIRECT check's real sandboxed subprocess writes
 	// mirror.Root() directly, bypassing Mirror's own mu/closed guard entirely — superseding the session
 	// while it runs would orphan the directory it is still writing into. Refuse, not wait (24CODE-P24's
@@ -135,15 +159,16 @@ replacement = '''	e.actMu.Lock() // D-6: wait for any in-flight apply/revert bef
 	e.mu.Lock()
 	defer e.mu.Unlock()
 '''
+
 with open(path) as f:
     src = f.read()
 if src.count(anchor) != 1:
-    print("g-codeai-openworkspace-identity-before-actmu: anchor not found exactly once — rotted against the source it targets", file=sys.stderr)
+    print("g-codeai-openworkspace-identity-before-actmu: anchor not found exactly once -- rotted against the source it targets", file=sys.stderr)
     sys.exit(1)
 src = src.replace(anchor, replacement, 1)
 with open(path, "w") as f:
     f.write(src)
-PYEOF
+PYEOF2
 
-grep -qF 'MUTANT g-codeai-openworkspace-identity-before-actmu' "${target}" || { echo "g-codeai-openworkspace-identity-before-actmu: marker absent — mutation did not apply" >&2; exit 1; }
+grep -qF 'MUTANT g-codeai-openworkspace-identity-before-actmu' "${target}" || { echo "g-codeai-openworkspace-identity-before-actmu: marker absent -- mutation did not apply" >&2; exit 1; }
 exit 0

@@ -5,6 +5,12 @@
 # root while the subprocess is still writing into it. Reproduces 24CODE-P28's own measured reproduction
 # ("shredEffect calls closeSession then shreds unconditionally") on the now-fixed handler.
 #
+# RE-ANCHORED round r70 (24CODE-P51 round, following D-18/`b73a39e11`): D-18 removed the `handedOff`
+# actMu-handback shape this mutant used to target (`endSessionForZeroize` now locks/defers-unlock
+# `actMu` plainly, like every other entry point, and sets the `zeroizing` flag first) — the wait guard
+# it defeats is the same `if e.checkRunning || e.taskCheckRunning {` condition, now a few lines earlier
+# in the function. Same mutation intent, new anchor.
+#
 # .gate: TestGCodeagZeroize$, the new Test function this unit's zeroize subtests live in.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply-live gates/code   (livegate: real jail + real binary)
@@ -19,22 +25,16 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''	e.actMu.Lock()
-	handedOff := false
-	defer func() {
-		if !handedOff {
-			e.actMu.Unlock()
-		}
-	}()
+anchor = '''func (e *codeEngine) endSessionForZeroize() {
+	e.actMu.Lock()
+	e.zeroizing = true
+	defer e.actMu.Unlock()
 	var endingDone chan struct{}
 	if e.checkRunning || e.taskCheckRunning {'''
-replacement = '''	e.actMu.Lock()
-	handedOff := false
-	defer func() {
-		if !handedOff {
-			e.actMu.Unlock()
-		}
-	}()
+replacement = '''func (e *codeEngine) endSessionForZeroize() {
+	e.actMu.Lock()
+	e.zeroizing = true
+	defer e.actMu.Unlock()
 	var endingDone chan struct{}
 	if false { // MUTANT g-codeag-zeroize-skips-wait: zeroize never waits for an in-flight jailed run.'''
 with open(path) as f:

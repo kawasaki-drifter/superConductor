@@ -26,12 +26,11 @@ import (
 type codeToolFunction struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	// Parameters is H-code-m (gates/code/CONTRACT.md D-16): agent.Tool carries no parameters
-	// JSON-schema field, so every entry gets the same empty/permissive schema — any arguments are
-	// accepted here, and each tool's own handler (codeagent.RegisterTools) already validates them.
-	// Extending agent.Tool with a parameters field would touch gates/L3's frozen signature, which this
-	// tree's own addendum forbids reworking; G-CODEap does not check this field either way.
-	Parameters map[string]any `json:"parameters"`
+	// Parameters is the tool's own real JSON-schema parameters object, read back from the registry
+	// (agent.ToolRegistry.Schema) at construction time (D-17, `D-C9`, `24CODE-P47`) — H-code-m's
+	// universal `{"type":"object"}` placeholder gave the engine no argument names to fill in and no
+	// signal that any argument was mandatory; this is raw JSON so it is sent verbatim, unmodified.
+	Parameters agent.ToolSchema `json:"parameters"`
 }
 
 type codeTool struct {
@@ -91,11 +90,13 @@ type ollamaCodeProvider struct {
 }
 
 // NewOllamaCodeProvider builds a Code-bound model provider (D-16). It refuses an empty endpoint (the
-// same fail-closed shape NewOllamaProvider already uses) and a nil or empty tool registry: a
+// same fail-closed shape NewOllamaProvider already uses), a nil or empty tool registry: a
 // Code-bound Turn with no tools to call is not the Code capability (C11) — the same narrow-not-absent
 // door agent.NewLoop's nil-registry refusal and agent.NewTool's nil-handler refusal already use in
-// this tree. No network call happens here: binding is per-Session, in For, exactly like
-// NewOllamaProvider.
+// this tree — and, per D-17 (`D-C9`, `24CODE-P47`), any registered tool that carries no real schema: a
+// Code-bound Turn with an unschemed tool would silently re-ship H-code-m's placeholder, which is the
+// exact hole this ruling closes. No network call happens here: binding is per-Session, in For, exactly
+// like NewOllamaProvider.
 func NewOllamaCodeProvider(endpoint string, tools *agent.ToolRegistry) (agent.ModelProvider, error) {
 	if strings.TrimSpace(endpoint) == "" {
 		return nil, fmt.Errorf("inference: empty Ollama endpoint — the provider cannot reach an engine, so it refuses (docs/08 §2)")
@@ -110,12 +111,18 @@ func NewOllamaCodeProvider(endpoint string, tools *agent.ToolRegistry) (agent.Mo
 	wire := make([]codeTool, 0, len(names))
 	for _, name := range names {
 		tool, _ := tools.Lookup(name)
+		schema, ok := tools.Schema(name)
+		if !ok {
+			return nil, fmt.Errorf("inference: tool %q is registered with no schema (via plain "+
+				"agent.Register, not RegisterWithSchema) — a Code-bound Turn refuses construction rather "+
+				"than silently re-ship a placeholder parameters object (D-17, 24CODE-P47)", name)
+		}
 		wire = append(wire, codeTool{
 			Type: "function",
 			Function: codeToolFunction{
 				Name:        tool.Name(),
 				Description: tool.Description(),
-				Parameters:  map[string]any{"type": "object"},
+				Parameters:  schema,
 			},
 		})
 	}

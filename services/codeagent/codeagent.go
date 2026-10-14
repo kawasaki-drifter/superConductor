@@ -29,6 +29,13 @@ import (
 // inside rootReal, and the missing trailing components are reappended literally (there is nothing on
 // disk there yet for a symlink to redirect).
 func confine(rootReal, ref string) (string, error) {
+	if strings.TrimSpace(ref) == "" {
+		// An empty or whitespace-only ref is never "the root itself" — filepath.Join(rootReal, "") IS
+		// rootReal, so without this guard a caller that forgot its argument silently gets handed the
+		// whole workspace back (D-17, `D-C9`, `24CODE-P47`). Refuse outright, naming the actual problem,
+		// rather than letting it fail downstream as a confusing directory-read or no-such-file error.
+		return "", fmt.Errorf("codeagent: path required")
+	}
 	joined := filepath.Join(rootReal, ref)
 	rel, err := filepath.Rel(rootReal, joined)
 	if err != nil {

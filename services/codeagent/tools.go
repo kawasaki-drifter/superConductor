@@ -74,6 +74,17 @@ type runCheckResult struct {
 	Notice  string `json:"notice"`
 }
 
+// toolSchema is the frozen JSON-schema `parameters` object for one tool, derived verbatim from that
+// tool's own args struct above (D-17, `D-C9`, `24CODE-P47`, `gates/code/CONTRACT.md`) — never the
+// universal `{"type":"object"}` placeholder H-code-m named.
+var toolSchema = map[string]string{
+	"list":      `{"type":"object","properties":{},"required":[]}`,
+	"read":      `{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}`,
+	"search":    `{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}`,
+	"edit":      `{"type":"object","properties":{"ops":{"type":"array","items":{"type":"object"}}},"required":["ops"]}`,
+	"run_check": `{"type":"object","properties":{"check_id":{"type":"string"},"script":{"type":"string"}},"required":["check_id"]}`,
+}
+
 // RegisterTools builds and registers the CLOSED v1 tool set — list, read, search, edit, run_check
 // — into reg. This is the ONLY function in this package that calls agent's registration; there is
 // no second, narrower constructor that registers one tool alone.
@@ -94,7 +105,7 @@ func RegisterTools(reg *agent.ToolRegistry, ws Workspace, m *Mirror, cs *ChangeS
 		if err != nil {
 			return fmt.Errorf("codeagent: RegisterTools: %w", err)
 		}
-		if err := reg.Register(tool); err != nil {
+		if err := reg.RegisterWithSchema(tool, agent.ToolSchema(toolSchema[r.name])); err != nil {
 			return fmt.Errorf("codeagent: RegisterTools: %w", err)
 		}
 	}

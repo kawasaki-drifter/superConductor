@@ -14,6 +14,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"sync"
@@ -51,15 +52,21 @@ func (t Tool) Name() string { return t.name }
 // Description is the typed metadata a schema is built from.
 func (t Tool) Description() string { return t.description }
 
+// ToolSchema is a tool's JSON-schema `parameters` object -- raw JSON, never re-marshalled through a
+// typed struct this package would have to keep in lock-step with every tool's own, differently-shaped
+// args.
+type ToolSchema = json.RawMessage
+
 // ToolRegistry holds the registered tools. There is no name-only path in.
 type ToolRegistry struct {
-	mu    sync.Mutex
-	tools map[string]Tool
+	mu      sync.Mutex
+	tools   map[string]Tool
+	schemas map[string]ToolSchema
 }
 
 // NewToolRegistry returns an empty registry.
 func NewToolRegistry() *ToolRegistry {
-	return &ToolRegistry{tools: map[string]Tool{}}
+	return &ToolRegistry{tools: map[string]Tool{}, schemas: map[string]ToolSchema{}}
 }
 
 // Register takes a Tool — never a name. The zero value (nil handler) is refused: unexported fields
@@ -77,6 +84,39 @@ func (r *ToolRegistry) Register(t Tool) error {
 	}
 	r.tools[t.name] = t
 	return nil
+}
+
+// RegisterWithSchema registers t exactly as Register does (the same duplicate-name and nil-handler
+// refusals), and additionally records schema, keyed by t.Name(). schema must be non-empty,
+// well-formed JSON -- narrow, not absent, the same door NewTool's own nil-handler refusal already
+// uses: a tool registered through THIS door always has a real schema to export, never a universal
+// placeholder. Register (unchanged) stays the door for a caller that has no schema to give.
+func (r *ToolRegistry) RegisterWithSchema(t Tool, schema ToolSchema) error {
+	if len(schema) == 0 {
+		return fmt.Errorf("agent: tool %q: empty schema -- a tool registered through RegisterWithSchema "+
+			"must carry a real JSON-schema parameters object", t.name)
+	}
+	if !json.Valid(schema) {
+		return fmt.Errorf("agent: tool %q: schema is not well-formed JSON", t.name)
+	}
+	if err := r.Register(t); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.schemas[t.name] = schema
+	return nil
+}
+
+// Schema returns the JSON-schema `parameters` object recorded for name via RegisterWithSchema, and
+// whether one was recorded -- false for a name registered through plain Register, or never
+// registered at all. The caller decides what a missing schema means; this registry only reports
+// presence.
+func (r *ToolRegistry) Schema(name string) (schema ToolSchema, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	schema, ok = r.schemas[name]
+	return schema, ok
 }
 
 // Names is DERIVED from the registration map — there is no second list to drift from it. Every name

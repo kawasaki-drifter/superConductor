@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 )
 
@@ -72,9 +73,10 @@ func NewLoop(m Model, r *ToolRegistry, maxSteps int) (*Loop, error) {
 }
 
 // Run drives the loop over a task: it asks the Model for a Step; on a ToolCall it invokes the tool
-// through the registry and appends the result to the transcript; on a Final it returns that text. It
-// returns an error if the model errors, a tool is unknown/fails, the step is malformed, or maxSteps
-// is exhausted without a Final. The returned answer is the MODEL's — the loop never fabricates one.
+// through the registry and appends the result (or, on a handler error, that error as the tool's own
+// reply, D-17) to the transcript; on a Final it returns that text. It returns an error if the model
+// itself errors, the step is malformed, or maxSteps is exhausted without a Final — never because a
+// tool handler failed. The returned answer is the MODEL's — the loop never fabricates one.
 func (l *Loop) Run(ctx context.Context, task string) (string, error) {
 	transcript := []Message{{Role: User, Content: task}}
 
@@ -100,15 +102,29 @@ func (l *Loop) Run(ctx context.Context, task string) (string, error) {
 		// Dispatch THROUGH the registry — the only path to a tool. A call routed anywhere else would
 		// bypass the no-phantom guarantee the registry exists to hold (docs/02 L3.2).
 		result, err := l.registry.Invoke(ctx, tc.Name, tc.Args)
+		var reply string
 		if err != nil {
-			return "", fmt.Errorf("agent: tool %q: %w", tc.Name, err)
+			// A tool handler error (refusal, bad arguments, missing path, an escape attempt, a check
+			// failure) is reported back to the model as that tool's OWN result, not treated as fatal to
+			// the whole Turn — maxSteps already bounds the loop, so a tool that errors every single time
+			// still terminates honestly (D-17, `D-C9`, `24CODE-P47`). Only a model/transport error above
+			// ends the loop early.
+			errJSON, marshalErr := json.Marshal(struct {
+				Error string `json:"error"`
+			}{Error: err.Error()})
+			if marshalErr != nil {
+				return "", fmt.Errorf("agent: tool %q: marshalling error reply: %w", tc.Name, marshalErr)
+			}
+			reply = string(errJSON)
+		} else {
+			reply = string(result)
 		}
 
 		// Record the model's request and the tool's result, so the next turn SEES what the tool
 		// returned. An agent blind to its tools' output is no agent at all.
 		transcript = append(transcript,
 			Message{Role: Assistant, Content: fmt.Sprintf("tool_call:%s", tc.Name)},
-			Message{Role: ToolReply, Content: string(result)},
+			Message{Role: ToolReply, Content: reply},
 		)
 	}
 

@@ -184,3 +184,13 @@ Replays at `8def1211d`: unchanged. Original set 11 of 13 and 3 of 3; record 8 of
 0 of 14 controls admitted — also unchanged. The wiring stamps WHY a claim was downgraded onto the wire; it
 does not change what is admitted. `gates/L3.8` X10d/X10i red as before. Builder round 10 (`8def1211d`) ended
 "no unblocked work": no `24GROUND-P53` mechanism has been gated yet.
+
+## Addendum, 00:12 on 14 Oct BST: after the absence cap (`25212b39e`, `24GROUND-P58`; D-39 ruled `95cb032dd`)
+
+Replays at `95cb032dd`: unchanged. Original set 11 of 13 and 3 of 3; record 8 of 46 supported admitted, 8 of
+8 unsupported refused; 203 of 343. Candidate set 0 of 38 admitted, 0 of 14 controls admitted. Expected: the
+absence cap is a refusal-side fix (a claim about the corpus's silence can no longer be measured), not one
+aimed at the 38. `gates/grounding-absence-cap` G-ABSCAP-d green; a/b/c honestly RED until the
+`downgrade_reason` presence reframe (D-38, D-40) lands on the wire. `gates/L3.8` X10d/X10i red as before.
+First arc on the two-reviewer shape: the slot-2 reviewer accepted one mutant pass and authored this gate in
+one session; the builder greened it the same arc.

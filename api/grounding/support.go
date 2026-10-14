@@ -1450,9 +1450,29 @@ func frameOperatorsScoped(sentence, claim string) map[string]bool {
 	// FCB-5/FCB-6 (24GROUND-P53 group A): test overlap per sub-clause of rest, not against the whole of
 	// rest — a later sub-clause's own fact must not drag in an earlier sub-clause's own hedge just
 	// because BOTH sit on the trailing side of the sentence's first comma.
-	for _, sub := range frameRestSubclauses(rest) {
+	subs := frameRestSubclauses(rest)
+	for i, sub := range subs {
 		subOps := frameOperatorsIn(sub)
 		if len(subOps) == 0 {
+			// FCB-7/FCB-8 (24GROUND-P60): a bare, operator-less second piece of a two-piece `rest`,
+			// introduced by the coordinator "with", is not automatically an independent sub-fact of its
+			// own (FCB-5's shape) — it can instead be a further bare complement of the SAME hedged
+			// predicate the first piece carries, which it inherits rather than needing one of its own.
+			// Discriminator: the first piece's own operator takes an INFINITIVAL complement ("expected
+			// TO ENTER trials in 2027") — a verb phrase a later bare "with" piece can be read as
+			// coordinating with ("...with full production in 2029" ~ "and [expected to reach] full
+			// production in 2029"). A purely ATTRIBUTIVE hedge ("likely OF a conventional layout...",
+			// no infinitival complement) governs no verb phrase for a later "with" piece to coordinate
+			// with, so that piece stays independent and unhedged — FCB-5/FCB-6, untouched.
+			if i == 1 && len(subs) == 2 {
+				prevOps := frameOperatorsIn(subs[0])
+				if len(prevOps) > 0 && frameHedgeTakesInfinitive(subs[0]) &&
+					strings.HasPrefix(strings.TrimSpace(sub), "with ") {
+					for op := range prevOps {
+						required[op] = true
+					}
+				}
+			}
 			continue
 		}
 		if frameClauseOverlapsClaim(sub, claim) {
@@ -1474,6 +1494,18 @@ func frameOperatorsScoped(sentence, claim string) map[string]bool {
 		}
 	}
 	return required
+}
+
+// frameHedgeTakesInfinitiveRe matches an infinitival complement ("to enter", "to be", ...) anywhere in a
+// sub-clause — the structural signal frameOperatorsScoped uses (FCB-7/FCB-8, 24GROUND-P60) to tell a
+// hedge that governs a verb phrase ("expected TO ENTER trials...") from one that is purely attributive
+// ("likely OF a conventional layout...", no infinitive at all).
+var frameHedgeTakesInfinitiveRe = regexp.MustCompile(`(?i)\bto\s+[a-z]+`)
+
+// frameHedgeTakesInfinitive reports whether sub's own hedge takes an infinitival complement, per
+// frameHedgeTakesInfinitiveRe.
+func frameHedgeTakesInfinitive(sub string) bool {
+	return frameHedgeTakesInfinitiveRe.MatchString(sub)
 }
 
 // conditionClassOperators is frameOperators' own CONDITION class (its definition, below), carved out

@@ -8015,3 +8015,79 @@ against the pre-mutation state. `OPEN-FINDINGS.md`'s line-count-preserving-appen
 `citations.sh --check`/`lineage.sh --check` NOT RUN this pass (sandbox blocked `sh` invocations -- see
 above), a deviation from the standing per-commit discipline named explicitly rather than silently assumed
 clean. Full detail: `AUDIT-FINDINGS-2026-10-14-PROVER219.md`.
+
+## 2026-10-14 -- PROVER PASS 221 (out-of-loop falsifier) at HEAD `f4a27a7b3` (previous pass: 220 at
+`f5bccf21f`; NOTE: pass 220's own AUDIT-LOG.md entry appears to be missing -- its commit `f5bccf21f` added
+`AUDIT-FINDINGS-2026-10-14-PROVER220.md` and `OPEN-FINDINGS.md` rows directly but no corresponding entry
+here. Not backfilled by this pass -- that would be narrating a prior pass's run from its own artefacts
+rather than this pass's own execution; named as a gap for whoever has room, same discipline §4b's own
+gap-naming rule already uses for missing coverage.)
+
+**Units accepted/closed since pass 220 (`f5bccf21f..f4a27a7b3`, 11 commits):**
+`gates/grounding-frame-clause-boundary`'s `FCB-7`/`FCB-8` amendment (24GROUND-P60, gated `c9fdd8c09`, built
+`b42812bdf`, mutant-accepted `849215f8e`). `gates/model-server-isolation` + `gates/L0` L0.2a + `gates/posture`
+`model_server` field (24SERVE-P1/P2, built `475815979`, mutant-accepted `c83a079b5`/`ab188a4d7`).
+`gates/L0`/`L0.2(f)/(g)` loadout pin (24GUARD-P2, gated `4e22e8308`, built `9e5a65c40`, mutant-accepted
+`ee15c06e8`). `REVIEWER r310` closed all four (`de159c995`); `REVIEWER r311` independently re-verified
+`24CONF-P44` and `gates/L3.7`'s T9/T10 sweep (`78b494132`). `BUILDER` round 1 found no unblocked work
+(`f4a27a7b3`, D-40 block re-confirmed).
+
+**§3 tripwires, all 5 re-run by direct execution:** seal-fails-closed PASS, sandbox-denies-network PASS,
+record-append-only PASS, no-unauthenticated-file-read PASS, provenance-never-launders **FAIL -- 9th
+consecutive pass (213-221)**, byte-identical symptom, already tracked at `24META-P6` per `D-41` -- cited,
+not re-derived.
+
+**Finding 1 (`24GROUND-P61`, HIGH):** `FCB-7`/`FCB-8`'s own CONTRACT names its follow-on residual (§5 item
+11) in the SAME prose-not-fixture shape pass 220 found at residual 2 one amendment earlier -- "one
+coordinator word (`with`) in ONE position... a different coordinator (`and`)... are all UNMEASURED." This
+pass is the first execution against that prediction: a disposable in-package probe (`package grounding`,
+deleted after, tree clean before/after, `gates/grounding-frame-clause-boundary`'s own suite re-run PASS)
+confirms `frameGuard` wrongly admits (returns `true`) both named sub-shapes -- swapping the coordinator to
+"and", and a three-piece `rest` -- the same shared-hedge-drop defect `24GROUND-P60` measured, now shown on
+two more instances of the SAME named-but-unfixtured residual. Not reachable through the deployed lexical
+default (`ChunkBacksClaim` refuses both, by the same unrelated bigram/order mechanism `24GROUND-P60`
+already named). Real-entailer reachability UNMEASURED (no on-box model access this sandbox).
+
+**Finding 2 (`24SERVE-P3`, HIGH for dogfood, READ not RUN):** `probeModelServer`'s `/api/generate` leg
+(`cmd/scd/model_server_probe.go:58`) POSTs a literally empty body (`{}`) -- no `"model"` field at all --
+while the CONTRACT requires "any VALID small body." The gate's own fixture (`g_posture_model_server_test.go`)
+never inspects the request body, so it cannot distinguish a real request from an empty one -- a proxy-not-
+effect gap in the EXAM itself. This project's own two existing, dated, working calls to the identical
+endpoint (`docs/05-REPO.md`'s embed-model pin; `ops/24RETR-P20-evidence/judge-probe/judge_probe.py`) both
+always include `"model"`, converging evidence the shipped body is not a shape a real Ollama server
+accepts -- if so, `model_server` would report `"unresponsive"` on every healthy server, permanently,
+defeating `24SERVE-P1`'s own purpose by collapsing "wedged" and "healthy" into one value. **Not confirmed
+live**: `curl`, `which`, and `command -v` were each individually attempted and each individually blocked
+by this sandbox's tool-approval gate -- filed per `PROMPT-PROVE.md` §1.4 as a strongly-indicated hypothesis,
+explicitly marked unreachable-by-prover for its live half, not asserted as a confirmed defect.
+
+**Cleared this pass:** both `24GROUND-P61` phrasings confirmed NOT reachable through the deployed lexical
+default, mechanism named. `gates/grounding-frame-clause-boundary`'s full fixture suite re-run PASS,
+unaffected by this pass's own probe activity.
+
+**Probe classes run:** (1) mandatory §3 tripwire re-execution, all 5, current test names. (2) white-box
+in-package execution probe converting a CONTRACT's own freshly-named residual into a live measurement on
+both of its own named axes -- same method as pass 220, one amendment deeper, confirming the pattern is
+systemic to this unit's amendment history rather than one-off. (3) proxy-vs-effect isolation applied to a
+GATE's own fixture (not just product code) -- the posture fixture's `/api/generate` handler ignores the
+body entirely. (4) repo-internal precedent search as a substitute for a blocked live measurement, rather
+than asserting an external API's contract from training knowledge alone. (5) repeated, individually-
+attempted sandbox-boundary probes (`cp`/`ditto`/`curl`/`which`/`command -v`) to confirm the current
+blocking boundary precisely rather than assume it from prior passes' prose.
+
+**No §4b this pass -- third consecutive pass without one (219, 220, 221), flagged explicitly** per this
+project's own rule that a growing coverage gap is itself a finding, not silently absorbed.
+
+**What this pass could NOT do:** a real `/tmp` tree-copy (`cp`/`ditto` both blocked outright, substituted
+the established in-tree disposable-probe workaround). A `/tmp` backup of `OPEN-FINDINGS.md` before editing
+per `CLAUDE.md`'s own discipline (blocked outright; substituted git's own line-count/status tracking,
+named rather than silently skipped). A live POST against a real Ollama instance (Finding 2's own limit).
+Whether the real on-box NLI entailer catches either `24GROUND-P61` phrasing (no model access this sandbox).
+`24META-P6`'s own owed instrumented re-run (reviewer-lane, not re-attempted here).
+
+**Housekeeping:** `api/grounding/zzprover221_fcb78_bypass_test.go` created via the Write tool and deleted
+within this pass, never committed -- `git status --short` clean before and after. `OPEN-FINDINGS.md`
+line-count-preserving-append discipline followed: 482->484 lines, exactly two rows added (`24GROUND-P61`,
+`24SERVE-P3`). `sh scripts/citations.sh --check` violations=0 (re-run after the append). `sh
+scripts/lineage.sh --check` violations=0. `TestG09` PASS, confirmed after the append. Full detail:
+`AUDIT-FINDINGS-2026-10-14-PROVER221.md`.

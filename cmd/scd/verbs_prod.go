@@ -158,7 +158,15 @@ func (s *server) wireVerbs() {
 	// /v1 base the reasoning provider uses — strip the /v1 suffix so the guard resolves the right host.
 	s.guardModel = guardModel // the tag in use, for GET /v1/inventory
 	guardBase := strings.TrimSuffix(strings.TrimRight(endpoint, "/"), "/v1")
-	contentGuard := guard.NewGuardrail(guard.NewLlamaGuard(guardBase, guardModel), func() {
+	// NewForModel dispatches on the tag's own family (24GUARD-P2, gates/guard-adapter) rather than
+	// constructing LlamaGuard unconditionally — an unregistered SC_GUARD_MODEL is refused, not run
+	// through another family's parser. A refused tag degrades the guardrail (nil model: G-GO-f's
+	// existing fail-degraded-and-visible path) rather than bricking the appliance.
+	guardAdapter, guardAdapterErr := guard.NewForModel(guardBase, guardModel)
+	if guardAdapterErr != nil {
+		log.Printf("scd: SC_GUARD_MODEL %q has no registered adapter — guardrail will report degraded (24GUARD-P2): %v", guardModel, guardAdapterErr)
+	}
+	contentGuard := guard.NewGuardrail(guardAdapter, func() {
 		log.Printf("scd: content guard degraded — outputs unscreened, structural gates intact (24REDACT-P1)")
 	})
 

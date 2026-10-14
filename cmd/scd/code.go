@@ -1141,7 +1141,10 @@ func (e *codeEngine) runTaskCheck(session *codeagent.Session, invoke func() ([]b
 // handler produces. It ALSO routes "run_check" through e.runTaskCheck (G-CODEag, 24CODE-P28) so an
 // ending closer can observe and wait out this task's own jailed subprocess. Every other tool passes
 // straight through unchanged. Neither services/agent nor services/codeagent is touched — this composes
-// entirely from their existing exported API.
+// entirely from their existing exported API. D-20 (`D-C11`, `24CODE-P50`): inner's schema (D-17, where
+// present) is carried across to outer via RegisterWithSchema — this wrapper predates D-17 and had been
+// silently dropping every tool's schema on the way through, which is invisible to e.bind/status() (no
+// schema involved) but fatal to inference.NewOllamaCodeProvider, which refuses an unschemed tool.
 func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string, e *codeEngine, session *codeagent.Session) (*agent.ToolRegistry, error) {
 	outer := agent.NewToolRegistry()
 	for _, name := range inner.Names() {
@@ -1166,7 +1169,11 @@ func wrapCodeToolsForCheckID(inner *agent.ToolRegistry, lastCheckID *string, e *
 		if err != nil {
 			return nil, err
 		}
-		if err := outer.Register(wrapped); err != nil {
+		if schema, ok := inner.Schema(name); ok {
+			if err := outer.RegisterWithSchema(wrapped, schema); err != nil {
+				return nil, err
+			}
+		} else if err := outer.Register(wrapped); err != nil {
 			return nil, err
 		}
 	}

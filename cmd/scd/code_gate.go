@@ -25,9 +25,18 @@ import (
 	"superconductor/api/prompts"
 	"superconductor/services/agent"
 	"superconductor/services/codeagent"
+	"superconductor/services/inference"
 	"superconductor/services/router"
 	"superconductor/services/sandbox"
 )
+
+// codeGateProviderEndpointEnv is D-20's own frozen name (gates/code/CONTRACT.md, Amendment round
+// 34/r69, `D-C11`/`24CODE-P50`): gate-build-only, read ONLY here. When non-empty at wireCode time, it
+// points codeEngine.codeProvider at the REAL inference.NewOllamaCodeProvider factory — the identical
+// shape code_prod.go's codeProviderFactory already uses — instead of leaving it nil (the scripted
+// fixture model fallback every other gate in this package still depends on). A real, !gate production
+// build never compiles this file at all, so this lever can never fire outside a test binary.
+const codeGateProviderEndpointEnv = "SC_CODE_GATE_PROVIDER_ENDPOINT"
 
 // codePauseMarker and the two sentinel filenames are gates/code/CONTRACT.md's own names (G-CODEp,
 // Amendment round 5, 24CODE-P11) — the gate's test harness derives the same two paths from the run
@@ -502,5 +511,13 @@ func (s *server) wireCode() {
 		record:             codeGateRecordFunc(s.runDir, s.recordEnvelope),
 		checkAnnouncePause: codeGateCheckAnnouncePause(s.runDir),
 		zeroizeShredPause:  codeGateZeroizeShredPause(s.runDir),
+	}
+
+	// D-20 (`D-C11`, `24CODE-P50`): opt-in only, gate-build-only — see codeGateProviderEndpointEnv's
+	// own doc comment above. Every field but codeProvider stays exactly as set above.
+	if endpoint := os.Getenv(codeGateProviderEndpointEnv); endpoint != "" {
+		s.codeAgent.codeProvider = func(tools *agent.ToolRegistry) (agent.ModelProvider, error) {
+			return inference.NewOllamaCodeProvider(endpoint, tools)
+		}
 	}
 }

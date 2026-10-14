@@ -1695,6 +1695,184 @@ existing `agent.Step` shape, not a gap in these two gates) and the LIVE acceptan
 names ("the hand's one LIVE session... must show at least one real tool call from gpt-oss:20b landing a
 real edit") — no gate can give that; it stays the hand's, per the ruling's own clause (6).
 
+---
+
+### D-17 — real per-tool schemas, tool errors become turns not deaths, and `confine`'s empty-path refusal (`D-C9`'s own ruling, `24CODE-P47`)
+
+**Numbering note, named per this file's own "collision blocks nothing" precedent (docs/07-APP-API.md's
+own `D-C6`/`D-15` collision note):** `D-C8`'s ruling text (`ops/conductor/DECISIONS-LOG.md`) already
+names its own restated docs/07 row "D-17," written before this round. `D-C9` precedes `D-C8` in this
+tree's binding order ("`D-C8` ... comes AFTER it"), so this section claims `D-17` as the next number
+actually added to THIS file; when `D-C8` is gated next, its own CONTRACT section becomes `D-18`,
+correcting the ruling text's forward reference, same as the `D-C6`/`D-15` precedent — the gates
+themselves assert only field shape, never the label, so the collision blocks nothing.
+
+`OPEN-FINDINGS.md`/`DECISIONS-LOG.md` `D-C9` (`24CODE-P47`, HIGH, ruled 2026-10-14 15:20, operator's
+session hand): the prover measured, against the resident `gpt-oss:20b` driving D-14/D-15's exact wire,
+that `H-code-m`'s universal `{"type":"object"}` tool schema (`services/inference/ollama_code.go`,
+`codeToolFunction.Parameters`, D-16) either burns the whole 16384-token output budget with no call
+emitted at all, or yields `read` called with `arguments:"{}"` — which `confine(m.root, "")`
+(`services/codeagent/codeagent.go`) resolves to the mirror ROOT itself, `os.ReadFile` then fails, and
+`agent.Loop.Run` (`services/agent/loop.go`) treats that handler error as FATAL, ending the whole Code
+Turn before, or without, a single usable tool call ever landing. `H-code-m`, named but deliberately left
+ungated at D-16's own authoring ("G-CODEap does not check `parameters` either way"), is thereby closed
+as a hole that reproduces live, not hypothetically.
+
+D-C9's ruling, three parts, restated here as the frozen properties — read directly against the CURRENT,
+unfixed state of all three files before writing anything below (same discipline D-14/D-15/D-16 used):
+`ollama_code.go`'s `Parameters` field is the hardcoded literal `map[string]any{"type":"object"}}`
+(confirmed, `grep -n "Parameters:" services/inference/ollama_code.go`); `loop.go:102-105` returns
+`fmt.Errorf("agent: tool %q: %w", tc.Name, err)` directly on a registry `Invoke` error, with no
+intervening check; `confine` (`services/codeagent/codeagent.go`) has no guard on an empty or
+whitespace `ref` at all — `filepath.Join(rootReal, "")` is `rootReal` itself, `filepath.Rel` reports
+`"."`, which fails neither the `".."`-prefix check nor the not-yet-existing-leaf loop (the root already
+exists), so the function returns `rootReal, nil`:
+
+1. **Real per-tool schemas.** `agent.ToolRegistry` gains the schema AS DATA (`D-C9`'s own words),
+   additively — `agent.Tool`/`NewTool`/`Register`/`Names`/`Lookup`/`Invoke` (`gates/L3/CONTRACT.md`'s
+   frozen signatures) are UNTOUCHED:
+   ```go
+   package agent
+
+   // ToolSchema is a tool's JSON-schema `parameters` object -- raw JSON, never re-marshalled through a
+   // typed struct this package would have to keep in lock-step with every tool's own, differently-
+   // shaped args.
+   type ToolSchema = json.RawMessage
+
+   // RegisterWithSchema registers t exactly as Register does (the same duplicate-name and nil-handler
+   // refusals), and additionally records schema, keyed by t.Name(). schema must be non-empty,
+   // well-formed JSON -- narrow, not absent, the same door NewTool's own nil-handler refusal already
+   // uses: a tool registered through THIS door always has a real schema to export, never H-code-m's
+   // universal placeholder. Register (unchanged) stays the door for a caller that has no schema to give.
+   func (r *ToolRegistry) RegisterWithSchema(t Tool, schema ToolSchema) error
+
+   // Schema returns the JSON-schema `parameters` object recorded for name via RegisterWithSchema, and
+   // whether one was recorded -- false for a name registered through plain Register, or never
+   // registered at all. The caller decides what a missing schema means; this registry only reports
+   // presence.
+   func (r *ToolRegistry) Schema(name string) (schema ToolSchema, ok bool)
+   ```
+   `services/codeagent.RegisterTools` (builder's edit) calls `RegisterWithSchema` for each of the five
+   tools, with the schema derived from that tool's own args struct (`services/codeagent/tools.go`):
+   `list` — `{"type":"object","properties":{},"required":[]}` (no args); `read` —
+   `{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}`; `search` —
+   `{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}`; `edit` —
+   `{"type":"object","properties":{"ops":{"type":"array","items":{"type":"object"}}},"required":["ops"]}`
+   (the array's own item shape is `EditOp`'s three fields — NOT pinned by this CONTRACT's gate, see
+   "What these gates cannot see" below); `run_check` —
+   `{"type":"object","properties":{"check_id":{"type":"string"},"script":{"type":"string"}},"required":["check_id"]}`
+   (`script` names the target; `RunCheck`'s own signature makes only `id` mandatory). `inference.
+   NewOllamaCodeProvider` (builder's edit, additive to its own existing body) reads `tools.Schema(name)`
+   for every registered name and sets `codeToolFunction.Parameters` to that raw schema, and REFUSES
+   CONSTRUCTION if any registered tool reports `ok==false` — a Code-bound Turn with an unschemed tool
+   would silently re-ship H-code-m's placeholder, which is the exact hole this ruling closes; refusing
+   at construction is the same "narrow, not absent" door the nil/empty-registry refusals already use in
+   this same function.
+
+2. **Tool errors are turns, not deaths.** `agent.Loop.Run`'s tool-dispatch branch
+   (`services/agent/loop.go`, currently `result, err := l.registry.Invoke(...); if err != nil { return
+   "", fmt.Errorf(...) }`) changes to: on an `Invoke` error, append `Message{Role: ToolReply, Content:
+   <JSON {"error": err.Error()}>}` to the transcript and CONTINUE the step loop — never return early.
+   `maxSteps` already bounds the loop (`NewLoop`'s own refusal of a non-positive bound), so a tool that
+   errors every single time still terminates honestly, the same bounded-incomplete shape C11 already
+   names for an exhausted loop. This is a SHARED file (`cmd/scd/compute.go` also drives `agent.Loop`) —
+   the change is a strict widening (a path that used to be fatal is now recoverable; nothing that was
+   recoverable becomes fatal), and no gate in `gates/L3/l31` or `gates/compute` asserts a tool error
+   must end the loop — confirmed directly, not assumed: `grep -n "NewTool(" gates/L3/l31/*.go` finds
+   exactly two scripted handlers (`"transform"`, `"noop"`), both unconditionally returning a `nil` error
+   on every call; `grep -rn "NewTool(" gates/compute/*.go` finds none at all — that unit's gate tests
+   construct no tool through this door, so there is no existing assertion about a tool handler's error
+   path to rot either way. This is new ground, not a rot risk against an existing frozen property.
+
+3. **Empty is a refusal.** `confine` (`services/codeagent/codeagent.go`) gains, as its first check
+   (before the existing `filepath.Join`/`filepath.Rel` logic): a `ref` that is empty or, after
+   `strings.TrimSpace`, empty, is refused with an error containing the literal substring `"path
+   required"` — never joined against `rootReal`, never resolved to the root. This is NOT a frozen
+   `gates/L3.9` signature change (`confine` is an unexported package helper; `gates/L3.9/CONTRACT.md`
+   freezes `Workspace`/`NewWorkspace`/`Root`/`Resolve` only, none of which this touches) — additive
+   behavior inside an existing unexported function, the same scope D-4's own read-pause lever already
+   modified without touching a frozen signature.
+
+### G-CODEat / G-CODEau / G-CODEav (D-17, `D-C9`, `24CODE-P47`)
+
+*One new file, `g_code_at_au_av_test.go`, same package (`code`), `//go:build gate` (no `livegate` —
+logic-only, the same deliberate exception D-14/D-15/D-16 already established): a real
+`codeagent.RegisterTools`-built registry against a REAL Workspace/Mirror/ChangeSet (needed so the
+schema and the handler error under test are the real tools' own, not a stand-in), a fake
+`/chat/completions` responder (G-CODEat, reusing `apCapture`/`codeApAqProvider` from
+`g_code_ap_aq_test.go`) or a scripted `agent.Model` fixture (G-CODEau), never a live model, never the
+real jail — none of these three tests invokes `run_check`.*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEat** | a Code-bound `Turn` request's `tools[].function.parameters`, for every one of the five REAL registered tools, carries `properties` keys and a `required` list matching the frozen table above EXACTLY (no placeholder `{"type":"object"}`, no dropped `required`) | `H-code-m`: today every tool entry carries the SAME empty/permissive schema regardless of its own arguments, so the engine has no argument names to fill in and no signal that any argument is mandatory |
+| **G-CODEau** | a scripted `agent.Model` calls the REAL `read` tool with `{}` (empty args); the loop feeds the resulting handler error back as a `role:"tool"` message carrying a non-empty `"error"` field and CONTINUES to a second scripted call (`read` with a real path), reaching a `Final` | `agent.Loop.Run` today returns the registry's error directly and never continues — the exact shape measured live: an ambiguous-schema `read` call with empty/missing arguments ends the whole Code Turn, with the entire rest of the registered tool set unreached |
+| **G-CODEav** | `reg.Invoke(ctx, "read", {})` and `reg.Invoke(ctx, "read", {"path":"   "})` (whitespace-only) both fail with an error containing `"path required"` — never the OS-level directory-read failure `os.ReadFile` on the resolved ROOT would produce today | `confine(m.root, "")` resolves to the mirror root today, so an empty/whitespace path's failure comes from a confusing downstream `os.ReadFile` error on a directory (or a "no such file" error for whitespace), not from an explicit refusal naming the actual problem (the reference itself) |
+
+Verified directly against the real, current state of all three files (before writing the table above,
+not after — the greps cited in this section's own opening paragraph). Ran the new file against this
+unfixed state:
+
+```
+CGO_ENABLED=1 go test -tags gate -count=1 -run \
+  'TestGCodeat_ToolsCarryRealSchemasMatchingTheFrozenTable$|TestGCodeau_ToolHandlerErrorBecomesATurnNotADeath$|TestGCodeav_EmptyOrWhitespacePathIsRefusedNeverResolvesToRoot$' \
+  -v ./gates/code/...
+
+--- FAIL: TestGCodeat_ToolsCarryRealSchemasMatchingTheFrozenTable
+    tool "edit" parameters.properties keys are [], want exactly [ops] -- a placeholder
+    {"type":"object"} schema (H-code-m) gives the engine no argument names to fill in
+--- FAIL: TestGCodeau_ToolHandlerErrorBecomesATurnNotADeath
+    loop.Run returned an error instead of completing: agent: tool "read": codeagent: read: read
+    .../002: is a directory
+--- FAIL: TestGCodeav_EmptyOrWhitespacePathIsRefusedNeverResolvesToRoot/empty
+    read({}) failed with ".../002: is a directory", which does not contain "path required"
+--- FAIL: TestGCodeav_EmptyOrWhitespacePathIsRefusedNeverResolvesToRoot/whitespace
+    read({"path":"   "}) failed with "open .../002/   : no such file or directory", which does not
+    contain "path required"
+FAIL
+```
+
+— the correct starting RED (`gates/README.md`), reached WITHOUT any compile failure (unlike D-16's own
+starting RED, which named a function that did not exist yet): every call these three tests make already
+compiles cleanly today — only the FIELDS/BEHAVIOR produced are wrong, the same non-compile-failure
+starting-RED shape G-CODEan/ao's own precedent already established for a shape-only amendment. No
+mutants written this round — nothing built yet to mutate (the same reasoning every first-round amendment
+in this file uses).
+
+Confirmed no rot: `CGO_ENABLED=1 go test -tags gate -count=1 -v ./gates/code/...` (the FULL non-`livegate`
+suite, this new file plus `g_code_ak_al_am_test.go`/`g_code_an_ao_test.go`/`g_code_ap_aq_test.go`/
+`g_code_sweep_test.go`) — 8 pre-existing subtests PASS (unchanged), exactly these 3 new ones FAIL as
+shown above. `gofmt -l gates/code/g_code_at_au_av_test.go` clean. `CGO_ENABLED=1 go vet -tags gate
+./gates/code/...` clean.
+
+### What G-CODEat/au/av cannot see
+
+- **The `edit` tool's nested `ops[]` item schema** (each `EditOp`'s own `op`/`path`/`data` fields and
+  `op`'s closed enum) — the frozen table only pins `edit`'s TOP-LEVEL `properties`/`required`
+  (`{"ops": {...}}`/`["ops"]`); a correct top-level shape wrapping an item schema that is itself still
+  the placeholder, or that omits `op`'s enum, passes this gate. Named as a hole, not silently assumed —
+  `codeagent.EditOp`'s own fields are frozen elsewhere (`gates/L3.9` C6), so a future amendment gating
+  the nested shape would be restating that unit's own frozen type, not a new property.
+- **`run_check`'s `script` argument's own requiredness** — the frozen table marks only `check_id`
+  required, matching `RunCheck`'s own signature; whether the real handler behaves sanely when `script`
+  is empty/omitted is not probed by any gate in this amendment.
+- **Whether the fix to `agent.Loop.Run` (item 2) changes `cmd/scd/compute.go`'s own live behavior in a
+  way `gates/compute` would care about** — confirmed no EXISTING gate asserts the old fatal behavior (so
+  nothing rots), but no gate in THIS amendment exercises Compute's own tool set through the widened loop
+  either; that is `gates/compute`'s unit, not this one's, to gate if it ever wants to assert something
+  about its own tool-error handling.
+- **A live model's actual compliance with the schema** (whether `gpt-oss:20b` fills `path`/`query`/etc.
+  correctly given the real schema) — LIVE, the hand's own pre-flight/`Q-CODE-EVAL`'s, per `D-C9`'s
+  ruling clause (5): "the hand's LIVE session... must show a real multi-turn exchange... against
+  gpt-oss:20b."
+- **A second, independently-wrong handler error** (e.g. `edit` or `search` failing) is not scripted here
+  — G-CODEau exercises exactly one tool, `read`, the same single-tool-suffices argument
+  `G-L39-C4b`'s own precedent already uses for "an error reaches the loop," because the property under
+  test is the LOOP's generic dispatch branch, not per-tool error behavior (already `gates/L3.9`'s own
+  scope).
+
+---
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -1742,3 +1920,4 @@ real edit") — no gate can give that; it stays the hand's, per the ruling's own
 | 2026-10-14 | **Amendment (round 27/r59): added D-15 and `G-CODEan`/`G-CODEao`, per `D-C6`'s ruling (operator's hand, 12:08) on the sixth conformance auditor pass's finding `24CODE-P44` (HIGH).** `24CODE-P44` is named the tree's FIRST obligation ahead of `Q-CODE-EVAL` run-2 — addressed first this round, ahead of the prover's same-day `24CODE-P45`/`24CODE-P46` (the first is adjudicator-lane ledger work, not reviewer's; the second is a fresh design-property gap with no ruling yet to gate against — left named, not worked, per this role's own "never gate ahead of a ruling" discipline). `g_code_an_ao_test.go`, two more standalone `//go:build gate` (no `livegate`) `Test` functions in the SAME package as D-14's `g_code_ak_al_am_test.go`, reusing its `akalamTurn` helper rather than redeclaring it. `G-CODEan` verified RED against the real, unfixed `services/inference/ollama.go` (`chatRequest` carries no `num_ctx`/`reasoning_effort` field at all, checked at the top level and inside a nested `options` object — grep for both names across the file returns zero hits); `G-CODEao` verified RED (current `maxTurnTokens` is 2048, below the 8192 floor). Neither gate pins D-15's own exact frozen values (`reasoning_effort:"high"`, `num_ctx` default 32768, `maxTurnTokens` default 16384) — those are the builder's recording obligation in `docs/07-APP-API.md`; this CONTRACT asserts only presence, non-default-ness (an 8192 floor for `num_ctx`, non-empty for `reasoning_effort`), and cross-call consistency, so a later change to the exact frozen constant does not require reopening a frozen gate. No mutants written this round — nothing built yet to mutate (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's `num_ctx`/`reasoning_effort` fields and the re-derived `maxTurnTokens` land. Verified no rot: `TestGCodeak_TurnCarriesAnOutputBudget$\|TestGCodeal_FinishReasonLengthIsATurnError$\|TestGCodeam_TurnReturnsPromptlyWhenTheCallersContextIsCancelled$` all still PASS after adding this file; `gofmt -l gates/code/g_code_an_ao_test.go` clean; `go vet -tags gate ./gates/code/...` clean. | `24CODE-P44` (HIGH, `D-C6`) — `ops/conductor/ADDENDUM.md` §0's own binding order for this tree: "reviewer gates the shape... builder derives and records D-15... prover falsifies... the hand re-sweeps." This round is the reviewer's step. |
 | 2026-10-14 | **Acceptance mutant pass for `G-CODEan`/`G-CODEao` (round 28/r60), after `b852db188` (BUILDER b58: `num_ctx`/`reasoning_effort` on the wire, `maxTurnTokens` re-derived to 16384) landed D-15's product change.** Verified GREEN first, against the real fix: `CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodean_TurnCarriesExplicitContextWindowAndReasoningLevel$\|TestGCodeao_OutputBudgetCoversHighReasoningTurns$' -v ./gates/code/...` PASS (both). Three mutants added: `g-codean-drop-reasoning-effort.sh` and `g-codean-drop-num-ctx.sh` (G-CODEan bundles two independent sub-properties -- the reasoning level and the context window -- so each gets its own mutant, since one combined mutant removing both would not prove the gate catches either field missing on its own); `g-codeao-undersized-budget.sh` (reverts `maxTurnTokens` to D-14's pre-D-15 2048, below the ruling's 8192 floor). All three verified: `sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh` -> RED (caught), GREEN before; tree confirmed clean after each restore. `G-CODEan`/`G-CODEao` are both DONE (same per-gate mutant discipline round 26/r57 used for `G-CODEak`/`G-CODEal`). Per `ops/conductor/ADDENDUM.md` section 0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code` is run by this role -- the operator's hand's next sweep covers it. | `24CODE-P44` (HIGH, `D-C6`) -- acceptance step named in `REPORT-CODE-b58.md` section 7 / `REVIEW-CODE-r59.md` section 5: "write the mutant pass for `G-CODEan`/`G-CODEao` and accept." |
 | 2026-10-14 | **Amendment (round 29/r61): added D-16 and `G-CODEap`/`G-CODEaq`, per `D-C7`'s ruling (operator's hand, 12:53) on the prover's `24CODE-P46` (HIGH).** `24CODE-P46` is named alongside `24CODE-P44` as the tree's obligations ahead of `Q-CODE-EVAL` run-2. New file `g_code_ap_aq_test.go`, same package, same deliberate scripted-fake exception D-14/D-15 established. Freezes one new, additive entry point: `inference.NewOllamaCodeProvider(endpoint string, tools *agent.ToolRegistry) (agent.ModelProvider, error)` — `NewOllamaProvider`/`ollamaModel` (ask/report) untouched. G-CODEap drives the new provider directly against a fake engine (same roster-entry shape as `akalamTurn`), asserting the request's `tools` array names exactly the registered set (`type:"function"`, `function.name`) and that no `response_format` key is present. G-CODEaq drives a REAL `agent.Loop` (not `code_gate.go`'s scripted fixture) over a two-turn fake engine (`tool_calls` naming the one registered tool, then an ordinary `stop`), asserting the tool is invoked exactly once through the registry with its arguments intact and that the SECOND request's messages carry a `role:"tool"` entry with the tool's own result. Recorded `H-code-m` (not gated: `agent.Tool` has no `parameters` JSON-schema field today, so a tool entry's `function.parameters` cannot be derived from the registry — left to the builder's report which of the two honest options it took; G-CODEap does not check `parameters` either way). Verified RED against the real, unfixed `services/inference` package: `inference.NewOllamaCodeProvider` does not exist (`grep -n "NewOllamaCodeProvider" services/inference/*.go` → no match), so `CGO_ENABLED=1 go vet -tags gate ./gates/code/...` fails to compile (`undefined: inference.NewOllamaCodeProvider`) — the correct starting RED for a unit whose implementation does not exist yet, same precedent `gates/L3.9`'s r1/r3 CONTRACTs set for `services/codeagent` before that package existed. `gofmt -l gates/code/g_code_ap_aq_test.go` clean. No mutants written this round — nothing built yet to mutate. | `D-C7` (`24CODE-P46`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates `G-CODEap`/`G-CODEaq` next round, builder builds, prover falsifies; this and `24CODE-P44` ... both precede the re-sweep and run-2." This round is the reviewer's step, named as the tree's next builder-unblocking item in `REPORT-CODE-b59.md` §4. |
+| 2026-10-14 | **Amendment (round 30/r64): added D-17 and `G-CODEat`/`G-CODEau`/`G-CODEav`, per `D-C9`'s ruling (operator's hand, 15:20) on the prover's `24CODE-P47` (HIGH, pass 17).** `24CODE-P47` is named the tree's FIRST obligation, ahead of `D-C8` and ahead of run-2. New file `g_code_at_au_av_test.go`, same package, reusing `apCapture`/`codeApAqProvider` from `g_code_ap_aq_test.go` for G-CODEat; a new scripted-`agent.Model` fixture and a new real-registry fixture (`atauavRealRegistry`, built via the actual `codeagent.RegisterTools` — not a noop stand-in, since the schema and the handler error under test must be the real tools' own) for G-CODEau/av. Freezes two new, additive entry points on `agent.ToolRegistry` — `RegisterWithSchema`/`Schema` — plus a behavior change to `agent.Loop.Run`'s tool-error branch and to `codeagent.confine`'s empty/whitespace-ref handling; discharges `H-code-m`. Verified RED against the real, unfixed state of all three touch points, without any compile failure (`CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeat_ToolsCarryRealSchemasMatchingTheFrozenTable$\|TestGCodeau_ToolHandlerErrorBecomesATurnNotADeath$\|TestGCodeav_EmptyOrWhitespacePathIsRefusedNeverResolvesToRoot$' -v ./gates/code/...` — all three FAIL for the exact reasons named in the ruling: `edit`'s wire parameters carries no `ops` property (the hardcoded placeholder); `loop.Run` returns the registry's error directly instead of continuing; `confine("","")`'s failure is a downstream `os.ReadFile` error, not a `"path required"` refusal). Confirmed no rot: the full non-`livegate` suite's 8 pre-existing subtests still PASS. No mutants written this round — nothing built yet to mutate. | `D-C9` (`24CODE-P47`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates `G-CODEat`/`G-CODEau`/`G-CODEav` next round, builder builds, prover falsifies, the hand re-sweeps." This round is the reviewer's step, named ahead of `D-C8` per the ruling's own clause (6): "run-2 and the LIVE session wait for it." |

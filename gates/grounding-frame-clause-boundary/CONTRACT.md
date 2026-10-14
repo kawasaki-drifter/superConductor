@@ -855,6 +855,23 @@ re-deriving it.
    piece-count residual: a future amendment closing item 14's four-or-more-piece or mixed-coordinator axes
    does not thereby close this one, and this one closing does not thereby close those.
 
+   **MEASURED, this reviewer, 2026-10-15 — the open half above is now closed: SAFE, not fixed, same
+   disposition as item 15's own N=2 result.** Disposable in-package probe (`package
+   groundingframeclauseboundary`, calling only `grounding.ChunkBacksClaim` with the real on-box entailer
+   activated via `activateRealEntailerOrFail`; deleted before this round ended, `git status --short`
+   clean before and after): `ChunkBacksClaim("Project Grayburn replaces the SA80, expected to enter
+   trials in 2027, and initial production in 2028, and full production by 2029.", "Project Grayburn will
+   have full production by 2029.")` = **`false`** (REFUSED), run twice, deterministic. `frameGuard`
+   itself still wrongly admits this wording internally (unchanged, not re-probed this round — the
+   prover's own direct measurement stands); only the real entailer's own independent semantic judgment
+   keeps it off the wire today, the identical "redundant protection from an unrelated mechanism" shape
+   item 15, `FCB-5`/`FCB-6`'s §0c, and `ctl_overclaim` (change-log #2) already established. This is NOT
+   evidence the coordinator-word axis is safe BY CONSTRUCTION — `frameOperatorsScoped` carries no
+   discriminator for it at any piece count, and a future wording the entailer does not happen to catch
+   would still reach a live wrong admission exactly as residual 11 originally predicted. `24GROUND-P62`'s
+   own filed question (whether the real backend independently refuses the N=3 wording) is answered: yes,
+   today, for this wording — closing that finding's last open axis (see `OPEN-FINDINGS.md`).
+
 ---
 
 ## §6 THE OWED CERTIFYING MUTANT (at acceptance, not now)

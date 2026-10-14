@@ -10,10 +10,21 @@
 // SC_MODEL_SERVER_PROBE_BUDGET override. No `model_server` field, probe, or env var exists on `scd` today
 // — `model_server` decodes as the Go zero value `""`, matching neither "ok" nor "unresponsive", so every
 // test below is RED by construction until the builder lands the probe.
+//
+// Amendment (2026-10-15, 24SERVE-P3): reopens this already-ACCEPTED amendment (docs/06 §3's own escape
+// hatch — the acceptance itself did not expose this hole, an operator-run LIVE measurement did:
+// ops/24SERVE-P3-probe-body-evidence/README.md). newModelServerFixture's own /api/generate handler used
+// to accept ANY request body (CONTRACT.md's own named hole at authoring, under-weighted); it now rejects
+// one with no non-empty "model" field, HTTP 404, the exact response a REAL Ollama gives — confirmed
+// live, not assumed. The shipped probe (cmd/scd/model_server_probe.go:58) sends a literal `{}`, so EVERY
+// test below is RED again by construction until the builder adds a `model` field naming some model the
+// loadout guarantees resident: a verdict field that is always "unresponsive" on a healthy appliance is
+// worse than no field at all (the row's own severity note).
 package posture
 
 import (
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -52,7 +63,25 @@ func newModelServerFixture(t *testing.T) *modelServerFixture {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"models":[]}`))
 	})
-	mux.HandleFunc("/api/generate", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/api/generate", func(w http.ResponseWriter, r *http.Request) {
+		// Rejects a body with no non-empty "model" field, mirroring a REAL Ollama's live-confirmed
+		// behaviour (24SERVE-P3, operator-run 2026-10-14, ops/24SERVE-P3-probe-body-evidence/README.md:
+		// POST /api/generate {} -> HTTP 404 {"error":"model '' not found"}). Before this amendment this
+		// fixture accepted ANY body (CONTRACT.md's own named hole, "the gate's fixture accepts any
+		// request body... so it exercises *does scd attempt a real generate call*, not *would a REAL
+		// Ollama accept this exact body*") — which is why every test below passed against the shipped
+		// probe's literal `{}` body despite that body being rejected by a real server every time.
+		raw, _ := io.ReadAll(r.Body)
+		var body struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(raw, &body)
+		if strings.TrimSpace(body.Model) == "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"model '' not found"}`))
+			return
+		}
 		if atomic.LoadInt32(&f.mode) == 1 {
 			// Hangs far past probeBudget. A correctly-bounded probe times out around probeBudget; an
 			// unbounded one is caught by THIS TEST's own readTimeout on /v1/posture, not by this fixture

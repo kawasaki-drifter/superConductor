@@ -122,16 +122,66 @@ above** — that is the builder's call (`docs/03-METHOD.md` §3, "a CONTRACT sta
 mechanism"), bounded only by `G-POST-model-server-live`: whatever the builder does, a state change must
 reach a `/v1/posture` reader within the probe budget plus a small bounded margin, not only at boot.
 
+## Amendment (2026-10-15, `24SERVE-P3`): the `/api/generate` leg's body must be REALISTIC
+
+*Reopens this already-ACCEPTED amendment (`docs/06-AUDIT.md` §3; reason recorded here, same escape hatch
+the model_server amendment itself used against the original `G-POST-auth/-cold/-sealed/-dark-readback`
+freeze) — not because the mutant pass missed something, but because an operator-run LIVE measurement
+found a hole this amendment's own "Holes" section had under-weighted as a naming question rather than a
+correctness one.*
+
+**MEASURED LIVE, not assumed** (`ops/24SERVE-P3-probe-body-evidence/README.md`, operator's session hand,
+2026-10-14 20:12, against the real host `ollama serve` on `127.0.0.1:11434`): `POST /api/generate` with
+the shipped body — literal `{}`, no `model` field — returns **HTTP 404** (`{"error":"model '' not found"}`)
+on a server that is fully healthy. `probeModelServer` (`cmd/scd/model_server_probe.go:58`) treats any
+non-200 as `"unresponsive"`, so `model_server` would read `"unresponsive"` on **every** appliance, every
+time, regardless of actual health — exactly the "a verdict field that is always red is worse than none"
+failure the row itself names, and the identical "signal whose reds are all noise trains its reader to
+stop reading it" shape this project's own history already has (round r131 passes 158-159).
+
+**Why `G-POST-model-server-ok`/`-live` passed anyway at acceptance.** This CONTRACT's own prior "Holes"
+section said only *"which model the probe names is not pinned... the gate's fixture accepts any request
+body... so it exercises does scd attempt a real generate call, not does it pick the right model."* That
+framing was wrong in a way that mattered: the fixture's total permissiveness didn't just leave "which
+model" unpinned, it hid that the shipped body is not a request **any** real Ollama would accept at all —
+a proxy-not-effect gap, `docs/06` §0's own named shape.
+
+> **`G-POST-model-server-body-realistic` (new).** `newModelServerFixture`'s `/api/generate` handler
+> rejects (HTTP 404, mirroring the live-measured response verbatim) a request body whose `model` field is
+> absent or empty; it only proceeds to the existing ok/hang behaviour once `model` is non-empty. This is
+> not a new test function — it is the SAME fixture `G-POST-model-server-ok`, `-unresponsive-generate`,
+> and `-live` already use, so the existing assertions ("must read `ok`" / "must transition to
+> `unresponsive`") now ALSO require the probe to send a body a real server accepts. A probe sending the
+> shipped literal `{}` fails `-ok` and the pre-flip half of `-live` — RED by construction, reproducing
+> the live defect exactly. `-unresponsive-generate`/`-unresponsive-down` are unaffected in their own
+> required verdict (both still correctly read `"unresponsive"`, now for a body reason rather than a hang
+> reason on the generate leg — the hang arm itself still exercises a would-be-valid body timing out,
+> since `mode==1` is checked only after the model-field check passes).
+
+**What this amendment does NOT prescribe, same discipline as the rest of this unit.** Which specific
+model name the fix uses is still the builder's call — the fixture accepts ANY non-empty `model` string,
+not one pinned name. `num_predict`/`stream`/other generate options the live evidence's own third line
+used to keep the call fast are named in OPEN-FINDINGS `24SERVE-P3`'s own "Fix" paragraph as the shape
+that matters most for staying inside budget on a large model, but are NOT gated here — a fix that sends
+a non-empty `model` with no other options satisfies every row above, and whether an un-bounded generate
+call later blows the probe budget on a real roster model is `G-POST-model-server-live`'s own margin to
+catch, or a fresh, separately-measured finding; neither is pre-judged here.
+
 ## Holes (recorded)
 
 - **`probe.json` / the heal loop's own consumption of this probe is not gated here.** See
   `gates/L0/CONTRACT.md`'s L0.2a amendment and its own recorded hole: no production writer of
   `probe.json` exists yet, for any field, so wiring this probe's result into it is follow-on work, not
   this amendment's.
-- **Which model the `/api/generate` probe names is not pinned.** No fixed roster model exists anywhere
-  in `docs/` to pin against (the same absence `gates/model-server-isolation`'s `OLLAMA_MAX_LOADED_MODELS`
-  hole already names for a different knob); the gate's fixture accepts any request body at `/api/generate`
-  so it exercises "does scd attempt and bound a real generate call," not "does it pick the right model."
+- **Which model the `/api/generate` probe names is STILL not pinned (narrowed, not closed, by the
+  2026-10-15 amendment above).** The fixture now requires SOME non-empty `model` string, mechanically
+  closing the "any body at all" gap, but it does not require that string to name a specific roster model
+  — no fixed roster model exists anywhere in `docs/` to pin against (the same absence
+  `gates/model-server-isolation`'s `OLLAMA_MAX_LOADED_MODELS` hole already names for a different knob);
+  the gate's fixture now exercises "does scd send a body a real server would accept at all," which is
+  the live defect this amendment closes, but still not "does it pick a model guaranteed resident on the
+  appliance" — a fix could satisfy every row here by naming a model absent from the loadout and still be
+  wrong in production, untested by this unit.
 - **The Recovery lifeboat lever ("Restart model server") is not this amendment's.** It is SwiftUI
   (Track B, not loop work) and depends on `24SERVE-P2` existing first — named in `24SERVE-P1`'s own row
   and in `gates/L0/CONTRACT.md`'s L0.2a holes.
@@ -160,3 +210,4 @@ reach a `/v1/posture` reader within the probe budget plus a small bounded margin
 |---|---|---|
 | 2026-10-14 | Created. `G-POST-auth/-cold/-sealed/-dark-readback`, RED at authoring (route 404s — no handler exists). | `OPEN-FINDINGS` `H-L57-1` (MED, P2+P9), next unblocked item in `ops/conductor/ADDENDUM.md`'s pinned order (`24WALR-P3`, `R3-5` server half, `24ROSTER-P1` all accepted; `/v1/posture` next) — arc slot 2, "keep the builder fed" (fewer than two RED/builder-actionable units existed: `gates/grounding-absence-scope`/`gates/grounding-absence-cap` are RED but D-40-application-blocked, not builder-actionable). |
 | 2026-10-14 | Added the `model_server` field amendment: `G-POST-model-server-ok/-unresponsive-generate/-unresponsive-down/-live`, RED at authoring (no field, no probe exists; `model_server` decodes as `""`, matching neither `"ok"` nor `"unresponsive"`). `SC_MODEL_SERVER_PROBE_BUDGET` pinned, default 5s (reusing `gates/ask-liveness`'s `maxSilenceSeconds` bound). Staged `docs/07` row at `ops/conductor/prepared-diffs/SERVE-P1-docs07-posture-model-server.md` (additive field; same channel `R3-5`/`L3.7`/`H-L57-1` used). | `24SERVE-P1` verdict half (OPEN-FINDINGS.md, HIGH for dogfood, operator word 2026-10-14 09:16 "Can I have options 2 and 3?"), ranked after `24SERVE-P2` per the MODEL SERVER pin — arc slot 2, "keep the builder fed" (same session as the `gates/L0` L0.2a amendment; together they are this round's second gated unit, since only `gates/model-server-isolation` was RED-and-waiting at session start). |
+| 2026-10-15 | Reopened the (already-accepted) `model_server` amendment: `G-POST-model-server-body-realistic` — `newModelServerFixture`'s `/api/generate` handler now rejects a body with no non-empty `model` field (HTTP 404, mirroring the live-confirmed real-Ollama response verbatim), where it previously accepted any body at all. No new test function; widens the shared fixture `-ok`/`-unresponsive-generate`/`-live` already use. Verified RED at authoring against the real shipped probe (`cmd/scd/model_server_probe.go:58` sends literal `{}`): `TestGPOSTModelServerOK` and the pre-flip half of `TestGPOSTModelServerLive` both FAIL (`model_server="unresponsive"`, want `"ok"`); `-unresponsive-generate`/`-unresponsive-down` still correctly read `"unresponsive"`, now additionally exercising a would-be-valid body on the hang arm. Holes narrowed: "which model" is no longer "any body accepted," only "which specific resident model," recorded in place rather than silently dropped. | `24SERVE-P3` (OPEN-FINDINGS.md, HIGH for dogfood), confirmed LIVE by the operator's session hand 2026-10-14 20:12 against the real host Ollama (`ops/24SERVE-P3-probe-body-evidence/README.md`) after the prover's own pass 221 could not reach the network to confirm it — arc slot 2, "keep the builder fed" (zero RED/builder-actionable units existed at session start: the six units `D-40` touched were all re-verified green/accepted at r320, see `REVIEW-r320-...md`). |

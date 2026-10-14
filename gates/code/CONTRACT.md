@@ -2174,6 +2174,143 @@ land.
 
 ---
 
+## Amendment (round 34/r69) — `D-C11`'s ruling (`24CODE-P50`) on the operator's hand's own `Q-CODE-EVAL` run-2 reproduction
+
+*Written against the CURRENT, unfixed `cmd/scd/code.go` — `wrapCodeToolsForCheckID` (line 1145) copies
+every tool from `inner` into `outer` with plain `outer.Register(wrapped)`, never `RegisterWithSchema`,
+so every schema `codeagent.RegisterTools` attached to `inner` (D-17) is silently dropped on the way into
+the registry `bindCode` actually hands to `e.codeProvider`.*
+
+`OPEN-FINDINGS.md`/`DECISIONS-LOG.md` `D-C11` (`24CODE-P50`, HIGH, ruled 2026-10-14 19:51, operator's
+session hand): booting a fresh clone exactly as `eval/code_bakeoff.py` boots it, `POST /v1/code/task`
+answers **503** — `"code: cannot serve a verified code model: building the code-bound provider: inference:
+tool \"edit\" is registered with no schema (via plain agent.Register, not RegisterWithSchema)"` —
+on every live task, for every entrant. `inference.NewOllamaCodeProvider` (D-17) is doing exactly what it
+was built to do (refuse an unschemed tool rather than re-ship `H-code-m`'s placeholder); the defect is one
+layer up, in the wrapper `wrapCodeToolsForCheckID` builds to intercept `run_check` calls for `lastCheckID`
+(D-5) and route them through `e.runTaskCheck` (D-10/G-CODEag) — a wrapper written and accepted (round 8,
+`H-code-k`) BEFORE D-17 gave tools schemas to carry, so it never gained a schema-forwarding step and has
+silently regressed every tool behind it ever since.
+
+**Why neither existing gate saw it, named precisely (the ruling's own words): "G-CODEap/at never saw it
+because they construct the provider from a `RegisterTools` registry directly, not through the handler's
+wrapped one."** `G-CODEat` (D-17, above) calls `codeagent.RegisterTools` into a registry and hands THAT
+registry straight to `codeApAqProvider`/`NewOllamaCodeProvider` — it never touches
+`wrapCodeToolsForCheckID` at all. `G-CODEap`/`G-CODEaq` (D-16, above) use a hand-built fixture registry
+for the same reason. Every gate this unit has that exercises `NewOllamaCodeProvider`'s schema handling
+bypasses the one function that, in the real `/v1/code/task` handler (`cmd/scd/code.go:1629`), sits between
+the schema-carrying registry and that construction call. **This amendment closes the class, not the
+instance: `G-CODEay` must ride the handler path — it is RIGHT, this unit's `TestCode`/`TestCodeZeroize`
+families already POST to the real `/v1/code/task` HTTP endpoint of a real, `-tags gate`-built `scd`
+binary — but WRONG in one respect this amendment corrects: every existing such test leaves
+`codeEngine.codeProvider` nil (`cmd/scd/code_gate.go`'s `wireCode`, line 485, sets only `provider:
+codeScriptedProvider{...}`, never `codeProvider`), so `bindCode` (`cmd/scd/code.go:1517`) always falls
+back to the scripted, schema-blind fixture model and `inference.NewOllamaCodeProvider` is NEVER
+CONSTRUCTED by any existing `/v1/code/task` gate — the exact construction call that refuses on a dropped
+schema is unreachable from the whole existing suite.**
+
+### D-20 — the gate-build real-provider lever (`D-C11`'s own ruling, `24CODE-P50`)
+
+A new, narrowly-scoped, additive lever in `cmd/scd/code_gate.go`'s `wireCode` (the SAME family as
+`codePauseMarker`/`codeReadArmSentinel`/`codeZeroizeMarker` already in that file — gate-build-only,
+`H-code-f`/D-2's own restriction applies identically: a real, `!gate` production build never compiles
+this file at all, so this lever can never fire outside a test binary):
+
+```go
+// read ONLY in cmd/scd/code_gate.go's wireCode, gate-build-only.
+const codeGateProviderEndpointEnv = "SC_CODE_GATE_PROVIDER_ENDPOINT"
+```
+
+When `os.Getenv(codeGateProviderEndpointEnv)` is non-empty at `wireCode` time, `s.codeAgent.codeProvider`
+is set to
+
+```go
+func(tools *agent.ToolRegistry) (agent.ModelProvider, error) {
+    return inference.NewOllamaCodeProvider(endpoint, tools)
+}
+```
+
+— the IDENTICAL factory shape `cmd/scd/code_prod.go`'s `codeProviderFactory` already uses, `endpoint`
+being the env var's value — leaving `s.codeAgent.provider` (the scripted `codeScriptedProvider`, used by
+`e.bind`/`status()`, never by `bindCode`) and every other field of the gate composition completely
+unchanged. When the env var is empty or absent, `wireCode` is byte-for-byte what it is today:
+`codeProvider` stays nil and `bindCode` falls back to the scripted model exactly as every existing
+`TestCode`/`TestCodeZeroize` subtest already depends on. **No existing gate's behavior changes either
+way — this is a pure addition, reachable only when a test explicitly opts in.**
+
+This is deliberately the LIGHTEST possible lever, not a parallel attesting-store fixture: `bindCode`'s own
+code (`cmd/scd/code.go:1517`) resolves `sess` via `e.rtr.Serve(...)` — the gate's existing lightweight,
+non-attesting `router.New` fixture router (`code_gate.go`'s `wireCode`, unchanged by this amendment) —
+BEFORE it ever looks at `e.codeProvider`; `inference.NewOllamaCodeProvider.For` (`services/inference/
+ollama_code.go:143`) only reads `s.Model.Name` and performs no disk or network verification of its own.
+So the real schema-carrying construction path (`NewOllamaCodeProvider`'s own refusal, the exact thing
+`D-C11` needs observed) is reachable with NO change to the gate's router, store, or sandbox fixtures —
+only `codeProvider`'s factory changes, and only when the new env var asks for it.
+
+### G-CODEay (D-20, `D-C11`, `24CODE-P50`)
+
+*One new file, `g_code_ay_test.go`, same package (`code`), `//go:build gate && livegate` — NOT the
+`//go:build gate` (no `livegate`)-only shape G-CODEap/aq/aw/ax use, because unlike those four (which
+construct `NewOllamaCodeProvider` in-process from a registry built directly in the test) this gate boots
+a FRESH, real `-tags gate` binary and drives it over HTTP, the same reason `TestCode`/`TestCodeZeroize`
+in this package carry the identical tag. The engine behind that real boot is still a fake
+`/chat/completions` responder (`apCapture`, the same deliberate, named exception D-14/D-16/D-17 already
+established) — no live model, no real jail beyond what `RegisterTools` always wires, no network beyond
+`httptest` — `livegate` here gates the real-binary-boot cost, not a live-model dependency.*
+
+Boots a FRESH `-tags gate` binary (a new, minimal, non-cloning boot helper mirroring `bootSealedCodeFixture`'s
+own build+exec+poll-for-`.run/address` shape, since `TestCode`'s own `bootFixtureBinary` goes through
+`just run`'s own env plumbing, an extra indirection this gate does not need) with `SC_CODE_GATE_PROVIDER_ENDPOINT`
+set to an `httptest.Server` (`apCapture`, already shared by `g_code_ap_aq_test.go` in this same package)
+standing in for the engine. Opens a real workspace, drives one real `POST /v1/code/task`, and asserts
+on BOTH halves:
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEay** | the fake engine endpoint receives EXACTLY ONE request (not zero), and that request's `tools[]` carry, for every one of the five registered tools, a non-empty `function.parameters` object naming at least the properties D-17's own frozen table requires for that tool — AND the task's SSE stream carries no `error` terminal | `24CODE-P50`: `wrapCodeToolsForCheckID` drops every tool's schema on the way from the real, schema-carrying `inner` registry into the `outer` one `bindCode` actually hands to `e.codeProvider` — so `inference.NewOllamaCodeProvider` either never gets called with a schema-bearing registry at all (zero requests reach the fake endpoint — today's committed state, since the D-20 lever does not exist yet either) or, once D-20's lever exists, refuses construction outright (a 503 translated to the stream's one `error` terminal, zero requests reaching the fake endpoint either way) |
+
+**Both directions are the SAME observable (request count + schema shape + absence of an `error` terminal)
+— deliberately one gate, not two**, because the defect's two possible manifestations (the lever absent,
+or the lever present but the wrapper still drops schemas) are indistinguishable from the gate's own
+vantage point and do not need to be told apart to prove the class is closed: either way, zero schema-
+bearing requests reach the wire through the real handler path, and this gate's job is to prove at least
+one does, correctly shaped.
+
+**Expected RED at authoring, verified directly (not assumed) — see `REVIEW-CODE-r69.md` for the command
+output:** this file introduces no new Go symbol (`SC_CODE_GATE_PROVIDER_ENDPOINT` is read as a bare env
+var string, not a compile-time reference to anything D-20 adds), so it compiles today against the
+CURRENT, unfixed `cmd/scd/code_gate.go` — and then fails at runtime: the boot helper sets the env var,
+`wireCode` (today) ignores it entirely, `codeProvider` stays nil, `bindCode` falls back to the scripted
+fixture model, the scripted three-turn script runs to `CODE_GATE_DONE` without ever dialing the fake
+endpoint, and the gate's own "`want 1 captured request, got 0`" assertion fails — the correct starting RED
+for a lever that does not exist yet, the same discipline `gates/README.md`'s "a 404 is the correct
+starting RED" and this file's own D-16 section ("a signature drift or an absent implementation is a
+compile failure, not a passing assertion") both establish, here manifesting as an observable zero-count
+rather than a compile failure because D-20's lever is a runtime opt-in, not a new symbol.
+
+No mutants written this round — nothing built yet to mutate (D-20's lever does not exist, so there is
+nothing for a mutant to patch that would be distinguishable from the current, already-RED state). Builder
+first lands D-20 (the lever in `cmd/scd/code_gate.go`) and the `D-C11` item (1) fix itself
+(`wrapCodeToolsForCheckID` carrying schemas via `RegisterWithSchema` when `inner.Schema(name)` has one);
+acceptance-round work is the mutant pass once both land and `G-CODEay` is verified GREEN against the real
+fix, same sequence every prior D-C* amendment in this file has followed.
+
+### What G-CODEay cannot see
+
+- **Whether `codeProvider`'s factory is wired correctly in `cmd/scd/code_prod.go` (the REAL production
+  composition)** — unchanged by this amendment, already shipped (`D-C7`), and not re-verified here; this
+  gate only exercises the `-tags gate` fixture composition's NEW opt-in lever.
+- **The LIVE acceptance `D-C11` itself names** — "run-3 after the re-sweep" is the hand's, against the
+  resident `gpt-oss:20b`; no gate can give that, the same clause every D-C* LIVE-acceptance amendment in
+  this file already carries forward.
+- **Items (2) and (3) of `D-C11`'s ruling** (`eval/code_bakeoff.py`'s `status`/`detail` + close-after-every-
+  task amendment, `G-CEVAL-g`; and `scripts/provision-loadout.sh`'s multi-layer-manifest digest fix) — a
+  SEPARATE gate/fixture, in `gates/code-eval`'s and the provisioning gate's own CONTRACT respectively, not
+  this amendment's, per the ruling's own ordering ("(1) first... then (2) and (3) in the same or next
+  arc").
+
+---
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -2226,3 +2363,4 @@ land.
 | 2026-10-14 | **Correction (round 32/r66): round 23's own wall-time measurement (the row above, "Acceptance mutant pass for `G-CODEaj` (round 24/r55)") was measured against the WRONG corpus.** It timed `Destroy`+`Gone` over `bootSealedCodeFixture`'s sealed store, staging dir and compute root EMPTY (5,000/20,000 files under the CODE-MIRROR root only — the one half that row actually padded) and reported "no fresh finding filed; the consideration against does not materialize." The prover (pass fifteen, `24CODE-P41`) measured the other three halves `D-13`'s own widened span ALSO covers — sealed/staging/compute, which run BEFORE the code-mirror half — over REAL durable-disk corpora: ~0.6s/GiB, non-trivial at any realistic ingest/compute scale. The consideration DOES materialize; round 23's own "done, no fresh finding" sentence is WRONG as a claim about the shipped span (the code-mirror-only measurement itself is not wrong, just scoped narrower than the row's own prose claimed). No text in that historical row is edited — appended here per this file's own `round 21/r52` correction precedent (history is not rewritten, a correction is appended beside it). | `24CODE-P41` (MED) — the prover's own finding, ruled `D-C8` 2026-10-14 15:20; this amendment's own D-18/`G-CODEar`/`G-CODEas` is the fix this correction motivates. |
 | 2026-10-14 | **Amendment (round 32/r66): added D-18 and `G-CODEar`/`G-CODEas`, per `D-C8`'s ruling (operator's hand, 15:20) on the prover's `24CODE-P41` (MED, pass fifteen).** `D-C9`/`24CODE-P47` precedes this in the tree's binding order and is fully accepted (`REVIEW-CODE-r65.md`); this is the next reviewer-lane obligation named in `REPORT-CODE-b64.md` §5. Narrows `actMu`'s span (round 23/D-13's own accepted "held across the whole `Shred` call") to the code-mirror half's own `Destroy`+`Gone` alone, replacing the lock elsewhere with a new `codeEngine.zeroizing` flag that `openWorkspace` checks first and refuses on immediately (`503 {error, refusal:"zeroize-in-progress"}`, new sentinel `errCodeZeroizing`) — `docs/07-APP-API.md`'s `POST /v1/code/workspace` row amended inline. A sixth lever, `zeroizeStagingPause func()` (same ARM/PAUSED/RESUME shape as D-13's own, independent sentinel names), named for `G-CODEar`'s deterministic staging-half window; `G-CODEas` needs no lever at all — a real ~1 GiB padded compute-root artefact (256 MiB, the ruling's own named floor, measured only 214.7ms — too thin a margin against disk-speed variance, so 1 GiB is used instead) and a 200ms wall-clock bound, the ruling's own second, measurement-based proof technique. Both are new `Test` functions in `g_code_test.go` (`TestGCodeArZeroize`/`TestGCodeAsZeroize`), the real-binary boot shape every zeroize test in this file already uses; `G-CODEar` needed one new, additive boot helper (`bootSealedCodeFixtureWithStaging`, a separate function body, zero risk to the five existing zeroize gates). Verified RED against the real, unfixed state: `G-CODEar` fails at its own pause-sentinel's 10s bound (lever does not exist, the correct "never appears" shape, not a hang); `G-CODEas` fails the 200ms bound (today's whole-span lock makes the concurrent call wait for the padded compute half's own real shred — measured 1.247s — then answer late and `200`, never `503`, since no refusal exists yet either). Re-ran `TestCodeZeroize$\|TestGCodeagZeroize$\|TestGCodeajZeroize$` after adding both new tests: unaffected, no rot — confirmed by direct run, not inferred from "additive." `gofmt -l gates/code/g_code_test.go` clean; `CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round — nothing built yet to mutate (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's narrowed span, the `zeroizing` flag, and the staging-pause lever land. | `D-C8` (`24CODE-P41`, MED) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "(1) reviewer lane gates the narrowed `actMu` span... PLUS the gap the narrowing opens... (2) builder lands it... reviewer measures the ruling's own consideration-against... (3) order: after the re-sweep and run-2 start." This round is the reviewer's step (1). |
 | 2026-10-14 | **Amendment (round 33/r67): added D-19 and `G-CODEaw`/`G-CODEax`, per `D-C10`'s ruling (operator's hand, 17:52) on the prover's `24CODE-P48` (HIGH, pass eighteen) — the tree's FIRST obligation, ahead of `D-18`'s own build (still unbuilt — `REPORT-CODE-b65.md` produced nothing) and ahead of run-2.** New file `g_code_aw_ax_test.go`, same package, reusing `apCapture`/`codeApAqProvider` (G-CODEaw) and `atauavNoRunRunner`/`atauavNoRunLimits` (G-CODEax). Freezes the `edit` tool's nested `ops[]` item schema (`op`'s closed enum, `path`, `data`; `required:[op,path]` at the item level, `data` deliberately absent since no schema keyword can express "required only for create/modify") and a handler-side presence check: a `create`/`modify` op whose raw `data` key is ABSENT is refused, naming the field, and the WHOLE call applies nothing (all-or-nothing — a well-formed sibling op in the SAME call must not land either); an explicit empty string still truncates; an unknown `op` stays refused as today. G-CODEax observes the effect via `os.ReadFile` on the Mirror's own root, never the `read` tool's `guard.Spotlight`-wrapped result and never a string match on the handler's error text alone. Verified RED against the real, unfixed `services/codeagent/tools.go`: `TestGCodeaw_EditNestedOpsItemSchemaIsFrozen` fails (`ops.items.properties keys are [], want exactly [data op path]`); three of `TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied`'s five subtests fail (`modify_without_data_key`, `create_without_data_key`, `all_or_nothing_across_ops_in_one_call` — each a missing-data op SUCCEEDING today), while the two subtests asserting already-correct, UNCHANGED behavior (`explicit_empty_string_still_truncates`, `unknown_op_still_refused_data_irrelevant`) already PASS, confirming they are not accidentally green for the wrong reason. Confirmed no rot: the full non-`livegate` suite's 11 pre-existing subtests still PASS. `gofmt`/`go vet`/`go build ./...` all clean. No mutants written this round — nothing built yet to mutate. | `D-C10` (`24CODE-P48`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates G-CODEaw/ax... builder builds per D-C10... one arc, then re-sweep and run-2." This round is the reviewer's step; the builder's is next. |
+| 2026-10-14 | **Amendment (round 34/r69): added D-20 and `G-CODEay`, per `D-C11`'s ruling (operator's hand, 19:51) on the hand's own `Q-CODE-EVAL` run-2 reproduction (`24CODE-P50`, HIGH) — the tree's FIRST obligation (`D-C11` item (1), "(1) first (one arc: gate, build)"), ahead of items (2)/(3) and ahead of run-3.** New file `g_code_ay_test.go`, same package, reusing `apCapture` from `g_code_ap_aq_test.go`. Adds D-20, a new gate-build-only lever in `cmd/scd/code_gate.go`'s `wireCode` (env var `SC_CODE_GATE_PROVIDER_ENDPOINT`; when set, wires `codeEngine.codeProvider` to the REAL `inference.NewOllamaCodeProvider(endpoint, tools)`, the identical factory shape `code_prod.go` already uses; absent/empty, `wireCode` is byte-for-byte unchanged) so that `G-CODEay` can ride the REAL `/v1/code/task` handler path (`cmd/scd/code.go`'s `wrapCodeToolsForCheckID` → `bindCode` → `NewOllamaCodeProvider`) rather than constructing the provider from a hand-built registry the way `G-CODEap`/`G-CODEat` do — named precisely as the gap neither of those two gates could see (`D-C11`'s own words, quoted above). New boot helper `bootFixtureBinaryWithEnv`, mirroring `bootSealedCodeFixture`'s build+exec+poll shape without the sealing machinery (not needed for this gate). Verified RED against the real, unfixed state, by direct run (not assumed): `CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeay_RealProviderConstructionCarriesToolSchemasThroughTheWrapper$' -v ./gates/code/...` FAILS — `want 1 captured request, got 0` — because today `wireCode` ignores the new env var entirely (D-20's lever does not exist yet), `codeProvider` stays nil, and the scripted fixture model runs its 3-turn script to `CODE_GATE_DONE` without ever dialing the fake endpoint. This file introduces no new Go symbol, so it compiles clean against the current tree; the RED is a runtime zero-count, the same discipline `gates/README.md`'s "a 404 is the correct starting RED" and this file's own D-16 section already establish, adapted for a runtime opt-in lever rather than a missing compile-time symbol. Confirmed no rot: ran `CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...` clean; did not re-run the full `TestCode`/`TestCodeZeroize` suites this round (each is a multi-minute real-binary boot; the new file touches no existing helper or fixture, only adds one self-contained new boot helper and one new Test function, so the no-rot argument is structural — zero shared code touched — not re-measured by a full run this round; flagged, not silently assumed). No mutants written this round — nothing built yet to mutate (D-20's lever does not exist, so there is nothing to patch that would be distinguishable from the already-RED state). Items (2) (`G-CEVAL-g`, `eval/code_bakeoff.py`'s status/detail + close-after-every-task) and (3) (the provisioning gate's multi-layer-manifest fixture) are NOT gated this round — `D-C11`'s own ordering puts them "in the same or next arc," and this round's scope is item (1) alone. | `D-C11` (`24CODE-P50`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "(1) first (one arc: gate, build)... Order: (1) first, then (2) and (3) in the same or next arc; prover falsifies; the hand re-sweeps `gates/code-eval` + `gates/code`... and starts run-3." This round is the reviewer's step for item (1); the builder's (D-20's lever + the wrapper fix) is next. |

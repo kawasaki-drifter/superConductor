@@ -88,5 +88,6 @@ func (s *server) wireCode() {
 		readWorkspaceFile:  os.ReadFile,
 		record:             s.recordEnvelope,
 		checkAnnouncePause: func() {},
+		zeroizeShredPause:  func() {},
 	}
 }

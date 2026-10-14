@@ -84,6 +84,14 @@ type codeEngine struct {
 	// LIVE composition (code_prod.go) sets this to a no-op.
 	checkAnnouncePause func()
 
+	// zeroizeShredPause is D-13 (gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): called
+	// unconditionally from main.go's shredEffect, inside the widened actMu span endSessionForZeroize now
+	// hands back held, at the exact point after the code-mirror half's real Destroy() has returned but
+	// before its Gone() walk runs — so a //go:build gate build can pause exactly there (driving
+	// G-CODEaj) without a call-site change outside main.go. The LIVE composition (code_prod.go) sets
+	// this to a no-op.
+	zeroizeShredPause func()
+
 	// actMu is D-6 (gates/code/CONTRACT.md Amendment round 9, 24CODE-P16 ruling 1): apply and revert
 	// hold it from their session check through their last effect (folder write, record append,
 	// e.applies insert/delete); openWorkspace and closeSession hold it for their whole body too — so
@@ -761,8 +769,20 @@ func (e *codeEngine) closeSession(reqSession string) error {
 // whichever real subprocess is in flight (bounded by the jail's own wall limit), then tears the
 // session down exactly like closeSession. No error to return: there is nothing left to report to once
 // the root is about to be shredded wholesale either way.
-func (e *codeEngine) endSessionForZeroize() {
+//
+// Returns actMu HELD (D-13, gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): unlike
+// closeSession/openWorkspace, this caller (main.go's shredEffect) must keep excluding a fresh
+// openWorkspace/closeSession from codeRoot() through the code-mirror half's own Destroy AND Gone, not
+// only through this call's own return — so the unlock is handed back as a func rather than released
+// here. The caller unlocks only once cryptoshred.Shred(shredHalves...) has fully returned.
+func (e *codeEngine) endSessionForZeroize() (unlockActMu func()) {
 	e.actMu.Lock()
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			e.actMu.Unlock()
+		}
+	}()
 	var endingDone chan struct{}
 	if e.checkRunning || e.taskCheckRunning {
 		endingDone = make(chan struct{})
@@ -787,7 +807,6 @@ func (e *codeEngine) endSessionForZeroize() {
 
 		e.actMu.Lock()
 	}
-	defer e.actMu.Unlock()
 	if endingDone != nil {
 		defer func() {
 			e.endingDone = nil
@@ -797,11 +816,22 @@ func (e *codeEngine) endSessionForZeroize() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.session != nil {
+		mirrorRoot := e.session.Mirror().Root()
 		_ = e.sessions.Close(e.session)
+		// D-13 (24CODE-P37/D-C5): Mirror.Close only EMPTIES Root()'s contents, by Mirror's own
+		// documented design — a caller elsewhere holding the base path can still observe "nothing left
+		// behind" without the directory vanishing out from under it. The zeroize path has no such
+		// caller: the root is about to be shredded wholesale regardless (this function's own doc
+		// comment above), and G-CODEaj's own race assertion requires the OLD session's directory gone
+		// ENTIRELY — not merely emptied — before a fresh openWorkspace may register a new one into
+		// codeRoot(). Close has already emptied it, so this removes an empty directory only.
+		_ = os.Remove(mirrorRoot)
 		e.session = nil
 		e.sessionID = ""
 		e.applies = nil
 	}
+	handedOff = true
+	return e.actMu.Unlock
 }
 
 // endingWaitBound bounds how long an ending closer (closeSession, openWorkspace, endSessionForZeroize)

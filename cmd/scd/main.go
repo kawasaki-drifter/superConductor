@@ -1006,7 +1006,22 @@ func main() {
 			// durable device, and until this line no half named it, so /v1/operator/zeroize answered 200
 			// {"zeroized":true} with Survived=[] in a run that left an open session's edits fully readable.
 			// Unconditional for the same reason as the fifth half: the root is derived, not configured.
-			shredHalves = append(shredHalves, knowledge.CodeMirrorHalf(codeRoot(*runDir)))
+			mirrorHalf := knowledge.CodeMirrorHalf(codeRoot(*runDir))
+			// D-13 (gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): wrap this half's own
+			// Gone so the pause lever fires at the exact point after its Destroy has returned but before
+			// its Gone walk runs — still inside the widened actMu span shredEffect below holds through
+			// this whole call. The LIVE composition's own zeroizeShredPause is a no-op, so this wrapping
+			// is unobservable outside a //go:build gate build. s.codeAgent is checked HERE, inside the
+			// closure, rather than once at wiring time: wireCode() (which sets it) runs AFTER this block
+			// (main.go's own boot order, line ~1087), so s.codeAgent is still nil at this point in main().
+			realGone := mirrorHalf.Gone
+			mirrorHalf.Gone = func() (bool, error) {
+				if s.codeAgent != nil {
+					s.codeAgent.zeroizeShredPause()
+				}
+				return realGone()
+			}
+			shredHalves = append(shredHalves, mirrorHalf)
 			// `24CODE-P19` (D-11): end any open Code session FIRST, before the shred's own walk runs.
 			// `endSessionForZeroize` closes the session's Mirror (`m.closed = true`, its root emptied)
 			// under the SAME actMu a task mid-turn holds no lock across — so a write that was going to
@@ -1017,9 +1032,18 @@ func main() {
 			// task's own run_check already in flight to exit (bounded by the jail's own wall limit) before
 			// tearing the session down, never racing or skipping it. nil-checked: a production boot with
 			// no CODE loadout never wires `s.codeAgent` at all.
+			//
+			// `24CODE-P37` (D-C5, D-13): `endSessionForZeroize` now hands actMu back HELD rather than
+			// releasing it internally — this closure holds it through the WHOLE call below (including the
+			// code-mirror half's own Destroy/Gone above, where D-13's lever fires), releasing only once
+			// `cryptoshred.Shred` has fully returned. Before this fix, actMu released the instant
+			// `endSessionForZeroize` returned, so a brand-new `openWorkspace` call could register into
+			// `codeRoot()` while this same root's shred walk was still in flight (24CODE-P36, measured
+			// 91-93%/1800 real concurrent trials).
 			shredEffect := func() error {
 				if s.codeAgent != nil {
-					s.codeAgent.endSessionForZeroize()
+					unlockActMu := s.codeAgent.endSessionForZeroize()
+					defer unlockActMu()
 				}
 				return cryptoshred.Shred(shredHalves...)
 			}

@@ -204,6 +204,50 @@ func codeGateCheckAnnouncePause(runDir string) func() {
 	}
 }
 
+// --- D-13 (gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): the gate-build zeroize-shred
+// pause lever. A FIFTH mechanism in the same family as codePauseMarker's model-turn pause, D-4's
+// read-pause, D-9's record-pause and D-12's check-announce pause: this one pauses the zeroize shred
+// itself (main.go's shredEffect, wrapped around the code-mirror half's own Gone), at the exact textual
+// point after that half's real Destroy() has returned but before its Gone() walk runs — inside the
+// widened actMu span endSessionForZeroize now hands back held. This fires on EVERY zeroize, so it needs
+// an ARM sentinel the same way D-12's does, or every other zeroize subtest in this file would start
+// pausing unexpectedly. Sentinel names match gates/code/g_code_test.go's own copy exactly — two
+// separate packages, no shared identifier, matched purely by string value.
+const (
+	codeZeroizeShredArmSentinel    = "code-gate-zeroize-shred-arm"
+	codeZeroizeShredPausedSentinel = "code-gate-zeroize-shred-paused"
+	codeZeroizeShredResumeSentinel = "code-gate-zeroize-shred-resume"
+	codeZeroizeShredPauseBound     = 10 * time.Second
+)
+
+// codeGateZeroizeShredPause wraps a no-op with D-13's lever: while codeZeroizeShredArmSentinel is
+// present under runDir, a call writes codeZeroizeShredPausedSentinel then waits — bounded, giving up
+// silently on expiry, since this hook returns nothing to fail — for codeZeroizeShredResumeSentinel
+// before returning. With no arm sentinel present it returns immediately, indistinguishable from the
+// production composition's own no-op field value.
+func codeGateZeroizeShredPause(runDir string) func() {
+	return func() {
+		armPath := filepath.Join(runDir, codeZeroizeShredArmSentinel)
+		if _, err := os.Stat(armPath); err != nil {
+			return
+		}
+		pausedPath := filepath.Join(runDir, codeZeroizeShredPausedSentinel)
+		resumePath := filepath.Join(runDir, codeZeroizeShredResumeSentinel)
+		if err := os.WriteFile(pausedPath, []byte("paused"), 0o644); err != nil {
+			log.Printf("code_gate: writing zeroize-shred-pause sentinel: %v", err)
+			return
+		}
+		deadline := time.Now().Add(codeZeroizeShredPauseBound)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(resumePath); err == nil {
+				return
+			}
+			time.Sleep(codePausePollInterval)
+		}
+		log.Printf("code_gate: zeroize-shred-pause exceeded %s without a resume sentinel", codeZeroizeShredPauseBound)
+	}
+}
+
 // codeFixtureScript is the frozen 3-turn script (gates/code/CONTRACT.md D-2): edit a.py, run_check it,
 // then Final. codeScriptedModel.Turn tells which turn it is on from the growing transcript LENGTH —
 // the loop appends exactly two messages (an assistant tool-call marker + the tool's reply) per
@@ -457,5 +501,6 @@ func (s *server) wireCode() {
 		readWorkspaceFile:  codeGateReadWorkspaceFile(s.runDir),
 		record:             codeGateRecordFunc(s.runDir, s.recordEnvelope),
 		checkAnnouncePause: codeGateCheckAnnouncePause(s.runDir),
+		zeroizeShredPause:  codeGateZeroizeShredPause(s.runDir),
 	}
 }

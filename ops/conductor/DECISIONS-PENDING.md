@@ -5,7 +5,55 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none)
+### D-C6 [`surface/code`, `24CODE-P44`] — what frozen values pin C11's explicit context window and reasoning level on the `code` Turn path, and who derives them?
+
+`AUDIT-CONFORM-2026-10-14-CODE.md`'s sixth pass filed `24CODE-P44` (HIGH): C11 (`docs/design/
+L3.9-L5.8-code-surface.md`) requires "an explicit context window (the runtime default is never relied
+on) and a pinned reasoning level; window and level are part of the frozen candidate definition," named
+because gpt-oss (the served `code` model) is harness-fragile and its published scores do not reproduce
+without both. `services/inference/ollama.go`'s `chatRequest` sets neither today, and no gate in
+`gates/L3.9/CONTRACT.md` or `gates/code/CONTRACT.md` exercises either sub-clause — confirmed by direct
+grep, zero hits. Every other frozen seam in `gates/code/CONTRACT.md` (D-3 through D-14) restates an
+actual operator or adjudicator ruling on a specific finding before the reviewer writes gate text against
+it; `24CODE-P44` has none yet, and inventing the frozen values myself would be the reviewer ruling on its
+own finding, which `ops/conductor/ADDENDUM.md` §1 forbids. I independently verified (web search, not
+assumed) that Ollama's OpenAI-compatible `/v1/chat/completions` endpoint genuinely supports both
+mechanisms by name: `num_ctx` (recently added — `ollama/ollama` PR #16825 forwards it into `options`;
+version-dependent, so whether THIS appliance's resident Ollama binary is new enough is a live question,
+not a gate one) and `reasoning_effort` (documented in `ollama/ollama` issue #14820 / PR #14821: values
+`"low"`/`"medium"`/`"high"` → thinking on at that effort, `"none"` → thinking off). So this is buildable;
+what is NOT settled is which specific window size and which specific effort level to freeze, and who
+derives them.
+
+**Options:**
+1. **Mirror D-14's own method exactly (my recommendation).** The reviewer gates the INVARIANT shape only
+   — every Turn request carries an explicit `num_ctx` and an explicit `reasoning_effort`, each present,
+   non-default, and IDENTICAL across repeated calls (the same "present, fixed, consistent" shape
+   `G-CODEak` already gates for `max_tokens`, not a specific asserted number) — exactly as D-14's own
+   `G-CODEak` never hardcoded `2048` into the gate itself. The builder then derives the actual frozen
+   values the same way it derived `maxTurnTokens`: measured arithmetic (e.g., the largest real context
+   this box's single-GPU gpt-oss:20b deployment can serve without starving concurrent verbs, and the
+   reasoning level the model-review's own cited harness numbers were reproduced under) recorded in
+   `docs/07-APP-API.md`, not asserted from general knowledge. Keeps the reviewer's exam at the altitude
+   this file has used throughout (frozen SHAPE, not frozen business value) and does not block on an
+   operator act, since C11's requirement that SOMETHING explicit be pinned is already settled by the
+   design doc — only the number is open, and that is ordinary builder-lane derivation, not a reserved-set
+   question.
+2. **The reviewer pins specific values now** (e.g., `num_ctx=32768`, `reasoning_effort="medium"`) into the
+   frozen CONTRACT text itself, the way `deterministicSeed=42` was chosen without extensive derivation.
+   Faster, but ungrounded in this box's actual measured constraints (VRAM, concurrent-verb contention) the
+   way `maxTurnTokens`'s ×4-headroom arithmetic was grounded — risks freezing a number nobody measured,
+   the same shape `24CODE-P41` just caught in a different corner of this same tree (a measurement against
+   the wrong/absent corpus).
+3. **Park pending `Q-CODE-EVAL` methodology.** Treat the reasoning-level/context-window choice as entangled
+   with the bake-off's cross-model fairness question (gemma4 may not honor `reasoning_effort` the same way
+   gpt-oss does) and defer until that's separately resolved. Rejected in my recommendation: C11's
+   requirement applies to the SERVED `code` model (gpt-oss:20b) regardless of what any bake-off challenger
+   does or doesn't support — the fix scopes to `services/inference/ollama.go`'s one Turn path, the same
+   path D-14 already fixed, and does not need the bake-off's own fairness question settled first.
+
+**Recommendation:** option 1.
+**Proposer:** reviewer, round 58 (`surface/code`), 2026-10-14.
 
 (D-C5 [`surface/code`, `24CODE-P36`/`24CODE-P37`] ruled 2026-10-14 by the adjudicator (delegated) —
 option 1, the proposer's own recommendation, independently re-weighed: `handleOperatorZeroize`'s shred

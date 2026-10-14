@@ -1587,6 +1587,114 @@ verb handler's own request context is what Go's `net/http` hands every handler, 
 but no gate in this file or `gates/L3.9` exercises it as a live SSE disconnect end to end. Worth a fresh
 unit if a future round finds that seam broken; not filed here since nothing measured suggests it is.
 
+### D-16 — the Code-bound Turn: native `tools`, no `response_format`, and a round-tripped tool call (`D-C7`'s own ruling, `24CODE-P46`)
+
+`OPEN-FINDINGS.md`/`DECISIONS-LOG.md` `D-C7` (`24CODE-P46`, HIGH, ruled 2026-10-14 12:53, operator's
+session hand): the prover measured, via an `httptest` probe on the real provider (not the gate fixture),
+that `ollamaModel.Turn` sends no `tools`/`tool_choice` on ANY call, forces `claimsSchema`/`response_format`
+and `systemGuide` unconditionally, and has no field to receive `message.tool_calls` — so
+`agent.Step{ToolCall: ...}` is constructed nowhere outside `cmd/scd/code_gate.go`'s `//go:build gate`
+fixture, and a real `code` session's `agent.Loop.Run` terminates after exactly one model turn with the
+whole registered tool set unreachable. C11 (`docs/design/L3.9-L5.8-code-surface.md`) names this
+requirement directly: "the loop drives the model through the provider's NATIVE tool-calling, not tools
+described in prompt text" — today's `ollamaModel.Turn` is the ask/report shape (`claimsSchema`/
+`systemGuide`) wearing the Code verb's clothes, read directly from `services/inference/ollama.go` before
+writing anything below, same discipline D-14/D-15 used.
+
+`D-C7`'s ruling names the fix shape and leaves the Go-level mechanism to the builder ("a distinct mode or
+type on the same provider, builder's design"). This CONTRACT freezes the one new, additive entry point the
+two gates below call — `services/inference` gains a SECOND constructor; `NewOllamaProvider`/`ollamaModel`
+(the ask/report path, `claimsSchema`/`systemGuide`/`response_format`) are untouched, unedited, and still
+drive `/v1/ask`/`/v1/report`/`/v1/compute` exactly as today:
+
+```go
+package inference
+
+// NewOllamaCodeProvider builds a Code-bound model provider: the registered tool set is bound at
+// CONSTRUCTION (never computed per call, never mutated after), so every Turn the resulting Model drives
+// sends that set as the engine's native tool-calling input and never sends response_format/claimsSchema/
+// systemGuide — the ask/report path's shape and this path's shape are mutually exclusive on every single
+// request, never a flag that happens to be off. A nil or empty registry is refused: a Code-bound Turn
+// with no tools to call is not the Code capability (C11), the same "narrow, not absent" door every
+// constructor in this tree already uses (agent.NewLoop's nil-registry refusal, agent.NewTool's nil-handler
+// refusal).
+func NewOllamaCodeProvider(endpoint string, tools *agent.ToolRegistry) (agent.ModelProvider, error)
+```
+
+The resulting `agent.Model`'s `Turn` (builder's own type, unexported — the gates below drive it only
+through the `agent.ModelProvider`/`agent.Model` interfaces `NewOllamaCodeProvider`/`.For` already return,
+never a concrete type) carries three more obligations D-C7's ruling names and this CONTRACT does not
+re-derive, only cites, since they are a different gate's property or already-shipped:
+
+1. **The wire shape of a tool entry is Ollama's OpenAI-compatible endpoint's own documented native
+   tool-calling format** (`docs/08-MODEL-BOUNDARY.md` §2's "OpenAI-compatible internal endpoint") — this is
+   not the builder's choice to vary, the same way `claimsSchema`'s `response_format.json_schema` shape
+   above is not: `tools: [{"type":"function","function":{"name":..., "description":..., "parameters":...}}]`,
+   `tool_choice:"auto"`. G-CODEap checks the `type`/`function.name` path precisely for this reason; it does
+   not check `parameters`, since a tool with no declared argument schema (`agent.Tool` carries only
+   `Name()`/`Description()` today, no parameters schema) is a SEPARATE, already-named hole — `H-code-m`,
+   recorded below, not gated here.
+2. **D-14/D-15's fields (`max_tokens`, `num_ctx`, `reasoning_effort`, `temperature`, `seed`) stay on the
+   Code-bound request unchanged** — already covered by `G-CODEak`/`G-CODEan`'s own shape-only assertions,
+   which do not distinguish ask/report from Code-bound calls; not re-gated here a second time.
+3. **A `tool_calls` reply becomes `agent.Step{ToolCall: &agent.ToolCall{Name, Args}}`; a `"stop"` reply
+   with content becomes `Final`; `"length"` is D-14's existing Turn error; anything else is a Turn error,
+   never a silent `Final`.** G-CODEaq below drives the `tool_calls`/`Final` pair end to end through a real
+   `agent.Loop`; it does not separately gate every one of the four `finish_reason` branches, since
+   `"length"`/`"stop"` are already `G-CODEal`'s property and apply unchanged (item 2 above).
+
+**`H-code-m` (not gated here, recorded rather than silently skipped):** `agent.Tool` has no `parameters`
+JSON-schema field, so a Code-bound `tools` entry's `function.parameters` cannot be derived from the
+registry today — the builder's two honest options are an empty/permissive schema (`{"type":"object"}`,
+accepting any arguments and letting each tool's own handler validate them, which `codeagent.RegisterTools`'
+handlers already do) or extending `agent.Tool`/`NewTool` with a parameters field (touching `gates/L3`'s
+frozen signature, a main-tree unit this tree's own addendum forbids reworking). Left to the builder's
+report to name which it took and why; G-CODEap does not check `parameters` either way, per item 1 above.
+
+### G-CODEap / G-CODEaq (D-16, `D-C7`, `24CODE-P46`)
+
+*One new file, `g_code_ap_aq_test.go`, same package (`code`) and same deliberate, named exception to this
+file's Scope section D-14/D-15 already established: a scripted `/chat/completions` fake, no live model, no
+real jail, no `livegate` tag — these gate the PROVIDER's wire behaviour, not the loop's scripted-fixture
+behaviour `g_code_test.go` already covers ("the existing `code_gate.go` scripted-fixture gates stay as
+they are — they gate the loop, this gates the provider," `D-C7`'s own words).*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEap** | a Code-bound `Turn` request body carries a `tools` array whose entries (`type:"function"`, `function.name`) name EXACTLY the registered tool set (no fewer, no more, no renamed/misspelled entry) and carries NO `response_format` key at all | `24CODE-P46`: today's single `Turn` sends no `tools` field on any call and unconditionally forces `response_format`/`claimsSchema` — the engine is never told it may call a tool, by the one channel (native tool-calling) C11 names as a requirement, not an option, for gpt-oss's own published coding scores to reproduce |
+| **G-CODEaq** | given a first reply whose `finish_reason` is `"tool_calls"` naming a registered tool, driving the REAL `agent.Loop` (not a scripted fixture) over the Code-bound model: the registered tool is actually invoked (through the registry, never bypassed) with the engine-supplied arguments intact, and the SECOND request's messages carry an entry with OpenAI role `"tool"` whose content is the tool's own result | `24CODE-P46`: today's `Turn` has no field to receive `message.tool_calls` at all, so a real engine's tool-call reply is either dropped (if `content` happens to be empty, no `Final` and no `ToolCall` — `agent.Loop.Run`'s own "neither a final nor a tool call" error) or — worse — misread as the model's finished answer if `content` is non-empty prose alongside the tool-call fields, ending the session after exactly one turn with the entire registered tool set never reached, which is C11/C4's whole agent capability not existing live |
+
+Verified directly against the real, current `services/inference/ollama.go` and `services/agent/loop.go`
+(before writing the CONTRACT text above, not after): `grep -n "NewOllamaCodeProvider" services/inference/*.go`
+→ no match. `go build ./...` with the new gate file added fails to compile
+(`services/inference.NewOllamaCodeProvider undefined`) — the correct starting RED this CONTRACT's own
+discipline requires for a unit whose implementation does not exist yet (same shape `gates/L3.9`'s r1/r3
+CONTRACTs used for `services/codeagent` before that package existed at all): a signature drift or an
+absent implementation is a compile failure, not a passing assertion, and `gates/README.md`'s "a 404 is the
+correct starting RED" is this file's own precedent for exactly this state.
+
+```
+CGO_ENABLED=1 go vet -tags gate ./gates/code/...
+  gates/code/g_code_ap_aq_test.go:NN:NN: undefined: inference.NewOllamaCodeProvider
+  Correct starting RED — D-16 names a function that does not exist yet.
+```
+
+No mutants written this round — nothing built yet to mutate (the same reasoning every first-round
+amendment in this file uses). Acceptance-round work once the builder lands `NewOllamaCodeProvider`,
+wires it into `cmd/scd/code_prod.go`/`code.go` in place of (or alongside) `NewOllamaProvider` for the
+Code verb's own session construction, and the prover falsifies.
+
+**What these two gates cannot see:** whether `cmd/scd/code.go`'s real wiring actually CALLS
+`NewOllamaCodeProvider` for the live Code verb rather than leaving it a dead, gate-only entry point — that
+is a wiring check (does `code_prod.go` construct the Code-bound provider, not the ask/report one, for
+`codeEngine.provider`), not a request-shape check, and belongs to the acceptance round's own verification
+once the builder reports the wiring, the same way G-CODEt/G-CODEu's own "What these five gates CANNOT
+see" section already separates shape-gates from wiring-verification. Also not seen: parallel tool calls
+(C11/the loop's own `Step` carries exactly one `ToolCall`, never a slice, so this is out of scope by the
+existing `agent.Step` shape, not a gap in these two gates) and the LIVE acceptance `D-C7`'s own ruling
+names ("the hand's one LIVE session... must show at least one real tool call from gpt-oss:20b landing a
+real edit") — no gate can give that; it stays the hand's, per the ruling's own clause (6).
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -1633,3 +1741,4 @@ unit if a future round finds that seam broken; not filed here since nothing meas
 | 2026-10-14 | **Acceptance mutant pass for `G-CODEak`/`G-CODEal` (round 26/r57), after `814e0829b` (BUILDER b55: `maxTurnTokens`, the `finish_reason:"length"` Turn error) landed D-14 items (1)-(2).** Verified GREEN first, against the real fix: `CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeak_TurnCarriesAnOutputBudget$\|TestGCodeal_FinishReasonLengthIsATurnError$' -v ./gates/code/...` PASS (both, all subtests). Two mutants added: `g-codeak-drop-max-tokens.sh` (removes `MaxTokens` from both `chatRequest`'s type definition and `Turn`'s literal, so the outbound JSON carries no `max_tokens` key at all — the exact pre-fix shape); `g-codeal-length-treated-as-stop.sh` (wraps the `finish_reason == "length"` check in `if false`, so a budget-truncated reply falls through the same path an ordinary `"stop"` reply takes — D-14's own named "treat length as stop" almost-fix). Both verified: `sh scripts/mutants.sh --apply gates/code/mutants/g-codeak-drop-max-tokens.sh` → RED (caught), GREEN before; `sh scripts/mutants.sh --apply gates/code/mutants/g-codeal-length-treated-as-stop.sh` → RED (caught), GREEN before; tree confirmed clean after each restore. `G-CODEak`/`G-CODEal`/`G-CODEam` are all DONE (three mutants total across the three gates, one per gate). Per `ops/conductor/ADDENDUM.md` §0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code` is run by this role — the operator's hand's next sweep covers it; each mutant here was verified individually via its own foreground `--apply`. | `24CODE-P40` (HIGH) — acceptance step named in `REPORT-CODE-b55.md` §6 / `REVIEW-CODE-r56.md` §6: "verify `G-CODEak`/`G-CODEal` GREEN against the real fix, author their mutants (drop `max_tokens`; treat `length` as `stop`)." |
 | 2026-10-14 | **Amendment (round 27/r59): added D-15 and `G-CODEan`/`G-CODEao`, per `D-C6`'s ruling (operator's hand, 12:08) on the sixth conformance auditor pass's finding `24CODE-P44` (HIGH).** `24CODE-P44` is named the tree's FIRST obligation ahead of `Q-CODE-EVAL` run-2 — addressed first this round, ahead of the prover's same-day `24CODE-P45`/`24CODE-P46` (the first is adjudicator-lane ledger work, not reviewer's; the second is a fresh design-property gap with no ruling yet to gate against — left named, not worked, per this role's own "never gate ahead of a ruling" discipline). `g_code_an_ao_test.go`, two more standalone `//go:build gate` (no `livegate`) `Test` functions in the SAME package as D-14's `g_code_ak_al_am_test.go`, reusing its `akalamTurn` helper rather than redeclaring it. `G-CODEan` verified RED against the real, unfixed `services/inference/ollama.go` (`chatRequest` carries no `num_ctx`/`reasoning_effort` field at all, checked at the top level and inside a nested `options` object — grep for both names across the file returns zero hits); `G-CODEao` verified RED (current `maxTurnTokens` is 2048, below the 8192 floor). Neither gate pins D-15's own exact frozen values (`reasoning_effort:"high"`, `num_ctx` default 32768, `maxTurnTokens` default 16384) — those are the builder's recording obligation in `docs/07-APP-API.md`; this CONTRACT asserts only presence, non-default-ness (an 8192 floor for `num_ctx`, non-empty for `reasoning_effort`), and cross-call consistency, so a later change to the exact frozen constant does not require reopening a frozen gate. No mutants written this round — nothing built yet to mutate (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's `num_ctx`/`reasoning_effort` fields and the re-derived `maxTurnTokens` land. Verified no rot: `TestGCodeak_TurnCarriesAnOutputBudget$\|TestGCodeal_FinishReasonLengthIsATurnError$\|TestGCodeam_TurnReturnsPromptlyWhenTheCallersContextIsCancelled$` all still PASS after adding this file; `gofmt -l gates/code/g_code_an_ao_test.go` clean; `go vet -tags gate ./gates/code/...` clean. | `24CODE-P44` (HIGH, `D-C6`) — `ops/conductor/ADDENDUM.md` §0's own binding order for this tree: "reviewer gates the shape... builder derives and records D-15... prover falsifies... the hand re-sweeps." This round is the reviewer's step. |
 | 2026-10-14 | **Acceptance mutant pass for `G-CODEan`/`G-CODEao` (round 28/r60), after `b852db188` (BUILDER b58: `num_ctx`/`reasoning_effort` on the wire, `maxTurnTokens` re-derived to 16384) landed D-15's product change.** Verified GREEN first, against the real fix: `CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodean_TurnCarriesExplicitContextWindowAndReasoningLevel$\|TestGCodeao_OutputBudgetCoversHighReasoningTurns$' -v ./gates/code/...` PASS (both). Three mutants added: `g-codean-drop-reasoning-effort.sh` and `g-codean-drop-num-ctx.sh` (G-CODEan bundles two independent sub-properties -- the reasoning level and the context window -- so each gets its own mutant, since one combined mutant removing both would not prove the gate catches either field missing on its own); `g-codeao-undersized-budget.sh` (reverts `maxTurnTokens` to D-14's pre-D-15 2048, below the ruling's 8192 floor). All three verified: `sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh` -> RED (caught), GREEN before; tree confirmed clean after each restore. `G-CODEan`/`G-CODEao` are both DONE (same per-gate mutant discipline round 26/r57 used for `G-CODEak`/`G-CODEal`). Per `ops/conductor/ADDENDUM.md` section 0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code` is run by this role -- the operator's hand's next sweep covers it. | `24CODE-P44` (HIGH, `D-C6`) -- acceptance step named in `REPORT-CODE-b58.md` section 7 / `REVIEW-CODE-r59.md` section 5: "write the mutant pass for `G-CODEan`/`G-CODEao` and accept." |
+| 2026-10-14 | **Amendment (round 29/r61): added D-16 and `G-CODEap`/`G-CODEaq`, per `D-C7`'s ruling (operator's hand, 12:53) on the prover's `24CODE-P46` (HIGH).** `24CODE-P46` is named alongside `24CODE-P44` as the tree's obligations ahead of `Q-CODE-EVAL` run-2. New file `g_code_ap_aq_test.go`, same package, same deliberate scripted-fake exception D-14/D-15 established. Freezes one new, additive entry point: `inference.NewOllamaCodeProvider(endpoint string, tools *agent.ToolRegistry) (agent.ModelProvider, error)` — `NewOllamaProvider`/`ollamaModel` (ask/report) untouched. G-CODEap drives the new provider directly against a fake engine (same roster-entry shape as `akalamTurn`), asserting the request's `tools` array names exactly the registered set (`type:"function"`, `function.name`) and that no `response_format` key is present. G-CODEaq drives a REAL `agent.Loop` (not `code_gate.go`'s scripted fixture) over a two-turn fake engine (`tool_calls` naming the one registered tool, then an ordinary `stop`), asserting the tool is invoked exactly once through the registry with its arguments intact and that the SECOND request's messages carry a `role:"tool"` entry with the tool's own result. Recorded `H-code-m` (not gated: `agent.Tool` has no `parameters` JSON-schema field today, so a tool entry's `function.parameters` cannot be derived from the registry — left to the builder's report which of the two honest options it took; G-CODEap does not check `parameters` either way). Verified RED against the real, unfixed `services/inference` package: `inference.NewOllamaCodeProvider` does not exist (`grep -n "NewOllamaCodeProvider" services/inference/*.go` → no match), so `CGO_ENABLED=1 go vet -tags gate ./gates/code/...` fails to compile (`undefined: inference.NewOllamaCodeProvider`) — the correct starting RED for a unit whose implementation does not exist yet, same precedent `gates/L3.9`'s r1/r3 CONTRACTs set for `services/codeagent` before that package existed. `gofmt -l gates/code/g_code_ap_aq_test.go` clean. No mutants written this round — nothing built yet to mutate. | `D-C7` (`24CODE-P46`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates `G-CODEap`/`G-CODEaq` next round, builder builds, prover falsifies; this and `24CODE-P44` ... both precede the re-sweep and run-2." This round is the reviewer's step, named as the tree's next builder-unblocking item in `REPORT-CODE-b59.md` §4. |

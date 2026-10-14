@@ -8091,3 +8091,65 @@ line-count-preserving-append discipline followed: 482->484 lines, exactly two ro
 `24SERVE-P3`). `sh scripts/citations.sh --check` violations=0 (re-run after the append). `sh
 scripts/lineage.sh --check` violations=0. `TestG09` PASS, confirmed after the append. Full detail:
 `AUDIT-FINDINGS-2026-10-14-PROVER221.md`.
+
+## 2026-10-14 -- PROVER PASS 222 (out-of-loop falsifier) at HEAD `a8f983359` (previous pass: 221 at `c2d726b39`)
+
+**Units accepted since pass 221 (`c2d726b39..a8f983359`, 9 commits):** NONE. `gates/grounding-frame-clause-
+boundary`'s `FCB-9`/`FCB-10` amendment is GATED red-by-construction (`eeb7cbba0`) and GREENED by the builder
+(`179bb6716`, report `a8f983359`), but four reviewer rounds (r313-r316) each logged "no gate work this round,
+builder still mid-unit" -- the owed mutant pass has not run. `docs/07` rev 4 landed (`f9fdfe5ca`, D-40
+applied, docs-only). `8cf9f55d6` (OPERATOR) independently CONFIRMED pass 221's own `24SERVE-P3` live -- no
+further action needed on that finding this pass.
+
+**No unit crossed the acceptance line**, so this pass falsified the builder's own in-flight,
+not-yet-accepted fix instead of waiting -- pre-acceptance timing deliberate: it gives the reviewer's owed
+mutant pass (CONTRACT §6 items 12-14) a measured result before it is written, not after.
+
+**§3 tripwires:** deterministic `just tripwire` subset GREEN (35/35 lines). LIVE tripwires
+(`TestG12a`/`TestG13e`) UNREACHABLE-PER-ROUND, unchanged, cited at `24META-P6` per `D-41` rather than
+re-derived. Mandatory per-commit checks re-run: `citations.sh --check` violations=0, `lineage.sh --check`
+violations=0, `TestG09` PASS.
+
+**Finding 1 (`24GROUND-P62`, HIGH):** `FCB-9`/`FCB-10`'s own CONTRACT names residual 14 ("four-or-more-piece
+rest, the hedge sitting in lead, and a mixed-coordinator chain all remain unmeasured") -- the same
+same-day-prediction move passes 220/221 each made one residual number earlier, now a fourth consecutive
+instance. Disposable in-package probe (`package grounding`, deleted after, suite re-run PASS) measured all
+three axes. TWO CLEARED: four-or-more-piece `rest` (pure `with`-chain) is genuinely N-generic, confirmed at
+N=4; hedge-in-`lead` is safe by a pre-existing, unconditional, unrelated mechanism (`support.go:1442`). The
+THIRD reframes rather than reconfirms: "mixed-coordinator chain" first looked safe by accident (a sibling
+`with`-joined piece leaks the hedge into a SHARED `required` map regardless of which piece the claim
+concerns) -- isolating that confound and re-testing a PURE three-piece `and`-chain reproduces residual 15's
+own N=2 finding ("and" for "with", measured-safe-not-fixed) one piece count deeper: `required["expected"]`
+false, `frameGuard` returns true (admits). Not reachable through the deployed lexical default (condition (3)
+order, same unrelated mechanism as `24GROUND-P60`/`P61`); real-entailer reachability UNMEASURED (no on-box
+model access this sandbox). The CONTRACT's own owed mutant list (§6 items 12-14) targets the piece-count
+axis only -- would not have caught this either way.
+
+**Cleared this pass:** residual 14's four-or-more-piece and hedge-in-lead axes, both MEASURED SAFE (not
+merely asserted). Full `gates/grounding-frame-clause-boundary` suite re-run PASS, unaffected.
+
+**Probe classes run:** (1) mandatory §3 tripwire re-execution, deterministic subset plus the three
+per-commit checks. (2) white-box in-package execution probe converting a CONTRACT's own freshly-named
+residual into a live measurement on all three of its own named axes -- fourth consecutive instance of this
+arc's own recurring pattern. (3) pre-acceptance falsification of an in-flight, not-yet-reviewed fix. (4)
+isolating a false negative before reporting it -- the first "mixed" probe measured safe by an accidental
+shared-map leak; reported only after the confound was identified and removed, not on the first reading.
+
+**No §4b this pass -- fourth consecutive pass without one (219-222), flagged explicitly**, now wide enough
+that it should outrank a fifth iteration of this same residual-chase if the choice arises next pass.
+
+**What this pass could NOT do:** a real `/tmp` tree-copy (`mkdir`/`cp`/`ditto` outside the repo root blocked
+outright; substituted the in-tree disposable-probe workaround). A `/tmp` backup of `OPEN-FINDINGS.md` before
+editing (same block; substituted git's own line-count/status tracking). Live confirmation, under the real
+on-box entailer, of the pure-`and`-chain wording's reachability (no model access). A re-run of the LIVE
+tripwires (cited `24META-P6`, not re-derived). `24SERVE-P1`/`P2`'s own still-open, operator-run residuals
+(not re-probed -- no unit crossed the acceptance line that would make this the right use of this pass).
+
+**Housekeeping:** `api/grounding/zzprover222_fcb9_residual14_test.go` created via the Write tool and deleted
+within this pass, never committed -- `git status --short` clean before and after, modulo the pre-existing,
+not-this-pass's-own `ops/conductor/DIGEST-20261014.md` diff and `AUDIT-CONFORM-2026-10-14C.md` untracked
+file (both present at session start, left untouched). `OPEN-FINDINGS.md` line-count-preserving-append
+discipline followed: 484->485 lines, exactly one row added (`24GROUND-P62`). `sh scripts/citations.sh
+--check` violations=0 (re-run after the append). `sh scripts/lineage.sh --check` violations=0. `TestG09`
+PASS, confirmed after the append. `CGO_ENABLED=1 go build ./...` clean. Full detail:
+`AUDIT-FINDINGS-2026-10-14-PROVER222.md`.

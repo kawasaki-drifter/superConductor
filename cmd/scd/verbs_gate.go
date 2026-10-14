@@ -903,7 +903,13 @@ func (s *server) wireVerbs() {
 		retrieve: func(query string, k int) []knowledge.Chunk { // 24RET-P1: query-aware over the fixture (same seam as prod)
 			q := strings.ToLower(query)
 			switch {
-			case strings.Contains(q, "scalecheck seed"):
+			// Exact match, not Contains (gates/L3.7/CONTRACT.md §5 item 7, dated note at r300): T10's
+			// fusion prepends the CURRENT question first, so a fused follow-up query CONTAINS turn 1's
+			// bare question as a substring whenever the thread's prior turn asked it — a Contains check
+			// here fired on that fused text too, re-triggering this dispatch and masking T9's own
+			// threadChunks-by-id mechanism behind ordinary retrieval reaching the same chunk another way.
+			// Turn 1's bare question equals this literal exactly; no fused query ever does.
+			case q == "scalecheck seed: does thread memory survive a corpus larger than any retrieval cap?":
 				return scaleSeededRetrieve(query, k)
 			case strings.Contains(q, "harrow"):
 				// T10 (24THREAD-P2): fired whenever the ACTUAL query string carries the trigger term —

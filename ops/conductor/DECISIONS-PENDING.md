@@ -7,6 +7,8 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 (none)
 
+(D-C7 [`surface/code`, `24CODE-P46`] ruled 2026-10-14 12:53 by the operator's hand (delegated) — the prover's fix shape made binding: a Code-bound Turn sends the registered tools natively (`tools`/`tool_choice`), no `response_format`, parses `tool_calls` into `agent.Step{ToolCall}`, returns tool results as `role: tool`; gates G-CODEap/aq; precedes run-2 and the LIVE session — see DECISIONS-LOG.md)
+
 (D-C6 [`surface/code`, `24CODE-P44`] ruled 2026-10-14 by the operator's hand (delegated, operator's word 12 Oct 07:40) — option 1, the proposer's recommendation: reviewer gates the shape (`num_ctx` + `reasoning_effort` present, non-default, identical across calls), builder derives and records the frozen values in docs/07 as D-15 under constraints (reasoning `"high"` per the model review line 137; `num_ctx` power of two, measured, default 32768; `maxTurnTokens` RE-DERIVED to cover high-reasoning tokens, default 16384); the hand verifies `n_ctx_slot` on the box in run-2; this precedes run-2 — see DECISIONS-LOG.md)
 
 (D-C5 [`surface/code`, `24CODE-P36`/`24CODE-P37`] ruled 2026-10-14 by the adjudicator (delegated) —

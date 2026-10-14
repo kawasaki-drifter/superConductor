@@ -177,7 +177,10 @@ def http_json(base, path, token, method="GET", body=None, stream=False):
         resp = NO_PROXY_OPENER.open(req)
     except urllib.error.HTTPError as e:
         if stream:
-            return e.code, None
+            # G-CEVAL-g (24CODE-P50/D-C11 item 2): a refused task POST still needs its body for the
+            # row's own `detail` -- read it as text rather than discarding it as before this amendment.
+            raw = e.read()
+            return e.code, raw.decode("utf-8", "replace") if raw else None
         raw = e.read()
         try:
             return e.code, json.loads(raw.decode("utf-8")) if raw else None
@@ -212,6 +215,17 @@ def sse_events(resp):
 
 
 STEP_CAP_MARKER = "reached maxSteps"
+
+
+def refusal_detail(body):
+    """First 300 bytes of a refusal/error response body (CONTRACT.md §2 `detail`) -- `body` is
+    already decoded by `http_json` (a parsed JSON object for a non-stream call, decoded text for a
+    streamed call's HTTPError branch), so this re-serializes a dict rather than re-fetching raw
+    bytes. Returns "" for None (no body at all)."""
+    if body is None:
+        return ""
+    text = body if isinstance(body, str) else json.dumps(body)
+    return text[:300]
 
 
 class RSSSampler:
@@ -402,6 +416,9 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
     session_id = None
     scratch = None
     timed_out = False
+    workspace_opened = False
+    call_status = 0
+    call_detail = ""
 
     # §0: confirm what is actually bound BEFORE any /v1/code/workspace or /v1/code/task call --
     # every row, not once per entrant. A mismatch refuses this row outright; the real wire is never
@@ -409,14 +426,30 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
     bound_model = fetch_bound_model(base, token)
     if bound_model != model:
         terminal = "refused"
+        call_status = 0
+        call_detail = "model mismatch: bound %r != requested %r" % (bound_model, model)
     else:
         scratch = tempfile.mkdtemp(prefix="codeeval-run-")
         prep_workspace_into(task_dir, scratch)
 
         ws_status, ws_body = http_json(base, "/v1/code/workspace", token, method="POST", body={"path": scratch})
+        if ws_status == 422 and not (ws_body or {}).get("refusal"):
+            # Belt-and-suspenders (CONTRACT.md §1): a 422 with no named refusal code is specifically
+            # the session-identity mismatch (errCodeSessionMismatch, cmd/scd/code.go) -- a session is
+            # open and this call named none. The close below should make this unreachable through this
+            # driver's own normal flow; if it happens anyway, name the open session in `supersedes`
+            # rather than failing this row outright.
+            _, status_body = http_json(base, "/v1/code", token, method="GET")
+            open_session = (status_body or {}).get("session") or ""
+            if open_session:
+                ws_status, ws_body = http_json(base, "/v1/code/workspace", token, method="POST",
+                                                body={"path": scratch, "supersedes": open_session})
         if ws_status not in (200, 201):
             terminal = "refused"
+            call_status = ws_status
+            call_detail = refusal_detail(ws_body)
         else:
+            workspace_opened = True
             with open(os.path.join(task_dir, "task.txt"), "r", encoding="utf-8") as f:
                 task_text = f.read()
             task_status, stream_or_body = http_json(
@@ -424,7 +457,10 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
             )
             if task_status != 200:
                 terminal = "refused" if task_status in (409, 422) else "error"
+                call_status = task_status
+                call_detail = refusal_detail(stream_or_body)
             else:
+                call_status = 200
                 resp = stream_or_body
                 resp_holder = {"resp": resp}
                 watchdog = TaskWatchdog(resp_holder, task_timeout_s) if task_timeout_s else None
@@ -454,17 +490,22 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
 
                 if timed_out:
                     terminal = "error"
+                    call_detail = reason
                 elif reason:
                     terminal = "error"
+                    call_detail = reason
                 elif result is None:
                     terminal = "error"
+                    call_detail = "stream ended with no result event"
                 elif result.get("finished"):
                     terminal = "answered"
                     session_id = result.get("session")
+                    call_detail = ""
                 else:
                     reason = result.get("reason", "")
                     terminal = "step_cap" if STEP_CAP_MARKER in reason else "error"
                     session_id = result.get("session")
+                    call_detail = reason
 
     if timed_out:
         # Before the loop proceeds to the next task or run in this SAME invocation
@@ -485,8 +526,20 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
 
     success = scratch is not None and run_check(os.path.join(task_dir, "check.py"), scratch) == 0
 
-    if session_id:
-        http_json(base, "/v1/code/close", token, method="POST", body={})
+    # G-CEVAL-g (24CODE-P50/D-C11 item 2): close whenever the workspace POST actually opened a
+    # session -- regardless of `terminal` -- not only when the terminal `result` named one. Before
+    # this amendment, a task whose own result never arrived (error/timeout/non-200 at the task POST)
+    # left its session open, and the NEXT task's own workspace POST found it still there with nothing
+    # naming it in `supersedes` (exactly run-2's 0/8 shape). Prefer the session id the terminal
+    # `result` named when one arrived; otherwise re-read the currently open session from
+    # `GET /v1/code`'s own `session` field (empty if none, which `/v1/code/close` already treats as
+    # "close whatever is open" rather than a mismatch, cmd/scd/code.go's closeSession).
+    if workspace_opened:
+        close_session_id = session_id
+        if not close_session_id:
+            _, status_body = http_json(base, "/v1/code", token, method="GET")
+            close_session_id = (status_body or {}).get("session") or ""
+        http_json(base, "/v1/code/close", token, method="POST", body={"session": close_session_id})
     if scratch is not None:
         shutil.rmtree(scratch, ignore_errors=True)
 
@@ -508,6 +561,12 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
         # Present on EVERY row, true on exactly the one whose own watchdog fired, never sticky
         # (CONTRACT.md §2, `24CODE-P40`/D-14 item 3).
         "reset_after_timeout": timed_out,
+        # Present on EVERY row (CONTRACT.md §2, `24CODE-P50`/D-C11 item 2): the HTTP status of the
+        # call whose outcome actually determined `terminal`, and "" on an ordinary success or the
+        # first 300 bytes of whatever body/message/synthesized reason actually produced a non-success
+        # `terminal` -- never a missing key a reader has to guess the meaning of.
+        "status": call_status,
+        "detail": call_detail,
     }
 
 

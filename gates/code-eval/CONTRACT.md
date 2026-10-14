@@ -118,6 +118,23 @@ something listening at `--base` bound to that model — this unit does not freez
 `codeeval`-tagged `scd` processes in sequence (that is the operator's-hand run script, `TODO-CODE-
 EVAL.md` "The run"), only that the attach shape above is what both the gate and the real run share.
 
+**Every task's session is closed before the driver moves on (added `24CODE-P50`/`D-C11` item 2,
+`G-CEVAL-g`) — regardless of `terminal`.** Before this amendment, `run_one_task` only closed the
+session it read back from the task's own terminal `result` (`result.get("session")`); a task whose
+own result never arrived — a non-200 at the `/v1/code/task` POST itself, an `error` SSE event, or the
+driver's own `--task-timeout` watchdog severing the SSE read before any `result` landed — left that
+open workspace session behind with nothing closing it, so the NEXT task's own `/v1/code/workspace`
+POST came back `refused` (422, a session already open with nothing naming it in `supersedes`) in
+single-digit milliseconds — exactly run-2's own 0/8 shape. Now: whenever the workspace POST itself
+succeeded (a session is actually open, whatever happened afterward), the driver closes it — by the
+session id the terminal `result` named when one arrived, or otherwise by re-reading the currently open
+session from `GET /v1/code`'s own `session` field — before returning from `run_one_task`, so the next
+task's workspace POST always meets a clean slate. Belt-and-suspenders: a workspace POST that still
+finds a session open anyway (the close above having somehow not run) names it in `supersedes` rather
+than failing outright — this defensive half is NOT independently gated (§5 HOLE: it is unreachable
+through this driver's own normal flow once the close above is unconditional, so no scripted shape
+here can force it without defeating the very close it is a fallback for).
+
 **`--task-timeout <seconds>` (added `24CODE-P40`/D-14 item 3, `G-CEVAL-f`) — an additive optional flag on
 the attach-mode entry point above, per this section's own "the builder may add flags" allowance.** When
 given, every task in this invocation is driven with that bound as `run_one_task`'s existing
@@ -139,7 +156,8 @@ One JSON object per line, UTF-8, no trailing comma, exactly these keys:
  "steps": 3, "tool_calls": 2, "schema_valid_tool_calls": 2,
  "loop": false, "wall_clock_s": 1.23,
  "peak_rss_bytes": 12345678, "sample_interval_s": 0.5,
- "reset_after_timeout": false}
+ "reset_after_timeout": false,
+ "status": 200, "detail": ""}
 ```
 
 - `reset_after_timeout` (added `24CODE-P40`/D-14 item 3, `G-CEVAL-f`) is `true` on exactly the row whose
@@ -147,6 +165,20 @@ One JSON object per line, UTF-8, no trailing comma, exactly these keys:
   `false` on every other row — never sticky across the rest of a run. Present on EVERY row regardless of
   whether a timeout was ever configured for that invocation (an invocation with no `--task-timeout` never
   sets it `true`, the same "always present, honestly false" discipline `loop` and `success` already use).
+
+- `status`/`detail` (added `24CODE-P50`/`D-C11` item 2, `G-CEVAL-g`) make a row's own cause legible
+  without re-running anything — run-2 was 0/8 for both served entrants with nothing in the row itself
+  saying why. `status` is the HTTP status of the call whose outcome actually determined `terminal`: the
+  `/v1/code/workspace` POST's status when `terminal=="refused"` and the refusal happened there (or
+  `0` when no call was made at all, e.g. the §0 model-confirmation mismatch); otherwise the
+  `/v1/code/task` POST's status (`200` whenever the SSE stream opened, including a stream that later
+  ends in `error`/timeout — the POST itself succeeded, the failure is what arrived or failed to arrive
+  over the open stream). `detail` is `""` on an ordinary success (`terminal=="answered"`, nothing to
+  explain) and otherwise the first 300 bytes of the refusal body, the SSE `error` event's own message,
+  or the driver's own synthesized reason (e.g. `"exceeded Ns task timeout"`) — whichever one actually
+  produced this row's `terminal`. Both keys are present on EVERY row, the same "always present" discipline
+  `reset_after_timeout` already uses — a reader must never see a missing key and have to guess whether
+  that means "not applicable" or "not implemented yet".
 
 - `bound_model` (added `24CODE-P31`, §0) is read from `GET /v1/code`'s own `model` field, immediately
   before the task would run. Present on EVERY row, including `refused` ones. It is read from the
@@ -296,6 +328,56 @@ shim) — confirming the gate bites the specific defect it names, not a differen
 never a hang, the scripted model's pause lever is never even reached). No mutant written this round —
 nothing built yet to mutate (same reasoning `gates/code`'s own first-round amendments use).
 
+**G-CEVAL-g — status/detail are legible, and an errored task's session is closed before the next one's
+workspace POST (§1, §2, `24CODE-P50`/`D-C11` item 2).**
+`gates/code-eval/g_ceval_g_status_detail_and_close_test.go`. Reuses `G-CEVAL-f`'s own two-task shape
+verbatim (`writeCevalFTasks`/`runCevalFDriver`/`writeOllamaStopShim`, same package, never reinvented):
+task 1 hangs on the existing `codePauseMarker` until the driver's own `--task-timeout 2` watchdog
+severs the SSE read (`terminal=="error"`); task 2 is an ordinary quick probe. `G-CEVAL-f` never looked
+at task 2's own `terminal` (only `reset_after_timeout`) — this gate does, and that is the core
+property:
+
+1. **The close.** `followUp.Terminal` must be `"answered"`, not `"refused"` — proving the errored
+   first task's session was actually closed before the second task's own `/v1/code/workspace` POST,
+   rather than left open behind it. **Measured against the real, unmodified driver before writing
+   this gate** (recorded in the test file's own header): today this is `"refused"`, the exact run-2
+   shape. Mutant: skip the close (or close only on the `result.get("session")` path, leaving the
+   no-result case unclosed, which is the status quo) → the follow-up row stays `"refused"` → RED.
+2. **The schema.** Both rows carry `status`/`detail` as present keys (a `*int`/`*string` pointer
+   distinguishes an absent key from a zero/empty value, this gate's own local `cevalGRow`, never
+   touching `G-CEVAL-c`'s/`G-CEVAL-f`'s already-frozen row structs for fields only this gate reads).
+   The errored row's `detail` is non-empty and names the timeout that actually happened (not merely
+   non-empty for an unrelated reason); the follow-up row's `status==200` and `detail==""` — a clean
+   success must not carry stale text forward from the task before it.
+
+**RED at authoring, for the correct reason:** the product has no `status`/`detail` keys yet and no
+unconditional close — `timedOut.Status`/`timedOut.Detail` are `nil` (absent keys) and `followUp.Terminal`
+is the measured `"refused"`. No mutant written this round — nothing built yet to mutate (the `G-CEVAL-f`/
+`gates/code`'s own first-round-amendment precedent for this phrasing).
+
+**G-CEVAL-h — the provisioning digest for a multi-layer manifest round-trips through the REAL script
+AND the real verifier (`24CODE-P50`/`D-C11` item 3).**
+`gates/code-eval/g_ceval_h_provisioning_multilayer_digest_test.go`. Builds two synthetic on-disk
+Ollama stores (config + `model` layer only; config + `model` + `projector` layers, the shape
+`24CODE-P50`'s own repro names for `gemma4:31b-it-qat`), drives the REAL `scripts/provision-
+loadout.sh` as a subprocess against each, and asserts the script's own emitted digest equals the
+manifest FILE's own whole-file sha256 AND that the real `inference.(*OllamaStore).VerifyArtefact`
+accepts it for that same on-disk artefact — in BOTH shapes, so the multi-layer case cannot pass
+merely because every shape happens to. Non-vacuity/mutant: the OLD convention the script's own
+header comment says it moved away from (hashing only the `model` layer's blob, not the whole
+manifest file) is asserted REJECTED by `VerifyArtefact` on the multi-layer fixture (where that value
+differs from the whole-file hash) — proving this gate would catch a regression back to it.
+
+**MEASURED GREEN at authoring, not RED — recorded as a CONTROL, the `G-CEVAL-am`/`g1.3j` precedent
+for this shape.** A disposable probe (built, run, deleted before this commit; `git status --porcelain`
+confirmed clean before and after) drove exactly this shape before the gate was written: the script
+and the Go verifier already agree end to end for a multi-layer manifest, via the whole-manifest-
+file-sha256 convention already documented in `scripts/provision-loadout.sh`'s own header. This gate
+freezes that property against regression; it is not evidence that `24CODE-P50`'s own live-box
+discrepancy (the script's digest vs. what the real Ollama daemon reports as `gemma4:31b-it-qat`'s
+own "id") is resolved — see §5's HOLE note below, which this round could not reach from inside the
+sandbox (no filesystem access to a real `~/.ollama` or a running Ollama outside this repo).
+
 ## §5 Not frozen here (left to the builder, or future amendments)
 
 - How a real (non-gate) run boots/tears down three `codeeval`-tagged `scd` processes in sequence
@@ -303,6 +385,20 @@ nothing built yet to mutate (same reasoning `gates/code`'s own first-round amend
 - A dedicated malformed-tool-call scripted shape for `schema_valid_tool_calls` (§2's own HOLE note).
 - The summary-table format `eval/code_bakeoff.py` prints at the end of a real run (TODO-CODE-EVAL.md's
   builder bullet) — not wire, not graded by any gate here.
+- The `supersedes`-on-still-open-session fallback (§1's amendment, `24CODE-P50`/`D-C11` item 2) is
+  deliberately NOT independently gated: once the close above is unconditional, nothing in this
+  driver's own normal flow can reach the fallback without first defeating the close it exists to back
+  up, so a scripted shape exercising it would have to inject a fault the driver itself never produces.
+  Named as a HOLE rather than fabricated.
+- **`24CODE-P50`'s own live-box discrepancy between `scripts/provision-loadout.sh`'s digest and what
+  the real Ollama daemon reports as `gemma4:31b-it-qat`'s own "id"** (`D-C11` item 3). `G-CEVAL-h`
+  proves the script and `inference.VerifyArtefact` agree with EACH OTHER for a multi-layer manifest;
+  it cannot reach, from inside this sandbox, whatever the LIVE Ollama daemon on the real box reports
+  through its own API/CLI for a real multi-layer tag, because nothing here can read `~/.ollama` or
+  reach a running Ollama outside this repo. If run-3's provisioning step still disagrees once
+  `G-CEVAL-h` is green, the disagreement is not "the script computes the wrong digest" (this gate
+  would have caught that) — it is a live-box question for whoever has that access. Named as a HOLE,
+  not silently closed.
 
 ## §6 Change log
 
@@ -311,4 +407,6 @@ nothing built yet to mutate (same reasoning `gates/code`'s own first-round amend
 | 2026-10-13 | created | `Q-CODE-EVAL`, `TODO-CODE-EVAL.md`, reviewer round r41. All four gates RED for the honest reason (`eval/code_bakeoff.py` and the `codeeval` override file do not exist yet; `CODE_GATE_EVALSTRESS` is not yet a marker `code_gate.go` understands). |
 | 2026-10-13 | §0 replaced, §2 gains `bound_model`, §4 G-CEVAL-a rewritten | `24CODE-P31` ruling `24CODE-P30` (prover pass ten, HIGH): the `codeeval`-tagged override's own confirmation route compared a value with itself and could never detect a mis-provisioned `code` capability. The override lever is withdrawn entirely; the driver now confirms the bound model from `GET /v1/code` instead. `g_ceval_a_override_isolation_test.go` is replaced by `g_ceval_a_model_confirmation_test.go`, RED against `71cec7bc5` (the attach-mode driver does not yet read or compare `GET /v1/code`'s `model` field at all). |
 | 2026-10-14 | §0a added (new `--task-timeout` flag), §2 gains `reset_after_timeout`, §4 gains `G-CEVAL-f` | `24CODE-P40` (HIGH) / D-14 item 3, `TODO-CODE-EVAL.md`'s 2026-10-14 09:23 amendment — run-1's remaining 39 rows were lost to a dead generation holding the inference slot after a task timeout, with no reset between tasks. `G-CEVAL-f` verified RED for the correct reason (`--task-timeout` does not parse yet); the gate's own satisfiability verified with a temporary, reverted patch (both the fix and the "skip the reset" mutant shape measured, not assumed). No mutant committed this round — nothing built yet. |
+| 2026-10-14 | §4 gains `G-CEVAL-h`, §5 gains the live-box HOLE note | `24CODE-P50` (HIGH) / `D-C11` item 3, reviewer round r71 — the provisioning digest for `gemma4:31b-it-qat` (a multi-layer manifest, `model`+`projector`). MEASURED GREEN at authoring (a disposable, pre-commit probe found the real script and the real Go verifier already agree end to end for a multi-layer manifest); committed as a frozen CONTROL with a real non-vacuity mutant (an old-convention per-layer digest is rejected), not a RED-then-fixed unit — `24CODE-P50`'s own live-daemon-vs-file-hash discrepancy is named as a HOLE this sandbox cannot reach, not fabricated as a reproduced defect. |
+| 2026-10-14 | §1 gains the unconditional-close amendment + the `supersedes` fallback note, §2 gains `status`/`detail`, §4 gains `G-CEVAL-g` | `24CODE-P50` (HIGH) / `D-C11` item 2, reviewer round r71 — run-2 was 0/8 for both served entrants with nothing in the row saying why, and (independently of the 503 run-2 hit) the driver only closes a task's session via its own terminal `result`, so any task whose result never arrives leaves that session open and the NEXT task's workspace POST `refused`. `G-CEVAL-g` verified RED for the correct reason (measured against the real, unmodified driver via `G-CEVAL-f`'s own two-task shape: the follow-up row is `"refused"` today, `status`/`detail` keys are absent). No mutant committed this round — nothing built yet. |
 | 2026-10-14 | **Acceptance mutant pass for `G-CEVAL-f` (round 26/r57), after `814e0829b` (BUILDER b55: `--task-timeout` CLI flag, `reset_engine_after_timeout`, `reset_after_timeout` row field) landed D-14 item 3.** Verified GREEN first, against the real fix: `CGO_ENABLED=1 go test -tags gate -count=1 -run TestGCevalF_TimedOutTaskResetsBeforeTheNextOne -v ./gates/code-eval/...` PASS (12.3s). One mutant added: `g-ceval-f-skip-reset.sh` (removes the `reset_engine_after_timeout(model)` call from `run_one_task`'s `if timed_out:` branch, replacing it with `pass` — the dead generation then keeps holding the inference slot, nothing issues `ollama stop <tag>`, exactly run-1's own measured gap). Verified: `sh scripts/mutants.sh --apply gates/code-eval/mutants/g-ceval-f-skip-reset.sh` → RED (caught, the PATH-shimmed `ollama` log stayed empty), GREEN before; tree confirmed clean after restore. `G-CEVAL-f` is DONE. Per `ops/conductor/ADDENDUM.md` §0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code-eval` is run by this role — the operator's hand's next sweep covers it. | `24CODE-P40` (HIGH) — acceptance step named in `REPORT-CODE-b55.md` §6 / `REVIEW-CODE-r56.md` §6: "verify `G-CEVAL-f` GREEN and author its 'skip the reset' mutant." |

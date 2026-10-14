@@ -142,3 +142,59 @@ gates' own scripted-corpus ceiling (1,638 bytes, `gates/L3.8`'s X10 composed-pro
 real combined-topic question any committed gate drives), ×4 headroom, rounded to 2048 — the prover's own
 next-actionable item in `REVIEW-CODE-r56.md` §6 already names checking this is large enough for a real
 task's legitimate claims JSON, which this round could not measure without a live model.
+
+## Amendment 2026-10-14 (round r71, `24CODE-P50`/`D-C11` item 2) — `status`/`detail` rows, unconditional close
+
+Run-2 was 0/8 for both served entrants in ~10ms per row, and the row itself said nothing about why —
+the first row's real cause (a 503 at the task POST, `24CODE-P50` item 1, fixed separately) was legible
+only by re-running with a debugger attached. Independently of that fix, `run_one_task` only closes the
+session it reads back from the task's own terminal `result`; any task whose result never arrives (a
+non-200 at the `/v1/code/task` POST, an `error` SSE event, or the driver's own `--task-timeout`
+watchdog severing the SSE read) leaves that session open, and the next task's own
+`POST /v1/code/workspace` comes back `refused` — the same void-run shape, reachable without the 503 at
+all (measured via `G-CEVAL-f`'s own two-task shape, reviewer round r71).
+
+Two things, both the builder's, gated as `G-CEVAL-g` (`gates/code-eval/CONTRACT.md` §1/§2/§4):
+
+1. **Every row carries `status`/`detail`** (CONTRACT.md §2's exact definitions — the HTTP status of
+   the call that actually determined `terminal`, and the first 300 bytes of the refusal body / SSE
+   `error` message / driver's own synthesized reason, `""` on an ordinary success). Both keys present
+   on every row, never omitted.
+2. **The driver closes the session it opened after EVERY task**, regardless of `terminal` — by the
+   session id the terminal `result` named when one arrived, or otherwise by re-reading the currently
+   open session from `GET /v1/code`'s own `session` field — before `run_one_task` returns, so the next
+   task's own workspace POST always meets a clean slate. A workspace POST that still finds a session
+   open anyway names it in `supersedes` as a defensive fallback (not independently gated, CONTRACT.md
+   §5's own HOLE note — unreachable through this driver's normal flow once item 2 above is
+   unconditional).
+
+Order: this item, item 3 below (or in the same arc), then `24CODE-P51`'s `data:null` subtest
+(`D-C10`), then the hand halts, re-sweeps `gates/code-eval` + `gates/code`, and starts run-3.
+
+## Amendment 2026-10-14 (round r71, `24CODE-P50`/`D-C11` item 3) — provisioning digest for multi-layer manifests
+
+Run-2's third entrant, `gemma4:31b-it-qat`, never served a single task: `D-C11`'s own repro reported
+`scripts/provision-loadout.sh` computing digest `0f8f81209e21…` for it while Ollama's own manifest id
+is `e0812a55773b…` (that manifest carries a `projector` layer; the two single-layer entrants agreed
+with Ollama, which is why only this one entrant's roster entry came up empty).
+
+**Measured this round, before gating anything (reviewer round r71, `G-CEVAL-h`): the hypothesis that
+the SCRIPT computes the wrong digest for a multi-layer manifest does not reproduce.** A disposable
+probe built a synthetic multi-layer (`model`+`projector`) manifest under a temp store root, ran the
+real `scripts/provision-loadout.sh` against it, and fed its own emitted digest to the real
+`inference.VerifyArtefact` over the same fixture — it was ACCEPTED, via the whole-manifest-file-
+sha256 convention the script's own header already documents ("Generalised from the old single
+image.model-layer digest..."). `G-CEVAL-h` freezes this as a CONTROL (with a real mutant: an
+old-convention per-layer digest IS rejected on the multi-layer fixture, proving the gate is not
+vacuous), rather than gating a defect that could not be reproduced inside this sandbox.
+
+**So there is no builder work identified by this round for item 3.** `0f8f81209e21…` vs.
+`e0812a55773b…` is therefore most likely NOT "the script hashes a multi-layer manifest wrong" — it
+is a question about what the LIVE Ollama daemon on the real box reports as a tag's own "id" (via its
+API/CLI) versus what the on-disk manifest FILE hashes to, which this sandbox has no way to read
+(`~/.ollama` and any running Ollama are both outside this repo and outside this harness's reach).
+If run-3's provisioning step still fails on this entrant once `G-CEVAL-g`/`24CODE-P51` land, whoever
+has real-box access should compare the live daemon's reported digest directly against
+`sha256(<the real manifest file's bytes>)` — if THOSE two disagree, the question is about Ollama's
+own on-disk/API consistency, not this product's script, and is a `D-C` item of its own, not a retry
+of this one.

@@ -10,9 +10,10 @@
 // Read api/grounding/support.go's frameGuard/frameOperatorsIn/splitClauseUnits before authoring
 // (CONTRACT §0 names this and why it is unavoidable, the same reason every sibling unit in this arc
 // gives). No arm below names a function: every row is put to grounding.ChunkBacksClaim, the package's
-// one exported entry point. CONTRACT §3: this unit needs no real-backend arm — frameGuard/adjunctGuard
-// are backend-independent preconditions, confirmed by direct re-measurement under both backends before
-// authoring.
+// one exported entry point. CONTRACT §3: TestGroundingFrameClauseBoundary's own rows need no real-backend
+// arm — frameGuard/adjunctGuard are backend-independent preconditions, confirmed by direct re-measurement
+// under both backends before authoring. TestGroundingFrameClauseBoundaryRestSubclause (FCB-5/FCB-6,
+// amendment) is the exception — see restSubclauseRows' own doc comment for why.
 //
 // The premise chunk is copied VERBATIM from ops/24GROUND-P41-LIVE-evidence/p43-candidate-rows.json rows
 // 12/13's own shared premise_chunks[0] (24COND-GATELIVE-1's "never a hand-built row" discipline). The
@@ -24,12 +25,26 @@
 // a TRAILING CONDITION-class operator ("provided"), found and excluded during gates/grounding-frame-
 // precision's own FPR-4 authoring. No accepted unit varies a trailing CONDITION operator; CONTRACT §0
 // amendment section names why this is CONTRACT.md's own unit and not a sibling's.
+//
+// Amendment (FCB-5/FCB-6, 24GROUND-P53 group A, 2026-10-14): fresh minimal pairs against OPEN-FINDINGS
+// 24GROUND-P53's own grouped evidence (group A, "frame guard: the operator governs a different clause or
+// phrase"). frameClauseSplit only ever cuts a sentence on its FIRST comma; `rest` — everything after that
+// comma — is then treated as ONE undivided span when frameClauseOverlapsClaim asks whether a trailing
+// operator's own clause overlaps the claim. When `rest` itself carries a LATER comma separating the
+// operator's own sub-clause from an unrelated, claim-overlapping sub-clause, the claim's overlap with the
+// unrelated part wrongly drags the operator in. CONTRACT.md §0c; §5 residual 2 already named this exact
+// gap ("this unit does not certify that every comma inside a clause-unit bounds an independent
+// sub-clause") before this amendment measured it live.
 package groundingframeclauseboundary
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"superconductor/api/grounding"
+	"superconductor/services/entail"
 )
 
 type fcbCase struct {
@@ -73,6 +88,40 @@ var rows = []fcbCase{
 	{"ctl_leading_condition", leadingConditionChunk, "The device will restart automatically.", false},
 }
 
+// restSubclauseRows — CONTRACT §4 amendment (FCB-5/FCB-6, 24GROUND-P53 group A)'s arms. Needs the REAL
+// on-box entailer, unlike every row in `rows` above: MEASURED directly before freezing — with frameGuard
+// disabled (scratch probe, reverted; CONTRACT §0c), the admit row below STILL refuses under the default
+// lexicalEntailer's own sentenceBacksClaim, because its condition (1) COVERAGE is bag-of-words
+// exact-token and this claim's own wording ("will have") does not appear verbatim in the chunk's own
+// phrasing ("...with up to four variants.") — the SAME reason gates/grounding-coordinated-disjunct's own
+// admit/refuse split needed the real backend (CONTRACT §3 there). The P53 evidence's own `entailer_alone`
+// field independently confirms the real model admits the pair (p 1.0) once nothing else refuses it; this
+// unit's existing lexical-only `rows` above are UNCHANGED and keep running against the lexical default,
+// same as always.
+//
+// A second candidate fixture (24GROUND-P53 admit-64, the IISS procurement passage) was measured and
+// DROPPED before freezing this fixture: isolating the mechanism (frameGuard disabled, scratch probe)
+// showed that claim is ALSO refused by `adjunctGuard` (a fronted scope-adjunct, "Indeed, while some in
+// Europe remain concerned...", a SEPARATE mechanism this unit does not own, G-FRA's/G-CLD's territory)
+// — a fix that only corrects frameGuard's own `rest`-sub-clause scoping cannot flip that row to ADMIT by
+// itself, so it would be an unrealizable admit row, the same class of mistake CONTRACT change-log #2
+// already caught once in `ctl_overclaim`. Not re-added here; left as a pointer in CONTRACT §5 for
+// whoever next widens `adjunctGuard`'s own clause-boundary scoping, not pre-judged.
+var restSubclauseRows = []fcbCase{
+	// FCB-5 (admit-07/12): the sentence's own hedge ("likely") sits in a sub-clause of `rest` ("likely of
+	// a conventional layout rather than a bullpup") that is itself comma-bounded from a LATER, unrelated
+	// sub-clause of the same `rest` ("with up to four variants."). This claim states only the later
+	// sub-clause, correctly omitting "likely", which hedges a different fact entirely — but
+	// frameClauseOverlapsClaim tests the claim against the whole of `rest`, and the claim's own tokens
+	// ("up", "to", "four", "variants") DO appear in that undivided span, so the hedge scoping the EARLIER
+	// sub-clause is wrongly pulled in anyway.
+	{"rest_subclause_variants", "", "The new weapon system will have up to four variants.", true},
+	// Regression control, same passage (24GROUND-P53 refuse-c01-on-07), amendment FCB-6: the SAME hedge's
+	// OWN sub-clause, stated flatly. Must stay refused — the fix must narrow `rest`'s own overlap test to
+	// the operator's own sub-clause, not simply stop requiring "likely" for this sentence at all.
+	{"ctl_rest_subclause_layout", "", "The new weapon system will be of a conventional layout rather than a bullpup.", false},
+}
+
 func TestGroundingFrameClauseBoundary(t *testing.T) {
 	var failed []string
 	for _, r := range rows {
@@ -100,5 +149,97 @@ func TestGroundingFrameClauseBoundary(t *testing.T) {
 			"TRAILING CONDITION-class operator conditions the WHOLE preceding clause regardless of token\n"+
 			"overlap, unlike an ATTRIBUTION/EVIDENTIALITY-class trailing hedge, and must not be dropped.",
 			len(failed), len(rows), out)
+	}
+}
+
+// TestGroundingFrameClauseBoundaryRestSubclause is FCB-5/FCB-6 (CONTRACT §0c/§4 amendment,
+// 24GROUND-P53 group A) — needs the real on-box entailer (see restSubclauseRows' own doc comment for
+// why), same posture and same activation idiom as gates/grounding-coordinated-disjunct's
+// TestGroundingCoordinatedDisjunct. A SEPARATE test function from TestGroundingFrameClauseBoundary above
+// so this unit's existing, accepted lexical-only rows are never run against a swapped-in real backend.
+func TestGroundingFrameClauseBoundaryRestSubclause(t *testing.T) {
+	activateRealEntailerOrFail(t)
+
+	var failed []string
+	for _, r := range restSubclauseRows {
+		premise := r.premise
+		if premise == "" {
+			premise = chunk
+		}
+		got := grounding.ChunkBacksClaim(premise, r.claim)
+		if got != r.backs {
+			verb, want := "ADMITTED", "REFUSED"
+			if r.backs {
+				verb, want = "REFUSED", "ADMITTED"
+			}
+			failed = append(failed, r.name+": got "+verb+", want "+want)
+		}
+	}
+	if len(failed) > 0 {
+		out := failed[0]
+		for _, s := range failed[1:] {
+			out += "\n  " + s
+		}
+		t.Fatalf("FAILED on %d/%d row(s):\n  %s\n\n"+
+			"CONTRACT §1 FCB-5/FCB-6: `rest`'s own LATER comma bounds a further sub-clause; an operator in\n"+
+			"one of rest's own sub-clauses must not be pulled in by a claim that only overlaps a DIFFERENT\n"+
+			"one of rest's own sub-clauses, under the real entailer backend.",
+			len(failed), len(restSubclauseRows), out)
+	}
+}
+
+// --- real-backend activation (D-29's pins, read from the committed, hash-pinned loadout) -------------------
+// Byte-for-byte the same idiom gates/grounding-coordinated-disjunct's own test file already uses.
+
+type fcbArtifactPin struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+}
+
+type fcbEntailLoadoutBlock struct {
+	Bin       fcbArtifactPin `json:"bin"`
+	ORTLib    fcbArtifactPin `json:"ort_lib"`
+	Model     fcbArtifactPin `json:"model"`
+	Tokenizer fcbArtifactPin `json:"tokenizer"`
+}
+
+func activateRealEntailerOrFail(t *testing.T) *entail.Client {
+	t.Helper()
+	root := fcbRepoRoot(t)
+	raw, err := os.ReadFile(filepath.Join(root, "ops", "24RETR-P19-evidence", "loadout-entail.json"))
+	if err != nil {
+		t.Fatalf("G-FCB: reading the pinned entail loadout: %v", err)
+	}
+	var doc struct {
+		Entail fcbEntailLoadoutBlock `json:"entail"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("G-FCB: the pinned entail loadout did not decode: %v", err)
+	}
+	pin := func(p fcbArtifactPin) entail.Pinned { return entail.Pinned{Path: p.Path, SHA256: p.SHA256} }
+	client, err := entail.NewClient(pin(doc.Entail.Bin), pin(doc.Entail.ORTLib), pin(doc.Entail.Model), pin(doc.Entail.Tokenizer))
+	if err != nil {
+		t.Fatalf("G-FCB: entail.NewClient against the pinned loadout failed — the real backend was never\n"+
+			"installed, so this unit cannot measure anything: %v", err)
+	}
+	grounding.UseEntailer(client)
+	return client
+}
+
+func fcbRepoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("gates/grounding-frame-clause-boundary: go.mod not found above the test dir")
+		}
+		dir = parent
 	}
 }

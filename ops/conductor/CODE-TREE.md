@@ -243,6 +243,8 @@ built (`d1c61a5b7`) and answers `422` for that case already.
 VACUOUS (`g-codeai-close-identity-before-actmu`). Filed `24CODE-P38` for the reviewer; the bake-off waits
 for the repair and re-sweep. Loop relaunched.
 
+2026-10-14 07:02 (operator's hand): loop halted before arc 4 (STOP touched 05:33 during BUILDER b52). PROVER PASS 14 (`5f7adb7c1`): no new finding, no HIGH (P36 addendum). `24CODE-P38` CLOSED by re-sweep. Sweeps: `gates/code-eval` PASS 11/11 (`SWEEP-CODEEVAL-20261014-0611.md`), `gates/L5.8` PASS 2/2 (`SWEEP-L58-20261014-0611.md`), `gates/code` FAILED 56 RED / 1 VACUOUS (`SWEEP-CODE-20261014-0700.md`) — the one residue is r52's restored `g-codeai-openworkspace-identity-before-actmu` (scheduler-dependent), filed as `24CODE-P39` (reviewer: pin `GCODEai_e` ordering, 5/5 lever). Decision taken: P39 does not block the bake-off (it is a gate-fixture defect; `cmd/scd/code.go` is untouched by it and `gates/code-eval` is green), so `Q-CODE-EVAL` run-1 starts now with the loop relaunched for the P39 reviewer round in parallel; ADDENDUM §0 freezes `eval/**`, the evidence dir, the loadout binding and `ollama` for every lane until run-1 ends. Next: poll run-1 (120 rows, `EXIT:`/`END:`), re-sweep `gates/code` after the P39 round, then one LIVE session, then integration D-C6.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

@@ -204,3 +204,12 @@ admitted, 8 of 8 unsupported refused; 203 of 343. Candidate set 0 of 38 admitted
 Expected: like `24GROUND-P58`, this is a refusal-side fix (a wider net for claims about the corpus's silence)
 and none of the 38 asserts absence. `gates/grounding-absence-scope` G-ABSSCO-a/-b/-c/-d built the same arc the
 slot-2 reviewer authored them. `gates/L3.8` X10d/X10i red as before.
+
+## Addendum, 08:20 on 14 Oct BST: after the verdict-sharing change (`51e3244de`, `24PERF-P1`) and the thread fusion (`cac52377a`, `24THREAD-P2`)
+
+Replays at `40f8e4fc1` (includes `51e3244de`, 24PERF-P1: the stage-1 attribution verdict is now shared into the
+stage-2 citation veto rather than re-entailed, and `cac52377a`, 24THREAD-P2: the thread's prior question text is
+fused into `retrieveKnown`'s query): unchanged. Original set 11 of 13 and 3 of 3; record 8 of 46 supported
+admitted, 8 of 8 unsupported refused; 203 of 343. Candidate set 0 of 38 admitted, 0 of 14 controls admitted.
+Expected for both: PERF-P1 reuses the verdict the veto already agreed with, and the record set is single-turn so
+thread fusion cannot touch it. `gates/L3.8` X10d/X10i red as before.

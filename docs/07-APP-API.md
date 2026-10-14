@@ -213,6 +213,21 @@ binary, and the builder wires to green.
   error is answered. A workspace or close call does not complete while an apply or revert is in flight.
 - `finished: false` with a plain `reason` is the honest result of a loop that hit a bound (C11): a result,
   never an `error` event and never an empty body.
+- **Every engine turn carries a fixed output bound (`24CODE-P40`/D-14).** `services/inference/ollama.go`'s
+  `chatRequest` sends `max_tokens: maxTurnTokens` (a frozen constant, not a knob) on every
+  `/chat/completions` call the Ask/Report/Code verbs make — run-1 of `Q-CODE-EVAL` measured one unbounded
+  turn running ~100 minutes / 250,392 tokens after the driver's own watchdog had closed the client,
+  because the request carried no bound at all and Ollama's own decode can simply never emit EOS. **The
+  arithmetic:** the largest legitimate Turn output the gates' own scripted corpus is measured to produce
+  today is 1,638 bytes (`gates/L3.8/g_l38_x10_composed_prose_test.go`'s `l38ComposeQuestion`, the widest
+  real combined-topic question any committed gate drives through `cmd/scd/verbs_gate.go`'s scripted
+  model) — roughly 410 tokens at 4 bytes/token; ×4 headroom over that measured ceiling is 1,640, rounded
+  up to `maxTurnTokens = 2048`. A reply whose `finish_reason` is `"length"` is a Turn **error**, never an
+  ordinary `Step{Final: ...}` — a budget-truncated fragment is parsed and applied exactly never, and the
+  task ends on the bounded, honest incomplete terminal (C11) the same way a step-cap exhaustion already
+  does. The request Turn builds already carries the caller's context (`http.NewRequestWithContext`), so
+  a client disconnect ends scd's own half of the HTTP exchange promptly; Ollama's own non-propagation on
+  its side is the separate, out-of-box reason the fixed bound above is the one that actually holds.
 - **§5's conformance gate gains one step:** boot the real binary, register a fixture workspace, run a task
   with the gate's scripted model, and assert the terminal envelope's `kind` and `class`, the absence of
   `token` events and of any citation field, a stale apply refused with the folder untouched, and a fresh

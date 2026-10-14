@@ -121,3 +121,24 @@ Two things change, both the builder's:
 Run-2 uses a fresh `--out` (`ops/CODE-EVAL-evidence/run-2.txt`); run-1's files stay as the record of the defect.
 A model that hits the cap in run-2 scores a fail on that task — that is evidence about the entrant, not an
 instrument fault.
+
+## Builder amendment 2026-10-14 (round b55) — D-14 items (1)–(3) landed, `G-CODEak`/`G-CODEal`/`G-CODEam`/`G-CEVAL-f` GREEN
+
+`services/inference/ollama.go`: `chatRequest` gains `max_tokens` from the frozen `maxTurnTokens = 2048`
+constant (arithmetic recorded at `docs/07-APP-API.md`'s Code section); a `finish_reason:"length"` reply is
+now a Turn error, never parsed as a Step. Item 3 confirmed already correct (`NewRequestWithContext`) —
+`G-CODEam` is the control gate for that property, unchanged by this round.
+
+`eval/code_bakeoff.py`: attach-mode's CLI gains `--task-timeout <seconds>`, threaded into `run_one_task`'s
+existing `task_timeout_s` parameter; the real-run path (`run_entrant`) already passed one
+(`REAL_RUN_TASK_TIMEOUT_S`) and is unaffected. Every row now carries `reset_after_timeout` (true only on
+the row whose own watchdog fired). On a timeout, before the function returns, `reset_engine_after_timeout`
+issues `ollama stop <model>` and polls `/api/ps` (bounded 30s, returns immediately if the host cannot be
+asked at all — a gate's scripted fixture has no real Ollama daemon to confirm against) until the tag is no
+longer reported loaded.
+
+Builder's own holes for the reviewer's acceptance round: `maxTurnTokens`'s derivation is tied to the
+gates' own scripted-corpus ceiling (1,638 bytes, `gates/L3.8`'s X10 composed-prose question — the widest
+real combined-topic question any committed gate drives), ×4 headroom, rounded to 2048 — the prover's own
+next-actionable item in `REVIEW-CODE-r56.md` §6 already names checking this is large enough for a real
+task's legitimate claims JSON, which this round could not measure without a live model.

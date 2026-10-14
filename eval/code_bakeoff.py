@@ -336,6 +336,48 @@ def detect_loop(tool_events, terminal):
     return repeated or starved
 
 
+def ollama_ps_tags():
+    """The tag set Ollama currently reports loaded, read straight from /api/ps -- never shelled
+    through the `ollama` binary (ps has no stable CLI-table contract; the HTTP API is the same one
+    unload_model already uses). Returns None, not [], when the host could not be asked at all (gate
+    fixture runs with no real Ollama daemon, or OLLAMA_HOST unreachable) -- a caller must tell
+    "nothing loaded" apart from "could not ask" to avoid declaring victory on a connection refusal.
+    """
+    host = os.environ.get("OLLAMA_HOST", "127.0.0.1:11434")
+    if not host.startswith("http"):
+        host = "http://" + host
+    try:
+        req = urllib.request.Request(host.rstrip("/") + "/api/ps")
+        resp = NO_PROXY_OPENER.open(req, timeout=2)
+        body = json.loads(resp.read().decode("utf-8") or "{}")
+        resp.close()
+    except Exception:
+        return None
+    return [m.get("model") or m.get("name") for m in body.get("models", [])]
+
+
+def reset_engine_after_timeout(tag):
+    """D-14 item 3 (`24CODE-P40`, TODO-CODE-EVAL.md's 2026-10-14 09:23 amendment): the ONE `ollama`
+    command this driver may issue mid-run, and only for a tag it bound itself. Run-1 lost its
+    remaining 39 rows to exactly the gap this closes: a task that exceeded its own watchdog leaves a
+    dead generation holding the appliance's single inference slot, so every later task on that
+    entrant queues behind it, void. Bounded at 30s waiting for /api/ps to stop naming `tag` -- never a
+    blind sleep, and it returns the instant the host cannot be asked at all (a gate's scripted fixture
+    has no real Ollama daemon to confirm against; `ollama stop` having been issued is the whole of
+    what this driver can do in that case).
+    """
+    try:
+        subprocess.run(["ollama", "stop", tag], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    except Exception:
+        pass
+    deadline = time.time() + 30
+    while time.time() < deadline:
+        tags = ollama_ps_tags()
+        if tags is None or tag not in tags:
+            return
+        time.sleep(0.5)
+
+
 def fetch_bound_model(base, token):
     """CONTRACT.md §0's model-confirmation check, read from the instance's own mouth: GET /v1/code's
     `model` field, populated by a real e.bind(ctx)/router.Serve resolution, never cached and never
@@ -359,6 +401,7 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
     result = None
     session_id = None
     scratch = None
+    timed_out = False
 
     # §0: confirm what is actually bound BEFORE any /v1/code/workspace or /v1/code/task call --
     # every row, not once per entrant. A mismatch refuses this row outright; the real wire is never
@@ -387,7 +430,6 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
                 watchdog = TaskWatchdog(resp_holder, task_timeout_s) if task_timeout_s else None
                 if watchdog:
                     watchdog.start()
-                timed_out = False
                 try:
                     for name, data in sse_events(resp):
                         if name == "tool":
@@ -424,6 +466,12 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
                     terminal = "step_cap" if STEP_CAP_MARKER in reason else "error"
                     session_id = result.get("session")
 
+    if timed_out:
+        # Before the loop proceeds to the next task or run in this SAME invocation
+        # (CONTRACT.md §0a / D-14 item 3) -- the dead generation this row's own watchdog cut off is
+        # still holding the inference slot otherwise, exactly as run-1 measured.
+        reset_engine_after_timeout(model)
+
     wall_clock_s = time.time() - t0
     peak_rss_bytes = sampler.stop()
 
@@ -457,6 +505,9 @@ def run_one_task(root, task_dir, task_id, model, run_idx, seed, base, token, lis
         "wall_clock_s": wall_clock_s,
         "peak_rss_bytes": peak_rss_bytes,
         "sample_interval_s": sample_interval_s,
+        # Present on EVERY row, true on exactly the one whose own watchdog fired, never sticky
+        # (CONTRACT.md §2, `24CODE-P40`/D-14 item 3).
+        "reset_after_timeout": timed_out,
     }
 
 
@@ -475,7 +526,7 @@ def cmd_run(args, root):
         task_dir = os.path.join(tasks_root, tid)
         rows.append(run_one_task(
             root, task_dir, tid, args.model, args.run, args.seed, args.base, args.token,
-            listener_pid, sample_interval_s,
+            listener_pid, sample_interval_s, task_timeout_s=args.task_timeout,
         ))
 
     with open(args.out, "a", encoding="utf-8") as f:
@@ -510,6 +561,7 @@ def boot_failure_row(tag, note):
         "success": False, "terminal": "error",
         "steps": 0, "tool_calls": 0, "schema_valid_tool_calls": 0, "loop": False,
         "wall_clock_s": 0.0, "peak_rss_bytes": 1, "sample_interval_s": 1.0,
+        "reset_after_timeout": False,
         "note": note,
     }
 
@@ -703,6 +755,7 @@ def main():
     p.add_argument("--base")
     p.add_argument("--token")
     p.add_argument("--out")
+    p.add_argument("--task-timeout", type=float, dest="task_timeout")
     args = p.parse_args()
 
     root = repo_root()

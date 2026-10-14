@@ -203,8 +203,23 @@ type chatRequest struct {
 	Stream         bool           `json:"stream"`
 	Temperature    float64        `json:"temperature"`
 	Seed           int            `json:"seed"`
+	MaxTokens      int            `json:"max_tokens"`
 	ResponseFormat map[string]any `json:"response_format,omitempty"`
 }
+
+// maxTurnTokens is the fixed output bound on every Turn request (24CODE-P40/D-14, HIGH). Run-1 of
+// Q-CODE-EVAL measured a real engine run ONE `/chat/completions` turn for ~100 minutes and 250,392
+// tokens after the driver's own watchdog had closed the client, because this request carried no bound
+// at all and an engine whose decode never emits EOS (a grammar-constrained temperature-0 decode can
+// simply never stop) then holds the appliance's single inference slot indefinitely.
+//
+// The arithmetic (recorded in full at docs/07-APP-API.md's D-14 entry): the largest legitimate Turn
+// output the gates' own scripted corpus is measured to produce today is 1,638 bytes
+// (gates/L3.8/g_l38_x10_composed_prose_test.go's `l38ComposeQuestion`, the widest real combined-topic
+// question any committed gate drives through `cmd/scd/verbs_gate.go`'s scripted model) — roughly 410
+// tokens at 4 bytes/token. ×4 headroom over that measured ceiling is 1,640, rounded up to 2048.
+// Frozen like deterministicSeed just below it in the same file, not a knob.
+const maxTurnTokens = 2048
 
 // deterministicSeed is fixed, not random: Temperature 0 alone does not guarantee byte-identical
 // output across separate calls on a batched/parallel inference backend (llama.cpp/Metal's
@@ -222,6 +237,11 @@ type chatResponse struct {
 		Message struct {
 			Content string `json:"content"`
 		} `json:"message"`
+		// FinishReason is D-14 item 2's own signal (24CODE-P40): a value of "length" means the engine
+		// stopped because maxTurnTokens was reached, not because the model finished — the content, even
+		// if it happens to parse as syntactically complete JSON, is a budget-truncated fragment, never
+		// the model's honest, finished answer.
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Error *struct {
 		Message string `json:"message"`
@@ -245,6 +265,7 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 		Stream:         false,
 		Temperature:    0,
 		Seed:           deterministicSeed,
+		MaxTokens:      maxTurnTokens,
 		ResponseFormat: map[string]any{"type": "json_schema", "json_schema": claimsSchema},
 	})
 	if err != nil {
@@ -302,6 +323,14 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 		// bytes through a wholly successful response. Withholding only the non-200 arm would have left the
 		// class open on the arm that does not look like a failure.
 		return agent.Step{}, hostFailure("the engine host reported an error", []byte(cr.Error.Message))
+	}
+	if len(cr.Choices) > 0 && cr.Choices[0].FinishReason == "length" {
+		// D-14 item 2 (24CODE-P40): a reply cut off by maxTurnTokens is parsed as a Step and applied
+		// exactly never — even when its content happens to be syntactically complete JSON, it is a
+		// budget-truncated fragment, not the model's honest, finished answer. The task ends on the
+		// bounded, honest incomplete terminal (C11, cmd/scd/code.go) the same way a step-cap exhaustion
+		// already does, never as agent.Step{Final: ...}.
+		return agent.Step{}, fmt.Errorf("inference: engine reply was truncated at the %d-token output bound (finish_reason \"length\")", maxTurnTokens)
 	}
 	if len(cr.Choices) == 0 || strings.TrimSpace(cr.Choices[0].Message.Content) == "" {
 		return agent.Step{}, fmt.Errorf("inference: engine returned no content")

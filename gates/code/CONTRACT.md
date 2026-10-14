@@ -2062,6 +2062,118 @@ nothing built yet to mutate.
 
 ---
 
+## Amendment (round 33/r67) — `D-C10`'s ruling (`24CODE-P48`) on the prover's pass eighteen
+
+*Written against the CURRENT, unfixed `services/codeagent/tools.go` — `toolSchema["edit"]`'s `items` is
+still the bare `{"type":"object"}` placeholder D-17's own section named as a hole ("What G-CODEat/au/av
+cannot see"), and `editHandler`'s `EditOp.Data` is a plain `string`, so `encoding/json` makes an absent
+`data` key and an explicitly empty one the same zero value — confirmed directly,
+`grep -n "toolSchema\|Data string\|func editHandler" services/codeagent/tools.go`, before writing
+anything below.*
+
+### D-19 — the frozen nested `ops[]` item schema, and the `data`-presence check (`D-C10`'s own ruling, `24CODE-P48`)
+
+`OPEN-FINDINGS.md`/`DECISIONS-LOG.md` `D-C10` (`24CODE-P48`, HIGH, ruled 2026-10-14 17:52, operator's
+session hand): the prover measured, against the real, unmodified `services/codeagent` package, that
+`edit` with `{"ops":[{"op":"modify","path":"existing.txt"}]}` (no `data` key at all) writes the real,
+pre-seeded file to ZERO bytes, `err == nil`, `ToolEvent{Outcome:"ok"}` — no refusal anywhere. D-17's own
+section (above) named the nested item schema as a disclosed-but-unmeasured gap; this ruling measures
+what that gap actually does and closes it, two parts:
+
+1. **Frozen nested item schema.** `toolSchema["edit"]`'s `items` becomes:
+   ```json
+   {"type":"object","properties":{"op":{"type":"string","enum":["create","modify","delete"]},"path":{"type":"string"},"data":{"type":"string"}},"required":["op","path"]}
+   ```
+   joining the frozen table in D-17's own section — `data` is deliberately ABSENT from this `required`
+   list: JSON Schema cannot express "required only for `create`/`modify`, ignored for `delete`," so the
+   schema states the unconditional half (`op`, `path`) and an added, non-empty `description` on the
+   `items` object states the conditional half in prose (what no schema keyword can carry), per the
+   ruling's own words — "the description stating that `create`/`modify` REQUIRE `data`."
+2. **Presence check in the handler.** `EditOp.Data` becomes a type that can distinguish absent from
+   empty (a `*string`, or the handler probes the raw per-op JSON) — builder's own decomposition, not
+   pinned by this CONTRACT beyond the OBSERVABLE effect: a `create`/`modify` op whose raw `data` key is
+   ABSENT is refused as a tool error naming the field, and the WHOLE call applies nothing (all-or-nothing
+   per call — a well-formed op earlier or later in the SAME `ops[]` array must not land either, the exact
+   mutant the ruling itself names: "apply the other ops in the same call"). An explicitly present empty
+   string (`"data":""`) is honoured as an intentional truncation, unchanged from today. `delete` ignores
+   `data` either way, unchanged. An unknown `op` value stays refused exactly as it is today — this ruling
+   does not touch that path.
+
+### G-CODEaw / G-CODEax (D-19, `D-C10`, `24CODE-P48`)
+
+*One new file, `g_code_aw_ax_test.go`, same package (`code`), `//go:build gate` (no `livegate` —
+logic-only, the same deliberate exception this package's every prior shape/behavior amendment already
+established): G-CODEaw reuses `apCapture`/`codeApAqProvider` (`g_code_ap_aq_test.go`) to read the real
+wire schema, the same technique `G-CODEat` already established, narrowed to `edit`'s nested item shape
+`G-CODEat` explicitly left unpinned. G-CODEax reuses `atauavNoRunRunner`/`atauavNoRunLimits`
+(`g_code_at_au_av_test.go`) against a fresh real `Workspace`+`Mirror`+`ChangeSet` seeded with one known
+file, and observes the EFFECT via `os.ReadFile` on the Mirror's own root (`Mirror.Root()`, exported) —
+never a string match on the handler's error text alone, and never through the `read` TOOL, whose result
+is wrapped in `guard.Spotlight`'s `UNTRUSTED` fence, a presentation concern this gate has no business
+asserting against.*
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEaw** | the Code-bound `Turn` request's `edit` tool parameters, specifically `properties.ops.items`, carries `properties` keys `{op,path,data}`, `required:[op,path]` (item level), and `op`'s `enum` is exactly `{create,modify,delete}` — never the bare `{"type":"object"}` placeholder with no properties at all | D-17's own named hole: "a correct top-level shape wrapping an item schema that is itself still the placeholder... passes this gate" — now measured, not merely disclosed |
+| **G-CODEax** | a `modify` (or `create`) op whose raw `data` key is ABSENT fails `reg.Invoke` with an error naming `"data"`; the target file's bytes (read directly off the Mirror's own root, never through the `read` tool's `guard.Spotlight`-wrapped result) are UNCHANGED; the `ChangeSet` notes nothing for that path; a call mixing one well-formed op with one missing-data op fails IN FULL, with NEITHER op's effect landing; an explicitly present empty-string `data` still truncates and is still noted; an unknown `op` value stays refused exactly as today | `24CODE-P48`: `editHandler` calls `m.WriteFile(op.Path, []byte(op.Data))` unconditionally for `create`/`modify`, so an absent `data` key silently becomes an empty-file write, no error, no refusal, the `ChangeSet` records it as an ordinary `modify` |
+
+Verified directly against the real, current state of `services/codeagent/tools.go` (before writing the
+table above, not after):
+
+```
+CGO_ENABLED=1 go test -tags gate -count=1 -run \
+  'TestGCodeaw_EditNestedOpsItemSchemaIsFrozen$|TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied$' \
+  -v ./gates/code/...
+
+--- FAIL: TestGCodeaw_EditNestedOpsItemSchemaIsFrozen
+    ops.items.properties keys are [], want exactly [data op path]
+--- FAIL: TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied
+    --- FAIL: .../modify_without_data_key
+        a modify op with no "data" key SUCCEEDED
+    --- FAIL: .../create_without_data_key
+        a create op with no "data" key SUCCEEDED
+    --- PASS: .../explicit_empty_string_still_truncates
+    --- FAIL: .../all_or_nothing_across_ops_in_one_call
+        a call mixing one well-formed op with one missing-data op SUCCEEDED
+    --- PASS: .../unknown_op_still_refused_data_irrelevant
+FAIL
+```
+
+— the correct starting RED: every call in this file already compiles today (no signature drift); the
+TWO subtests that assert already-correct, UNCHANGED behavior (`explicit_empty_string_still_truncates`,
+`unknown_op_still_refused_data_irrelevant`) already PASS, confirming they are not accidentally green for
+the wrong reason — only the genuinely new presence-check behavior is red, same discipline D-17's own
+non-compile-failure starting RED established.
+
+Confirmed no rot: `CGO_ENABLED=1 go test -tags gate -count=1 -v ./gates/code/...` (the full non-`livegate`
+suite, this new file plus every prior one) — the 11 pre-existing subtests (`G-CODEak`/`al`/`am`/`an`/
+`ao`/`ap`/`aq`/`at`/`au`/`av` and the boot-sweep gate) all PASS unchanged; exactly the two new tests fail
+as shown above. `gofmt -l gates/code/g_code_aw_ax_test.go` clean. `CGO_ENABLED=1 go vet -tags gate
+./gates/code/...` clean. `CGO_ENABLED=1 go build ./...` clean.
+
+No mutants written this round — nothing built yet to mutate (the same reasoning every first-round
+amendment in this file uses). Acceptance-round work once the builder's frozen schema and presence check
+land.
+
+### What G-CODEaw/ax cannot see
+
+- **A live model's actual compliance with the new description text** — whether `gpt-oss:20b`, given the
+  new item-level description, actually supplies `data` for `create`/`modify` more often than it does
+  today is a LIVE question, not this deterministic gate's; named the same way D-17's own section named
+  the analogous gap for its top-level schema.
+- **`run_check`'s own `script`/`check_id` requiredness** — untouched by this amendment, still the same
+  named-but-unprobed gap D-17's section already disclosed.
+- **A THIRD op in the same call, past the first two** — G-CODEax's all-or-nothing subtest uses exactly
+  two ops (one well-formed, one missing-data); it does not prove a well-formed op AFTER the bad one in a
+  three-or-more-op call is equally unapplied, though the handler has no principled reason to treat
+  position differently if it validates presence before applying anything.
+- **Whether the presence check also closes `24CODE-P48`'s OWN `AUDIT-FINDINGS` reach statement about
+  `run_check`'s similar shape** — the finding scoped `run_check`'s own requiredness out explicitly
+  ("`run_check`'s own `script` requiredness still unprobed"); this amendment does not touch `run_check`
+  either.
+
+---
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -2113,3 +2225,4 @@ nothing built yet to mutate.
 | 2026-10-14 | **Acceptance mutant pass for `G-CODEat`/`G-CODEau`/`G-CODEav` (round 31/r65), after `6b16defe1` (BUILDER b63: `RegisterWithSchema`/`Schema`, the real per-tool schema table, the tool-error-as-turn widening, `confine`'s empty/whitespace refusal) landed D-17's product change.** Verified GREEN first, against the real fix — but the builder's own report (`REPORT-CODE-b63.md` §3) named a REGRESSION it found and declined to fix itself (gates/ is reviewer-owned): D-17's construction-time refusal over an unschemed tool (item 1's own explicit clause) correctly caught `G-CODEap`/`G-CODEaq`'s pre-D-17 fixtures (`gates/code/g_code_ap_aq_test.go`), which register their fixture tools via plain `reg.Register` (no schema) — a gap `REVIEW-CODE-r64.md` §2's own rot check missed (it checked `gates/L3`/`gates/compute`, not this unit's own sibling file). Fixed first, before the mutant pass: both fixtures now use `RegisterWithSchema` with a well-formed placeholder (`fixtureToolSchema`, `{"type":"object","properties":{},"required":[]}`) — confirmed neither `G-CODEap` nor `G-CODEaq` inspects a tool's `parameters` at all (`grep -n "parameters" gates/code/g_code_ap_aq_test.go` → no hits), so this is a pure fixture repair with zero risk to either gate's own asserted property, not a weakening. Re-ran the full non-`livegate` suite after the repair: 13/13 PASS (11 pre-existing + the three D-17 gates), zero rot. Four mutants added: `g-codeat-placeholder-schema.sh` (reverts the wire `parameters` to H-code-m's universal `{"type":"object"}` placeholder — first draft left `schema` declared-and-unused under the mutation, a compile failure caught by hand via a direct `--apply` run returning exit 4 "0 tests ran" before any commit of the false mutant; corrected to discard the value explicitly via `_, ok := tools.Schema(name)`, re-verified); `g-codeat-drop-required.sh` (drops `"path"` from the `read` tool's frozen `required` list, properties untouched — proves G-CODEat's required-list check independently of its properties-keys check); `g-codeau-handler-error-fatal.sh` (restores the pre-D-17 early-return-on-tool-error, replacing the whole `errJSON`/`marshalErr`/`reply` block with a discard-and-return so `encoding/json` stays referenced and no unreachable code results); `g-codeav-restore-empty-to-root.sh` (removes `confine`'s empty/whitespace guard entirely). All four verified individually via foreground `--apply`: RED (caught), GREEN before, tree confirmed clean after each restore. `G-CODEat`/`G-CODEau`/`G-CODEav` are all DONE. Per `ops/conductor/ADDENDUM.md` §0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code` is run by this role — the operator's hand's next sweep covers it; each mutant here was verified individually. Full build/gate/integrity suite re-run clean after: `go build ./...`, `gates/code`+`gates/L3`+`gates/compute`+`gates/L3.9` all green, `citations.sh --check` violations=0, `lineage.sh --check` violations=0, `TestG09` ok, `just tripwire` deterministic subset GREEN. | `D-C9` (`24CODE-P47`, HIGH) — acceptance step named in `REPORT-CODE-b63.md` §6: "fix `gates/code/g_code_ap_aq_test.go`'s two fixtures... re-verify green; the mutant pass... per `REVIEW-CODE-r64.md` §8." Both done this round. `D-C8`'s own gates (`G-CODEar`/`G-CODEas`) are next, per the ruling's binding order. |
 | 2026-10-14 | **Correction (round 32/r66): round 23's own wall-time measurement (the row above, "Acceptance mutant pass for `G-CODEaj` (round 24/r55)") was measured against the WRONG corpus.** It timed `Destroy`+`Gone` over `bootSealedCodeFixture`'s sealed store, staging dir and compute root EMPTY (5,000/20,000 files under the CODE-MIRROR root only — the one half that row actually padded) and reported "no fresh finding filed; the consideration against does not materialize." The prover (pass fifteen, `24CODE-P41`) measured the other three halves `D-13`'s own widened span ALSO covers — sealed/staging/compute, which run BEFORE the code-mirror half — over REAL durable-disk corpora: ~0.6s/GiB, non-trivial at any realistic ingest/compute scale. The consideration DOES materialize; round 23's own "done, no fresh finding" sentence is WRONG as a claim about the shipped span (the code-mirror-only measurement itself is not wrong, just scoped narrower than the row's own prose claimed). No text in that historical row is edited — appended here per this file's own `round 21/r52` correction precedent (history is not rewritten, a correction is appended beside it). | `24CODE-P41` (MED) — the prover's own finding, ruled `D-C8` 2026-10-14 15:20; this amendment's own D-18/`G-CODEar`/`G-CODEas` is the fix this correction motivates. |
 | 2026-10-14 | **Amendment (round 32/r66): added D-18 and `G-CODEar`/`G-CODEas`, per `D-C8`'s ruling (operator's hand, 15:20) on the prover's `24CODE-P41` (MED, pass fifteen).** `D-C9`/`24CODE-P47` precedes this in the tree's binding order and is fully accepted (`REVIEW-CODE-r65.md`); this is the next reviewer-lane obligation named in `REPORT-CODE-b64.md` §5. Narrows `actMu`'s span (round 23/D-13's own accepted "held across the whole `Shred` call") to the code-mirror half's own `Destroy`+`Gone` alone, replacing the lock elsewhere with a new `codeEngine.zeroizing` flag that `openWorkspace` checks first and refuses on immediately (`503 {error, refusal:"zeroize-in-progress"}`, new sentinel `errCodeZeroizing`) — `docs/07-APP-API.md`'s `POST /v1/code/workspace` row amended inline. A sixth lever, `zeroizeStagingPause func()` (same ARM/PAUSED/RESUME shape as D-13's own, independent sentinel names), named for `G-CODEar`'s deterministic staging-half window; `G-CODEas` needs no lever at all — a real ~1 GiB padded compute-root artefact (256 MiB, the ruling's own named floor, measured only 214.7ms — too thin a margin against disk-speed variance, so 1 GiB is used instead) and a 200ms wall-clock bound, the ruling's own second, measurement-based proof technique. Both are new `Test` functions in `g_code_test.go` (`TestGCodeArZeroize`/`TestGCodeAsZeroize`), the real-binary boot shape every zeroize test in this file already uses; `G-CODEar` needed one new, additive boot helper (`bootSealedCodeFixtureWithStaging`, a separate function body, zero risk to the five existing zeroize gates). Verified RED against the real, unfixed state: `G-CODEar` fails at its own pause-sentinel's 10s bound (lever does not exist, the correct "never appears" shape, not a hang); `G-CODEas` fails the 200ms bound (today's whole-span lock makes the concurrent call wait for the padded compute half's own real shred — measured 1.247s — then answer late and `200`, never `503`, since no refusal exists yet either). Re-ran `TestCodeZeroize$\|TestGCodeagZeroize$\|TestGCodeajZeroize$` after adding both new tests: unaffected, no rot — confirmed by direct run, not inferred from "additive." `gofmt -l gates/code/g_code_test.go` clean; `CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...` clean. No mutants written this round — nothing built yet to mutate (the same reasoning every first-round amendment in this file uses); acceptance-round work once the builder's narrowed span, the `zeroizing` flag, and the staging-pause lever land. | `D-C8` (`24CODE-P41`, MED) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "(1) reviewer lane gates the narrowed `actMu` span... PLUS the gap the narrowing opens... (2) builder lands it... reviewer measures the ruling's own consideration-against... (3) order: after the re-sweep and run-2 start." This round is the reviewer's step (1). |
+| 2026-10-14 | **Amendment (round 33/r67): added D-19 and `G-CODEaw`/`G-CODEax`, per `D-C10`'s ruling (operator's hand, 17:52) on the prover's `24CODE-P48` (HIGH, pass eighteen) — the tree's FIRST obligation, ahead of `D-18`'s own build (still unbuilt — `REPORT-CODE-b65.md` produced nothing) and ahead of run-2.** New file `g_code_aw_ax_test.go`, same package, reusing `apCapture`/`codeApAqProvider` (G-CODEaw) and `atauavNoRunRunner`/`atauavNoRunLimits` (G-CODEax). Freezes the `edit` tool's nested `ops[]` item schema (`op`'s closed enum, `path`, `data`; `required:[op,path]` at the item level, `data` deliberately absent since no schema keyword can express "required only for create/modify") and a handler-side presence check: a `create`/`modify` op whose raw `data` key is ABSENT is refused, naming the field, and the WHOLE call applies nothing (all-or-nothing — a well-formed sibling op in the SAME call must not land either); an explicit empty string still truncates; an unknown `op` stays refused as today. G-CODEax observes the effect via `os.ReadFile` on the Mirror's own root, never the `read` tool's `guard.Spotlight`-wrapped result and never a string match on the handler's error text alone. Verified RED against the real, unfixed `services/codeagent/tools.go`: `TestGCodeaw_EditNestedOpsItemSchemaIsFrozen` fails (`ops.items.properties keys are [], want exactly [data op path]`); three of `TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied`'s five subtests fail (`modify_without_data_key`, `create_without_data_key`, `all_or_nothing_across_ops_in_one_call` — each a missing-data op SUCCEEDING today), while the two subtests asserting already-correct, UNCHANGED behavior (`explicit_empty_string_still_truncates`, `unknown_op_still_refused_data_irrelevant`) already PASS, confirming they are not accidentally green for the wrong reason. Confirmed no rot: the full non-`livegate` suite's 11 pre-existing subtests still PASS. `gofmt`/`go vet`/`go build ./...` all clean. No mutants written this round — nothing built yet to mutate. | `D-C10` (`24CODE-P48`, HIGH) — `ops/conductor/DECISIONS-LOG.md`'s own binding order: "reviewer gates G-CODEaw/ax... builder builds per D-C10... one arc, then re-sweep and run-2." This round is the reviewer's step; the builder's is next. |

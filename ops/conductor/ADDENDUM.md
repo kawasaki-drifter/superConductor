@@ -61,6 +61,17 @@ is gated green and read LIVE on the fixtures — no role changes the default tag
 2026-07-27 decision row names the old model; its successor row is staged at
 `ops/conductor/prepared-diffs/GUARD-docs00-granite-guardian.md` and is applied on his word once proven.
 
+**MODEL SERVER: OWNED AND RESTARTABLE (operator word in chat, 2026-10-14 09:16: "Can I have options 2 and 3?";
+written by the operator's session hand).** After the 07:11–09:07 starvation (a foreign job on the host's shared
+Ollama wedged generation; Recovery's Restart cannot reach Ollama because it is not ours), the operator was offered
+(1) detect-and-say, (2) a lifeboat "Restart model server" action, (3) an appliance-owned Ollama instance, and asked
+for 2 and 3. Rows `24SERVE-P2` (own instance, do first) and `24SERVE-P1` (verdict on `/v1/posture`+`probe.json`,
+lifeboat lever that kickstarts ONLY the owned agent). Evidence and design:
+`ops/24SERVE-P1-model-server-starvation-evidence/README.md`. docs/00 row staged at
+`prepared-diffs/SERVE-docs00-owned-model-server.md`, his to apply. The session hand's readings, his to overrule
+in one line: (1) is subsumed by (2) — a lever needs a verdict; P2 before P1 because the lever is only safe against
+a process we own; these rank with the dogfood fixes (HIGH for dogfood), below nothing currently gated.
+
 **V1 LINE ACCEPTED (operator word in chat, 2026-10-12 18:14: "accept the v1 line"; written by the operator's
 session hand. He had been given the line with four recommended changes at 18:12 and replied with those four
 words; the session hand reads that as accepting the recommendation as given. The reading is the session

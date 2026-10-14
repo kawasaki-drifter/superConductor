@@ -7,6 +7,8 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 (none)
 
+(D-C11 [`surface/code`, `24CODE-P50`] ruled 2026-10-14 19:51 by the operator's hand (delegated) — (1) `wrapCodeToolsForCheckID` carries schemas across (gate G-CODEay rides the real handler path); (2) driver records status/detail per row and closes the session after every task (G-CEVAL-g); (3) `provision-loadout.sh` digest for multi-layer manifests (gemma4:31b-it-qat); run-2 VOID, run-3 after re-sweep — see DECISIONS-LOG.md)
+
 (D-C10 [`surface/code`, `24CODE-P48`] ruled 2026-10-14 17:52 by the operator's hand (delegated) — frozen nested `ops[]` schema (`op` enum, `path`, `data`; `required` op+path), handler presence check (`create`/`modify` without a `data` KEY is refused, all-or-nothing per call; explicit "" truncates), gates G-CODEaw/ax; one arc, precedes run-2; D-18 after — see DECISIONS-LOG.md)
 
 (D-C9 [`surface/code`, `24CODE-P47`] ruled 2026-10-14 15:20 by the operator's hand (delegated) — real per-tool JSON schemas with `required`, tool-handler errors returned to the model as `role: tool` results instead of ending the loop, `confine(root, "")` refused; gates G-CODEat/au/av; precedes run-2 and the LIVE session — see DECISIONS-LOG.md)

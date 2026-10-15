@@ -263,6 +263,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 03:04 (hand) — run-3 started.** `eval-run.sh` STARTED 02:59:51 BST from `16891eed9` after `--selfcheck` (8/8 fixture=fail reference=pass); first entrant gpt-oss:20b loaded 03:00:05, print_timing growing, no EXIT line. Loop relaunched (`conduct-loop.sh --batch 8 --max-batches 6`) alongside it with the ADDENDUM §0 in-flight rail. Ollama runner note: `n_ctx_slot = 131072` (Ollama 0.40.3 loads at model max; request still carries `num_ctx` 32768).
 
+**2026-10-15 03:45 (hand) — run-3 ended 03:27 BST, 28 min, EXIT 0, 0/120.** Record committed unread (caeeb2ef2), then read: `SUMMARY-run-3.md`. The run-2 instrument faults are gone (D-C11 items 1–2 measured live). The product does not converge: every served task step-caps at 8 with repeated tool calls (`24CODE-P54` HIGH); deterministic turn-1 engine 500 on two-file-consistency (gpt-oss) and no-content on bug-symptom-elsewhere (gemma 26b); 31b never bound because the driver's serving check does not wait (`24CODE-P55` HIGH). Loop continues (r74 accepting P51); LIVE session + D-C12 held for P54. Timeline to Dave revised: no numbers that mean anything until P54 is fixed and run-4 runs.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

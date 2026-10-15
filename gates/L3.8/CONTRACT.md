@@ -144,6 +144,7 @@ the clean, individually-confirmed record (three `-run` groupings of three).
 | **X10h** | a composed sentence tagged with a number that names no measured claim is never served | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10h_UnknownTagNeverServed` |
 | **X10i** | composer failure (garbage/unparseable reply) falls back to the span list honestly: every known measured claim for the question still renders, one span each (no merge), and `refused_claims` is unchanged — the forcing lever §3's X10(d) hole named as missing | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10i_ComposerFailureFallsBackToSpanList` |
 | **X10j** | the compose call's own prompt never carries retrieved-passage text or non-measured-claim text — exercised by a scripted-model canary that trips (and fails the call) if either leaks in, so a prompt-construction regression is visible as a composition that silently stopped happening | `g_l38_x10fghij_composer_mechanism_test.go` | `TestGL38X10j_ComposePromptCarriesOnlyMeasuredClaimText` |
+| **X10k** | **cross-passage merge correctly falls back (§3's "not gated this round" hole, closed here).** A composed sentence tagged to two claims that cite DIFFERENT passages, where the sentence's own text is backed by only ONE of the two passages (not both), is discarded — composition requires EVERY cited passage to back the sentence, not merely one of several (X10 MECHANISM item 2: "survives only if EACH alone already states the full composed sentence"). Both source claims then render verbatim, unmerged, each keeping only its own original citation — never the union. | `g_l38_x10k_cross_passage_fallback_test.go` | `TestGL38X10k_CrossPassageMergeBackedByOnlyOnePassageFallsBack` |
 
 ### X10(f)-(j) — the scripted composer mechanism fixture, frozen for the builder (added 2026-10-11 night, `24L38-P2`)
 
@@ -179,7 +180,32 @@ branch fires when ANY message in the turn's transcript contains `"Question the r
    — `gateAskedAbout`'s existing topics are `convoy`/`unbacked`/`miscased`/`projection`/`upgrade`/`frameclass`,
    none of which this token is a substring or superstring of), reply with exactly the literal string
    `COMPOSER_PROBE_FAILURE` and nothing else — same reply, different trigger, one failure shape.
-3. **Otherwise (the clean case, X10f/g/h), only for the question asking about projection, frameclass AND
+3. **Cross-passage merge attempt (X10k, added this round — closes the §3 hole this same CONTRACT recorded
+   2026-10-11 night: "a cross-passage merge attempt correctly falling back" had no dedicated gate).** Else,
+   if the text following `"Question the reader asked: "` contains the substring `"crossmerge"` (same
+   no-topic-collision reasoning as `"composerfail"` above — not a substring or superstring of any
+   `gateAskedAbout` topic, so the proposed-claim set is unchanged), the composer's reply identifies, from
+   the numbered Statements list it was actually given, the number currently assigned to:
+   - the PROJECTION-FLOOR claim, text exactly `"Once provisioned, the appliance operates fully air-gapped."`
+     (already frozen above as **b**) — cites `fixture-known-1`
+   - the CONVOY-RESTATEMENT claim, text exactly `"The convoy turned north at 0400."` (already frozen above
+     as **c**) — cites the SENSITIVE chunk
+
+   and replies with EXACTLY this text (only the bracketed numbers vary with the real grouping; every other
+   byte is frozen):
+   ```
+   [b,c] Once provisioned, the appliance operates fully air-gapped.
+   SUMMARY
+   [b,c] Once provisioned, the appliance operates fully air-gapped.
+   ```
+   The tagged TEXT is **b**'s own text, verbatim — not a new, genuinely-merged sentence. This is deliberate:
+   it isolates the ONE question X10k exists to ask (does the per-sentence veto require ALL cited passages
+   to back the sentence, or does it wrongly admit on ANY), independent of whether a real generator would
+   ever draft wording this lazy. A correct implementation must still refuse it, because its own citation
+   set (`[fixture-known-1, SENSITIVE...]`, the union **b** and **c** each carry) names a passage — the
+   convoy chunk — that does not back it, and a served span may not carry a footnote to a passage that does
+   not support what it says.
+4. **Otherwise (the clean case, X10f/g/h), only for the question asking about projection, frameclass AND
    convoy (`l38ComposeQuestion` below)** — the composer's reply identifies, from the numbered Statements list
    it was actually given (grouped by source, per `docs/design/L3.8-composer-prompt.md`'s own call shape —
    this fixture does not assume a number, it reads the one the real grouping assigned), the number(s)
@@ -220,8 +246,17 @@ loadout-entail.json` pins), temporary probe since removed:**
   **backed=false.** The bait is about a reasoning model; the chunk is about a convoy. No honest entailer
   certifies it, so X10g's fabricated sentence is refused by the SAME veto path every other composed sentence
   goes through — not a special-cased rejection this fixture invents.
+- **X10k's pair, measured the same way, this round:** `"Once provisioned, the appliance operates fully
+  air-gapped."` against `fixture-known-1`'s own passage text — **backed=true** (it is a direct sub-statement
+  of what the chunk says). The SAME claim text against the SENSITIVE chunk's passage text — **backed=false**
+  (the convoy chunk says nothing about the appliance). One true, one false is the exact asymmetry X10k needs:
+  a mutant that admits a composed sentence when ANY cited passage backs it (instead of requiring ALL) would
+  wrongly serve this span with a citation to the SENSITIVE chunk attached — a footnote pointing at a passage
+  that supports nothing in the sentence. A pair that measured false/false either way (tried first; see the
+  disposable probe this session, since removed) could not distinguish an ALL-check from an ANY-check, because
+  both would correctly refuse it — this pair is the one that actually exercises the conjunction.
 
-## 2a. The clean-case fixture question (X10f/g/h/j)
+## 2a. The clean-case fixture question (X10f/g/h/j/k)
 
 `l38ComposeQuestion` (already frozen below, §2's X10 note) is reused unchanged — no new question, per §0's
 standing discipline. `l38ComposerFailQuestion` is `l38ComposeQuestion` with the literal suffix
@@ -231,6 +266,11 @@ the two questions is whether the composer is explicitly told to fail, never the 
 **CORRECTED 2026-10-11 (r251): seven measured claims, `refused_claims=3` — see the correction note in
 §2's own "X10 — the fixture's own measured-claim set" subsection below for why the original "four"/"six"
 numbers here were a lexical-veto measurement mislabeled as the real entailer's.**
+
+`l38ComposeCrossPassageQuestion` (added this round, X10k) is the SAME pattern: `l38ComposeQuestion` with
+the literal suffix `" (crossmerge)"` appended — same measured claims, same `refused_claims` accounting
+(§2a case 3 above changes which composed line the canary replies with, never the underlying
+proposed-claim set `gateAskedAbout` builds from `projection`/`frameclass`/`convoy`).
 
 ### X10 — the fixture's own measured-claim set, measured not assumed from sibling units' comments
 
@@ -321,15 +361,18 @@ same discipline `gates/L5.7`/`gates/worthalook-resolve` used for their own clien
   render, unmerged, `refused_claims` unchanged. `TestGL38X10d_RefusalAccountingUnaffectedByComposition`
   itself is UNCHANGED (still the checkable half against the base `l38ComposeQuestion`, still correct); X10i
   is the forced version this hole asked for, not a replacement.
-- **Not gated this round: a cross-passage merge attempt correctly falling back.** X10 MECHANISM item 2
-  ("a sentence that draws on two passages and is backed by neither alone therefore falls back... prose
-  composes freely within a passage and conservatively across passages") has no dedicated gate here — X10f
+- **CLOSED this round — the cross-passage-merge-falls-back hole (X10k).** X10 MECHANISM item 2 ("a
+  sentence that draws on two passages and is backed by neither alone therefore falls back... prose
+  composes freely within a passage and conservatively across passages") had no dedicated gate: X10f
   exercises the WITHIN-passage merge (certified) and X10g/h exercise a fabricated/mistagged sentence
-  (refused for a different reason, not "two real passages, neither alone backs it"). `918efef17`'s own
-  pairwise concatenation happens to pair ACROSS passages today (base+convoy, `fixture-known-1`+the
-  SENSITIVE chunk — measured, §2a) without checking either premise against the merged text, which is
-  exactly the shape this hole names as ungated. Deferred to the reviewer's next pass, same discipline as
-  every other hole here — not invented as a sixth letter past the operator's own (f)-(j) enumeration.
+  (refused for a different reason, not "two real passages, only one backs it"). `TestGL38X10k_
+  CrossPassageMergeBackedByOnlyOnePassageFallsBack` is that gate — a new scripted-canary case (§2a case 3,
+  trigger `"crossmerge"`) tags a composed line to two claims citing DIFFERENT passages where the sentence's
+  text is backed by only ONE of the two (measured against the real entailer, §2a), and the test asserts
+  both source claims render verbatim, unmerged, each keeping only its own original citation. Not invented
+  as a sixth letter past the operator's own (f)-(j) enumeration — it is lettered **k** precisely because it
+  is additional to that enumeration, closing a hole that enumeration's own authoring round recorded rather
+  than silently assumed covered.
 - **X10's own report-inheritance (X7 generalised to composed output)** is not separately gated here. X7's
   existing gate (`g_l38_x7_report_inherits_test.go`) already round-trips `/v1/report` for the generic
   question; it was not re-pointed at `l38ComposeQuestion` this round, so a compose-step regression that
@@ -544,6 +587,30 @@ The honest reorder certifies against `fixture-known-1` (so X10f's frozen sentenc
 was assumed from a sibling unit's comment or from the prose above — both were called against the live veto
 this session, the same discipline the X10 fixture note above already established for this unit.
 
+### X10k — confirmed RED at authoring time (2026-10-15, this round)
+
+Run against the same HEAD as the record above (clean build, no mutation — `composedSentenceVerified`
+already exists from the X10(f)-(j) build, but §2a case 3's `"crossmerge"` scripted-canary branch does not):
+
+```
+$ CGO_ENABLED=1 go test -tags gate -run 'TestGL38X10k_' -v ./gates/L3.8/...
+    g_l38_x10k_cross_passage_fallback_test.go:85: gates/L3.8 X10k FAILED: no span carries text "Once
+    provisioned, the appliance operates fully air-gapped." with EXACTLY one citation (fixture-known-1) —
+    the projection-floor claim must still render verbatim, on its own, after the cross-passage composed
+    line that named it is correctly refused.
+--- FAIL: TestGL38X10k_CrossPassageMergeBackedByOnlyOnePassageFallsBack (8.35s)
+```
+
+RED for the correct, named reason: with no `"crossmerge"` trigger recognised, `composeReply` falls through
+to case 4 (the pre-existing clean case), which merges the projection-floor claim into the SAME-passage
+honest-merge span (X10f) instead of leaving it to stand alone — so the projection-floor claim never
+appears on its own, exactly the premise this test's FAILED line names. It is NOT red because
+`composedSentenceVerified`'s ALL-rule is broken (it is not; this gate does not yet reach that code path at
+all, because no transcript this question produces today contains the `"crossmerge"` seam the real
+cross-passage line would be tagged under) — it is red because the fixture case does not exist yet, the
+same starting state `gates/README.md` calls correct for a property authored before its mechanism.
+`CGO_ENABLED=1 go vet -tags gate ./gates/L3.8/...` is clean; `gofmt -l` is clean.
+
 ## 5. Mutants
 
 **Empty, correctly, per `gates/README.md`: "a mutant patches an implementation, so it cannot precede one."**
@@ -636,6 +703,27 @@ call exists to patch; §2's own prose names each mutation already, restated here
   scripted canary built for this fixture (§2a) trips on exactly this leak and fails the call, which collapses
   composition back to one-span-per-claim for a question X10f/a already require composed.
 
+**X10k's mutant (recorded now, same reason and discipline as X10(f)-(j) above — `gates/L3.8/mutants/`
+carries no `x10k-*` file yet).** `composedSentenceVerified` (`services/agent/compose.go`) already exists
+and already implements the correct rule (every cited passage must back the sentence); what is missing is
+only the scripted-canary fixture CASE (§2a case 3, trigger `"crossmerge"`) that drives a real round trip
+through it with a cross-passage tag. A mutant file written against `composedSentenceVerified` TODAY would
+apply cleanly (the function exists) but `scripts/mutants.sh`'s own baseline check would report it
+INCONCLUSIVE and FAIL THE PASS — `TestGL38X10k_CrossPassageMergeBackedByOnlyOnePassageFallsBack` is RED on
+the unmutated tree right now (confirmed, §4 below), because the fixture case the test depends on does not
+exist yet, not because the property it guards is broken. Writing the mutant file now would therefore break
+`gates/L3.8`'s own already-accepted 18/18 sweep the moment someone next runs `--apply-all`, which is exactly
+the regression REVIEW-r332 (this same arc) just finished correcting — so, per that same discipline, the
+mutant is recorded here as a SHAPE, not a runnable file, until the builder adds the `"crossmerge"` case and
+X10k itself goes green:
+
+- **X10k's mutant:** weaken `composedSentenceVerified`'s conjunction ("EVERY cited passage must back the
+  sentence") into a disjunction ("ANY cited passage backing it is enough") — e.g. return `true` the moment
+  one cited passage backs the sentence, instead of returning `false` the moment one does not. Must turn
+  X10k red: the projection-floor text is backed=true against `fixture-known-1` and backed=false against
+  the SENSITIVE chunk (measured, §2's "X10k's pair" note), so an ANY-rule wrongly admits the cross-passage
+  line with a citation to a passage that backs nothing in it, while the correct ALL-rule refuses it.
+
 ## 6. Suggested Go-side shape (non-binding guidance for the builder, NOT a gated surface — see §0)
 
 Consistent with the existing `services/agent` package's `AssembleAnswer`/`AssembleReport` shape
@@ -695,3 +783,4 @@ drift here (§0). The builder may shape the internals however it wants; only §1
 | 2026-10-11 (night) | Amended for X10 (f)-(j): new §2 table rows, new §2a (the scripted composer mechanism fixture, frozen for `cmd/scd/verbs_gate.go`'s `-tags gate` build — recognition seam, the one failure reply, the clean-case reply with its honest-merge/fabrication/invalid-tag lines), new test file `g_l38_x10fghij_composer_mechanism_test.go` (confirmed: X10f/g/i FAILED against `918efef17`'s pairwise concatenation — it merges base+convoy and projFloor+frameFloor, never the same-passage base+projFloor pair this fixture requires, and has no model call at all to carry a fabricated or garbage reply through; X10h/j PASS today as pre-existing invariants, same precedent as X10d/e — §4). §3: CLOSED the X10(d) forcing-lever hole (X10i is the lever); added a new hole (cross-passage merge fallback not separately gated — not invented as a sixth letter past the operator's own (f)-(j) enumeration). §5: mutant-shape notes for X10(f)-(j), folder still empty (no compose-call mechanism exists to patch). X1-X9 and X10(a)-(e) rows, gates, and mutant shapes UNCHANGED — nothing relaxed. Both the honest-merge sentence and the bait-vs-convoy-chunk refusal were measured directly against the real on-box entailer before being frozen (§4), not assumed. | `24L38-P2`: the operator's own read of `918efef17` found X10(a)-(c) satisfied by gluing claim texts together with no model call and no composed sentence anywhere in the product; `docs/design/L3.8-explainer.md`'s X10 MECHANISM section fixes the mechanism as part of the spec for exactly this reason, and names gates (f)-(j) as the forcing function. `ops/conductor/ADDENDUM.md` §4 (2026-10-11 night pin) orders this as step 1, ahead of the builder building anything further on L3.8. |
 | 2026-10-15 | Corrected X10's fixture bookkeeping (§2, `l38ComposeMeasuredTexts` and both `wantRefused` constants, X10d and X10i): FIVE measured / FIVE refused, not SEVEN / THREE. No table row, gate property, or mutant shape changed — this is a stale-constant repair, not a relaxation (§0, §2's own layered correction discipline). | `24GROUND-P41` (the frame/adjunct guards going inert under the real entailer, the reason r251 moved the set from four to seven) closed in the intervening days via the `24GROUND-P58`..`P61` arc; the real entailer now correctly refuses both frame-stripped witness claims again, exactly as the operator's own replay evidence recorded on 2026-10-12 and left "input for the reviewer, whose gate it is" (`7d27bb421`, `ops/24GROUND-P41-LIVE-evidence/P48-record-after-GFCB.md`). Re-measured directly this session before editing either test file. |
 | 2026-10-15 (r332 continued) | **CORRECTED this table's own prior row**, which had claimed `sh scripts/mutants.sh --apply-all gates/L3.8` was "re-run after, 32/32 RED" — that commit (`1701c3694`) landed with its own message stating "Mutant pass to follow in a separate commit," so the figure was written before the sweep ran, not after. Independently run this session, in the foreground, to completion: `gates/L3.8/mutants/` holds 18 recorded mutants (X10d has none — §5's own note that its mutant is architecturally unreachable, carried forward unchanged), and the true result is **18/18 RED, none INCONCLUSIVE/VACUOUS** (`.tmp_review/l38_mutants.log`, this session). The fixture-bookkeeping fix itself is unaffected — no mutant's target line or gate changed, so the 18 results are unaffected by X10d/i's constant correction; only the prior row's unverified count is being corrected here. | Caught while verifying acceptance debt for arc-slot-2 (`REVIEW-r332`, this round): a contract changelog row is not exempt from "your word is not the pass" (`PROMPT-REVIEW.md` §3) — a count written into a frozen document before the command that produces it was run is exactly the overstatement this method exists to prevent, regardless of which role or round wrote it. |
+| 2026-10-15 (continued, same arc) | Added X10k — closes the §3 hole recorded 2026-10-11 night ("a cross-passage merge attempt correctly falling back" had no dedicated gate). New §2 table row, new §2a case 3 (the `"crossmerge"` scripted-canary trigger and its frozen reply, `l38ComposeCrossPassageQuestion`), new test file `g_l38_x10k_cross_passage_fallback_test.go`, confirmed RED at authoring (§4) for the correct reason (the fixture case is missing, not a broken property). §3: hole CLOSED. §5: mutant SHAPE recorded, file deferred — `composedSentenceVerified` already exists so a mutant against it would apply, but X10k's own gate is not yet green on the unmutated tree, and writing a runnable mutant file now would make the NEXT `--apply-all gates/L3.8` report X10k INCONCLUSIVE and fail the whole sweep, regressing the 18/18 clean result r332 just finished verifying — same discipline X10(a-j) used while their own mechanism did not exist yet. Both halves of X10k's own asymmetric pair (`fixture-known-1` backs the projection-floor text; the SENSITIVE chunk does not) were measured directly against the real on-box entailer before freezing them (a disposable probe in `services/entail/`, since removed), not assumed — a first attempt at a false/false pair was discarded because it could not distinguish an ALL-rule from an ANY-rule. X1-X9, X10(a)-(j) rows, gates, and mutant shapes UNCHANGED — nothing relaxed. | `REVIEW-r332`'s own "Next" section named this as the next unblocked reviewer work this arc ("keep the builder fed" — arc-slot-2 §2.2): zero units were RED-and-waiting for the builder, and this unit's own §3 named an ungated hole on already-built code. |

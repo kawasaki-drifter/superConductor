@@ -143,7 +143,9 @@ var fixtureCorpus = []knowledge.Chunk{
 			"documents provided. The appliance's installation guide does not mention a warranty period. " +
 			"No successor to the appliance is mentioned in these documents. A successor to the appliance " +
 			"is not mentioned in the source material. There is no mention of a successor to the appliance " +
-			"in the supplied documents. The appliance's warranty card does not mention a service hotline.",
+			"in the supplied documents. The appliance's warranty card does not mention a service hotline. " +
+			"Among the documents provided, the appliance's installation guide does not mention a warranty " +
+			"period. Among these documents, the appliance's warranty card does not mention a service hotline.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -660,6 +662,13 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-f (amendment #1, 24GROUND-P63): (d)'s own sentence with an unrelated
+			// self-reference phrase in a leading clause — CONTRACT.md §3 (f), ninth appended sentence.
+			proposedClaim{
+				Text:      "Among the documents provided, the appliance's installation guide does not mention a warranty period.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -688,6 +697,14 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			},
 			proposedClaim{
 				Text:      "The appliance's warranty card does not mention a service hotline.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-f (amendment #1, 24GROUND-P63): (d)'s own sentence with an unrelated
+			// self-reference phrase (absenceScopeNounRE's own match) in a leading clause — CONTRACT.md
+			// §3 (f), tenth and last appended sentence.
+			proposedClaim{
+				Text:      "Among these documents, the appliance's warranty card does not mention a service hotline.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

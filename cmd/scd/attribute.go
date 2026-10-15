@@ -308,12 +308,35 @@ var absenceScopeNounRE = regexp.MustCompile(
 
 // assertsAbsence reports whether claim asserts that the CORPUS/CONTEXT/DOCUMENTS PROVIDED — the search
 // scope itself, not some other named artifact within it — lack some content. Two independent axes, both
-// required (CONTRACT.md §0/§3): WHICH PHRASINGS count (absenceMarkers' substring list, plus the three
-// regex shapes above it) and WHAT THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers, plus
-// absenceScopeNounRE's structural widening, 24GROUND-P59). Neither alone is this property — see the var
-// docs above for what each alone misses.
+// required (CONTRACT.md §0/§3), evaluated against THE SAME CLAUSE (24GROUND-P63, G-ABSCAP-f/G-ABSSCO-f):
+// WHICH PHRASINGS count (absenceMarkers' substring list, plus the three regex shapes above it) and WHAT
+// THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers, plus absenceScopeNounRE's structural
+// widening, 24GROUND-P59). Neither alone is this property — see the var docs above for what each alone
+// misses. Clause-scoped, not whole-claim: a self-reference phrase in one clause (e.g. a leading "Among
+// the documents provided,") must not cap an absence verb in a DIFFERENT clause that is genuinely
+// predicated of some other named sub-artifact (CONTRACT.md §3 (f)) — the prior whole-claim containment
+// check could not tell "mentioned anywhere in this string" apart from "governs the same absence this
+// verb asserts", which is exactly the proxy gap 24GROUND-P63 measured against both accepted controls (d).
 func assertsAbsence(claim string) bool {
-	lower := strings.ToLower(claim)
+	for _, clause := range absenceClauses(claim) {
+		if clauseAssertsAbsence(clause) {
+			return true
+		}
+	}
+	return false
+}
+
+// absenceClauses splits claim on commas and semicolons — the delimiter both 24GROUND-P63 fixture shapes
+// (G-ABSCAP-f/G-ABSSCO-f's leading self-reference clause) use to separate an unrelated clause from the
+// one the absence verb actually governs. A claim with no such delimiter (every (a)-(d) fixture in both
+// units) yields exactly one clause — the claim's full text — so existing behaviour is unchanged for them.
+func absenceClauses(claim string) []string {
+	return strings.FieldsFunc(claim, func(r rune) bool { return r == ',' || r == ';' })
+}
+
+// clauseAssertsAbsence runs assertsAbsence's own two-axis check against a single clause's text.
+func clauseAssertsAbsence(clause string) bool {
+	lower := strings.ToLower(clause)
 	hasAbsenceShape := false
 	for _, m := range absenceMarkers {
 		if strings.Contains(lower, m) {
@@ -322,14 +345,14 @@ func assertsAbsence(claim string) bool {
 		}
 	}
 	if !hasAbsenceShape {
-		hasAbsenceShape = absenceBareNegMention.MatchString(claim) ||
-			absenceExistentialNoMention.MatchString(claim) ||
-			absencePassiveNoMention.MatchString(claim)
+		hasAbsenceShape = absenceBareNegMention.MatchString(clause) ||
+			absenceExistentialNoMention.MatchString(clause) ||
+			absencePassiveNoMention.MatchString(clause)
 	}
 	if !hasAbsenceShape {
 		return false
 	}
-	return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(claim)
+	return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)
 }
 
 // Phase 2b's question-relevance gate (24RETR-P4): DETERMINISTIC, not the incumbent entailer — the

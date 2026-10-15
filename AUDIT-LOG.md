@@ -8326,3 +8326,83 @@ veto sits upstream of whichever backend `backing.backs` wraps); Finding 2's back
 from both CONTRACTs' own §1, not re-derived. `sh scripts/citations.sh --check` violations=0.
 `sh scripts/lineage.sh --check` violations=0. `TestG09` PASS. `CGO_ENABLED=1 go build ./...` clean. Full
 detail: `AUDIT-FINDINGS-2026-10-15-PROVER225.md`.
+
+## 2026-10-15 -- PROVER PASS 226 (out-of-loop falsifier) at HEAD `fb35fc547` (previous pass: 225 at `ba31c1dcd`)
+
+**Units/commits since pass 225 (`ba31c1dcd..fb35fc547`, 19 commits):** three units newly ACCEPTED --
+`gates/grounding-fronted-lead` (FRL-1, `3b2a1f7b2`), `gates/grounding-frame-clause-boundary` FCB-11/12 and
+`gates/grounding-scope-purpose-noun` SPN-1/2 (both `21e4e5841`). One finding-arc fully CLOSED --
+`24GROUND-P65` amendments #4 (`G-ABSCAP/-SCO-k`, `ffa0394f7`) and #5 (`G-ABSCAP/-SCO-l/-m`, `9501547e9`).
+`gates/report-scoped-retrieval` (`24REPORT-P1`) gated (`f32dfca42`) but not yet built -- the builder's own
+uncommitted in-progress attempt sits in the working tree, not falsifiable yet. One auditor pass
+(`16487c8d0`, `24META-OBS-3`, already OPEN, not prover lane). Two operator replay-addendum commits read, not
+re-run (a live-corpus instrument, not a gate).
+
+Re-derived `assertsAbsence`'s own two-branch design from the property rather than re-running the existing
+fixture rows -- the exact discipline that found `24GROUND-P65` is applied one branch over. **Finding:
+`24GROUND-P66` (MED, over-refusal)** -- `assertsAbsence` deliberately scopes axis 2 two different ways
+depending on which axis-1 verb shape matched: ACTIVE-TRANSITIVE ("does not mention") is CLAUSE-scoped
+(`activeTransitiveSubject`, the whole `24GROUND-P63`-`65` arc's own fix target); IMPERSONAL (passive "no X is
+mentioned", bare "is not mentioned", existential "no mention of") is deliberately CLAIM-WIDE
+(`claimHasSelfReference`, OR'd over every clause -- amendments #2/#3's own fix for the g/h/i under-cap shape).
+The code's own comment defends the claim-wide choice by saying impersonal shapes "name no subject at all" --
+true for GRAMMATICAL subject, false for the sub-artifact referent an impersonal passive still names via its
+own prepositional object ("no X is mentioned IN THE WARRANTY CARD"). No control row in either sibling
+CONTRACT has ever tested this: every non-vacuity/combined control across all five amendments, both units,
+uses "does not mention" exclusively, which `clauseAbsenceShape` classifies active-transitive FIRST
+(`attribute.go:419-423`) -- the impersonal branch's own combined-control case was never exercised. MEASURED,
+disposable in-package probes (`cmd/scd` package `main`; `api/grounding` package `grounding`; both written,
+run, deleted, `git status --short` clean before/after): four impersonal-verb constructions, each scoring
+`ChunkEntailmentScore == 1.0` (verbatim, directly measured against `NewLexicalVeto`) and each wrongly capped
+(`assertsAbsence == true`) against the real, unmodified function -- e.g. `"No warranty period is mentioned in
+the installation guide, which is one of the documents provided."` A known-good active-transitive control
+(`G-ABSCAP-j`'s own sentence) measured alongside, correctly stays uncapped, confirming isolation. Reproduces
+identically on `gates/grounding-absence-scope`'s own structural-regex axis, confirming the gap is in the
+shared `assertsAbsence`/`clauseHasSelfReference` mechanism, not one sibling's axis-2 implementation.
+Reachability at least as natural as the arrangements this window's own amendment #5 just closed -- "according
+to the documents provided" is a routine attribution hedge, arguably MORE likely on a passive construction
+than the active phrasing every existing control row happens to use. Fix shape (not prescribed): give the
+impersonal branch the same referent-awareness `activeTransitiveSubject` already gives the active-transitive
+branch, rather than a sixth punctuation/word-anchored patch.
+
+Spot-checked the three newly-accepted units' own claimed guarantees rather than trusting the acceptance
+commits. `grounding-scope-purpose-noun`'s CONTRACT §6 claims a measured regression risk against
+`grounding-fronted-redundancy`'s `ctl_dropped` and `grounding-premise-construction`'s `ctl_moved_primarily`;
+re-ran all seven affected gate suites together, live -- all GREEN, the claim holds live, not only on paper.
+Read `grounding-fronted-lead` and `grounding-frame-clause-boundary` FCB-11/12 in full looking for an unnamed
+gap the same way `24GROUND-P66` was found; both CONTRACTs are unusually self-documenting about their own
+residuals (the "and"-half coordinate-clause boundary, the bare "However," lead, the factive-reporting-clause
+shape, the N=3 coordinator-word axis) and every gap this pass could construct by hand was already named
+there -- no fresh finding filed against either, recorded as checked rather than silently skipped.
+
+**§3 tripwires:** deterministic `just tripwire` subset GREEN, exit 0. LIVE tripwires (`TestG12a`/`TestG13e`,
+the `operator-runtime`/`provision` LIVE block, the `L2.3` SE-resident twin arm) UNREACHABLE-PER-ROUND,
+unchanged -- no on-box live hardware access this sandbox. Mandatory per-commit checks re-run before AND after
+the `OPEN-FINDINGS.md` append: `citations.sh --check` violations=0, `lineage.sh --check` violations=0,
+`TestG09` PASS, `CGO_ENABLED=1 go build ./...` clean. `OPEN-FINDINGS.md` line count 497->498, exactly one row.
+
+**Probe classes run:** (1) orientation diff against pass 225's recorded HEAD (19 commits), separating three
+accepted units, one closed finding-arc, and one gated-but-unbuilt unit from two non-gate operator commits.
+(2) mechanism re-derivation from the property (the code's own branch-split justification), not the fixture.
+(3) disposable white-box execution probes on both axis-2 implementations, each with a known-good control
+measured alongside. (4) verbatim-quote backend-independence re-confirmation against the real, unmodified
+`NewLexicalVeto`. (5) live cross-unit regression re-run (seven gate suites together) rather than trusting an
+acceptance commit's claimed count. (6) full-CONTRACT read of the other two newly-accepted units for an
+unnamed gap. (7) mandatory §3 tripwire re-execution plus the four per-commit integrity checks, before/after
+the append.
+
+**Cleared this pass:** `24GROUND-P65` (amendments #4/#5, all four new gate rows, both sibling units) --
+re-run live, holds. `grounding-fronted-lead`/`grounding-frame-clause-boundary` FCB-11/12 -- read in full, no
+fresh gap beyond named residuals. The seven-gate cross-unit regression set `grounding-scope-purpose-noun`
+claims -- confirmed green together, live.
+
+**What this pass could NOT do:** execute through the real on-box NLI entailer (no on-box model access) --
+backend-independence for `24GROUND-P66`'s verbatim-quote construction cited from both CONTRACTs' own §1, not
+re-derived. A real `/tmp` tree copy (blocked outright this sandbox, substituted the in-package
+disposable-probe convention). Falsify `gates/report-scoped-retrieval` -- gated but not yet accepted, nothing
+built to falsify; named as the next pass's own fresh seam (new SQL `IN (...)` construction on a
+user-influenced `doc_id` list) worth an injection probe once it lands. Re-run the operator's own
+replay-addendum record-set measurements -- a live-corpus instrument, not a gate; re-running it would
+duplicate, not falsify, a measurement already executed this window. `sh scripts/citations.sh --check`
+violations=0. `sh scripts/lineage.sh --check` violations=0. `TestG09` PASS. `CGO_ENABLED=1 go build ./...`
+clean. Full detail: `AUDIT-FINDINGS-2026-10-15-PROVER226.md`.

@@ -1116,7 +1116,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// AssembleExplanation call streamAnswer uses, over rep.Lines/proposed instead of ans.Claims/proposed.
 	// Not a second, looser classifier (X7's own named mutant risk): one function, one home.
 	explanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines, back,
-		request, nil)
+		request, e.composeFunc(ctx, model))
 
 	sw.event("result", wireReport{
 		Kind:          string(rep.Envelope.Kind),

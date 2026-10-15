@@ -1,4 +1,4 @@
-# Deploy PENDING — the dogfood bundle (absence cap + scope, roster at boot, thread retrieval fusion, verdict sharing, posture, nested-corpus refusal), from plain main — built 2026-10-14 10:1x
+# Deploy PENDING — the dogfood bundle (absence cap + scope, roster at boot, thread retrieval fusion, verdict sharing, posture, nested-corpus refusal), from plain main — built 2026-10-14 10:1x — INSTALLED 2026-10-15 09:33–09:36 on the operator's sentence (see `ops/DEPLOY-WINDOW-RECORD-2026-10-15-dogfood.md`)
 
 Written by the operator's session hand. The appliance runs the 2026-10-13 20:09 bundle (`7da49d359`,
 `ops/DEPLOY-WINDOW-RECORD-2026-10-13-thread-fix.md`). Installing needs the operator's own sentence.

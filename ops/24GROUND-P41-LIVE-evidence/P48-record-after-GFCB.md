@@ -247,3 +247,15 @@ controls. Original set 11 of 13 and 3 of 3. `gates/L3.8` X10d/X10i red as before
 residual 15's N=2 measurement — so this family is not yet closed. Also since the last addendum: `docs/07` rev 4
 (`f9fdfe5ca`, D-40 applied on the operator's 20:41 word) retires `downgrade_reason` for `citation_withheld`;
 the builder wired it at `8a1104624` (replayed separately, next addendum).
+
+## Addendum, 01:50 on 15 Oct BST: after the `citation_withheld` wiring (`8a1104624`, D-40)
+
+Replays at `510fb137f` (includes `8a1104624`, the builder's wiring of D-40 — `downgrade_reason` retired for the
+presence-keyed `citation_withheld` bool across `api/grounding/support.go`, `services/agent` and `cmd/scd/verbs.go`,
+with the six RED units behind it; `gates/grounding-absence-cap` and `-scope` accepted by r320 at `64f1b8590`,
+10/10 mutants, so `24GROUND-P58`/`P59` are closed): **held.** Record 10 of 46 supported admitted, 8 of 8
+unsupported refused; 205 of 343. Candidate set 2 of 38 (rows 07, 12), 0 of 14 controls. Original set 11 of 13 and
+3 of 3. `gates/L3.8` X10d/X10i red as before. As expected for a wire-field rename: nothing about which claims are
+admitted changes, only how a withheld citation is reported. Also closed in this range: `24SERVE-P3` (probe body
+→ pinned model, one token; r322 `fed2ed688`). Open from the provers: `24GROUND-P62`, `24GROUND-P63` (absence
+axis-2 whole-claim containment, pass 223).

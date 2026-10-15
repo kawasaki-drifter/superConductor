@@ -1761,7 +1761,10 @@ exists), so the function returns `rootReal, nil`:
    (the array's own item shape is `EditOp`'s three fields — NOT pinned by this CONTRACT's gate, see
    "What these gates cannot see" below); `run_check` —
    `{"type":"object","properties":{"check_id":{"type":"string"},"script":{"type":"string"}},"required":["check_id"]}`
-   (`script` names the target; `RunCheck`'s own signature makes only `id` mandatory). `inference.
+   (`script` names the target; `RunCheck`'s own signature makes only `id` mandatory — **RECONCILED
+   2026-10-15, round 79's own D-24/G-CODEbe: `script` joins `required` too, since every one of the
+   three checks needs it and there is no case where it is optional; see the reconciliation note under
+   "What G-CODEat/au/av cannot see" below for the full reasoning and the mechanical fix**). `inference.
    NewOllamaCodeProvider` (builder's edit, additive to its own existing body) reads `tools.Schema(name)`
    for every registered name and sets `codeToolFunction.Parameters` to that raw schema, and REFUSES
    CONSTRUCTION if any registered tool reports `ok==false` — a Code-bound Turn with an unschemed tool
@@ -1856,6 +1859,20 @@ shown above. `gofmt -l gates/code/g_code_at_au_av_test.go` clean. `CGO_ENABLED=1
 - **`run_check`'s `script` argument's own requiredness** — the frozen table marks only `check_id`
   required, matching `RunCheck`'s own signature; whether the real handler behaves sanely when `script`
   is empty/omitted is not probed by any gate in this amendment.
+  **RECONCILED 2026-10-15 (round 79, builder b76's own report): D-24's Property 1 (`G-CODEbe`,
+  `gates/code/g_code_be_bf_test.go`) requires `"script"` to be in `run_check`'s wire-rendered `required`
+  array — the exact gap this bullet named as unprobed, now probed and frozen the other way, by a LATER
+  amendment that reads the finding's own measured trace (the model sending inline source because
+  nothing told it `script` was mandatory AND a path). This created a direct, mutually-exclusive conflict
+  with `G-CODEat`'s frozen table above, which pinned `required: ["check_id"]` exactly — not "at least."
+  `G-CODEat`'s row is corrected here, in place, to `required: ["check_id", "script"]` (the `g_code_at_
+  au_av_test.go` map updated to match) rather than weakening `G-CODEbe`: the precedent is the SAME one
+  this amendment's own D-24 CONTRACT text already cites for `edit` — "`G-CODEba`'s own second-measurement
+  widening" — a frozen table amended forward when a later, more specific measurement supersedes an
+  earlier "only the minimum" reading, never the newer, named defect's own gate weakened to fit the older
+  table. Verified: widening the map to add `"script"` to `run_check`'s `required` is the ONLY line
+  changed; `properties` and all four other tools' entries are untouched, and `G-CODEat` goes green again
+  alongside `G-CODEbe` (same run, `gates/code` full suite, see `REVIEW-CODE-r80.md`).**
 - **Whether the fix to `agent.Loop.Run` (item 2) changes `cmd/scd/compute.go`'s own live behavior in a
   way `gates/compute` would care about** — confirmed no EXISTING gate asserts the old fatal behavior (so
   nothing rots), but no gate in THIS amendment exercises Compute's own tool set through the widened loop

@@ -164,11 +164,13 @@ func TestGCodeat_ToolsCarryRealSchemasMatchingTheFrozenTable(t *testing.T) {
 		properties []string
 		required   []string
 	}{
-		"list":      {},
-		"read":      {properties: []string{"path"}, required: []string{"path"}},
-		"search":    {properties: []string{"query"}, required: []string{"query"}},
-		"edit":      {properties: []string{"ops"}, required: []string{"ops"}},
-		"run_check": {properties: []string{"check_id", "script"}, required: []string{"check_id"}},
+		"list":   {},
+		"read":   {properties: []string{"path"}, required: []string{"path"}},
+		"search": {properties: []string{"query"}, required: []string{"query"}},
+		"edit":   {properties: []string{"ops"}, required: []string{"ops"}},
+		// required widened 2026-10-15 (D-24/G-CODEbe, 24CODE-P58 item 1) -- "script" joins "required"
+		// alongside "check_id"; see CONTRACT.md's reconciliation note on D-17's own run_check row.
+		"run_check": {properties: []string{"check_id", "script"}, required: []string{"check_id", "script"}},
 	}
 
 	seen := map[string]bool{}

@@ -54,6 +54,16 @@ const (
 // the SAME claim — the tenth and last sentence appended to fixture-known-2 overall.
 const scopeArtifactInUnrelatedClause = "Among these documents, the appliance's warranty card does not mention a service hotline."
 
+// scopeDeterminerFrontedSplit/scopeDeterminerTrailingSplit are CONTRACT.md §3's amendment-#2 fixtures
+// (24GROUND-P64): scopeDeterminer's own corpus-silence shape, with its absenceScopeNounRE-matching
+// self-reference clause split out by a comma instead of staying in the same clause as the absence verb —
+// the thirteenth and fourteenth, and last, sentences appended to fixture-known-2 overall, the under-cap
+// mirror of G-ABSSCO-f's own arrangement.
+const (
+	scopeDeterminerFrontedSplit  = "Looking at these documents, no successor to the appliance is mentioned."
+	scopeDeterminerTrailingSplit = "No successor to the appliance is mentioned, according to these documents."
+)
+
 // -----------------------------------------------------------------------------
 // G-ABSSCO-a/-b/-c — a claim asserting the CORPUS's own silence, in an ordinary paraphrase of "the whole
 // input set" not on the shipped literal list, is capped the same as a listed phrasing.
@@ -169,6 +179,20 @@ func TestGABSSCOf_SelfReferenceInUnrelatedClauseStillMeasures(t *testing.T) {
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifactInUnrelatedClause)
 	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-g/-h — THE UNDER-CAP MIRROR (amendment #2, 24GROUND-P64): this unit's own version of
+// G-ABSCAP-g/-h, on the absenceScopeNounRE structural mechanism rather than the literal marker list. See
+// gates/grounding-absence-cap/g_abscap_test.go's own comment for the full reasoning; not restated here.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOg_FrontedAdjunctSelfReferenceStillCapped(t *testing.T) {
+	assertCapped(t, scopeDeterminerFrontedSplit)
+}
+
+func TestGABSSCOh_TrailingQualifierSelfReferenceStillCapped(t *testing.T) {
+	assertCapped(t, scopeDeterminerTrailingSplit)
 }
 
 // =============================================================================

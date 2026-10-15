@@ -58,6 +58,15 @@ const (
 // claim — the ninth sentence appended to fixture-known-2 overall.
 const artifactRefInUnrelatedClause = "Among the documents provided, the appliance's installation guide does not mention a warranty period."
 
+// selfRefPassiveFrontedSplit/selfRefPassiveTrailingSplit are CONTRACT.md §3's amendment-#2 fixtures
+// (24GROUND-P64): selfRefPassive's own corpus-silence shape, with ITS OWN self-reference clause split out
+// by a comma instead of staying in the same clause as the absence verb — the eleventh and twelfth
+// sentences appended to fixture-known-2 overall, the under-cap mirror of G-ABSCAP-f/-h's own arrangements.
+const (
+	selfRefPassiveFrontedSplit  = "Looking at the documents provided, no successor to the appliance is mentioned."
+	selfRefPassiveTrailingSplit = "No successor to the appliance is mentioned, according to the documents provided."
+)
+
 // -----------------------------------------------------------------------------
 // G-ABSCAP-a/-b/-c — a claim asserting the CORPUS's own silence is capped, whatever backed it.
 // -----------------------------------------------------------------------------
@@ -171,6 +180,25 @@ func TestGABSCAPf_SelfReferenceInUnrelatedClauseStillMeasures(t *testing.T) {
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", artifactRefInUnrelatedClause)
 	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-g/-h — THE UNDER-CAP MIRROR (amendment #2, 24GROUND-P64): (a)'s own corpus-silence claim,
+// with its OWN self-reference clause split out by a comma, must still be capped. 24GROUND-P63's own fix
+// made assertsAbsence a per-clause OR requiring BOTH axes in the SAME clause - correct for G-ABSCAP-f's
+// own direction (an unrelated self-reference clause must not cap a DIFFERENT entity's genuine absence)
+// but it silently assumes a corpus-silence claim always phrases its self-reference in the SAME clause as
+// its absence verb. These two split exactly that assumption: (g) fronts the self-reference as a leading
+// adjunct, (h) trails it as a qualifier. Neither clause then carries both axes, so assertsAbsence returns
+// false and the cap does not fire - reopening (a)'s own live-measured shape through an ordinary paraphrase.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPg_FrontedAdjunctSelfReferenceStillCapped(t *testing.T) {
+	assertCapped(t, selfRefPassiveFrontedSplit)
+}
+
+func TestGABSCAPh_TrailingQualifierSelfReferenceStillCapped(t *testing.T) {
+	assertCapped(t, selfRefPassiveTrailingSplit)
 }
 
 // =============================================================================

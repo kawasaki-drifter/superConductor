@@ -19,6 +19,7 @@ then `P51`, then the hand halts/re-sweeps/starts run-3. Proposal retracted here,
 substance is already decided and leaving it OPEN would misstate the state to the next pass — see
 `ops/conductor/ADDENDUM.md` §0.)
 
+(D-C13 [`surface/code`, `24CODE-P57`] ruled 2026-10-15 06:35 by the operator's hand (delegated) — both halves: transcript windowing (superseded `edit` `data` → reference; old tool results capped) AND a pre-send token-estimate bound against `turnContextWindow − maxTurnTokens` with a visible Turn error; after P56's rebuild, before P55 and run-4 — see DECISIONS-LOG.md)
 (D-C11 [`surface/code`, `24CODE-P50`] ruled 2026-10-14 19:51 by the operator's hand (delegated) — (1) `wrapCodeToolsForCheckID` carries schemas across (gate G-CODEay rides the real handler path); (2) driver records status/detail per row and closes the session after every task (G-CEVAL-g); (3) `provision-loadout.sh` digest for multi-layer manifests (gemma4:31b-it-qat); run-2 VOID, run-3 after re-sweep — see DECISIONS-LOG.md)
 
 (D-C10 [`surface/code`, `24CODE-P48`] ruled 2026-10-14 17:52 by the operator's hand (delegated) — frozen nested `ops[]` schema (`op` enum, `path`, `data`; `required` op+path), handler presence check (`create`/`modify` without a `data` KEY is refused, all-or-nothing per call; explicit "" truncates), gates G-CODEaw/ax; one arc, precedes run-2; D-18 after — see DECISIONS-LOG.md)

@@ -8153,3 +8153,53 @@ discipline followed: 484->485 lines, exactly one row added (`24GROUND-P62`). `sh
 --check` violations=0 (re-run after the append). `sh scripts/lineage.sh --check` violations=0. `TestG09`
 PASS, confirmed after the append. `CGO_ENABLED=1 go build ./...` clean. Full detail:
 `AUDIT-FINDINGS-2026-10-14-PROVER222.md`.
+
+## 2026-10-15 -- PROVER PASS 223 (out-of-loop falsifier) at HEAD `1c9226441` (previous pass: 222 at `a8f983359`)
+
+**Units accepted since pass 222 (`a8f983359..1c9226441`, 9 commits):** `24GROUND-P61` (FCB-9/FCB-10,
+`gates/grounding-frame-clause-boundary`) accepted at `2b8a46232`/`b120d598f`, 8/8 mutant pass. `24GROUND-P58`/
+`P59` (`gates/grounding-absence-cap`/`gates/grounding-absence-scope`) accepted at `64f1b8590`, 10/10 mutant
+pass. `D-40`'s `citation_withheld` bool wired across both plus three siblings (`8a1104624`). `24SERVE-P3`
+(`gates/posture` model-server body-realistic) GATED and GREENED (`5d90c2c52`/`2197a331e`/`1c9226441`) but
+**not yet reviewer-accepted** -- out of scope for unit-falsification this pass.
+
+Falsification went to the two newly-accepted `24GROUND-P58`/`P59` units. One finding filed:
+`24GROUND-P63` (MED) -- `assertsAbsence`'s axis-2 self-reference check is a whole-claim containment test,
+not a predicate-scope test: a claim combining both units' own control-(d) sentence (a genuinely-backed,
+named-sub-artifact absence) with an unrelated self-reference phrase in a different clause of the SAME claim
+is wrongly capped to `ungrounded` -- the exact failure both CONTRACTs' own non-vacuity control exists to
+prevent, reproduced one clause away. Measured reachable through the deployed lexical default directly
+(`ChunkEntailmentScore` scores the combined claim `1.0000` verbatim) -- stronger reachability than this
+window's other grounding findings (`24GROUND-P60`/`P61`/`P62`, each "not reachable through the deployed
+default"), no backend-specific escape required.
+
+**§3 tripwires:** deterministic `just tripwire` subset GREEN (run twice, both exit 0). LIVE tripwires
+(`TestG12a`/`TestG13e`) UNREACHABLE-PER-ROUND, unchanged, cited at `24META-P6` per `D-41` rather than
+re-derived. Mandatory per-commit checks re-run (both before AND after the `OPEN-FINDINGS.md` append):
+`citations.sh --check` violations=0, `lineage.sh --check` violations=0, `TestG09` PASS, `go build ./...`
+clean.
+
+**§4b (intent pass): RUN this pass** -- fourth consecutive gap (219-222) closed per pass 222's own
+recommendation. Re-read `docs/00-PRODUCT.md` §1-3 fresh from the file; no drift found in my own working
+summary. Traced every unit active this window (`24GROUND-P58`/`P59`, the FCB arc, `24SERVE-P1`/`P2`/`P3`)
+to a `docs/00` §3 invariant directly, no chain bottoming out in loop-introduced scaffolding. No drift
+candidate filed.
+
+**Probe classes run:** (1) mandatory §3 tripwire re-execution, twice, plus the three per-commit checks,
+before and after the append. (2) white-box in-package execution probe isolating a CONTRACT's own named
+risk (§0's "false POSITIVE" warning) by constructing the exact combination neither unit's fixtures tried.
+(3) cross-backend reachability check (lexical veto score measured directly, not assumed from the project's
+own backend-independence argument). (4) §4b intent re-read from the frozen file, not working memory.
+
+**Cleared this pass:** the control-(d) sentences, unmodified, for both units -- re-confirmed
+`assertsAbsence==false`, the baseline the combined cases diverge from. `gates/grounding-absence-cap/...`
+and `gates/grounding-absence-scope/...` both re-run PASS post-probe, unaffected.
+
+**What this pass could NOT do:** a real `/tmp` tree-copy (blocked outright, substituted the in-tree
+disposable-probe workaround in both `cmd/scd` and `api/grounding`). A `/tmp` backup of `OPEN-FINDINGS.md`
+(same block, substituted line-count-preserving-append: 485->486, exactly one row added, `24GROUND-P63`).
+Live confirmation under the real on-box NLI entailer (no on-box model access this sandbox; backend-
+independence argument cited from both CONTRACTs' own §1, not re-derived). Further falsification of
+`24SERVE-P3` (not yet accepted this pass). `sh scripts/citations.sh --check` violations=0 (re-run after the
+append). `sh scripts/lineage.sh --check` violations=0. `TestG09` PASS, confirmed after the append.
+`CGO_ENABLED=1 go build ./...` clean. Full detail: `AUDIT-FINDINGS-2026-10-15-PROVER223.md`.

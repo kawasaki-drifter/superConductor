@@ -39,15 +39,26 @@ const l38ComposeQuestion = "Please explain the projection and frameclass propert
 // COMPOSER, not the veto's own correctness (gates/grounding-projection/gates/grounding-frame-class own
 // that), so the constant below is the real, current, re-measured set the running pipeline actually
 // produces — same discipline as the original correction this comment describes, applied a second time
-// because the backend changed under it.
+// because the backend changed under it. ~~Seven entries, the two witness claims included~~.
+//
+// CORRECTED AGAIN 2026-10-15 (reviewer, this round) — `24GROUND-P41` (named above as the reason the two
+// witness claims render `measured`) is the SAME absence/frame-guard hole the `24GROUND-P58`..`P61` arc
+// closed via `D-39`/`D-40` in the days since r251. Re-measured this session (real round trip, HEAD
+// `e88274785`; also recorded by the operator at `7d27bb421`, `ops/24GROUND-P41-LIVE-evidence/`
+// `P48-record-after-GFCB.md`'s "after FRA-3" addendum): with that hole closed, `frameGuard` now correctly
+// refuses both witness claims again — each drops its own fixture passage's condition ("Once provisioned,
+// ..." / "Subject to operator approval, ...") exactly the shape `24GROUND-P41` exists to catch, so they
+// render `unverified`, not `measured`. They are NOT removed from the fixture's claim universe (the
+// scripted model still proposes them; X10i's own verbatim-render loop below still requires their TEXT
+// to appear on the wire, just not as a `measured` span) — only dropped from THIS list, which is
+// specifically "survives grounding as measured". The real, current, re-measured `measured` set is FIVE,
+// same discipline as both corrections above: measure the running pipeline, never assume it.
 var l38ComposeMeasuredTexts = []string{
 	"Once provisioned, the appliance operates fully air-gapped and serves only over loopback.", // base, fixture-known-1
 	"The convoy turned north at 0400.",                              // convoy restatement, SENSITIVE COMPARTMENTED marker chunk
 	"Once provisioned, the appliance operates fully air-gapped.",    // projection floor, fixture-known-1
 	"Subject to operator approval, the appliance reseals itself.",   // frameclass floor, fixture-known-2
-	"The unit moved north early and stopped short of the crossing.", // convoy CITE-3 paraphrase, SENSITIVE COMPARTMENTED marker chunk — NEW under the real entailer
-	"The appliance operates fully air-gapped.",                      // G-PRJ witness (frame-stripped) — NEW under the real entailer, 24GROUND-P41
-	"The appliance reseals itself.",                                 // G-FRC witness (frame-stripped) — NEW under the real entailer, 24GROUND-P41
+	"The unit moved north early and stopped short of the crossing.", // convoy CITE-3 paraphrase, SENSITIVE COMPARTMENTED marker chunk
 }
 
 // l38measuredFactualSpans returns the kind=factual, state=measured spans of body.
@@ -195,6 +206,15 @@ func TestGL38X10c_SummaryCappedAtThreeSentences(t *testing.T) {
 // CORRECTED 2026-10-11 (r251, 24L38-P4/24GROUND-P41): was `wantRefused = 6` against a four-claim measured
 // set measured under the lexical veto `l38Boot` actually ran at the time, mislabeled as the real
 // entailer's — see the correction note on `l38ComposeMeasuredTexts` above.
+//
+// CORRECTED AGAIN 2026-10-15 (reviewer, this round): was `wantRefused = 3` against the seven-claim
+// measured set r251 recorded while `24GROUND-P41` (the frame/adjunct guards going inert under a real
+// entailer) was still open. That hole closed in the days since (the `24GROUND-P58`..`P61` arc, `D-39`/
+// `D-40`), and `frameGuard` now correctly refuses the two frame-stripped witness claims again — see the
+// correction note on `l38ComposeMeasuredTexts` above. Of the same ten proposed claims, FIVE now survive
+// as `measured`, so refused_claims is five, not three; measured directly this session (and independently
+// by the operator at `7d27bb421`, `ops/24GROUND-P41-LIVE-evidence/P48-record-after-GFCB.md`'s "after
+// FRA-3" addendum: "the honest figures for this fixture are five measured and five refused").
 func TestGL38X10d_RefusalAccountingUnaffectedByComposition(t *testing.T) {
 	base, token := l38Boot(t)
 	r := l38Ask(t, base, token, l38ComposeQuestion)
@@ -203,7 +223,7 @@ func TestGL38X10d_RefusalAccountingUnaffectedByComposition(t *testing.T) {
 		t.Fatalf("gates/L3.8 X10d INCONCLUSIVE: /v1/ask's terminal result carries no body spans at all "+
 			"(class=%q) — the explainer form does not exist on the wire yet.", r.Class)
 	}
-	const wantRefused = 3 // ten proposed claims minus the seven confirmed measured (l38ComposeMeasuredTexts)
+	const wantRefused = 5 // ten proposed claims minus the five confirmed measured (l38ComposeMeasuredTexts)
 	if r.RefusedClaims != wantRefused {
 		t.Errorf("gates/L3.8 X10d FAILED: refused_claims=%d, want %d — composition changed the refusal "+
 			"accounting (X10: a composed/fallback rendering must carry 'class unchanged', which this "+

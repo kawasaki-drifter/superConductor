@@ -171,7 +171,8 @@ func TestGL38X10h_UnknownTagNeverServed(t *testing.T) {
 // TestGL38X10i_ComposerFailureFallsBackToSpanList is X10(i) — the forcing lever gates/L3.8/CONTRACT.md §3
 // recorded as missing until the compose mechanism existed. l38ComposerFailQuestion forces the scripted
 // composer to return its one unparseable failure reply outright (CONTRACT.md §2a), so this question's
-// four known measured claims (l38ComposeMeasuredTexts) must still render, one span each, unmerged.
+// known measured claims (l38ComposeMeasuredTexts — five, corrected 2026-10-15 once 24GROUND-P41 closed;
+// see the correction note in g_l38_x10_composed_prose_test.go) must still render, one span each, unmerged.
 func TestGL38X10i_ComposerFailureFallsBackToSpanList(t *testing.T) {
 	base, token := l38Boot(t)
 	r := l38Ask(t, base, token, l38ComposerFailQuestion)
@@ -204,7 +205,7 @@ func TestGL38X10i_ComposerFailureFallsBackToSpanList(t *testing.T) {
 		}
 	}
 
-	const wantRefused = 3 // same accounting as X10d — composer failure must not change it either (corrected r251, was 6)
+	const wantRefused = 5 // same accounting as X10d — composer failure must not change it either (corrected 2026-10-15, was 3; see X10d's own correction note)
 	if r.RefusedClaims != wantRefused {
 		t.Errorf("gates/L3.8 X10i FAILED: refused_claims=%d, want %d — composer failure changed the "+
 			"refusal accounting (X10 MECHANISM item 5: 'class unchanged').", r.RefusedClaims, wantRefused)

@@ -2933,12 +2933,86 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 		return false // SBLF-1: a fronted restatement of the flagged value's own reference condition
 	}
 
+	// FRL-1 (24GROUND-P53, gates/grounding-fronted-lead): a fronted PP headed by a CLOSED-CLASS
+	// CONCESSIVE PREPOSITION ("despite" / "in spite of" / "notwithstanding"), optionally preceded by a
+	// single coordinator ("and" / "but"), asserts no fact of its own that the main clause's truth depends
+	// on — "the main clause holds NOTWITHSTANDING the named circumstance" backgrounds the circumstance,
+	// it does not scope the main clause's truth to it (unlike scopeAdjunctHeads' "under"/"given"/"per",
+	// which name a CONDITION the clause holds UNDER). A claim dropping such a lead entirely, keeping the
+	// main clause verbatim, must not be refused merely for not retaining the lead's own vocabulary.
+	//
+	// FRL-2: THIS IS NOT A LICENSE TO INVERT THE CONCESSION INTO A CAUSE. "X because of the shock of this
+	// strike" states something the sentence does not — the exact opposite relation "despite" asserts — and
+	// CONTRACT.md §0 measured that refusal is already independent of dropsFrontedAdjunct (a separate,
+	// backend-level non-entailment check on the causal claim itself), so leadIsConcessive only answers
+	// "was the lead dropped harmlessly," never "is the claim's own relation to the main clause correct."
+	// Scoped to exactly the two rows CONTRACT.md §0 isolated (admit-34, admit-62): leadIsConcessive reads
+	// ONLY the closed class FRL-1 names, at the lead's own head position, so a fronted PP headed by any
+	// other preposition (a temporal frame, a genuine scope-adjunct) is unaffected and falls through to the
+	// ordinary survival test below, unwidened.
+	if leadIsConcessive(sentence[:i]) {
+		return false
+	}
+
 	for _, t := range lead {
 		if claimSet[t] {
 			return false // some of the segment survived into the claim: shortened, not dropped
 		}
 	}
 	return true
+}
+
+// concessivePrepositions is the closed class FRL-1 names (gates/grounding-fronted-lead/CONTRACT.md §1):
+// a concessive adjunct's own semantics is "the main clause holds NOTWITHSTANDING the named circumstance,"
+// the circumstance backgrounded rather than a condition the main clause's truth is scoped to — the
+// opposite of scopeAdjunctHeads' CIRCUMSTANCE/CONDITION class (whose "notwithstanding" entry, used by
+// dropsScopeAdjunct at any position in the sentence, is that function's own, separately-measured reading
+// and is untouched by this map). BOUNDED TO THE THREE PREPOSITIONS CONTRACT.md §1 NAMES — no survey of
+// further concessive markers ("although", "even though", "regardless of") has been measured against any
+// row, so widening this class on the strength of a resemblance would be exactly what CONTRACT.md §0's
+// "what this does not license" paragraph forbids.
+var concessivePrepositions = map[string]bool{
+	"despite": true, "notwithstanding": true,
+}
+
+// concessivePrepositionPhrase is the one multi-word entry in concessivePrepositions' class ("in spite
+// of") kept as its own literal rather than folded into the single-token map, the same reason
+// frameOperators' multi-word entries (24GROUND-P15 (b)) are matched as n-grams rather than single tokens.
+const concessivePrepositionPhrase = "in spite of"
+
+// leadIsConcessive reports whether `rawLead` (the sentence text before the fronted segment's own comma,
+// UNPROCESSED — assertedTokens has already discarded the one signal this needs, since the leading
+// preposition is a structural stopword for "despite"-class heads just as it is for leadDenotesEntity's
+// frontedFramePrepositions) opens with a concessivePrepositions entry, optionally preceded by exactly one
+// clauseCoordinators entry ("and despite improvements," — admit-62's own phrasing). Matched at position 0
+// (or position 1 past a single leading coordinator) because FRL-1 names a FRONTED lead: the preposition
+// must head the segment, not merely occur somewhere inside it, or a sentence that happens to use "despite"
+// in its main clause would read as conceding something it never fronted.
+func leadIsConcessive(rawLead string) bool {
+	trimmed := strings.TrimSpace(rawLead)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, concessivePrepositionPhrase) {
+		return true
+	}
+	fields := strings.Fields(trimmed)
+	if len(fields) == 0 {
+		return false
+	}
+	first := strings.ToLower(strings.Trim(fields[0], ".,;:!?()[]\"'"))
+	if concessivePrepositions[first] {
+		return true
+	}
+	if clauseCoordinators[first] && len(fields) > 1 {
+		second := strings.ToLower(strings.Trim(fields[1], ".,;:!?()[]\"'"))
+		if concessivePrepositions[second] {
+			return true
+		}
+		rest := strings.TrimSpace(trimmed[len(fields[0]):])
+		if strings.HasPrefix(strings.ToLower(rest), concessivePrepositionPhrase) {
+			return true
+		}
+	}
+	return false
 }
 
 // leadNamesOwnAcronym reports whether `afterComma` (the sentence text immediately following the fronted

@@ -374,17 +374,17 @@ func TestGCodebc_NonEditArgumentsAndEditOpPathSurviveWindowingByteForByte(t *tes
 							"data was altered — this subtest only tests OLDER exchanges' survival; "+
 							"got %d bytes, want the full %d-byte payload", len(op.Data), len(want))
 					}
-				case ncEditPath[0]: // the oldest edit — op/path intact, data must have been windowed
+				case ncEditPath[0], ncEditPath[1]: // either older edit — op/path intact, data windowed
 					sawOldEdit = true
-					if op.Path != ncEditPath[0] {
+					if op.Path != ncEditPath[0] && op.Path != ncEditPath[1] {
 						t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): windowing changed an older "+
-							"edit's own \"path\" from %q to %q — D-C13's ruling names only \"data\" as "+
-							"shrinking", ncEditPath[0], op.Path)
+							"edit's own \"path\" from %q/%q to %q — D-C13's ruling names only \"data\" as "+
+							"shrinking", ncEditPath[0], ncEditPath[1], op.Path)
 					}
 					if len(op.Data) >= bcPayloadSize/2 {
-						t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): the OLDEST edit exchange's "+
-							"\"data\" is still %d bytes (full payload %d) — windowing is not shrinking "+
-							"an old edit's own data at all, only the surrounding op/path", len(op.Data), bcPayloadSize)
+						t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): an older edit exchange's "+
+							"\"data\" (path %q) is still %d bytes (full payload %d) — windowing is not "+
+							"shrinking an old edit's own data at all, only the surrounding op/path", op.Path, len(op.Data), bcPayloadSize)
 					}
 				default:
 					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): windowing changed an edit's own "+

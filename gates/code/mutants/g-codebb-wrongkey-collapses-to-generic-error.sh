@@ -26,7 +26,22 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''				opKeyPresent := false
+anchor = '''		for i, op := range a.Ops {
+			var effectErr error
+			switch op.Op {
+			case OpCreate, OpModify:
+				effectErr = m.WriteFile(op.Path, []byte(op.Data))
+			case OpDelete:
+				effectErr = m.Remove(op.Path)
+			default:
+				// Distinguish "the \\"op\\" key was never present at all" (e.g. the model sent
+				// {"type": "modify", ...}, no "op" key anywhere) from "the op key was present but held
+				// an unrecognized value" (e.g. {"op": "replace", ...}) -- the same raw-JSON presence
+				// technique D-19/D-C10/24CODE-P48 already uses for "data" above, applied to "op". The
+				// former is a model that believes it IS sending a valid op, just under the wrong key: it
+				// cannot recover from being told the three valid VALUES again, because it never named
+				// the key wrong. It needs to be told the KEY ITSELF is missing, plus a worked example.
+				opKeyPresent := false
 				if i < len(raw.Ops) {
 					_, opKeyPresent = raw.Ops[i]["op"]
 				}
@@ -38,7 +53,15 @@ anchor = '''				opKeyPresent := false
 				} else {
 					effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \\"create\\", \\"modify\\", \\"delete\\"", op.Op)
 				}'''
-replacement = '''				// MUTANT g-codebb-wrongkey-collapses-to-generic-error: the op-key-presence
+replacement = '''		for _, op := range a.Ops {
+			var effectErr error
+			switch op.Op {
+			case OpCreate, OpModify:
+				effectErr = m.WriteFile(op.Path, []byte(op.Data))
+			case OpDelete:
+				effectErr = m.Remove(op.Path)
+			default:
+				// MUTANT g-codebb-wrongkey-collapses-to-generic-error: the op-key-presence
 				// distinction is gone; absent and unrecognized both fall through to one message.
 				effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \\"create\\", \\"modify\\", \\"delete\\"", op.Op)'''
 with open(path) as f:

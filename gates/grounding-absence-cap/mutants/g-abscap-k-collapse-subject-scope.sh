@@ -11,6 +11,14 @@
 # comma/semicolon into its own clause -- activeTransitiveSubject and the plain whole-clause check agree on
 # all of them, and only (k)'s undelimited arrangement tells the two apart. Shares its product-code target
 # with gates/grounding-absence-scope's own G-ABSSCO-k mutant.
+#
+# RE-POINTED, NOT RE-AUTHORED (amendment #5, 24GROUND-P65 continued, same discipline gates/
+# grounding-frame-clause-boundary's FCB-9/-10 amendment used for its own items 12-13): (l)/(m) are this
+# same mutation's target on two more arrangements -- "and"-joined (l), period-joined (m) -- of the
+# identical trailing self-reference phrase this mutation already un-scopes. Reverting
+# activeTransitiveSubject reddens (k), (l), AND (m) simultaneously, measured directly (CONTRACT.md §6
+# amendment #5), so the .gate file was widened to the three-way alternation rather than a fresh mutant
+# being authored for a code path this one already covers.
 set -eu
 f=cmd/scd/attribute.go
 

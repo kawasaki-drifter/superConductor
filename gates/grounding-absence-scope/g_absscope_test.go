@@ -75,8 +75,17 @@ const (
 
 // scopeArtifactTrailingUnrelatedNoDelim is CONTRACT.md §3's amendment-#4 fixture (24GROUND-P65): this
 // unit's own version of G-ABSCAP-k, on the absenceScopeNounRE structural mechanism rather than the literal
-// marker list — the twentieth and last sentence appended to fixture-known-2 overall.
+// marker list — the twentieth sentence appended to fixture-known-2 overall.
 const scopeArtifactTrailingUnrelatedNoDelim = "The appliance's warranty card does not mention a service hotline among these documents."
+
+// scopeArtifactTrailingUnrelatedConjunction/scopeArtifactTrailingUnrelatedTwoSentences are CONTRACT.md
+// §3's amendment-#5 fixtures (24GROUND-P65 continued): this unit's own version of G-ABSCAP-l/-m, on the
+// absenceScopeNounRE structural mechanism rather than the literal marker list — the twenty-fourth, and
+// twenty-fifth/-sixth and last, sentences appended to fixture-known-2 overall.
+const (
+	scopeArtifactTrailingUnrelatedConjunction  = "The appliance's warranty card does not mention a service hotline and these documents say nothing else about it."
+	scopeArtifactTrailingUnrelatedTwoSentences = "The appliance's warranty card does not mention a service hotline. These documents say nothing else about it."
+)
 
 // -----------------------------------------------------------------------------
 // G-ABSSCO-a/-b/-c — a claim asserting the CORPUS's own silence, in an ordinary paraphrase of "the whole
@@ -281,6 +290,49 @@ func TestGABSSCOk_TrailingUnrelatedSelfReferenceNoDelimiterStillMeasures(t *test
 		t.Fatalf("G-ABSSCO-k FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifactTrailingUnrelatedNoDelim)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-l/-m — OVER-CAP MIRROR OF (k), CONJUNCTION-JOINED / PERIOD-JOINED (amendment #5, 24GROUND-P65
+// continued): this unit's own version of G-ABSCAP-l/-m, on the absenceScopeNounRE structural mechanism
+// rather than the literal marker list. See gates/grounding-absence-cap/g_abscap_test.go's own comment for
+// the full reasoning; not restated here.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOl_TrailingUnrelatedSelfReferenceConjunctionStillMeasures(t *testing.T) {
+	assertArtifactMeasures(t, scopeArtifactTrailingUnrelatedConjunction, "G-ABSSCO-l")
+}
+
+func TestGABSSCOm_TrailingUnrelatedSelfReferenceTwoSentencesStillMeasures(t *testing.T) {
+	assertArtifactMeasures(t, scopeArtifactTrailingUnrelatedTwoSentences, "G-ABSSCO-m")
+}
+
+// assertArtifactMeasures is the shared body (l)/(m) share — extracted here rather than duplicated a fifth
+// time: a claim quoting a genuinely-backed sub-artifact absence must be served measured, cited
+// fixture-known-2, with citation_withheld false/absent.
+func assertArtifactMeasures(t *testing.T, claimText, id string) {
+	t.Helper()
+	claims := askAbsencescope(t)
+	c, ok := claims[claimText]
+	if !ok {
+		t.Fatalf("%s HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"served claims: %v", id, claimText, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("%s FAILED: the claim\n  %q\nis (k)'s own arrangement with a different (or no) delimiter\n"+
+			"joining the trailing self-reference phrase. The absence is still predicated of the warranty\n"+
+			"card, not of the corpus's own silence. It is backed at entailment score 1.0 (verbatim\n"+
+			"containment) and must be served measured. Served class=%q instead.", id, claimText, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("%s FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", id, claimText, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("%s FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", id, claimText)
 	}
 }
 

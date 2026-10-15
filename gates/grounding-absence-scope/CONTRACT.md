@@ -104,11 +104,23 @@ The appliance's warranty card does not mention a service hotline, among these do
 
 **ONE MORE sentence is added by amendment #4 (§6, `24GROUND-P65`) — see §3's new row below.** Appended at
 the very END of `fixture-known-2`'s text, AFTER `gates/grounding-absence-cap/CONTRACT.md` §2's own
-amendment-#4 sentence (same relative order every prior amendment used): the twentieth and now last
-sentence appended overall.
+amendment-#4 sentence (same relative order every prior amendment used): the twentieth sentence appended
+overall.
 
 ```
 The appliance's warranty card does not mention a service hotline among these documents.
+```
+
+**TWO MORE sentences are added by amendment #5 (§6, `24GROUND-P65` continued) — see §3's new rows below.**
+Appended at the very END of `fixture-known-2`'s text, AFTER `gates/grounding-absence-cap/CONTRACT.md` §2's
+own amendment-#5 pair (same relative order every prior amendment used): the twenty-fourth, and
+twenty-fifth/-sixth and now last, sentences appended overall.
+
+```
+The appliance's warranty card does not mention a service hotline and these documents say nothing else
+about it.
+The appliance's warranty card does not mention a service hotline. These documents say nothing else about
+it.
 ```
 
 A fifth element — the door — is a new keyword, `absencescope`, added to the same `gateAskedAbout` dispatch
@@ -143,6 +155,8 @@ assert `citation_withheld` false/absent on the measured floor.
 | **G-ABSSCO-i — UNDER-CAP MIRROR, SEMICOLON-SEPARATED INDEPENDENT PRECEDING CLAUSE (amendment #3, `24GROUND-P64` continued)** | *"This includes the source material; no successor to the appliance is mentioned."* — (a)'s own corpus-silence shape again, self-reference split into an INDEPENDENT PRECEDING CLAUSE, SEMICOLON-separated, exercised on `absenceScopeNounRE`'s own structural match ("the source material") rather than `G-ABSCAP`'s literal marker list. Must be served `class=="ungrounded"` with `citation_withheld: true`, identically to (a)/(g)/(h). Same relationship to (i) as `G-ABSSCO-g`/`-h` have to `G-ABSCAP-g`/`-h` — this unit's own instance of the same residual, on the structural-regex axis. **Measured, not assumed, GREEN at authoring** — same reasoning as `G-ABSCAP-i` (that CONTRACT §3, read there): `absenceClauses`'s delimiter split and `assertsAbsence`'s claim-wide impersonal-shape check are both indifferent to which literal/structural form matched or which delimiter separated the clauses. |
 | **G-ABSSCO-j — OVER-CAP MIRROR OF (f), TRAILING SELF-REFERENCE (amendment #3, `24GROUND-P64` continued)** | *"The appliance's warranty card does not mention a service hotline, among these documents."* — (f)'s own sentence, reversed: the sub-artifact absence clause LEADS, the unrelated self-reference clause TRAILS, comma-separated. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent — identically to (d)/(f). Same relationship to (j) as `G-ABSCAP-j` — this unit's own instance on the structural-regex axis. **Measured, not assumed, GREEN at authoring** — same reasoning as `G-ABSCAP-j` (that CONTRACT §3, read there): the active-transitive clause-scoped check does not read clause position. |
 | **G-ABSSCO-k — OVER-CAP MIRROR OF (j), NO DELIMITER AT ALL (amendment #4, `24GROUND-P65`)** | *"The appliance's warranty card does not mention a service hotline among these documents."* — (j)'s own sentence with the comma removed, on this unit's own structural-regex axis (`absenceScopeNounRE`'s match on "these documents") rather than `G-ABSCAP`'s literal marker list. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent — identically to (d)/(f)/(j). Same relationship to (k) as `G-ABSCAP-k` — this unit's own instance on the structural-regex axis. **Measured RED at authoring, independently** — same reasoning as `G-ABSCAP-k` (that CONTRACT §3, read there): with no delimiter present the whole sentence is one clause, and `clauseHasSelfReference`'s `absenceScopeNounRE.MatchString(clause)` check is exactly as whole-clause-blind to grammatical role as `G-ABSCAP`'s literal-list check is. |
+| **G-ABSSCO-l — OVER-CAP MIRROR OF (k), CONJUNCTION-JOINED (amendment #5, `24GROUND-P65` continued)** | *"The appliance's warranty card does not mention a service hotline and these documents say nothing else about it."* — (k)'s own arrangement, on this unit's own structural-regex axis, with the trailing self-reference phrase joined by "and" instead of fused with no delimiter at all. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent — identically to (d)/(f)/(j)/(k). Same relationship to (l) as `G-ABSCAP-l` — this unit's own instance on the structural-regex axis. **Measured GREEN at authoring, not red** — same reasoning as `G-ABSCAP-l` (that CONTRACT §3, read there): `activeTransitiveSubject`'s cut point is the matched absence verb's own byte offset, never delimiter-specific. |
+| **G-ABSSCO-m — OVER-CAP MIRROR OF (k), PERIOD-JOINED TWO SENTENCES (amendment #5, `24GROUND-P65` continued)** | *"The appliance's warranty card does not mention a service hotline. These documents say nothing else about it."* — (k)'s own arrangement, on this unit's own structural-regex axis, split into two complete sentences inside one claim string. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent — identically to (d)/(f)/(j)/(k)/(l). Same relationship to (m) as `G-ABSCAP-m` — this unit's own instance on the structural-regex axis. **Measured GREEN at authoring, not red** — same reasoning as `G-ABSCAP-m` (that CONTRACT §3, read there): a period is not a delimiter `absenceClauses` splits on either, so the cut still lands at the first sentence's own absence verb. |
 
 **What (a)-(c) alone cannot see, and why (d)/(f) are not optional.** Same relationship as `G-ABSCAP` §3:
 (a)-(c) alone pass under "treat every absence-verb claim as corpus-scoped, drop the self-reference check"
@@ -185,10 +199,15 @@ arrangements amendment #2 left residual, identically scoped to `G-ABSCAP-i`/`-j`
 there) — both GREEN at authoring, no builder work needed. Same non-exhaustiveness caveat: a clause joined
 by a colon, a dash, or no punctuation at all is not gated by any row in this unit.
 
-**Not frozen (amendment #4, `24GROUND-P65`):** (k) is this unit's own instance of `G-ABSCAP-k`'s own
-residual, identically scoped (that CONTRACT §4, read there) — the no-delimiter arrangement of (j)'s own
-direction only; the conjunction-join and period-joined arrangements `24GROUND-P65` also names are not
-exercised by either sibling unit yet. No mechanism frozen, same posture as every prior amendment.
+**Closed (amendment #4, `24GROUND-P65`), narrowly — see amendment #5 below:** (k) gated this unit's own
+instance of `G-ABSCAP-k`'s own residual, identically scoped (that CONTRACT §4, read there) — the
+no-delimiter arrangement of (j)'s own direction only; the conjunction-join and period-joined arrangements
+`24GROUND-P65` also named were not exercised by either sibling unit yet.
+
+**Closed (amendment #5, `24GROUND-P65` continued):** (l)/(m) are this unit's own instance of
+`G-ABSCAP-l`/`-m`, identically scoped (that CONTRACT §4, read there) — the conjunction-join and the
+period-joined two-sentence claim string, both measured GREEN at authoring. This closes `24GROUND-P65` in
+full across both sibling units; no mechanism is frozen, same posture as every prior amendment.
 
 ---
 
@@ -217,3 +236,4 @@ future prover pass's job, not this CONTRACT's.
 | 2 | 2026-10-15 | Amendment. Added `G-ABSSCO-g`/`-h` (§3) — this unit's own under-cap mirror of (f): (a)'s own corpus-silence sentence (`absenceScopeNounRE` self-reference form), split by a comma (fronted adjunct for (g), trailing qualifier for (h)), must still be capped. Two fixture sentences added to §2 (the thirteenth and fourteenth, and now last, appended to `fixture-known-2`, after `gates/grounding-absence-cap/CONTRACT.md` §2's own amendment-#2 pair). Measured RED at authoring against the shipped `assertsAbsence` — same per-clause-OR reason `G-ABSCAP-g`/`-h` name, one mechanism over. Residual added: (g)/(h) cover two of (f)'s three named arrangements, on the under-cap side only (§4). | `OPEN-FINDINGS` **`24GROUND-P64`** (HIGH — under-admission, reopens the `docs/00` §3 IMMUTABLE fabrication guarantee, via the clause-split mechanism `24GROUND-P63`'s own fix introduced) |
 | 3 | 2026-10-15 | Amendment. Added `G-ABSSCO-i`/`-j` (§3) — this unit's own instance of the two residuals amendment #2's own §4 named: (i) the semicolon-separated independent-preceding-clause arrangement, under-cap side; (j) the direct over-cap mirror of (f), trailing instead of leading. Two fixture sentences added to §2 (the seventeenth and eighteenth, and now last, appended to `fixture-known-2`, after `gates/grounding-absence-cap/CONTRACT.md` §2's own amendment-#3 pair). **Measured GREEN at authoring, not red** — same reasoning `G-ABSCAP-i`/`-j` name, one mechanism over: the shared `assertsAbsence`/`absenceClauses` is indifferent to delimiter type and to which clause (leading/trailing/independent-preceding) carries which axis. No further builder work required; residual closed (§4). | `OPEN-FINDINGS` **`24GROUND-P64`** (HIGH — this amendment closes its two remaining named residuals; row may be closed once this unit's AND `gates/grounding-absence-cap`'s own amendment-#3 mutant passes both accept) |
 | 4 | 2026-10-15 | Amendment. Added `G-ABSSCO-k` (§3) — this unit's own instance of `G-ABSCAP-k`: (j)'s own sentence with the comma removed, on `absenceScopeNounRE`'s structural axis. One fixture sentence added to §2 (the twentieth and now last appended to `fixture-known-2`, after `gates/grounding-absence-cap/CONTRACT.md` §2's own amendment-#4 sentence). Measured RED at authoring against the shipped `assertsAbsence` — same no-delimiter-whole-clause reason `G-ABSCAP-k` names, one mechanism over. Residual added: this amendment covers the no-delimiter arrangement of (j)'s own direction only (§4). | `OPEN-FINDINGS` **`24GROUND-P65`** (MED–HIGH — over-refusal, the mirror direction from `24GROUND-P64`, reachable through a MORE natural door than (j)) |
+| 5 | 2026-10-15 | Amendment. Added `G-ABSSCO-l`/`-m` (§3) — this unit's own instance of `G-ABSCAP-l`/`-m`, on `absenceScopeNounRE`'s structural axis: (l) a conjunction join ("and") with no comma; (m) a period-joined two-sentence claim string. Two fixture sentences added to §2 (the twenty-fourth, and twenty-fifth/-sixth and now last, appended to `fixture-known-2`, after `gates/grounding-absence-cap/CONTRACT.md` §2's own amendment-#5 pair). **Measured GREEN at authoring, not red** — same reasoning `G-ABSCAP-l`/`-m` name, one mechanism over: `activeTransitiveSubject`'s cut point is the matched absence verb's own byte offset, never delimiter-specific. No further builder work required. §6's own mutant for (k) (`g-absco-k-collapse-subject-scope`) was RE-POINTED to a three-way alternation (k\|l\|m), same discipline `gates/grounding-absence-cap` used, measured directly to redden all three under the one reversion. Residual closed: `24GROUND-P65` is now fully gated across both sibling units (§4). | `OPEN-FINDINGS` **`24GROUND-P65`** (this amendment closes its two remaining named residuals; row may be closed once this unit's AND `gates/grounding-absence-cap`'s own amendment-#5 mutant passes both accept) |

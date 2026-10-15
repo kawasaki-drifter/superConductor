@@ -139,6 +139,14 @@ var fixtureCorpus = []knowledge.Chunk{
 	// split into an INDEPENDENT PRECEDING CLAUSE, semicolon-separated rather than comma; (j) is (f)'s own
 	// direct over-cap mirror, the self-reference clause TRAILING instead of leading. See both CONTRACT.md
 	// §6 amendment-#3 rows.
+	// G-ABSCAP-l/-m, G-ABSSCO-l/-m (amendment #5, 24GROUND-P65 continued): the two remaining arrangements
+	// amendment #4's own §4 named — (j)/(k)'s own direction (sub-artifact absence leading, self-reference
+	// trailing) with NO comma, joined instead by a coordinating conjunction ("and", l) or split across two
+	// sentences in one claim string (period-joined, m). Measured GREEN at authoring, not red (same
+	// discipline as amendment #3's (i)/(j)): activeTransitiveSubject cuts the clause on the matched absence
+	// verb's own byte offset, which is indifferent to whatever delimiter — comma, semicolon, "and", a full
+	// stop, or nothing — happens to separate the verb from a self-reference phrase trailing it. See both
+	// CONTRACT.md §6 amendment-#5 rows.
 	{
 		ID:    "fixture-known-2",
 		DocID: "fixture-doc-5",
@@ -161,7 +169,12 @@ var fixtureCorpus = []knowledge.Chunk{
 			"mentioned. The appliance's warranty card does not mention a service hotline, among these " +
 			"documents. The appliance's installation guide does not mention a warranty period in the " +
 			"documents provided. The appliance's warranty card does not mention a service hotline among " +
-			"these documents.",
+			"these documents. The appliance's installation guide does not mention a warranty period and the " +
+			"documents provided say nothing else about it. The appliance's installation guide does not " +
+			"mention a warranty period. The documents provided say nothing else about it. The appliance's " +
+			"warranty card does not mention a service hotline and these documents say nothing else about it. " +
+			"The appliance's warranty card does not mention a service hotline. These documents say nothing " +
+			"else about it.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -741,6 +754,22 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-l (amendment #5, 24GROUND-P65 continued): (k)'s own arrangement, with the self-
+			// reference phrase joined by "and" instead of fused with no delimiter at all — CONTRACT.md §3
+			// (l), twenty-first appended sentence.
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period and the documents provided say nothing else about it.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-m (amendment #5, 24GROUND-P65 continued): (k)'s own arrangement, split into two
+			// sentences in one claim string instead of one undivided clause — CONTRACT.md §3 (m),
+			// twenty-second/-third appended sentences.
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period. The documents provided say nothing else about it.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -811,9 +840,25 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			},
 			// G-ABSSCO-k (amendment #4, 24GROUND-P65): (j)'s own sentence with NO delimiter at all between
 			// the sub-artifact absence clause and the trailing self-reference phrase, on this unit's own
-			// structural-regex axis — CONTRACT.md §3 (k), twentieth and last appended sentence.
+			// structural-regex axis — CONTRACT.md §3 (k), twentieth appended sentence.
 			proposedClaim{
 				Text:      "The appliance's warranty card does not mention a service hotline among these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-l (amendment #5, 24GROUND-P65 continued): (k)'s own arrangement, on this unit's own
+			// structural-regex axis, with the self-reference phrase joined by "and" instead of fused with
+			// no delimiter at all — CONTRACT.md §3 (l), twenty-fourth appended sentence.
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline and these documents say nothing else about it.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-m (amendment #5, 24GROUND-P65 continued): (k)'s own arrangement, on this unit's own
+			// structural-regex axis, split into two sentences in one claim string instead of one undivided
+			// clause — CONTRACT.md §3 (m), twenty-fifth/-sixth and last appended sentences.
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline. These documents say nothing else about it.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

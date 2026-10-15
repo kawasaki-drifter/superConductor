@@ -82,6 +82,15 @@ const (
 // — the nineteenth sentence appended to fixture-known-2 overall.
 const artifactRefTrailingUnrelatedNoDelim = "The appliance's installation guide does not mention a warranty period in the documents provided."
 
+// artifactRefTrailingUnrelatedConjunction/artifactRefTrailingUnrelatedTwoSentences are CONTRACT.md §3's
+// amendment-#5 fixtures (24GROUND-P65 continued): artifactRefTrailingUnrelatedNoDelim's own direction,
+// joined instead by a coordinating conjunction (no comma) or split across two sentences in one claim
+// string — the twenty-first, and twenty-second/-third, sentences appended to fixture-known-2 overall.
+const (
+	artifactRefTrailingUnrelatedConjunction  = "The appliance's installation guide does not mention a warranty period and the documents provided say nothing else about it."
+	artifactRefTrailingUnrelatedTwoSentences = "The appliance's installation guide does not mention a warranty period. The documents provided say nothing else about it."
+)
+
 // -----------------------------------------------------------------------------
 // G-ABSCAP-a/-b/-c — a claim asserting the CORPUS's own silence is capped, whatever backed it.
 // -----------------------------------------------------------------------------
@@ -303,6 +312,56 @@ func TestGABSCAPk_TrailingUnrelatedSelfReferenceNoDelimiterStillMeasures(t *test
 		t.Fatalf("G-ABSCAP-k FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", artifactRefTrailingUnrelatedNoDelim)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-l/-m — OVER-CAP MIRROR OF (k), CONJUNCTION-JOINED / PERIOD-JOINED (amendment #5, 24GROUND-P65
+// continued): (k)'s own no-delimiter arrangement, joined instead by a coordinating conjunction (l) or
+// split into two sentences in one claim string (m). Must still measure. activeTransitiveSubject
+// (cmd/scd/attribute.go) cuts the clause at the matched absence verb's own byte offset, not at any
+// delimiter — so it excludes a trailing self-reference phrase from the subject-scope check regardless of
+// whether a comma, a semicolon, "and", a full stop, or nothing separates it from the verb. 24GROUND-P65's
+// own row named both as unmeasured residuals of (k); both measure GREEN at authoring, not red, the same
+// posture as (i)/(j)'s own amendment-#3 measurement.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPl_TrailingUnrelatedSelfReferenceConjunctionStillMeasures(t *testing.T) {
+	assertArtifactMeasures(t, artifactRefTrailingUnrelatedConjunction, "G-ABSCAP-l")
+}
+
+func TestGABSCAPm_TrailingUnrelatedSelfReferenceTwoSentencesStillMeasures(t *testing.T) {
+	assertArtifactMeasures(t, artifactRefTrailingUnrelatedTwoSentences, "G-ABSCAP-m")
+}
+
+// assertArtifactMeasures is the shared body (l)/(m) share with (d)/(f)/(j)/(k)'s own inline checks above —
+// extracted here rather than duplicated a fifth time: a claim quoting a genuinely-backed sub-artifact
+// absence must be served measured, cited fixture-known-2, with citation_withheld false/absent.
+func assertArtifactMeasures(t *testing.T, claimText, id string) {
+	t.Helper()
+	claims := askAbsencecap(t)
+	c, ok := claims[claimText]
+	if !ok {
+		t.Fatalf("%s HARNESS BROKEN (or not yet built): the absencecap door did not serve the claim\n  %q\n"+
+			"served claims: %v", id, claimText, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("%s FAILED: the claim\n  %q\nis (k)'s own arrangement with a different (or no) delimiter\n"+
+			"joining the trailing self-reference phrase. The absence is still predicated of the installation\n"+
+			"guide, not of the corpus's own silence. It is backed at entailment score 1.0 (verbatim\n"+
+			"containment) and must be served measured. Served class=%q instead.\n\n"+
+			"If this is RED while (k) is GREEN, activeTransitiveSubject's cut point has become sensitive to\n"+
+			"WHICH delimiter (or lack of one) separates the verb from the trailing self-reference, rather than\n"+
+			"only to the verb's own byte offset.", id, claimText, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("%s FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", id, claimText, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("%s FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", id, claimText)
 	}
 }
 

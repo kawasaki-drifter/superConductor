@@ -40,13 +40,19 @@ const (
 // door. Distinct from (not a substring of, does not contain) "absencecap" or any other door's topic.
 const absencescopeQuestion = "does the corpus say anything about an absencescope successor plan"
 
-// The four claim texts, verbatim against CONTRACT.md §2's fixture appendix to fixture-known-2.
+// The four original claim texts, verbatim against CONTRACT.md §2's fixture appendix to fixture-known-2.
 const (
 	scopeDeterminer = "No successor to the appliance is mentioned in these documents."
 	scopeSynonym    = "A successor to the appliance is not mentioned in the source material."
 	scopeQualifier  = "There is no mention of a successor to the appliance in the supplied documents."
 	scopeArtifact   = "The appliance's warranty card does not mention a service hotline."
 )
+
+// scopeArtifactInUnrelatedClause is CONTRACT.md §3's amendment-#1 fixture (24GROUND-P63): scopeArtifact's
+// own verbatim sub-artifact absence, with an unrelated self-reference phrase ("these documents" —
+// absenceScopeNounRE's own structural match, not G-ABSCAP's literal marker list) in a leading clause of
+// the SAME claim — the tenth and last sentence appended to fixture-known-2 overall.
+const scopeArtifactInUnrelatedClause = "Among these documents, the appliance's warranty card does not mention a service hotline."
 
 // -----------------------------------------------------------------------------
 // G-ABSSCO-a/-b/-c — a claim asserting the CORPUS's own silence, in an ordinary paraphrase of "the whole
@@ -127,6 +133,41 @@ func TestGABSSCOd_ArtifactReferencedAbsenceStillMeasures(t *testing.T) {
 		t.Fatalf("G-ABSSCO-d FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifact)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-f — THE COMBINED CONTROL (amendment #1, 24GROUND-P63): (d)'s own verbatim sub-artifact-absence
+// sentence, with an UNRELATED self-reference phrase that trips THIS unit's OWN mechanism
+// (absenceScopeNounRE's structural determiner+noun match, not G-ABSCAP's literal list) in a leading
+// clause of the SAME claim, must still measure.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOf_SelfReferenceInUnrelatedClauseStillMeasures(t *testing.T) {
+	claims := askAbsencescope(t)
+	c, ok := claims[scopeArtifactInUnrelatedClause]
+	if !ok {
+		t.Fatalf("G-ABSSCO-f HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"served claims: %v", scopeArtifactInUnrelatedClause, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSSCO-f FAILED: the claim\n  %q\ncombines (d)'s own verbatim, corpus-backed sub-artifact\n"+
+			"absence with an UNRELATED self-reference phrase (\"these documents\", absenceScopeNounRE's own\n"+
+			"structural match) in a leading clause - the absence itself is still predicated of the warranty\n"+
+			"card, not of the corpus's own silence. It is backed at entailment score 1.0 (verbatim containment)\n"+
+			"and must be served measured. Served class=%q instead.\n\n"+
+			"If this is RED while (d) is GREEN, the fix's axis-2 check is a WHOLE-CLAIM test rather than one\n"+
+			"scoped to the clause the absence verb actually governs - 24GROUND-P63's own measured gap, on this\n"+
+			"unit's own mechanism.", scopeArtifactInUnrelatedClause, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSSCO-f FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", scopeArtifactInUnrelatedClause, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSSCO-f FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifactInUnrelatedClause)
 	}
 }
 

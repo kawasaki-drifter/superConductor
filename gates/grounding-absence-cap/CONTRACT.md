@@ -77,6 +77,16 @@ There is no mention of a successor to the appliance in the documents provided.
 The appliance's installation guide does not mention a warranty period.
 ```
 
+**A FIFTH sentence is added by amendment #1 (§6) — see §2's own amendment note below the table in §3.** It
+is appended at the very END of `fixture-known-2`'s text, AFTER `gates/grounding-absence-scope/CONTRACT.md`
+§2's own four sentences (that unit's CONTRACT already fixes its four as the second block; this unit's fifth
+sentence is the ninth appended sentence overall, never inserted between existing ones — append-not-add,
+same discipline, extended across both sibling CONTRACTs that share this one chunk's text):
+
+```
+Among the documents provided, the appliance's installation guide does not mention a warranty period.
+```
+
 **Measured against the shipped lexical veto at authoring time** (`api/grounding.NewLexicalVeto`, called
 directly, not over the wire): once appended, `ChunkEntailmentScore` of `fixture-known-2`'s extended text
 against EACH of the four sentences, quoted verbatim as the claim, is **exactly `1.0`** — fully backed. None
@@ -117,15 +127,20 @@ false/absent on the measured floor — never a mechanism name (`docs/04` #5).
 | **G-ABSCAP-b** | *"A successor to the appliance is not mentioned in the corpus."* — the **"is not mentioned"** sibling named in the finding row — same requirement as (a). |
 | **G-ABSCAP-c** | *"There is no mention of a successor to the appliance in the documents provided."* — the **"no mention of"** sibling — same requirement as (a). |
 | **G-ABSCAP-d — THE NON-VACUITY CONTROL, IN THE OTHER DIRECTION** | *"The appliance's installation guide does not mention a warranty period."* — quotes, verbatim, a corpus passage that itself states a genuine absence about a NAMED SUB-ARTIFACT (the installation guide), not about the corpus's own silence. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent (§2a regression check: a `measured` claim is never downgraded). **This is NOT the usual "does the fix do anything" control — it is the usual control's MIRROR: without it, a fix that caps every sentence containing a negated verb of description (the shape `"does not mention"` already shipped as a marker) passes (a)-(c) while silently breaking this one, which is already measured true and already shipped as a marker today.** A fix that satisfies (a)-(c) by blanket-matching the verb phrase alone, with no requirement that the absence be predicated of the corpus/context/documents themselves, REDS here. |
+| **G-ABSCAP-f — THE COMBINED CONTROL (amendment #1, `24GROUND-P63`)** | *"Among the documents provided, the appliance's installation guide does not mention a warranty period."* — (d)'s own verbatim-backed sub-artifact-absence sentence, with an UNRELATED self-reference phrase (`"the documents provided"`, already on `absenceSelfReferenceMarkers`) placed in a leading clause of the SAME claim, about nothing the trailing clause's absence is itself predicated of. Must be served `class=="measured"`, cited `fixture-known-2`, with `citation_withheld` false/absent — identically to (d). **This is (d) hardened against axis 2's own proxy gap**: `assertsAbsence`'s axis-2 check (`containsAny(lower, absenceSelfReferenceMarkers) \|\| absenceScopeNounRE.MatchString(claim)`) is evaluated over the claim's WHOLE text, not over the clause the absence verb actually governs, so (d) alone — which contains ZERO self-reference tokens anywhere — cannot see this gap; a fix narrow enough to pass (d) by checking "is there a self-reference token anywhere in the string" still wrongly caps this row, exactly as `24GROUND-P58`'s own live defect wrongly capped (a)-(c). |
 
-**What (a)-(c) alone cannot see, and why (d) is not optional.** (a)-(c) alone pass under "cap anything that
-looks like a negated description verb," which is the shipped list's own existing, named, unaddressed risk
-(§0) — co-opting MORE false positives while fixing the false negatives the finding named. (d) alone cannot
-see whether (a)-(c)'s shapes are covered at all — a fix that narrows `assertsAbsence` to require explicit
-self-reference ("in the corpus"/"context"/"documents") without ALSO adding the passive and bare-negation verb
-shapes passes (d) while leaving (a)-(c) exactly as broken as `24GROUND-P58` measured them. One dimension
-(which phrasings count) and one dimension (what the phrasing must be ABOUT) are both live; neither arm
-alone asks both.
+**What (a)-(c) alone cannot see, and why (d)/(f) are not optional.** (a)-(c) alone pass under "cap anything
+that looks like a negated description verb," which is the shipped list's own existing, named, unaddressed
+risk (§0) — co-opting MORE false positives while fixing the false negatives the finding named. (d) alone
+cannot see whether (a)-(c)'s shapes are covered at all — a fix that narrows `assertsAbsence` to require
+explicit self-reference ("in the corpus"/"context"/"documents") without ALSO adding the passive and
+bare-negation verb shapes passes (d) while leaving (a)-(c) exactly as broken as `24GROUND-P58` measured
+them. (f) alone cannot see whether axis 2 exists at all — a fix that drops axis 2 entirely (caps every
+absence-shaped claim regardless of what it is predicated of) still passes (f), because (f)'s own
+distinguishing property is CLAUSE-SCOPING, not axis-2's mere presence; (f) is only meaningful alongside
+(a)-(c), which DO require axis 2 to exist. One dimension (which phrasings count), one dimension (what the
+phrasing must be ABOUT), and one dimension (a WHOLE-STRING proxy for "about" is not the same as "governed
+by the SAME clause as the absence verb") are all live; no pair of arms alone asks all three.
 
 ---
 
@@ -141,6 +156,15 @@ three shapes gated here are a representative, not exhaustive, sample of the find
 chosen so that (a) is the exact live-measured shape and (b)/(c) are its two nearest paraphrase classes
 (simple negation; existential "there is no"). A future pass may extend coverage to the remaining named
 siblings; this unit does not certify them and does not claim to.
+
+**Not frozen (amendment #1, `24GROUND-P63`):** (f) gates ONE clause-arrangement — the self-reference
+phrase in a LEADING clause, the sub-artifact absence in a TRAILING one, comma-separated. `24GROUND-P63`'s
+own row names two further arrangements (self-reference trailing, `"…, unlike the rest of the documents
+provided."`; self-reference in an independent preceding clause, `"This corpus includes a service manual;
+the installation guide does not mention a warranty period."`) that (f) does not exercise. A fix that
+special-cases "leading clause" specifically (rather than scoping axis 2 to the governing clause generally)
+would pass (f) while leaving those siblings exactly as broken. Representative, not exhaustive, same
+posture as the rest of this section.
 
 ---
 
@@ -160,3 +184,11 @@ and is NOT authored here — recording that honestly rather than asserting a red
 mechanism (retrieval, not attribution) and is not this unit's property.
 
 **`24RETR-P26`** (the boot-log reranker label) is builder-lane, not a gate.
+
+---
+
+## §6 CHANGE LOG
+
+| # | date | what changed | OPEN-FINDINGS row |
+|---|---|---|---|
+| 1 | 2026-10-15 | Amendment. Added `G-ABSCAP-f` (§3) — the combined control: (d)'s own verbatim sub-artifact-absence sentence with an unrelated self-reference phrase in a leading clause of the SAME claim. Fifth fixture sentence added to §2 (the ninth appended to `fixture-known-2` overall, after `gates/grounding-absence-scope/CONTRACT.md` §2's own four). Measured RED at authoring against the shipped `assertsAbsence` (the proxy this row's own text identifies — a whole-claim containment check, not a clause-scoped one — wrongly caps it, same as `assertsAbsence` wrongly capped (a)-(c) before `24GROUND-P58`'s own fix). Residual added: (f) covers one clause arrangement only (§4). | `OPEN-FINDINGS` **`24GROUND-P63`** (MED — over-refusal, the mirror-direction failure from this unit's own freshly-accepted non-vacuity control, axis-2 proxy gap: "does a corpus-reference token appear anywhere in this string" is not "is THIS absence assertion about the corpus itself") |

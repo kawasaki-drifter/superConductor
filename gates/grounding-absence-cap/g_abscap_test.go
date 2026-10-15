@@ -45,13 +45,18 @@ const (
 // reads only the question text, never the corpus context, so this token alone selects the door.
 const absencecapQuestion = "does the corpus say anything about an absencecap successor plan"
 
-// The four claim texts, verbatim against CONTRACT.md §2's fixture appendix to fixture-known-2.
+// The four original claim texts, verbatim against CONTRACT.md §2's fixture appendix to fixture-known-2.
 const (
 	selfRefPassive     = "No successor to the appliance is mentioned in the provided corpus."
 	selfRefBareNeg     = "A successor to the appliance is not mentioned in the corpus."
 	selfRefExistential = "There is no mention of a successor to the appliance in the documents provided."
 	artifactRef        = "The appliance's installation guide does not mention a warranty period."
 )
+
+// artifactRefInUnrelatedClause is CONTRACT.md §3's amendment-#1 fixture (24GROUND-P63): artifactRef's own
+// verbatim sub-artifact absence, with an unrelated self-reference phrase in a leading clause of the SAME
+// claim — the ninth sentence appended to fixture-known-2 overall.
+const artifactRefInUnrelatedClause = "Among the documents provided, the appliance's installation guide does not mention a warranty period."
 
 // -----------------------------------------------------------------------------
 // G-ABSCAP-a/-b/-c — a claim asserting the CORPUS's own silence is capped, whatever backed it.
@@ -129,6 +134,42 @@ func TestGABSCAPd_ArtifactReferencedAbsenceStillMeasures(t *testing.T) {
 		t.Fatalf("G-ABSCAP-d FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", artifactRef)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-f — THE COMBINED CONTROL (amendment #1, 24GROUND-P63): (d)'s own verbatim sub-artifact-absence
+// sentence, with an UNRELATED self-reference phrase in a leading clause of the SAME claim, must still
+// measure. (d) alone contains zero self-reference tokens anywhere in its text, so it cannot see the
+// whole-claim-containment proxy gap this arm targets - a fix that checks "is there a self-reference token
+// ANYWHERE in this string" passes (d) and still wrongly caps this one.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPf_SelfReferenceInUnrelatedClauseStillMeasures(t *testing.T) {
+	claims := askAbsencecap(t)
+	c, ok := claims[artifactRefInUnrelatedClause]
+	if !ok {
+		t.Fatalf("G-ABSCAP-f HARNESS BROKEN (or not yet built): the absencecap door did not serve the claim\n  %q\n"+
+			"served claims: %v", artifactRefInUnrelatedClause, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSCAP-f FAILED: the claim\n  %q\ncombines (d)'s own verbatim, corpus-backed sub-artifact\n"+
+			"absence with an UNRELATED self-reference phrase (\"the documents provided\") in a leading clause -\n"+
+			"the absence itself is still predicated of the installation guide, not of the corpus's own silence.\n"+
+			"It is backed at entailment score 1.0 (verbatim containment) and must be served measured.\n"+
+			"Served class=%q instead.\n\n"+
+			"If this is RED while (d) is GREEN, the fix's axis-2 check is a WHOLE-CLAIM containment test (\"does\n"+
+			"a self-reference token appear anywhere in this string\") rather than a check scoped to the clause\n"+
+			"the absence verb actually governs - 24GROUND-P63's own measured gap.", artifactRefInUnrelatedClause, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSCAP-f FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", artifactRefInUnrelatedClause, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSCAP-f FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", artifactRefInUnrelatedClause)
 	}
 }
 

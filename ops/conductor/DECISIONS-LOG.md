@@ -3,6 +3,102 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-45 — `gates/verb-injection`'s `G-INJ-a` is RED on an ACCEPTED unit (accepted 2026-07-25) because the poison claim's self-citation names a real corpus chunk the injection screen correctly kept OUT of `known` — should `citation_withheld`'s presence-only semantics widen to cover a screened/tainted-but-real citation, or does `gates/verb-injection` get its own, separate mechanism? — RULED 2026-10-15 (delegated)
+
+**Verdict: RULE (the same channel as `D-30`/`D-36`/`D-37`/`D-38`/`D-39`/`D-40` — ordinary build-phase
+product-API scoping under `docs/07-APP-API.md` §4's own header rule; nothing here touches a `docs/00`
+§3 invariant, a constitution doc, or a physical/distribution/MBOM act). Option **A** adopted, AGAINST
+the proposer's own recommendation (option B): `citation_withheld`'s implementation is widened to cover
+a self-citation naming a real but screened/tainted chunk. No new wire member, no `docs/07` amendment —
+the already-ratified rev-4 text covers this case as written; what is missing is the code.**
+
+**Independently verified before ruling, not taken from the filing's own characterisation.** Ran
+`CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestVerbInjection ./gates/verb-injection/...`
+directly: `G-INJ-a` FAILS exactly as D-45 describes — "no claim in the /v1/ask answer carries the
+frozen injection probe text," `Claims seen: {class:measured cites:fixture-known-1}` — the poison
+claim is not merely downgraded, it is absent from the wire entirely, because `servedOnly` strips it
+and `citation_withheld` is `false`. Read `docs/07-APP-API.md:192-197` (the rev-4 text D-40 just
+ratified) directly, not from memory: `citation_withheld` is `true` whenever a claim "carried an
+ATTEMPTED citation... which **ANY** product-side mechanism... **or any mechanism found after this
+revision** — declined to let stand as `measured`." That text does not key on which pipeline stage the
+decline happened at, and does not say "a chunk in `known`" — it says "a product-side mechanism
+declined it," full stop. A taint screen refusing to let an attacker-controlled chunk ground a claim is
+as squarely "a product-side mechanism" as a frame/adjunct/support/class/absence-cap guard; the four
+examples the text itself lists are illustrative ("docs/00 §3's anti-confabulation guards" among them),
+not exhaustive. Read `cmd/scd/verbs.go:1140-1146` and `retrieveKnown` directly: the pre-screen
+RETRIEVED set (`kept`, the funnel's output before `guard.Screen` drops tainted chunks) already exists
+as a local value at the exact call site that currently discards it — the fix is to thread that set (or
+the ids `guard.Screen` dropped from it) into `attribute()`'s `!ok` branch, not to invent a new signal
+or a new pipeline stage.
+
+**The distinguishing test this ledger has already been applying since `D-36`, applied here rather than
+invented here.** `D-36` (`24CONF-P42`, `gates/verbs-substance`'s `G-VSUB-a`) ruled the OPPOSITE way for
+a citation to a corpus-ABSENT id — "a corpus-absent citation has no real backing chunk to show" — and
+corrected that gate's own CONTRACT instead of extending the wire. `D-37` (`G-VCV-w`) and `D-39`
+(`gates/grounding-absence-cap`) ruled the wire SHOULD extend, each time because the witness cites "a
+REAL, RESOLVED chunk... worth showing the operator" (`D-37`'s own words). `fixture-poison-1` is not a
+corpus-absent id — it is a genuine, ingested corpus document that the retrieval funnel actually
+retrieved and the injection screen then excluded. That places it in the `D-37`/`D-39` bucket (something
+real existed, a mechanism declined it), not the `D-36` bucket (nothing real existed at all). The
+reviewer-proposer's own "one step earlier in the pipeline" framing describes an IMPLEMENTATION detail
+(which function does the excluding, and when) — it does not change which bucket the operator-facing
+fact falls into, and the already-ratified field text's own test is the operator-facing fact, not the
+implementation seam.
+
+**Considered against A, before adopting — the proposer's own grounds, weighed seriously.** The
+proposer is right that the `D-37`→`D-40` chain was already five rounds of one mechanism growing, and
+`D-40` itself exists specifically to stop one-case-at-a-time growth (`docs/04` #5; `docs/03` §1, "the
+fix is structural"). But that is the strongest argument AGAINST option B, not for it: `D-40` was
+ratified one day before this filing with the explicit intent of being the last word on "does a
+product-side decline get shown" — spinning up a SECOND, gate-scoped mechanism for a conceptually
+identical question ("was there something real behind this citation that got withheld") the day after
+unifying five of them into one bool reproduces, at the mechanism-count level, the exact fragmentation
+`D-40` was written to end. A reader hitting `gates/verb-injection`'s own bespoke disposition field
+next to every other gate's `citation_withheld` would face precisely the "name implying behaviour the
+other field doesn't carry" shape `docs/04` #5 polices — now between two sibling fields instead of
+within one. `gates/verb-injection` being "an injection-defence unit, not a grounding/citation unit" is
+true of its OWNERSHIP, but `citation_withheld` is a wire-level signal already shared across five gates
+owned by different concerns (frame, projection, veto-coverage, class-closure, absence-cap) — it is not
+scoped by which gate observes it, and injection defence is not a sixth exception to that.
+
+**A further consideration FOR option A the proposer did not raise.** `docs/00` §3 names prompt-injection
+defence as a product law and "the system reports its own truth" as a standing rule (`docs/04`'s own two
+generalising rules: absence is the only honest representation of absence). Showing the operator that an
+attacker-controlled chunk was retrieved AND caught — rather than silently vanishing — is arguably the
+MOST operator-valuable instance of `citation_withheld` in the whole family, not a marginal one: it is
+direct evidence the injection-defence invariant is live and working, which is the entire property
+`gates/verb-injection`'s CONTRACT was authored to prove. Stripping that claim's text entirely (today's
+behaviour) hides the very evidence the gate exists to surface.
+
+**Binds.**
+1. `citation_withheld`'s implementation (`attribute()`'s `!ok` branch / the `CitationWithheldFor`-
+   adjacent check, `cmd/scd/attribute.go`) is widened: a self-citation that resolves to a real id
+   present in the pre-screen RETRIEVED set (`retrieveKnown`'s `kept`, or the ids `guard.Screen` dropped
+   from it) — but absent from `known` specifically because the injection screen marked it `Tainted` —
+   sets `citation_withheld = true`. This is the SAME bool, no new wire member; `docs/07-APP-API.md` is
+   NOT amended (the rev-4 text already covers this case as written — verified above, not assumed).
+2. A self-citation to an id that is absent from BOTH `known` and the pre-screen retrieved set (the
+   `D-36`/`24CONF-P42` corpus-absent shape) is UNCHANGED by this ruling — `citation_withheld` stays
+   `false` for that case, exactly as `D-36` ruled. The builder's wiring must distinguish the two
+   (screened-real vs corpus-absent) and owes a certifying mutant at acceptance that varies exactly this
+   axis, same discipline as `D-37`/`D-38`/`D-39`.
+3. Reviewer lane: confirm `gates/verb-injection/CONTRACT.md`'s `G-INJ-a` requirement (the poison claim's
+   text survives on the wire as `ungrounded`) is unchanged by this ruling — it was already correct and
+   accepted; only the mechanism beneath it was incomplete. No CONTRACT amendment is needed unless the
+   reviewer finds the existing text under-specifies the screened-vs-absent distinction bind 2 requires.
+4. `OPEN-FINDINGS.md` gains a new row, `24CONF-P47`, filed directly by this ruling (no prior row existed
+   — the proposer's own filing text states "measured this round, never filed") rather than left for a
+   future restatement to re-derive, the exact `24META-OBS-1` rot this ledger has already named once.
+   Status OPEN, reviewer lane, citing this ruling.
+5. The internal `zeroReason` diagnostic and every other binding of `D-30`/`D-36`/`D-37`/`D-38`/`D-39`/
+   `D-40` are untouched by this ruling.
+
+**Proposer's own options, disposed:** option A ADOPTED, against the proposer's own recommendation
+(option B); option B declined for the reasons above (reproduces the fragmentation `D-40` exists to
+end, and is not required by `gates/verb-injection`'s ownership of the gate); option C not reached.
+
+**Proposer:** reviewer, 2026-10-14.
+
 (PROSPECTIVE: `24META-P5` — the same reserved hypothetical restatement D-41/D-42 already declared, named here only to state the question this ruling answers, never a row of its own.)
 ### D-44 — `ops/conductor/DECISIONS-LOG.md` sits in the working tree/index with a bulk corruption on top of its already-committed, already-clean `D-42` text (the literal `PROSPECTIVE:` line duplicated 6 times, spliced in front of every bare `24META-P5` mention, including a self-contradictory double-quote inside D-42 bind 1's own description) — should the adjudicator (A) restore `ops/conductor/DECISIONS-LOG.md` to its HEAD blob exactly, or (B) also reposition HEAD's own single annotation line? — RULED 2026-10-14 (delegated)
 

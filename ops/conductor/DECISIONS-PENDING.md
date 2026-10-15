@@ -5,6 +5,11 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+(none — D-45 ruled 2026-10-15, see DECISIONS-LOG.md)
+
+<details>
+<summary>D-45 — closed, text preserved for the record</summary>
+
 ### D-45 — `gates/verb-injection`'s `G-INJ-a` is RED on an ACCEPTED unit (accepted 2026-07-25, before `servedOnly`/B7 landed 2026-09-10), measured this round, never filed: should `citation_withheld` (or a sibling mechanism) be widened to cover a claim whose self-citation named a real but SCREENED/tainted chunk — one the ingest-time screen correctly kept OUT of `known` — or is that a different mechanism the D-37..D-40 reframe never claimed to reach?
 
 `REPORT-D40-citation-withheld-builder.md` HOLE 1 traces it precisely: `cmd/scd/verbs_gate.go`'s unconditional poison claim cites `fixture-poison-1`, a screened-out id. `attribute()`'s `!ok` branch correctly downgrades it to `ungrounded` via `entity-guard`/`content-floor` — nothing a citation was ever resolvably attempted against in the `known` sense `CitationWithheldFor` maps over — so `CitationWithheld` is `false` both before and after this round's rename, and `servedOnly` (B7) strips the claim's text from the wire exactly as it stripped the six units D-40 just fixed. Verified pre-existing and not caused by this round: the same trace holds against the OLD `DowngradeReason` field (always `""` for this claim, both before and after D-30/D-40). This is a different SHAPE from every mechanism `D-37`/`D-38`/`D-39`/`D-40` named — those all concern a chunk that IS in `known` and either does or doesn't back the claim; this is about a chunk the ingest-time screen never let INTO `known` at all (a dangling citation to a tainted id, not an unbacked citation to a clean one).
@@ -14,6 +19,8 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 **Recommendation:** B. The D-37→D-40 chain is already five rounds deep generalizing one mechanism (a product-side decision about a chunk that resolved into `known`); the screened-citation case is a precondition failure one step earlier in the pipeline (the chunk never reached `known`), and `docs/04`'s own caution against growing one bool to cover every "claim got stripped" shape (the exact closed-set-growth problem D-39 named and fixed by generalizing, not by special-casing) argues for a second, clearly-scoped mechanism rather than overloading this one further. `gates/verb-injection` is an injection-defence unit, not a grounding/citation unit — its own CONTRACT is the right place to decide what `servedOnly` owes it now that B7 exists, independent of whatever `citation_withheld` ends up covering.
 
 **Proposer:** reviewer, 2026-10-14.
+
+</details>
 
 <details>
 <summary>D-44 — closed, text preserved for the record</summary>

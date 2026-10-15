@@ -283,6 +283,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 19:30 (hand) — RUN-4 ENDED (87 min): gpt-oss:20b 32/40, gemma4:26b 35/40, 31b-it-qat never served.** `run-4.txt` committed unread, then `SUMMARY-run-4.md`. The 31b failure reproduced by hand on a clean clone: §2.3 refuses because Ollama ≥ 0.40 manifests wrap the registry manifest as a `manifest.v2+json` layer and report THAT digest, while the appliance hashes the manifest file — filed `24CODE-P67` HIGH for the main tree (gpt-oss-safeguard:20b, pulled Oct 13, has the same shape). Next: halt the loop at a reviewer/builder arc, integration D-C12.
 
+**2026-10-15 20:25 (hand) — loop HALTED after arc 3 (STOP 19:26); integration D-C16 begins.** Arc 1–3 of the relaunch: r87 (D-C15 acceptance mutants G-CODEbj/bk, P66 re-anchors), r88 (D-C15 ACCEPTED; `G-CODEbl` live end-to-end PASS 120 s against the real model → `24CODE-P62` CLOSED; `P66` CLOSED, INCONCLUSIVE trio folded into `P63`), b86 (`24CODE-P65` fix 156d9e62a — awaiting its reviewer round), b85 stranded report, prover pass 24 ended on a permission prompt for a disposable Go probe (no report, nothing filed). Hand-ledger note: the hand commit ce043863c (run-4 summary + P67) swept in r88's then-uncommitted OPEN-FINDINGS edits (P62/P66 closures) — content is r88's, authorship line is the hand's. The integration ruling is `D-C16` (not "D-C12" as earlier hand notes said — that id was consumed by the retracted P51 proposal). Merge `main` (ffa0394f7) INTO `surface/code` now; green-list and conflict policy per `DECISIONS-LOG.md` D-C16; no push.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

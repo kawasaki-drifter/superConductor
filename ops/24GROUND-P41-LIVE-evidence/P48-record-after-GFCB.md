@@ -259,3 +259,13 @@ unsupported refused; 205 of 343. Candidate set 2 of 38 (rows 07, 12), 0 of 14 co
 admitted changes, only how a withheld citation is reported. Also closed in this range: `24SERVE-P3` (probe body
 → pinned model, one token; r322 `fed2ed688`). Open from the provers: `24GROUND-P62`, `24GROUND-P63` (absence
 axis-2 whole-claim containment, pass 223).
+
+## Addendum, 05:35 on 15 Oct BST: after the clause-scoped absence assertion (`a3c2fde5a`, `24GROUND-P63`)
+
+Replays at `02cb3d620` (includes `a3c2fde5a`, the builder's clause-scoped `assertsAbsence` — prover 223's
+`24GROUND-P63`, absence axis-2 whole-claim containment; accepted by r324, 12/12 mutants, four rotted siblings
+repaired): **held.** Record 10 of 46 supported admitted, 8 of 8 unsupported refused; 205 of 343. Candidate set 2 of
+38 (rows 07, 12), 0 of 14 controls. Original set 11 of 13 and 3 of 3. `gates/L3.8` X10d/X10i red as before. A
+refusal-side narrowing, as expected. One more veto-path change has landed since (`f2d81a4c8`, D-45: the thread
+pre-screen's kept set carried into `attribute()`'s `!ok` branch so a screened-id self-citation sets
+`citation_withheld`); replayed next.

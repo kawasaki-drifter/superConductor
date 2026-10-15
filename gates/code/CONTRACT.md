@@ -2964,6 +2964,43 @@ No mutants written this round — nothing built yet to mutate (D-25's fix does n
 precedent every other pre-build amendment in this file follows. Acceptance-round work, including
 mutants, once the builder's `wrapperFor`/`RunCheck` fix lands and `G-CODEbg` is re-verified GREEN.
 
+### Acceptance (round 81/r81) — `G-CODEbg` is DONE
+
+`b77` landed `services/codeagent/check.go`'s `scPreamble`/`_sc_diag`/`_sc_cap` and wrapped every
+`wrapperFor` case's body in its own `try`/`except` (`acf322e56`). Re-verified directly against the
+real jail: `CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run
+'TestGCodebg_SanitizedTypeAndMessageNoFrames|TestGCodebg_UnittestCountsAndFirstFailure|TestGCodebg_LongMessageTruncated'
+-v ./gates/code/...` — all three PASS.
+
+Four mutants added, each a distinct real-regression shape, none sharing a reaching call with
+another:
+
+- `g-codebg-pythonrun-no-except.sh` — removes `python.run`'s own `try`/`except` entirely, reproducing
+  the exact PRE-FIX defect D-C14's ruling exists to close (the interpreter's own uncaught exception
+  reaches stderr; `sandbox.go` collapses the outcome to the old generic sentence). The single most
+  direct regression of D-25's whole point.
+- `g-codebg-diag-drops-type.sh` — `_sc_diag`'s generic branch (`else: line = "{}: {}".format(type(exc).__name__, exc)`)
+  drops the type name, reporting `str(exc)` alone.
+- `g-codebg-unittest-drops-counts.sh` — `python.unittest`'s failure print drops `"ran N, failures F,
+  errors E"`, reporting only the first failure's name/message.
+- `g-codebg-cap-no-marker.sh` — `_sc_cap` still cuts at 512 bytes (no silent pass-through of the
+  whole message) but drops the `" [truncated]"` marker.
+
+Each verified individually in the foreground (`sh scripts/mutants.sh --apply gates/code/mutants/
+<name>.sh`, own Bash call): all four **RED, GREEN before** the mutation, each caught by exactly the
+subtest its own regression touches (`pythonrun-no-except`/`diag-drops-type` → `...NoFrames`;
+`unittest-drops-counts` → `...FirstFailure`; `cap-no-marker` → `...Truncated`). Tree clean after each
+(`git status --porcelain -- gates cmd services api core scripts superConductor` empty).
+
+Per the standing `24CODE-P29` rule (this round's own commits touch `gates/code/mutants/`, applying
+mutations to `services/codeagent/`): `sh scripts/mutants.sh --verify-applies gates/code` —
+**all 90 recorded mutants still apply, 0 rot.**
+
+`G-CODEbg` is DONE. `24CODE-P58` item 3 (the sanitized-diagnosis half) closes on this acceptance;
+`24CODE-P60` (`python.unittest` sibling-import failure, `python.syntax` `__pycache__` write into the
+mirror) is the next actionable HIGH per its own row's stated order ("after D-25, before P55 and
+run-4").
+
 ### What G-CODEbg cannot see
 
 - **The exact wording of the diagnosis** — `G-CODEbg` pins CONTENT (type, message, counts, test

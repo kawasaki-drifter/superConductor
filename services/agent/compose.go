@@ -162,13 +162,12 @@ func composedSentenceVerified(cites []string, text string, b backing) bool {
 	if len(cites) == 0 {
 		return false
 	}
-	// MUTANT: ALL-rule weakened to ANY-rule — one backing passage is enough
 	for _, id := range cites {
-		if backed, _, _ := b.backs(id, text); backed {
-			return true
+		if backed, _, _ := b.backs(id, text); !backed {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // uniqueSorted returns the deduplicated, sorted union of ids — X6/X10(e) forbid a map-iteration-order

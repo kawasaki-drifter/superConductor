@@ -10,6 +10,12 @@
 # anything" shape as g-codez-flag-never-clears, here on the refusal path rather than a mutex flag.
 #
 # RUN ON THE BOX:  sh scripts/mutants.sh --apply gates/code/mutants/g-codeax-unknown-op-silently-applied.sh
+#
+# RE-ANCHORED (reviewer r78, `24CODE-P56`'s D-22 rebuild, `546f1b872`): the `default` arm now splits
+# into two branches (op-key-absent vs op-key-present-but-unrecognized, `24CODE-P56`'s own fix). This
+# mutant's intent is unchanged -- a GENUINELY UNRECOGNIZED op VALUE (e.g. `{"op":"replace",...}`) must
+# still be refused, not silently applied -- so only the unrecognized-value `else` branch is emptied;
+# the sibling op-key-ABSENT branch (a different property, g-codebb's own) is left standing.
 set -eu
 
 target=services/codeagent/tools.go
@@ -21,12 +27,12 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '''			default:
-				effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \\"create\\", \\"modify\\", \\"delete\\"", op.Op)
-			}'''
-replacement = '''			default:
-				// MUTANT g-codeax-unknown-op-silently-applied: unknown op no longer refused.
-			}'''
+anchor = '''				} else {
+					effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \\"create\\", \\"modify\\", \\"delete\\"", op.Op)
+				}'''
+replacement = '''				} else {
+					// MUTANT g-codeax-unknown-op-silently-applied: unrecognized op value no longer refused.
+				}'''
 with open(path) as f:
     src = f.read()
 if src.count(anchor) != 1:

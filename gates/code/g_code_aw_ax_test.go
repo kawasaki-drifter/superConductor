@@ -35,6 +35,19 @@
 // and BEHAVIOR produced are wrong: `toolSchema["edit"]`'s `items` is still the bare
 // `{"type":"object"}` placeholder (no `properties`, no `required`, no `op` enum), and `editHandler`
 // applies a missing-`data` `modify`/`create` op as an empty write with no refusal at all.
+//
+// Amendment (round 73/r73, `24CODE-P51`): `ops/conductor/ADDENDUM.md`'s operator's-hand note of
+// 2026-10-14 22:30 rules that a present `"data":null` folds into D-C10 as an ABSENT value for the
+// presence check — the prover (pass nineteen) measured that `raw.Ops[i]["data"]` sees a JSON `null`
+// literal as PRESENT (it is a map-key lookup, not a type check), so `editHandler`'s existing presence
+// loop never refuses it and `encoding/json` silently leaves `EditOp.Data` at its zero value `""`,
+// reproducing `24CODE-P48`'s exact hazard through a sibling shape. G-CODEax gains one subtest,
+// `modify_with_null_data_value`, widening the frozen property to: the raw JSON value at `data`, once
+// parsed, must be a JSON string for `create`/`modify` to proceed — `null` (or any other non-string
+// value) is refused identically to an absent key, named in the same error. Verified RED against the
+// real, unfixed `services/codeagent/tools.go` before landing (see REVIEW-CODE-r73.md): the four
+// pre-existing subtests plus `G-CODEaw` still PASS unchanged; only `modify_with_null_data_value` fails,
+// with `{"applied":1}` and the file truncated to `""`, not refused.
 package code
 
 import (
@@ -246,6 +259,30 @@ func TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied(t *testing.T) {
 		if awaxNoted(t, cs, m, "new.txt") {
 			t.Fatalf("G-CODEax FAILED (D-C10/24CODE-P48): the ChangeSet recorded new.txt even though the " +
 				"create was refused")
+		}
+	})
+
+	t.Run("modify_with_null_data_value", func(t *testing.T) {
+		reg, m, cs := awaxSeededFixture(t)
+		_, err := reg.Invoke(context.Background(), "edit", awaxArgs(t, map[string]any{
+			"ops": []map[string]any{{"op": "modify", "path": "existing.txt", "data": nil}},
+		}))
+		if err == nil {
+			t.Fatalf("G-CODEax FAILED (24CODE-P51/D-C10): a modify op whose raw \"data\" key is PRESENT " +
+				"but carries the JSON literal null SUCCEEDED — a present null is not a present string and " +
+				"must be refused identically to an absent key, never silently applied as an empty write")
+		}
+		if !strings.Contains(err.Error(), "data") {
+			t.Fatalf("G-CODEax FAILED (24CODE-P51/D-C10): the refusal error %q does not name \"data\" as "+
+				"the offending field", err.Error())
+		}
+		if got := awaxReadBack(t, m, "existing.txt"); got != awaxOriginalContent {
+			t.Fatalf("G-CODEax FAILED (24CODE-P51/D-C10): existing.txt's bytes changed after a REFUSED "+
+				"null-data edit — got %q, want the original %q untouched", got, awaxOriginalContent)
+		}
+		if awaxNoted(t, cs, m, "existing.txt") {
+			t.Fatalf("G-CODEax FAILED (24CODE-P51/D-C10): the ChangeSet recorded existing.txt even though " +
+				"the null-data edit was refused — a refused call must note nothing")
 		}
 	})
 

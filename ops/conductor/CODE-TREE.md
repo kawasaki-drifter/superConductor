@@ -279,6 +279,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 17:40 (hand) — post-halt sweeps + LIVE bundle.** `gates/code-eval` PASS 14/14 (`SWEEP-CODEEVAL-20261015-1635.md`); `gates/code` 90/95 (`SWEEP-CODE-20261015-1728.md`): `g-codeap` rotted, `g-codee` vacuous (D-C15's summary turn), `g-codeaj`/`g-codex`×2 INCONCLUSIVE on the baseline yet `G-CODEx` passes alone (P63 class) → `24CODE-P66` MED for the reviewer; none on the bake-off path. LIVE session evidence committed at `ops/CODE-LIVE-evidence/` (README, SSE stream, wire transcript, loadout). P50/P57/P60 CLOSED. Next: run-4 from this HEAD.
 
+**2026-10-15 17:40 (hand) — RUN-4 STARTED from 15c798447.** Citations census re-run clean (461 cited / 456 resolving / 0 violations — the 17:36 run had raced the P66 row write and reported 1). Selfcheck 8/8. `EVAL-RUN: STARTED run=20261015T164019Z-39801`, gpt-oss:20b loaded 100% GPU. Loop relaunched with the RUN-4 rails in ADDENDUM §0 (reviewer: D-C15 + P62 item 3 live gate first, then P66, P65, P63). The hand ends the run, writes `SUMMARY-run-4.md`, then integration D-C12.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

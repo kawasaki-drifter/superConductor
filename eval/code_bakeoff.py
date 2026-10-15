@@ -605,6 +605,9 @@ ENTRANTS = ["gpt-oss:20b", "gemma4:26b", "gemma4:31b-it-qat"]  # eval/registry.j
 RUNS_PER_TASK = 5  # TODO-CODE-EVAL.md item 4: "at least" five
 REAL_RUN_TASK_TIMEOUT_S = 600
 REAL_RUN_BOOT_TIMEOUT_S = 30
+# 24CODE-P55: a cold gemma4:31b-it-qat load is not measured exactly, so this is a generous bound
+# chosen to clear it -- CONTRACT.md §0b leaves this value to the builder.
+CODE_SERVE_WAIT_BUDGET_S = 300
 
 
 def boot_failure_row(tag, note):
@@ -623,6 +626,28 @@ def boot_failure_row(tag, note):
         "reset_after_timeout": False,
         "note": note,
     }
+
+
+def wait_for_code_serving(base, token, tag, budget_s, poll_interval_s=1.0):
+    """CONTRACT.md Sec0b (24CODE-P55): polls GET /v1/code until it reports {"serving": true, "model":
+    tag} or budget_s elapses -- run-3's gemma4 31b entrant asked GET /v1/code exactly once right
+    after the listener came up and was written off as `_boot_failure` while the model was still
+    loading; this is the wait that measurement was missing. Returns (ok, elapsed_s, last_body) --
+    last_body is whatever GET /v1/code last returned (None only if every poll's HTTP call itself
+    failed), so a `_boot_failure` row's own note can name what was actually last observed rather than
+    a bare "timed out"."""
+    start = time.time()
+    last_body = None
+    while True:
+        status, body = http_json(base, "/v1/code", token, method="GET")
+        if status == 200:
+            last_body = body
+            if (body or {}).get("serving") and (body or {}).get("model") == tag:
+                return True, time.time() - start, last_body
+        elapsed = time.time() - start
+        if elapsed >= budget_s:
+            return False, elapsed, last_body
+        time.sleep(poll_interval_s)
 
 
 def wait_for_scd_boot(run_dir, proc, timeout_s):
@@ -709,12 +734,15 @@ def run_entrant(clone_dir, bin_path, tag, tasks_root, manifest_path, task_ids):
         if base is None:
             return [boot_failure_row(tag, "scd did not come up within %ds" % REAL_RUN_BOOT_TIMEOUT_S)]
 
-        # §0/TODO-CODE-EVAL.md step 2: confirm from GET /v1/code's own mouth -- the only bind check
-        # that exists now that the codeeval override route is withdrawn (24CODE-P31).
-        status_status, status_body = http_json(base, "/v1/code", token, method="GET")
-        if status_status != 200 or not (status_body or {}).get("serving") or (status_body or {}).get("model") != tag:
-            return [boot_failure_row(tag, "GET /v1/code did not report serving as %r "
-                                           "(status=%s body=%r)" % (tag, status_status, status_body))]
+        # §0/TODO-CODE-EVAL.md step 2, widened by §0b (24CODE-P55): confirm from GET /v1/code's own
+        # mouth -- the only bind check that exists now that the codeeval override route is withdrawn
+        # (24CODE-P31) -- but WAIT for the bound model to finish loading rather than asking once right
+        # after the listener comes up (run-3's gemma4:31b-it-qat measurement: a cold large-model load
+        # outlasts the listener bind, and a single query reads mid-load as a boot failure).
+        ok, elapsed, last_body = wait_for_code_serving(base, token, tag, CODE_SERVE_WAIT_BUDGET_S)
+        if not ok:
+            return [boot_failure_row(tag, "GET /v1/code never reported serving as %r after waiting "
+                                           "%.1fs (last body observed: %r)" % (tag, elapsed, last_body))]
 
         listener_pid = resolve_listener_pid(base)
         rows = []

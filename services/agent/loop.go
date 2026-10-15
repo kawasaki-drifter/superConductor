@@ -90,21 +90,52 @@ func NewLoop(m Model, r *ToolRegistry, maxSteps int) (*Loop, error) {
 // (`services/inference/ollama.go`), not an inlined literal. The hand's own suggested default.
 const oldToolResultByteBudget = 4096
 
-// toolCallArgsReference stands in for an older tool call's full arguments once they are no longer the
-// most recent exchange (D-23): the model already saw the real arguments when it issued the call and
-// already saw the tool's result in the reply that followed — re-sending the full payload every later
-// round is what made growth linear (D-21's echo, 24CODE-P54/24CODE-P57). tool_call_id pairing lives on
-// ToolCall.ID/Message.ToolCallID, untouched here — only the argument BODY shrinks.
-func toolCallArgsReference(tc ToolCall) string {
-	return fmt.Sprintf(`{"note":"arguments applied earlier, omitted from this request","tool_call_id":%q}`, tc.ID)
+// editDataWindowRef stands in for an older "edit" op's own "data" field once it is no longer the most
+// recent exchange (D-23, widened 24CODE-P62 item 1): the model already saw the real data when it issued
+// the call and already saw the tool's result in the reply that followed — re-sending the full payload
+// every later round is what made growth linear (D-21's echo, 24CODE-P54/24CODE-P57). D-C13's own ruling
+// names only "data" as shrinking ("ids and names stay, only payload bodies shrink") — everything else in
+// the args, and every non-"edit" tool's args, is left untouched.
+func editDataWindowRef(toolCallID string, opIndex int) string {
+	return fmt.Sprintf("[omitted: data applied earlier, tool_call_id %q op %d]", toolCallID, opIndex)
+}
+
+// windowEditArgs returns tc.Args with every ops[].data field (and only that field) replaced by a short
+// reference, leaving "op"/"path", any other op field, and the ops array's own length untouched
+// byte-for-byte. Args that are not a well-formed {"ops":[...]} payload are returned unchanged — a call
+// this loop cannot parse is left exactly as the model sent it, never guessed at.
+func windowEditArgs(tc ToolCall) []byte {
+	var parsed struct {
+		Ops []map[string]json.RawMessage `json:"ops"`
+	}
+	if err := json.Unmarshal(tc.Args, &parsed); err != nil || parsed.Ops == nil {
+		return tc.Args
+	}
+	for i, op := range parsed.Ops {
+		if _, hasData := op["data"]; !hasData {
+			continue
+		}
+		ref, err := json.Marshal(editDataWindowRef(tc.ID, i))
+		if err != nil {
+			continue
+		}
+		op["data"] = ref
+	}
+	out, err := json.Marshal(parsed)
+	if err != nil {
+		return tc.Args
+	}
+	return out
 }
 
 // windowTranscript returns a copy of full with stale tool-exchange payloads shrunk (D-23, `D-C13`,
-// `24CODE-P57`): once a tool-call exchange (an Assistant turn carrying ToolCalls, paired with the
-// ToolReply that answers it) is no longer the single most recent one, its echoed arguments are
-// replaced by a short reference to what was applied; once an exchange is older than the two most
-// recent, its tool result is additionally capped at oldToolResultByteBudget with an explicit
-// truncation marker. The most recent exchange is always carried whole. full itself is never mutated.
+// `24CODE-P57`, widened 24CODE-P62 item 1): once a tool-call exchange (an Assistant turn carrying
+// ToolCalls, paired with the ToolReply that answers it) is no longer the single most recent one, an
+// "edit" call's own "data" field (and only that field — op/path and every non-"edit" tool's arguments
+// are left untouched) is replaced by a short reference to what was applied; once an exchange is older
+// than the two most recent, its tool result is additionally capped at oldToolResultByteBudget with an
+// explicit truncation marker. The most recent exchange is always carried whole. full itself is never
+// mutated.
 func windowTranscript(full []Message) []Message {
 	type exchange struct{ assistantIdx, replyIdx int }
 	var exchanges []exchange
@@ -125,7 +156,9 @@ func windowTranscript(full []Message) []Message {
 		if fromEnd >= 1 {
 			windowed := make([]ToolCall, len(out[ex.assistantIdx].ToolCalls))
 			for i, tc := range out[ex.assistantIdx].ToolCalls {
-				tc.Args = []byte(toolCallArgsReference(tc))
+				if tc.Name == "edit" {
+					tc.Args = windowEditArgs(tc)
+				}
 				windowed[i] = tc
 			}
 			msg := out[ex.assistantIdx]

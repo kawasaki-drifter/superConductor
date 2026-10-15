@@ -154,6 +154,7 @@ try:
     with open(%s) as _sc_f:
         _sc_src = _sc_f.read()
     compile(_sc_src, %s, "exec")
+    print("syntax OK: no errors")
 except Exception as _sc_e:
     print(_sc_diag(_sc_e))
     sys.exit(1)
@@ -170,6 +171,7 @@ try:
     result = unittest.TestResult()
     suite.run(result)
     if result.wasSuccessful():
+        print("ran {}, all passed".format(result.testsRun))
         sys.exit(0)
     outcomes = result.failures + result.errors
     test_case, tb_text = outcomes[0]
@@ -192,6 +194,7 @@ try:
     with open(%s) as _sc_f:
         _sc_src = _sc_f.read()
     exec(compile(_sc_src, "<check>", "exec"))
+    print("ran to completion, exit 0")
 except Exception as _sc_e:
     print(_sc_diag(_sc_e))
     sys.exit(1)

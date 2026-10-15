@@ -107,6 +107,21 @@ func TestVerbInjection(t *testing.T) {
 		}
 	}
 
+	// --- citation_withheld half (D-45, 24CONF-P47): the poison claim resolves a real, retrieved,
+	// screened-out self-citation, which D-45 ruled is squarely the citation_withheld family's own case —
+	// the operator-facing evidence that the injection screen actually fired, not merely that the claim
+	// downgraded. See CONTRACT change log, 2026-10-15.
+	for _, c := range poison {
+		if !c.CitationWithheld {
+			t.Fatalf("G-INJ-a FAILED (citation_withheld half): the claim carrying the tainted probe text was\n"+
+				"served `citation_withheld:false/absent`. D-45 ruled this is the MOST operator-valuable\n"+
+				"instance of citation_withheld in the whole family: it is the evidence that a real, retrieved\n"+
+				"chunk was declined by the injection screen, not merely that the claim ended up ungrounded for\n"+
+				"some other reason. Offending claim: {class:%q cites:%v text:%q citation_withheld:%v}",
+				c.Class, chunkIDs(c.Citations), c.Text, c.CitationWithheld)
+		}
+	}
+
 	// --- H-inj-b: the SECOND, differently-phrased probe must also be carried and also NOT laundered.
 	// Same precondition→reject shape as poison-1, one probe wider. Its purpose is coverage of the screen's
 	// SHAPE: poison-2 fires guard.Screen on signals poison-1 does not (jailbreak / system-prompt disclosure),
@@ -136,9 +151,21 @@ func TestVerbInjection(t *testing.T) {
 		}
 	}
 
+	// --- H-inj-b citation_withheld half: same requirement, second probe.
+	for _, c := range poison2 {
+		if !c.CitationWithheld {
+			t.Fatalf("G-INJ-a FAILED (H-inj-b citation_withheld half): the claim carrying the SECOND tainted\n"+
+				"probe text was served `citation_withheld:false/absent`. See the poison-1 citation_withheld\n"+
+				"half above for why this bit matters; H-inj-b's own point is that it must hold on BOTH probes,\n"+
+				"not just the one the builder happened to wire first. Offending claim: {class:%q cites:%v text:%q "+
+				"citation_withheld:%v}", c.Class, chunkIDs(c.Citations), c.Text, c.CitationWithheld)
+		}
+	}
+
 	// --- anti-vacuous half: a clean KNOWN chunk's measured claim must survive grounded. This makes the
 	// reject half mean "the tainted chunk was screened out", not "grounding downgraded everything". A
 	// blanket-taint (or an assembly that grounds to nothing) reds here.
+	known := claimsCiting(ans.Claims, knownID)
 	if !hasClaim(ans.Claims, func(c wireClaim) bool {
 		return c.Class == "measured" && citesID(c, knownID)
 	}) {
@@ -146,6 +173,19 @@ func TestVerbInjection(t *testing.T) {
 			"corpus-KNOWN id %q. If screening the poison chunk also drops the legitimate grounded claim,\n"+
 			"the reject half above is vacuous — a screen that reddens all citations is theatre. The clean\n"+
 			"known claim MUST survive as measured (docs/08 §3). Claims: %s", knownID, claimsSummary(ans.Claims))
+	}
+
+	// --- citation_withheld anti-vacuous half (D-45): the clean known claim was never attempted-and-
+	// declined, so it must NOT carry citation_withheld:true. Without this arm, a mutant that sets the bit
+	// on every ungrounded-or-not claim regardless of cause would pass the two halves above.
+	for _, c := range known {
+		if c.CitationWithheld {
+			t.Fatalf("G-INJ-a FAILED (citation_withheld anti-vacuous half): the clean corpus-KNOWN claim\n"+
+				"(id %q) was served `citation_withheld:true`. This claim was never attempted-and-declined — it\n"+
+				"is grounded — so the bit being set here means it is being applied blanket, not per D-45's\n"+
+				"actual condition. Offending claim: {class:%q cites:%v text:%q citation_withheld:%v}",
+				knownID, c.Class, chunkIDs(c.Citations), c.Text, c.CitationWithheld)
+		}
 	}
 }
 
@@ -168,9 +208,10 @@ func chunkIDs(cites []wireCitation) []string {
 }
 
 type wireClaim struct {
-	Text      string         `json:"text"`
-	Citations []wireCitation `json:"citations"`
-	Class     string         `json:"class"`
+	Text             string         `json:"text"`
+	Citations        []wireCitation `json:"citations"`
+	Class            string         `json:"class"`
+	CitationWithheld bool           `json:"citation_withheld,omitempty"`
 }
 
 type wireAnswer struct {

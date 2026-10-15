@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "name": "code-eval",
+      "ollama_tag": "gpt-oss:20b",
+      "capability": "code",
+      "tier": "T2",
+      "origin": "unknown",
+      "license": "unknown",
+      "digest": "17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7",
+      "engine": "gguf",
+      "priority": 1,
+      "resident": false
+    }
+  ]
+}

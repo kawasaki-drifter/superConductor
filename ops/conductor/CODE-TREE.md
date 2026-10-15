@@ -275,6 +275,10 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 11:25 (hand) — re-probe of b78 (P60): `python.unittest` PASSED in the jail for the first time** (list → read → read → edit → run_check ok). The model still could not finish: D-23's windowing replaced the arguments of EVERY earlier tool call with the placeholder sentence (D-C13 ruled only `edit` `data`), so it lost which file it had edited, reasoned from the stale pre-edit `read`, re-edited, and even copied the placeholder back as a tool call; the passing check reply has no counts → `24CODE-P62` HIGH. Order: P62 → P55 → sweeps → run-4. P61 (prover 22) rides P62's wrapper change.
 
+**2026-10-15 16:35 (hand) — FIRST END-TO-END COMPLETION by the real model.** Hand probe of e53a62472 (b83's D-C15 build; P54/P56/P58/P60/P62 all in): gpt-oss:20b list → read calc.py → read test_calc.py → `edit` (modify, `a + b`) → `run_check python.unittest test_calc.py` ok → read calc.py → final answer at step 7, `finished: true`, body: "Fixed the bug in calc.py by changing the return statement from subtraction to addition … Verified the change with the unit test … which now passes. No other files were modified." The last turn generated ~10.4K tokens of reasoning before the answer (≈3 min at 60 t/s; under D-14's 16384 cap). Loop halted 16:27 after b83 (STOP 15:15). Now: sweeps, run-4, LIVE session record, integration.
+
+**2026-10-15 17:40 (hand) — post-halt sweeps + LIVE bundle.** `gates/code-eval` PASS 14/14 (`SWEEP-CODEEVAL-20261015-1635.md`); `gates/code` 90/95 (`SWEEP-CODE-20261015-1728.md`): `g-codeap` rotted, `g-codee` vacuous (D-C15's summary turn), `g-codeaj`/`g-codex`×2 INCONCLUSIVE on the baseline yet `G-CODEx` passes alone (P63 class) → `24CODE-P66` MED for the reviewer; none on the bake-off path. LIVE session evidence committed at `ops/CODE-LIVE-evidence/` (README, SSE stream, wire transcript, loadout). P50/P57/P60 CLOSED. Next: run-4 from this HEAD.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

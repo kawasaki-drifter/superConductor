@@ -8,11 +8,17 @@
 #
 # Verified against CODE: the closed-set case line is gone. Explicit if/then. (Class.known keeps
 # its own `case Measured, ...` line, so this greps the Kind case specifically.)
+#
+# RE-AUTHORED 2026-10-12 (REVIEW-CODE-r5, this round): the 2026-10-11 L3.9/C8 amendment
+# (gates/L2.1/CONTRACT.md change log) added `Code` to Kind.known()'s case line — this mutant's
+# perl anchor was the OLD five-member line and stopped matching, so the substitution silently did
+# nothing (`--apply-all` caught it: "the mutation changed nothing"). Re-anchored on the current
+# six-member line; the mutation (neuter known() to `return true`) is unchanged.
 set -eu
 
-perl -0pi -e 's/func \(k Kind\) known\(\) bool \{\n\tswitch k \{\n\tcase Question, Answer, Report, Computation:\n\t\treturn true\n\t\}\n\treturn false\n\}/func (k Kind) known() bool {\n\treturn true\n}/' api/envelope/envelope.go
+perl -0pi -e 's/func \(k Kind\) known\(\) bool \{\n\tswitch k \{\n\tcase Question, Answer, Report, Computation, Code:\n\t\treturn true\n\t\}\n\treturn false\n\}/func (k Kind) known() bool {\n\treturn true\n}/' api/envelope/envelope.go
 
-if grep -qE 'case Question, Answer, Report, Computation:' api/envelope/envelope.go; then
+if grep -qE 'case Question, Answer, Report, Computation, Code:' api/envelope/envelope.go; then
     echo "g21e: Kind.known() still enumerates the closed set — mutation did not apply" >&2
     exit 1
 fi

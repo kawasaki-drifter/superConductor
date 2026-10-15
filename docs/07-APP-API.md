@@ -161,6 +161,114 @@ against the real symbol.
   reviewer-authored gate** (execution isolation, no-network, result-not-code, resource bounds) — in
   scope, tracked alongside the wiring work, not deferred.
 
+### Code (L3.9 / L5.8) — the workspace agent. **Added on the `surface/code` branch 2026-10-11 (rev 6 of this file once merged at D-C16).**
+
+Spec and gate properties: `docs/design/L3.9-L5.8-code-surface.md` (C1–C13, S1–S8). Every route requires the
+per-run token. Nothing below is built or gated yet: the reviewer gates each shape first, against the real
+binary, and the builder wires to green.
+
+| Route | Does | Response |
+|---|---|---|
+| `GET /v1/code` | what the Code surface may draw (S1) | `{serving, model, workspace, session}` — `serving` is false when no verified `code` model is served; `workspace` is `null` or `{root, files, checks[]}`, where `checks` is the closed `check_id` set this workspace supports; `session` is `null` or the open session id. |
+| `POST /v1/code/workspace` | register the operator's folder (C1) and mirror it (C2). Request `{path, supersedes?}` — while a session is open, `supersedes` must name it or the request is refused `422` and the open session is untouched; with no session open it must be absent or empty (D-3, `24CODE-P35`) | `200 {root, files, checks[]}`. A refused path (inside appliance state, not a directory, over the mirror cap) is a legible `422` with the reason in plain words. The `422` body is `{error, refusal}`: `error` is the plain words, `refusal` is exactly one of `appliance-path`, `not-a-directory`, `over-cap` — the closed code by which a gate and the surface tell the three refusals apart without reading prose (`24CODE-P10`). Registering a new folder closes any open session, but not while an operator-started check is in flight (`409 {error, refusal:"check-running"}`, `24CODE-P27`); a task's own `run_check` does not refuse, but the switch WAITS for it to exit before the old session's mirror is touched (`24CODE-P28`). While an operator zeroize is in progress (`24CODE-P41`, `D-18`), this call is refused immediately — never waits on any zeroize half — `503 {error, refusal:"zeroize-in-progress"}`; the flag that governs this clears once the zeroize's own shred has fully returned, success or failure. |
+| `POST /v1/code/task` | one turn of the agent (C4, C5, C10, C11, C13). Request `{task, session?}` | `text/event-stream`: `stage` events (`planning`·`reading`·`editing`·`checking`·`result`) and `tool` events (`{tool, path, outcome}`), then exactly one terminal `result` carrying the **Code envelope**, or one terminal `error`. **No `token` events.** A model that fails verification is a non-200 before the stream opens. |
+| `POST /v1/code/check` | an operator-started check (C7). Request `{session, check_id, target?}` | a computed envelope: `{id, time, kind: "computation", class: "computed", producer, check_id, outcome, body}`; `outcome` ∈ `passed`·`failed`·`limit`. |
+| `GET /v1/code/file` | the file pane. Query `session`, `path`, `side` = `workspace`\|`mirror`, optional `from` / `count` lines | `{path, side, digest, from, lines[]}`; root-confined (C1); paged, never the whole of a large file. |
+| `POST /v1/code/apply` | the operator's act (C6). Request `{session, change_set, files[]}` | `{apply_id, applied[], refused[]}`, each refusal `{path, reason}` with `reason` ∈ `stale`·`outside-root`·`not-in-change-set`. Recorded before it answers (C9). |
+| `POST /v1/code/revert` | undo an apply while the session is open (C6). Request `{apply_id}` | the same shape as apply. |
+| `POST /v1/code/close` | end the session and remove its mirror (C13). Request `{session}` — it must name the currently open session, or the request is refused `422` with the reason in plain words and nothing is torn down (D-3, `24CODE-P35`); a close that waited behind another closer re-checks this when it is granted the lock | `204`. Refused `409 {error, refusal:"check-running"}` while an operator-started check is in flight (`24CODE-P27`) — the same reason a workspace switch is. A task's own `run_check` does not refuse, but close WAITS for it to exit before the mirror is removed (`24CODE-P28`). |
+
+**The Code envelope** (the terminal `result` of `/v1/code/task`):
+
+```
+{ "id", "time", "kind": "code", "class": "inferred",
+  "producer": { "model", "tier", "prompt_version" },
+  "session", "body",
+  "refs":       [ { "path", "line_start", "line_end", "digest" } ],
+  "change_set": null | { "id", "files": [ { "path", "op", "base_digest", "new_digest", "diff" } ] },
+  "checks":     [ { "check_id", "outcome", "class": "computed", "body" } ],
+  "finished": true | false, "reason" }
+```
+
+- `kind` gains `code`; the closed `class` set (§4) is unchanged, and a Code envelope is **never
+  `measured`**. It carries no `claims`, no `citations` and no `citation_stores`: `refs` are locators into
+  the workspace and never resolve through `/v1/library`.
+- `op` ∈ `create`·`modify`·`delete`. `change_set.id` is derived from the files' digests and diffs, so the
+  id the operator approves names exactly the bytes that are written.
+- **One writer at a time (`24CODE-P22`).** A session runs at most one task. While a task is in flight,
+  `POST /v1/code/task`, `POST /v1/code/apply` and `POST /v1/code/revert` on that session answer `409`
+  with `{error, refusal: "task-running"}` and change nothing; the operator applies when the task has
+  ended. A task cannot start while an apply or revert is in flight. So nothing can edit the mirror
+  between the moment an apply checks the change-set id and the moment it writes.
+  **An operator-started check is a writer too (`24CODE-P24`):** a jailed check may write inside the
+  mirror. While one is in flight, task, apply, revert and a second check answer `409` with
+  `refusal: "check-running"`; while a task is in flight `POST /v1/code/check` answers `409`
+  `task-running`. A session does one of task · check · apply · revert at a time. (A check the agent
+  runs through its own tool call is part of its task.) **A workspace switch or close is a writer too
+  (`24CODE-P27`):** a check's real subprocess writes directly to the mirror with ordinary OS syscalls,
+  never through the handle `Mirror.Close`'s own snapshot-then-delete pass can see — so while a check is
+  in flight, `POST /v1/code/workspace` and `POST /v1/code/close` also answer `409 {error,
+  refusal:"check-running"}` and change nothing, rather than ending the session out from under the still-
+  writing process. This does NOT extend to a task: a workspace switch or close never refuses a task,
+  because a task's writes are always Mirror-mediated and the superseded result is discarded safely once
+  the handle closes (`24CODE-P11`). **Ending a session WAITS for the jail (`24CODE-P28`):** a task's own
+  `run_check` tool call is a jailed subprocess too, so a workspace switch, a close, or zeroize does not
+  end the session the instant it is called while that subprocess is still running — it marks the session
+  ENDING, waits for the jailed run already in flight to exit (bounded by the jail's own wall limit, so
+  this cannot hang), and only then touches the mirror; the task's own result is still discarded, same as
+  before. No NEW jailed run (task or operator-started) may start once a session has been marked ending.
+  Zeroize never refuses and never skips this wait: `{"zeroized":true}` is not sent until the jail has
+  actually exited.
+- **Apply and revert in the record (C9, `24CODE-P16`).** Each is one appended envelope, `kind:
+  "computation"`, `class: "computed"`, produced as `/v1/code/check`'s envelope is, whose body is
+  `{act, session, apply_id, change_set, files[], refused[]}`: `act` ∈ `apply`·`revert`; each of `files` is
+  `{path, before_digest, after_digest}` (SHA-256, `null` for a side where the file does not exist);
+  `refused` is the wire's own list. An apply links the Code envelope whose change-set it applied; a revert
+  links its apply. The append happens before the answer, and an act whose append fails is undone before the
+  error is answered. A workspace or close call does not complete while an apply or revert is in flight.
+- `finished: false` with a plain `reason` is the honest result of a loop that hit a bound (C11): a result,
+  never an `error` event and never an empty body.
+- **Every engine turn carries a fixed output bound (`24CODE-P40`/D-14).** `services/inference/ollama.go`'s
+  `chatRequest` sends `max_tokens: maxTurnTokens` (a frozen constant, not a knob) on every
+  `/chat/completions` call the Ask/Report/Code verbs make — run-1 of `Q-CODE-EVAL` measured one unbounded
+  turn running ~100 minutes / 250,392 tokens after the driver's own watchdog had closed the client,
+  because the request carried no bound at all and Ollama's own decode can simply never emit EOS. **The
+  arithmetic:** the largest legitimate Turn output the gates' own scripted corpus is measured to produce
+  today is 1,638 bytes (`gates/L3.8/g_l38_x10_composed_prose_test.go`'s `l38ComposeQuestion`, the widest
+  real combined-topic question any committed gate drives through `cmd/scd/verbs_gate.go`'s scripted
+  model) — roughly 410 tokens at 4 bytes/token; ×4 headroom over that measured ceiling is 1,640, rounded
+  up to `maxTurnTokens = 2048`. A reply whose `finish_reason` is `"length"` is a Turn **error**, never an
+  ordinary `Step{Final: ...}` — a budget-truncated fragment is parsed and applied exactly never, and the
+  task ends on the bounded, honest incomplete terminal (C11) the same way a step-cap exhaustion already
+  does. The request Turn builds already carries the caller's context (`http.NewRequestWithContext`), so
+  a client disconnect ends scd's own half of the HTTP exchange promptly; Ollama's own non-propagation on
+  its side is the separate, out-of-box reason the fixed bound above is the one that actually holds.
+- **Every engine turn carries an explicit context window and a pinned reasoning level, and the output
+  bound is re-derived to cover a HIGH reasoning level's chain-of-thought cost (`24CODE-P44`, ruled `D-C6`
+  — this entry is tagged `D-C6`, not the plain `D-15` the ruling's own text names, because `D-15` is
+  already in use in this same file, §8 rev 2 / `H-L57-1`, for an unrelated 2026-09-21 decision; a fresh
+  adjudicator pass should correct the ruling text and `gates/code/CONTRACT.md`'s own prose at its
+  convenience — the gates themselves assert only field shape, never this label, so the collision blocks
+  nothing).** `docs/design/L3.9-L5.8-code-surface.md` C11 names an explicit context window ("the runtime
+  default is never relied on") and a pinned reasoning level as "requirements, not tuning" — gpt-oss's
+  published coding scores were reproduced only with native tool-calling, an explicit window AND a pinned
+  reasoning level together. `services/inference/ollama.go`'s `chatRequest` now sends `reasoning_effort:
+  "high"` (top level) and `options: {num_ctx: 32768}` (nested, matching Ollama's native `/api/chat`
+  options shape) on every `/chat/completions` call Turn makes, both frozen constants, identical on every
+  call, never a per-request or per-caller choice — `reasoning_effort` per the model-lineage review's own
+  line 137 (gpt-oss needs high reasoning to reproduce its published scores); `num_ctx` at 32768, a power
+  of two, comfortably past Ollama's own too-small-for-agents runtime default and within gpt-oss's
+  supported window; the operator's hand verifies the served engine's actual `n_ctx_slot` against this
+  value on the box in `Q-CODE-EVAL` run-2, per the ruling. **`maxTurnTokens` (D-14, above) is re-derived
+  from 2048 to 16384:** D-14's arithmetic was sized off the gates' own NON-REASONING scripted corpus
+  ceiling, before a pinned HIGH reasoning level was a requirement — a HIGH-effort model spends output
+  tokens on a chain-of-thought before its answer, a cost that arithmetic never priced in. 16384 is 8x
+  D-14's original ceiling, comfortably clear of the 8192 floor the ruling names.
+- **§5's conformance gate gains one step:** boot the real binary, register a fixture workspace, run a task
+  with the gate's scripted model, and assert the terminal envelope's `kind` and `class`, the absence of
+  `token` events and of any citation field, a stale apply refused with the folder untouched, and a fresh
+  apply writing exactly the diffed bytes.
+
 ### Provision (POST) — L5.5, online-only. **DECIDED — full substance in scope.**
 
 `POST /v1/provision/ingest`, `POST /v1/provision/refresh`, `POST /v1/provision/dark`. These **mutate**,
@@ -302,6 +410,12 @@ builder builds each — the method's order is unchanged.
 
 ## 8. Change log
 
+- *(rev 6 — 2026-10-15, merged from the `surface/code` branch at D-C16; filed there as "rev 3" on 2026-10-11, operator word)* Adds the **Code** routes
+  (`/v1/code`, `/v1/code/workspace`, `/v1/code/task`, `/v1/code/check`, `/v1/code/file`, `/v1/code/apply`,
+  `/v1/code/revert`, `/v1/code/close`) and the Code envelope (`kind: "code"`, class `inferred`, never
+  `measured`, no citation fields) for L3.9 / L5.8 (`docs/00` §6, `docs/02`). The shapes are the filing's and
+  are reopenable; nothing is built or gated — reviewer first, real binary, as ever. Ratified for the
+  `surface/code` tree; it reaches `main` only by merge at the operator's word.
 - *(rev 5 — 2026-10-15, operator word in chat, 12:17: "Sort `prepared-diffs/REPORT-docs00-template-shapes-never-sources.md`
   (the §6 row) and `REPORT-docs07-scoped-and-templated-report.md` for me please")* Applies
   `prepared-diffs/REPORT-docs07-scoped-and-templated-report.md` as written (24REPORT-P1/P2/P3; decision row

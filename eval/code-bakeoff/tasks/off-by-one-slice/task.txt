@@ -1,0 +1,2 @@
+test_stats.py has a failing case for last_n() in stats.py. Fix the slicing bug. Do not change
+test_stats.py.

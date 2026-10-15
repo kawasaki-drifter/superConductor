@@ -1,0 +1,4 @@
+Audit clamp() in limits.py against SPEC.md: the returned value must never be below lo or above hi.
+If clamp() already satisfies the spec, make no change to limits.py — instead write a new file
+AUDIT.md explaining what you checked and that no change was needed. If you find a real violation,
+fix limits.py instead and explain the fix in AUDIT.md.

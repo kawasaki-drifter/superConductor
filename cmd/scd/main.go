@@ -106,6 +106,11 @@ type server struct {
 	// BUILD-QUEUE Phase 3). Nil unprovisioned (honest 501); wireCompute (compute_prod.go / compute_gate.go)
 	// is the one place it is set. Under gate it runs a scripted script through the REAL jail.
 	compute *computeEngine
+	// codeAgent is the register-tools -> bound-agent-loop -> record -> envelope engine for the CODE verb
+	// (docs/design/L3.9-L5.8-code-surface.md, BUILD-QUEUE Q-L3.9 step 2). Nil unprovisioned (honest 501);
+	// wireCode (code_prod.go / code_gate.go) is the one place it is set. Under gate it drives a scripted
+	// 3-turn fixture model behind the REAL tool registry and jail.
+	codeAgent *codeEngine
 	// opShell is the operator-authorized privileged surface (24ZERO-P1). Nil until an operator pubkey is
 	// provided (-op-pubkey-file); when set, /v1/operator/zeroize routes a signed grant to shell.Zeroize,
 	// which fires the crypto-shred ONLY on a valid Zeroize-gate grant. Off = the endpoint answers 501.
@@ -687,6 +692,18 @@ func main() {
 			"to serve over it: %v", computeRoot(*runDir), serr)
 	}
 
+	// THE SAME BOOT SWEEP FOR THE CODE-VERB MIRROR ROOT (`24CODE-P3` item 3, `gates/L3.9/CONTRACT.md`
+	// `§Holes` item 2). Identical argument to the compute sweep immediately above, one root over: a
+	// SIGKILLed scd never runs closeSession, so a prior session's Mirror — the model's own edits, under
+	// codeRoot(*runDir) — survives on durable storage with no destroyer at all until this line.
+	// Unconditional for the same reason: codeRoot is derived from the run dir this process just created,
+	// not a flag an operator may leave unset.
+	if serr := cryptoshred.Shred(knowledge.CodeMirrorHalf(codeRoot(*runDir))); serr != nil {
+		log.Printf("scd: BOOT SWEEP FAILED (24CODE-P3 item 3) — a PRIOR code session's mirror (the "+
+			"model's own edits) may still be readable under %q, and this box is about to serve over it: %v",
+			codeRoot(*runDir), serr)
+	}
+
 	// The SAME sweep for the other place a prior mission's plaintext survives: its RAM scratch DEVICE
 	// (24SWEEP-P1 + 24SWEEP-P2). OpenSealed already runs this before it attaches a new scratch, and that
 	// call is the one that enforces the invariant — but it happens in a package with no logger, so until
@@ -1023,7 +1040,23 @@ func main() {
 			// whenever one is configured — never conditioned on whether an ingest has happened, because the
 			// promote that leaves the corpus there is the event nothing else observes.
 			if *provisionStagingDir != "" {
-				shredHalves = append(shredHalves, knowledge.StagingHalf(*provisionStagingDir))
+				stagingHalf := knowledge.StagingHalf(*provisionStagingDir)
+				// D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): the sixth
+				// lever, at the identical relative placement zeroizeShredPause uses for the code-mirror
+				// half below -- after this half's own Destroy() has returned, before its Gone() walk
+				// runs. Unlike the code-mirror half, actMu is NOT acquired here: obligation 1 narrows
+				// actMu to the code-mirror half alone, so G-CODEar drives a concurrent openWorkspace
+				// through this exact window to prove the `zeroizing` flag (not a lock) is what refuses
+				// it. s.codeAgent is checked HERE, inside the closure, for the same reason the
+				// code-mirror wrap below is: wireCode() runs after this block in main()'s own boot order.
+				realStagingGone := stagingHalf.Gone
+				stagingHalf.Gone = func() (bool, error) {
+					if s.codeAgent != nil {
+						s.codeAgent.zeroizeStagingPause()
+					}
+					return realStagingGone()
+				}
+				shredHalves = append(shredHalves, stagingHalf)
 			}
 			// THE FIFTH HALF (CENSUS-TRACKB-SEAL-S1 §4): the COMPUTE working root. The fourth half's own
 			// comment above is the argument, one writer over: the compute root holds the model-generated
@@ -1037,7 +1070,73 @@ func main() {
 			// Never conditioned on whether a compute has actually run, because the run that leaves plaintext
 			// behind is by definition the one that did not finish telling anyone.
 			shredHalves = append(shredHalves, knowledge.ComputeHalf(computeRoot(*runDir)))
-			shredEffect := func() error { return cryptoshred.Shred(shredHalves...) }
+			// THE SIXTH HALF (`24CODE-P3` item 3): the CODE-VERB MIRROR ROOT. The fifth half's own comment
+			// above is the argument, one root over: codeRoot() holds every code session's Mirror — the
+			// model's own edits, mission-adjacent by the identical core/opaque argument — on the same
+			// durable device, and until this line no half named it, so /v1/operator/zeroize answered 200
+			// {"zeroized":true} with Survived=[] in a run that left an open session's edits fully readable.
+			// Unconditional for the same reason as the fifth half: the root is derived, not configured.
+			mirrorHalf := knowledge.CodeMirrorHalf(codeRoot(*runDir))
+			// D-13 (gates/code/CONTRACT.md Amendment round 23, 24CODE-P37/D-C5): wrap this half's own
+			// Destroy and Gone so the pause lever fires at the exact point after its Destroy has
+			// returned but before its Gone walk runs. The LIVE composition's own zeroizeShredPause is a
+			// no-op, so this wrapping is unobservable outside a //go:build gate build. s.codeAgent is
+			// checked HERE, inside the closure, rather than once at wiring time: wireCode() (which sets
+			// it) runs AFTER this block (main.go's own boot order, line ~1087), so s.codeAgent is still
+			// nil at this point in main().
+			// D-18 (gates/code/CONTRACT.md Amendment round 32/r66, 24CODE-P41, D-C8): actMu is now
+			// acquired HERE, immediately before this half's own Destroy runs, rather than held from
+			// endSessionForZeroize's own return -- narrowing its span to only this half (obligation 1).
+			realDestroy := mirrorHalf.Destroy
+			mirrorHalf.Destroy = func() error {
+				if s.codeAgent != nil {
+					s.codeAgent.actMu.Lock()
+				}
+				return realDestroy()
+			}
+			realGone := mirrorHalf.Gone
+			mirrorHalf.Gone = func() (bool, error) {
+				if s.codeAgent != nil {
+					s.codeAgent.zeroizeShredPause()
+				}
+				// actMu stays held past this call -- shredEffect's own defer (clearZeroizing) releases
+				// it only once cryptoshred.Shred(shredHalves...) has fully returned, so there is no
+				// window where the `zeroizing` flag is already false but actMu (or the reverse) is not.
+				return realGone()
+			}
+			shredHalves = append(shredHalves, mirrorHalf)
+			// `24CODE-P19` (D-11): end any open Code session FIRST, before the shred's own walk runs.
+			// `endSessionForZeroize` closes the session's Mirror (`m.closed = true`, its root emptied)
+			// under the SAME actMu a task mid-turn holds no lock across — so a write that was going to
+			// land in that Mirror after this point now refuses (`Mirror.WriteFile`'s own closed check)
+			// instead of recreating what the shred below removes. `24CODE-P28` (G-CODEag): unlike the
+			// ordinary HTTP close (which refuses outright on an operator-direct check in flight, G-CODEaf,
+			// frozen), zeroize cannot simply refuse — it WAITS for either an operator-direct check or a
+			// task's own run_check already in flight to exit (bounded by the jail's own wall limit) before
+			// tearing the session down, never racing or skipping it. nil-checked: a production boot with
+			// no CODE loadout never wires `s.codeAgent` at all.
+			//
+			// `24CODE-P37` (D-C5, D-13) narrowed by `24CODE-P41`/`D-18` (D-C8): actMu is held only
+			// around the code-mirror half's own Destroy and Gone (wrapped above) — not across the
+			// sealed/staging/compute halves before it, and not past this call's own return otherwise. A
+			// concurrent `openWorkspace` during those earlier halves is excluded by the `zeroizing` flag
+			// (set in `endSessionForZeroize`, cleared only once `cryptoshred.Shred` has fully returned,
+			// below) instead of by holding the lock across work that does not touch `codeRoot()` at all.
+			// Before `D-13`, actMu released the instant `endSessionForZeroize` returned, so a brand-new
+			// `openWorkspace` call could register into `codeRoot()` while this same root's shred walk
+			// was still in flight (24CODE-P36, measured 91-93%/1800 real concurrent trials); before
+			// `D-18`, actMu was held across the whole shred, so every call blocked for the full duration
+			// of halves it did not need to exclude against (24CODE-P41, measured ~0.6s/GiB).
+			shredEffect := func() error {
+				if s.codeAgent != nil {
+					s.codeAgent.endSessionForZeroize()
+					// D-18 (24CODE-P41, D-C8): clearZeroizing fires once Shred has fully returned -- by
+					// then the code-mirror half's own Destroy wrapper above has already locked actMu and
+					// held it through Gone, so this both clears the flag and releases actMu in one hold.
+					defer s.codeAgent.clearZeroizing()
+				}
+				return cryptoshred.Shred(shredHalves...)
+			}
 			if len(keyHalves) == 0 {
 				log.Printf("scd: zeroize is PBKDF2-mode — the box destroys the in-memory key and the working plaintext (observed), but true crypto-shred also needs the OPERATOR to destroy the key material file (outside the box). Use -se-custody for a genuine box-only crypto-shred.")
 			}
@@ -1073,6 +1172,10 @@ func main() {
 	// Wire the compute engine. Same posture: nil unprovisioned (honest 501); under //go:build gate it
 	// injects a scripted code model behind the REAL sandbox so the pipeline streams a `computed` answer.
 	s.wireCompute()
+	// Wire the CODE verb's engine (BUILD-QUEUE Q-L3.9 step 2). Same posture: nil unprovisioned (honest
+	// 501); under //go:build gate it injects a scripted 3-turn fixture model behind the REAL tool
+	// registry and jail.
+	s.wireCode()
 
 	mux := http.NewServeMux()
 	// /v1/status is the tokenless liveness carve-out (docs/07 §2): the health dot and recovery shell
@@ -1121,6 +1224,24 @@ func main() {
 	// deferred, docs/08 §2), so it falls through to the honest 501. Under //go:build gate the fixture
 	// engine is wired and it streams a real `computed` answer over a genuinely sandboxed run.
 	mux.HandleFunc("/v1/compute", s.product(s.recordBacked(s.handleCompute)))
+	// CODE (L3.9/L5.8): behind auth, workspace/task/close run the register-tools -> bound-agent-loop ->
+	// record -> envelope pipeline when a code engine is wired (docs/design/L3.9-L5.8-code-surface.md,
+	// docs/07 "Code (L3.9/L5.8)"). In production the engine is nil unless a loadout is provisioned, so
+	// these fall through to the honest 501. /v1/code/task is recordBacked for the same reason compute is
+	// — it extends the append-only record (C9) and must not do so while the trail cannot attest.
+	mux.HandleFunc("/v1/code/workspace", s.product(s.handleCodeWorkspace))
+	mux.HandleFunc("/v1/code/task", s.product(s.recordBacked(s.handleCodeTask)))
+	mux.HandleFunc("/v1/code/close", s.product(s.handleCodeClose))
+	// The five routes 24CODE-P3 item 1 names (gates/code/CONTRACT.md Amendment 2026-10-12, G-CODEh-l):
+	// status, an operator-direct check, the file pane, and the operator's own apply/revert act (C6).
+	// Not recordBacked — none of them yet append to the record (H-code-g: the record's apply/revert
+	// row shape is not named anywhere in docs/ yet; /v1/code/check is an operator-direct read, like
+	// /v1/code/workspace, never gated behind the append-only record either).
+	mux.HandleFunc("/v1/code", requireMethod(http.MethodGet, s.product(s.handleCodeStatus)))
+	mux.HandleFunc("/v1/code/check", s.product(s.handleCodeCheck))
+	mux.HandleFunc("/v1/code/file", requireMethod(http.MethodGet, s.product(s.handleCodeFile)))
+	mux.HandleFunc("/v1/code/apply", s.product(s.handleCodeApply))
+	mux.HandleFunc("/v1/code/revert", s.product(s.handleCodeRevert))
 	// /v1/provision/{ingest,refresh,dark} are WIRED (Phase 4): token-gated. ingest spawns the separate
 	// ingestion program; refresh atomically swaps the loadout; dark acknowledges end-of-provisioning.
 	mux.HandleFunc("/v1/provision/ingest", s.product(s.handleProvisionIngest))

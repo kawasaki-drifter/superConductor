@@ -51,7 +51,14 @@ if ! grep -qF 'MUTANT g21e-open-class' "${f}"; then
 fi
 # The KIND closed set must survive: g21e-open-kind is the mutant for that half, and a mutation that took
 # both would red G2.1e without saying which assertion it perturbed.
-if ! grep -qF 'case Question, Answer, Report, Computation:' "${f}"; then
+#
+# RE-AUTHORED 2026-10-12 (REVIEW-CODE-r5, this round): the 2026-10-11 L3.9/C8 amendment
+# (gates/L2.1/CONTRACT.md change log) added `Code` to Kind.known()'s case line, so the line this
+# check looked for no longer exists verbatim — ROT measured directly (this mutant's own guard
+# failed honestly, "over-applied", rather than silently passing). The amendment added a MEMBER to
+# the Kind set; it did not change which mutation g21e-open-class targets (Class.Known() alone), so
+# the fix is this literal's text, nothing about the mutation itself.
+if ! grep -qF 'case Question, Answer, Report, Computation, Code:' "${f}"; then
     echo "g21e-open-class: over-applied — the Kind closed set went with it. This mutation opens CLASS only." >&2
     exit 1
 fi

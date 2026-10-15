@@ -1,0 +1,45 @@
+event: stage
+data: {"stage":"planning"}
+
+event: stage
+data: {"stage":"reading"}
+
+event: tool
+data: {"tool":"list","path":"","outcome":"ok"}
+
+event: stage
+data: {"stage":"reading"}
+
+event: tool
+data: {"tool":"read","path":"calc.py","outcome":"ok"}
+
+event: stage
+data: {"stage":"reading"}
+
+event: tool
+data: {"tool":"read","path":"test_calc.py","outcome":"ok"}
+
+event: stage
+data: {"stage":"editing"}
+
+event: tool
+data: {"tool":"edit","path":"calc.py","outcome":"ok"}
+
+event: stage
+data: {"stage":"checking"}
+
+event: tool
+data: {"tool":"run_check","path":"test_calc.py","outcome":"ok"}
+
+event: stage
+data: {"stage":"reading"}
+
+event: tool
+data: {"tool":"read","path":"calc.py","outcome":"ok"}
+
+event: stage
+data: {"stage":"result"}
+
+event: result
+data: {"id":"613ebb4df8cb708be4110c20929e52f4","time":"2026-10-15T16:32:28.672912+01:00","kind":"code","class":"inferred","producer":{"model":"gpt-oss:20b","tier":"unattested","prompt_version":"prompt-v1-sha256:f3bf23185039c3a631a6f909d3b5b8b844a30fc868bba05c372dd2e99c44215f","artefact":"17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7","attestation":"the artefact was established on this appliance's own disk to blob depth (docs/01 §2.3: the manifest's identity, then every blob it names); the engine that produced these tokens is bound to it only by its own report of a manifest name, which does not cover blob content, so the rostered tier T2 is NOT attested for them (docs/00 §3, 24LOADOUT-P5)"},"session":"3f01f5a1b53863241b305722a8782f8d","body":"Fixed the bug in **calc.py** by changing the return statement from subtraction to addition:\n\n```python\ndef add(a, b):\n    return a + b\n```\n\nVerified the change with the unit test (`python.unittest` on `test_calc.py`), which now passes. No other files were modified.","refs":[{"path":"calc.py","line_start":1,"line_end":2,"digest":"e1a894022d1a082987b87adecb623438c9e386d86b2b621cff4a5fe7fdf7edc8"},{"path":"test_calc.py","line_start":1,"line_end":12,"digest":"29d97c6ffb6c1f57a475e96047a99544b8c325255125a033ce633da22ac538bc"}],"change_set":{"id":"987007e329114edf7be995f8bf9a3af2a323ec5dbd91efdf5b23f4909b9182ea","files":[{"path":"calc.py","op":"modify","base_digest":"e1a894022d1a082987b87adecb623438c9e386d86b2b621cff4a5fe7fdf7edc8","new_digest":"ba1a531f581d2e6094e978ed6f7aca7a8d92eeb62c6e7ad73ee692f7f18bc772","diff":"--- a/calc.py\n+++ b/calc.py\n-def add(a, b):\n-    return a - b\n+def add(a, b):\n+    return a + b\n"}]},"checks":[{"check_id":"python.unittest","outcome":"ok","class":"computed","body":"ok"}],"finished":true,"reason":""}
+

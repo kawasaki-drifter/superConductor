@@ -105,6 +105,37 @@ var routes = []Route{
 	{Method: "POST", Path: "/v1/report", Auth: true,
 		Request:  "{request: string}",
 		Response: "identical event sequence to /v1/ask, terminal `result` carries `lines` instead of `claims`."},
+	// /v1/code — L3.9/L5.8 (docs/07 §3 "Code (L3.9 / L5.8)", rev 3, 2026-10-11). Eight routes, every
+	// one token-bearing (gates/wire G-WIRE-e, 24CODE surface-code tree).
+	{Method: "GET", Path: "/v1/code", Auth: true,
+		Response: "{serving, model, workspace, session} — what the Code surface may draw (S1)."},
+	{Method: "POST", Path: "/v1/code/workspace", Auth: true,
+		Request: "{path}",
+		Response: "200 {root, files, checks[]}; 422 {error, refusal} with refusal one of " +
+			"appliance-path|not-a-directory|over-cap; 409 {error, refusal:\"check-running\"} while an " +
+			"operator-started check is in flight."},
+	{Method: "POST", Path: "/v1/code/task", Auth: true,
+		Request: "{task, session?}",
+		Response: "text/event-stream: `stage` (planning|reading|editing|checking|result) and `tool` " +
+			"({tool, path, outcome}) events, then exactly one terminal `result` carrying the Code " +
+			"envelope, or one terminal `error`. No `token` events."},
+	{Method: "POST", Path: "/v1/code/check", Auth: true,
+		Request: "{session, check_id, target?}",
+		Response: "a computed envelope: {id, time, kind:\"computation\", class:\"computed\", producer, " +
+			"check_id, outcome, body}; outcome in passed|failed|limit."},
+	{Method: "GET", Path: "/v1/code/file", Auth: true,
+		Response: "{path, side, digest, from, lines[]} — the file pane; root-confined, paged."},
+	{Method: "POST", Path: "/v1/code/apply", Auth: true,
+		Request: "{session, change_set, files[]}",
+		Response: "{apply_id, applied[], refused[]}, each refusal {path, reason} with reason one of " +
+			"stale|outside-root|not-in-change-set. Recorded before it answers."},
+	{Method: "POST", Path: "/v1/code/revert", Auth: true,
+		Request:  "{apply_id}",
+		Response: "the same shape as apply."},
+	{Method: "POST", Path: "/v1/code/close", Auth: true,
+		Request: "{session}",
+		Response: "204; 409 {error, refusal:\"check-running\"} while an operator-started check is in " +
+			"flight."},
 }
 
 // canonical marshals the version-independent content (Auth + Routes) deterministically. json.Marshal

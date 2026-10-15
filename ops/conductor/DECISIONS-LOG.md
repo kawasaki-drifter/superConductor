@@ -3107,6 +3107,212 @@ The exemption does not depend on that.
 red (unverified whether it clears with A04). No OPEN-FINDINGS row concerns A05; none edited.
 Predecessor rulings: none (the log was empty). `delegated`; reopens at operator word.
 
+## D-C1 [`surface/code`] — `24CODE-P23`'s fix shape — ruled 2026-10-13 04:50, operator's session hand
+
+**Question (reviewer, round r32):** close the mirror's second writer (`runCheck`) by extending the
+task-exclusion flag, or by making apply/revert work from one frozen snapshot?
+
+**Ruling:** option 1, refuse not wait — exactly as `OPEN-FINDINGS.md` `24CODE-P24` states (filed 04:05 in
+`44f5dcee8`, before this item was seen; the two crossed). `409 check-running` / `409 task-running`;
+`docs/07` amended. Option 2 is not taken: it reopens `codeagent.Apply`'s frozen, package-gated signature.
+
+**Bound to:** reviewer (gate per `24CODE-P24`), then builder. Under the operator's word of 2026-10-12
+07:40. Reopens at the operator's word.
+
+## D-C2 [`surface/code`] — `24CODE-P27`'s task half — ruled 2026-10-13, operator's session hand
+
+**Question (reviewer, round r35):** should `openWorkspace`/`closeSession` also refuse `409` while a task
+is running?
+
+**Ruling:** no. `G-CODEp` stands. Ending a session waits for any jailed process of that session to exit
+before its mirror is removed or shredded, and no new jailed run starts once ending has begun; zeroize
+never refuses. Full text: `OPEN-FINDINGS.md` `24CODE-P28`. `G-CODEaf` (the check half, `409
+check-running`) is accepted as the reviewer gated it.
+
+**Bound to:** reviewer (gate per `24CODE-P28`), then builder. Under the operator's word of 2026-10-12
+07:40. Reopens at the operator's word.
+
+## D-C3 [`surface/code`] — `G-CODEai`'s missing-supersedes subtest vs six frozen `TestCode` subtests — ruled 2026-10-13 23:06, operator's session hand
+
+**Question (builder, round b46):** the reviewer's `G-CODEai` subtest refuses a bare `{path}` workspace switch
+while a session is open; six frozen subtests (`GCODEq`, `GCODEt`, `GCODEv`, `GCODEaa`, `GCODEag`, `GCODEah`)
+send that shape and expect `200`. Which gives way?
+
+**Ruling:** option 2. The six fixtures pass `supersedes` naming the session they supersede, as every real
+client will after `TODO-L5.8.md` Round 4; the new subtest stays. The rule is total or it is not a rule:
+`24CODE-P34` is what a partial identity discipline looks like. The fixtures' request shape changes; the
+properties they certify and the product mutants behind them do not; the operator's full sweep re-verifies
+all of them after the round. Builder: the product already answers `422` for the open-and-absent case per
+`d1c61a5b7`'s own report; leave it so.
+
+**Bound to:** reviewer (six fixture amendments + the subtest as written), then the operator's hand (sweep).
+Under the operator's word of 2026-10-12 07:40. Reopens at the operator's word.
+
+## D-C4 [`surface/code`] — D-C3's measured scope (33/58, a 7th site, a fixture bug) vs narrowing the new subtest back — ruled 2026-10-13, adjudicator (delegated)
+
+**Question (builder, round b47):** `D-C3` ruled option 2 — total identity discipline: every workspace
+switch while a session is open must name the session it supersedes — naming six frozen `TestCode`
+subtests for the reviewer to amend. Building the product side of that ruling and measuring against the
+real committed handler (not the working tree) found a SEVENTH independent bare-`{path}` supersede site
+`D-C3`'s own filing missed (`GCODEm_workspace_accepts_a_fresh_directory`'s "accept control" subtest), and
+because `TestCode` runs its subtests serially against one shared top-level session, that one unfixed site
+cascades into 33 of 58 subtests failing. Separately, found a fixture defect in `GCODEai_e`'s own
+switch-wins branch: it asserts `folderB` holds `a.py`, but nothing in the subtest ever writes that file
+into `folderB`. Narrow the new missing-supersedes subtest back to `D-C3`'s original five named scenarios
+(the proposer's own recommendation, avoiding a bigger-than-estimated fixture rewrite), or commit to the
+full rewrite at the corrected site count?
+
+**Ruling:** option 2 — `D-C3`'s own option 2, with its site count corrected, not reversed. `24CODE-P35`'s
+ruling prose is unconditional: "while a session is open, a request must name it in `supersedes` or it is
+refused `422`" — that sentence carves out no exception for sites a prior filing happened not to enumerate.
+`D-C3` restated why directly: "the rule is total or it is not a rule... `24CODE-P34` is what a partial
+identity discipline looks like." Narrowing the subtest now, on the strength of a bigger-than-expected
+diff and with no new grounds that the rule itself is wrong, would ship exactly the partial form two
+successive rulings have already named as the defect.
+
+**Considered against, before adopting:** 33/58 reads as an order-of-magnitude cost increase over the
+six sites `D-C3` priced, and this tree's own "no rot" discipline is exactly why `2144cc070` was right to
+revert rather than leave 33 subtests red pending a fix. Weighed and not persuasive on its own: the 33 are
+not 33 independent sites — the builder's own measurement is that `TestCode`'s shared top-level session
+carries the one missed site's wrong state forward serially, so fixing the real sites (seven found, a
+census not yet exhaustive) should restore the rest. The true scope correction is "the six-site estimate
+undercounted by at least one, and was never exhaustive," not "33 sites of new work" — that distinction
+matters because the first is a costed, bounded fix and the second might have been grounds to revisit the
+policy; only the first is actually measured.
+
+**Binds (reviewer lane, same round, before any product flip):**
+1. Exhaustive census: find every `POST /v1/code/workspace` call in `gates/code/g_code_test.go` sent while
+   a session is open without `supersedes` (or with it empty) — not only the six `D-C3` named plus
+   `GCODEm`'s — and amend each to name the session it supersedes. State the final count in the review
+   report; if it differs from seven, say so rather than silently absorbing it.
+2. Fix `GCODEai_e`'s switch-wins branch in the same pass: write `a.py` (or equivalent content) into
+   `folderB` before the switch fires, mirroring `folderA`'s own setup, so that branch can pass on its own
+   merits rather than only because the other branch happened to be taken.
+3. Re-verify every amended subtest RED under the current tolerant product code (`2144cc070`) before any
+   product change lands — the same discipline `D-C3` already specified.
+4. Builder flips `openWorkspace` back to the total form (`46901372d`'s change) only once (1)–(3) are
+   committed together in one round — never a partial landing that reopens the 33-subtest red window.
+
+**Bound to:** reviewer (census + fixture amendments + the `GCODEai_e` repair), then builder (product
+flip), then the operator's hand (full sweep, per this tree's addendum §0 standing sweep rule). `delegated`;
+reopens at operator word.
+
+**Landing note (2026-10-14 12:53, operator's hand, `24CODE-P45`):** the hand's 12:07 write of `D-C6` and the `D-C5` landing into this file was silently reverted by a role guard hook firing on the prover's concurrent `just tripwire` run (the hook restored this file from HEAD, attributing the hand's edit to the prover's command); commit `e5de45ba3` therefore carried neither, while five files claimed it did. Re-landed here, written and committed in one act with no prover live; `D-C5` is the staged text from `e5de45ba3^:ops/conductor/D-C5-RULING-STAGED.md` verbatim.
+
+## D-C5 [`surface/code`] — which fix shape closes `24CODE-P36` (zeroize vs. a concurrent `openWorkspace` registering into `codeRoot()` mid-shred)? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE — option 1, the proposer's own recommendation, independently re-weighed rather than
+defaulted to.** `handleOperatorZeroize`'s shred step (`cmd/scd/main.go`'s `shredEffect`) holds
+`codeEngine.actMu` for its FULL span — through `endSessionForZeroize`, `cryptoshred.Shred`'s
+`ShredOwnedRoot`/`Destroy` walk, AND `Gone`'s confirmation walk — not only through
+`endSessionForZeroize()`'s own return. No `/v1/code/workspace` call can register a new session into
+`codeRoot()` until the shred has actually finished, closing the confusing-survivor-response shape at the
+lock rather than downstream of it.
+
+**Reserved-set check, done first.** Not distribution/notarization, not the frozen v1.0 completion set,
+not a `docs/00` §3 invariant relaxation (the invariant itself — pre-existing content destroyed — is
+independently confirmed intact, `oldContentSurvived=0/1800`; this fix is about response trust, not the
+invariant), not a constitution-doc amendment, not a physical/live operator act, not MBOM, not an
+instructions change. This is an ordinary build-phase judgement squarely inside the delegation.
+
+**Why option 1 over option 2.** This tree's own prior rulings on this exact lock/identity family — D-C2
+(`24CODE-P27`/`P28`: ending a session waits for a jailed subprocess rather than refusing or documenting
+the gap), D-C3 (`24CODE-P35`: close/workspace join the D-3 identity discipline rather than leaving the
+ambiguous cell unobserved), D-C4 (corrected D-C3's own site count rather than narrowing the rule) — have
+each resolved an ambiguous concurrent-actor window by tightening lock/identity discipline, never by
+documenting the window as accepted and building a classifier to tell its arms apart after the fact.
+Option 2 would be the first exception to that pattern with no new grounds that the pattern itself is
+wrong for this case, and it is strictly harder to get right: a survivor-vs-false-alarm classifier is new
+code with its own failure modes, defended against a cost (one serialized disk walk on a rare, deliberate,
+destructive operator act) that `services/knowledge/staging_shred.go`'s own comments already treat as
+acceptable latency elsewhere in this exact call path.
+
+**Consideration against this ruling, stated and weighed, per `PROMPT-DECIDE.md` §2.** `24CODE-P27`/D-C2
+were careful to scope `actMu`'s span narrowly elsewhere in this same file, and holding it across a full
+filesystem walk (`ShredOwnedRoot`'s `Destroy` plus `Gone`) is exactly the kind of broadened lock span that
+discipline warned against — if that walk's cost turns out to be unbounded or large-corpus-dependent under
+real load (unmeasured this pass, and unmeasured by me), serializing every concurrent `/v1/code/workspace`
+caller behind it could itself become a fresh finding. Weighed: zeroize is a destructive, deliberate,
+rare operator act, not a hot path a normal session loop calls — the existing code's own comments
+(`main.go`'s zeroize-wiring block) already accept that its callers wait on sequential teardown steps
+(`endSessionForZeroize` itself already blocks on a bounded jail-wait before this fix lands), so one more
+bounded wait on the same rare path is consistent with, not a departure from, what the surrounding code
+already does. The reviewer lane should still measure `Destroy`/`Gone`'s wall time against a realistic
+corpus size as part of landing this fix, and should file a fresh finding rather than silently widening
+scope further if that measurement comes back large.
+
+**Binds:** reviewer lane gates the widened `actMu` span (a concurrent `openWorkspace` call issued after
+`endSessionForZeroize()` returns but before `Shred` completes must block until the shred's `Destroy`+
+`Gone` sequence has fully resolved, then proceed or fail on its own merits against the post-shred state —
+never register into a `codeRoot()` mid-walk); builder lands it in `cmd/scd/main.go`'s `shredEffect`/
+`cmd/scd/code.go`'s `openWorkspace` lock acquisition, in that order. `24CODE-P37` (filed in
+`OPEN-FINDINGS.md`, this ruling) records the binding; `24CODE-P36` stays OPEN until the gate and the fix
+both land and are independently re-verified.
+
+**Delegated; reopens at operator word.**
+
+## D-C6 [`surface/code`, `24CODE-P44`] — C11's explicit context window and reasoning level on the `code` Turn path: what is frozen, and who derives it — ruled 2026-10-14 12:07, operator's session hand (re-landed 12:53, see `24CODE-P45`)
+
+**Verdict: RULE — option 1, the proposer's (r58) recommendation, with the derivation constrained so the builder cannot stall and with one consequence the proposer did not draw.** The reviewer gates the SHAPE only, as `G-CODEak` does for `max_tokens`: every `ollamaModel.Turn` request carries an explicit `num_ctx` and an explicit `reasoning_effort`, each present, non-default, identical across repeated calls (G-CODEan; mutants drop either field or vary it between calls). The builder derives the frozen values and records the arithmetic in `docs/07-APP-API.md` as D-15, under: (1) `reasoning_effort` = `"high"` — `docs/reviews/2026-10-11-code-model-lineage-review.md` line 137 reproduced gpt-oss-20b "with native tool calls and high reasoning"; an entrant without a reasoning control still receives the field. (2) `num_ctx` a power of two, ≥ 4× the largest Turn prompt the gates' corpus produces plus a full `maxSteps` transcript at high reasoning, ≤ what the box serves with the whole loadout resident (L5.8 serving headroom must survive); the lower bound wins if they do not meet; unmeasurable in the sandbox → 32768, said so, the hand verifies on the box. (3) `maxTurnTokens` (D-14) is RE-DERIVED because `num_predict` counts reasoning tokens — at `"high"` 2048 would cut legitimate turns: ≥ largest legitimate output ×4 plus a high-reasoning allowance, ≤ `num_ctx`/2, worst-case runaway under the driver's 600 s; power of two; unmeasurable → 16384 (G-CODEao gates ≥ 8192 recorded). (4) Verification is the hand's in run-2: `~/.ollama/logs/server.log` must show `n_ctx_slot = <num_ctx>` on the code model's slot; if this Ollama does not honour `num_ctx` through the OpenAI-compatible endpoint the hand files the next row and the builder routes it through native `options`; the value does not change. (5) Order: after `24CODE-P40`, BEFORE run-2 — window and level are part of the frozen candidate (C11), so the bake-off measures nothing until they are in. Options 2 and 3 rejected for the proposer's own reasons. **Reserved-set check:** not distribution, not the frozen v1.0 set, not a constitution amendment, not MBOM, not a live operator act. `delegated`; reopens at operator word.
+
+## D-C7 [`surface/code`, `24CODE-P46`] — the real `ollamaModel.Turn` can never return a tool call, so every live `code` session ends after one model turn — ruled 2026-10-14 12:53, operator's session hand
+
+**Verdict: RULE — the prover's own fix shape, made binding and ordered.** `24CODE-P46` measured (httptest probe on the real provider, not the gate fixture) that the Code-bound Turn sends no `tools`/`tool_choice`, forces the ask-verb's `claimsSchema`/`response_format` and `systemGuide` on every call, and has no field to receive `tool_calls` — so `agent.Step{ToolCall}` is constructed nowhere outside `cmd/scd/code_gate.go`'s `//go:build gate` fixture and `Loop.Run` terminates after exactly one turn with the whole registered tool set unreachable. That is the CODE verb not existing live. Ruling: (1) the Code capability binds a Code-bound Turn (a distinct mode or type on the same provider, builder's design) that sends the registered tool set as native `tools` (name, description, JSON-schema parameters from `agent.ToolRegistry`), `tool_choice: "auto"`, NO `response_format`, and the code prompt as the system message — never `systemGuide`/`claimsSchema`; the ASK/REPORT path is untouched. (2) `chatResponse` carries `message.tool_calls`; `finish_reason: "tool_calls"` (or a non-empty `tool_calls`) → `agent.Step{ToolCall{Name, Args}}`; `"stop"` with content → `Final`; `"length"` → the D-14 budget error; anything else → error. A tool call with unparseable arguments is a Turn error, never a silent Final. (3) Tool results go back as `role: "tool"` messages carrying the call id (the transcript shape `agent.Loop` already keeps; the builder maps `Message.Role` accordingly). (4) D-14/D-15's fields (`max_tokens`, `num_ctx`, `reasoning_effort`, `temperature`, `seed`) stay on the Code-bound request unchanged. (5) Gates (reviewer, scripted endpoint — G-CODEap: the Code-bound request body carries `tools` naming exactly the registered set and no `response_format` (mutants: drop `tools`; leave `response_format` in); G-CODEaq: a `tool_calls` answer becomes a `ToolCall` step and the loop invokes that tool, then the next request carries the `tool` message (mutants: treat `tool_calls` as empty content; drop the tool message); the existing `code_gate.go` scripted-fixture gates stay as they are — they gate the loop, this gates the provider. (6) Acceptance that no gate can give: the hand's one LIVE session (docs/08) must show at least one real tool call from gpt-oss:20b landing a real edit — recorded in the LIVE record; and run-2 is void until this is built, since every run-1 "solved" row would have been a one-turn answer with no edit. **Order:** reviewer gates G-CODEap/aq next round, builder builds, prover falsifies; this and `24CODE-P44` (in build now) both precede the re-sweep and run-2. **Reserved-set check:** not distribution, not the frozen v1.0 set, not a constitution amendment, not MBOM (the model does not change), not a live operator act. `delegated`; reopens at operator word.
+
+## D-C8 [`surface/code`, `24CODE-P41`] — D-C5's `actMu` span covers the whole zeroize shred (sealed+staging+compute, corpus-size-dependent), not only the code-mirror half the race needed — ruled 2026-10-14 15:20, operator's session hand
+
+**Verdict: RULE — option 2 (narrow the span), the proposer's recommendation, PLUS one piece the proposer's argument leaves open.** The prover measured (pass fifteen) that `shredHalves` runs sealed→staging→compute→code-mirror sequentially and `actMu` is held across all of it, ~0.6 s/GiB of real corpus — every `/v1/code/apply`/`revert`/`workspace`/`close` and any task waiting per G-CODEag blocks for the sum. The race `24CODE-P36` named touches only `codeRoot()`, so (1) `codeEngine.actMu` is held only around the code-mirror half's own `Destroy`+`Gone` (the same per-half wrapping D-13 already uses for `Gone`, applied to `Destroy` too), released before and not held during the sealed/staging/compute halves. (2) The gap the narrowing opens: during those earlier halves a concurrent `POST /v1/code/workspace` would now SUCCEED and register a fresh session under `codeRoot()`, which the code-mirror half then shreds seconds later — the "confusing survivor" shape `24CODE-P36` was filed on, reached by a different route. So the lock is replaced by a FLAG, not removed: `handleOperatorZeroize` sets `codeEngine.zeroizing` under `actMu` before `endSessionForZeroize` and clears it after `Shred` returns (success or failure); `openWorkspace` checks it inside its existing identity-before-`actMu` span and refuses with 503 and refusal `zeroize-in-progress` (docs/07 row; D-17). Cost: one bool, one check; no caller waits on any half. `apply`/`revert`/`close` need nothing — `endSessionForZeroize` has already ended the session, so they refuse on no-session as today. (3) Gates (reviewer, deterministic): G-CODEar — with D-13's pause lever moved to the STAGING half, `openWorkspace` during the pause is refused `zeroize-in-progress` within the G-CODEaf bound (mutant: drop the flag check → the call succeeds → RED); G-CODEas — with a fixture compute half padded to a fixed size (≥ 256 MiB, so the old span would be measurably slow), `openWorkspace` issued during the compute half returns (refused) in under 200 ms, i.e. it never waited for the shred (mutant: restore the outer-scope lock → it waits → RED); the round-24 wall-time measurement is corrected in `gates/code/CONTRACT.md` and docs/07 to say what it measured (an empty fixture) and what the real cost was (the prover's table). (4) Order: after the re-sweep and run-2 start — this is a MED availability cost during a rare operator act, not a correctness hole once the flag is in; it does not hold up the bake-off, the LIVE session or the integration build, and lands in the loop's next rounds. **Reserved-set check:** zeroize's destructive semantics are unchanged (the same halves shred in the same order); not distribution, not the frozen set, not a constitution amendment, not MBOM, not a live operator act. `delegated`; reopens at operator word.
+
+## D-C9 [`surface/code`, `24CODE-P47`] — the Code-bound tool set goes to the model with placeholder schemas and a loop that dies on the first tool error — ruled 2026-10-14 15:20, operator's session hand
+
+**Verdict: RULE — the prover's fix shape made binding, in three parts, all before run-2.** `24CODE-P47` measured against the resident `gpt-oss:20b` with D-14/D-15's exact wire that `H-code-m`'s universal `{"type":"object"}` schema either burns the whole 16384-token budget with no call emitted or yields `read` with `arguments:"{}"`, which `confine(root, "")` resolves to the mirror root, `os.ReadFile` fails `EISDIR`, and `Loop.Run` treats the handler error as fatal. Ruling: (1) **Real schemas.** Every registered tool exports a JSON-schema `parameters` object with named `properties` and `required`, derived from the handler's own args struct and recorded next to it in `services/codeagent/tools.go`: `list` (no required), `read` {`path`: string, required}, `search` {`query`: string, required}, `edit` {`ops`: array of EditOp with its real fields, required}, `run_check` {`check_id`: string, required; `script`: string}. The registry carries the schema (`agent.ToolRegistry` gains it as data; the Code-bound Turn sends it verbatim) and each description names its arguments in one sentence. (2) **Tool errors are turns, not deaths.** A handler error (refusal, bad arguments, missing path, `EISDIR`, escape attempt, check failure) is returned to the model as that tool's `role: tool` result carrying `{"error": "<message>"}` and the loop continues to the next turn; `maxSteps` already bounds it. Only transport/model errors, the D-14 budget error and a cancelled context end the loop. (3) **Empty is a refusal.** `confine(root, "")` (and whitespace-only) returns an error "path required" and never resolves to the root; `read` on a directory is a tool error, not a crash. (4) **Gates (reviewer, scripted endpoint, deterministic):** G-CODEat — the Code-bound request's `tools` carry, for every registered tool, a `parameters` schema whose `properties` and `required` match a frozen table in `gates/code/CONTRACT.md` (mutants: placeholder schema on any one tool; drop `required`) → RED; G-CODEau — a scripted model that calls `read` with `{}` then `read` with a real path sees the first answered as a `tool` message carrying `error` and the loop reaches the second (mutant: handler error fatal → the second call never happens → RED); G-CODEav — `confine(root, "")` is refused (mutant: restore empty→root → RED). (5) **Acceptance no gate can give:** the hand's LIVE session (docs/08) must show a real multi-turn exchange — at least one tool call with correct arguments, one tool result returned, one edit landed — against `gpt-oss:20b`; the prover's probe class in `AUDIT-FINDINGS-2026-10-14-CODE-pass17-schema-ambiguity-kills-the-turn.md` is the hand's pre-flight, not a gate. (6) **Order:** reviewer gates next round, builder builds, prover falsifies, the hand re-sweeps; run-2 and the LIVE session wait for it — D-C7 (6) stands. `H-code-m` is thereby closed as a hole: it was never "covered downstream". **Reserved-set check:** not distribution, not the frozen set, not a constitution amendment, not MBOM, not a live operator act. `delegated`; reopens at operator word.
+
+## D-C10 [`surface/code`, `24CODE-P48`] — an `edit` op whose `data` is absent silently empties the file: the nested `ops[]` schema is still the placeholder and the handler cannot tell "absent" from "" — ruled 2026-10-14 17:52, operator's session hand
+
+**Verdict: RULE — the prover's fix shape made binding; precedes run-2.** `24CODE-P48` measured on the real package that `edit` with `{"op":"modify","path":"existing.txt"}` (no `data`) writes an empty file with no error anywhere — `EditOp.Data` is a plain `string`, so absent and empty are the same value, and `toolSchema["edit"]`'s `items` is the bare `{"type":"object"}` `D-C9` left to "a future amendment". That amendment is now. (1) **Nested schema, frozen.** `items` becomes `{"type":"object","properties":{"op":{"type":"string","enum":["create","modify","delete"]},"path":{"type":"string"},"data":{"type":"string"}},"required":["op","path"]}` with the description stating that `create`/`modify` REQUIRE `data` (JSON Schema cannot express the conditional requiredness in a way every engine honours, so the handler enforces it — (2)). The table joins `D-C9`'s frozen table in `gates/code/CONTRACT.md`. (2) **Presence check in the handler.** `EditOp.Data` becomes `*string` (or the handler probes the raw op object); a `create`/`modify` op whose `data` key is ABSENT is refused as a tool error naming the op index, path and the missing key, and NOTHING in that `edit` call is applied (all-or-nothing per call, as `ChangeSet` already treats one call); an explicitly present empty string is honoured as an intentional truncation; `delete` ignores `data`. Unknown `op` values are refused the same way. (3) **Gates (reviewer, deterministic):** G-CODEaw — the Code-bound request's `edit` tool carries exactly the frozen nested schema (mutants: restore the placeholder `items`; drop `required`); G-CODEax — a `modify` op with no `data` key against a seeded file returns a tool error and the file's bytes are unchanged and the `ChangeSet` records nothing (mutants: treat absent as ""; apply the other ops in the same call) — and the explicit-empty-string case is a separate subtest that DOES truncate, so the mutant that refuses both is RED too. (4) **Order:** reviewer gates and builder builds in ONE arc; the hand halts after it, re-sweeps, and starts run-2; the prover falsifies it on its next pass while run-2 is in flight (the loop is relaunched for that). `D-18` (`D-C8`, unbuilt because b65 produced nothing) follows after. **Reserved-set check:** not distribution, not the frozen set, not a constitution amendment, not MBOM, not a live operator act. `delegated`; reopens at operator word.
+
+## D-C11 [`surface/code`, `24CODE-P50`] — at HEAD every live `/v1/code/task` is 503: the check-id wrapper re-registers the tools without their schemas and the D-17 provider refuses to construct — ruled 2026-10-14 19:51, operator's session hand
+
+**Verdict: RULE — three items, the first before anything else.** Measured by the hand on a fresh clone of `34e4877d8` booted exactly as `eval/code_bakeoff.py` boots it: `GET /v1/code` serving `gpt-oss:20b`; `POST /v1/code/workspace` 200; `POST /v1/code/task` → **503 `code: cannot serve a verified code model: building the code-bound provider: inference: tool "edit" is registered with no schema (via plain agent.Register, not RegisterWithSchema)`**. Cause: `streamTask` builds the tool set with `codeagent.RegisterTools(inner …)` (schemas, D-17) and then `wrapCodeToolsForCheckID` (b22, D-4/D-5) copies each tool into `outer` with plain `Register`, dropping the schema; `NewOllamaCodeProvider` (D-16/D-17) rightly refuses. G-CODEap/at never saw it because they construct the provider from a `RegisterTools` registry directly, not through the handler's wrapped one. Run-2 (`ops/CODE-EVAL-evidence/run-2.txt`) is therefore VOID: 0/8 for both served entrants in 10 ms each — the first run of every task `error` (the 503), every later run `refused` (422 `named session is not the one currently open`: the driver never closes the session the errored run left open and sends no `supersedes`). (1) **Product, HIGH:** `wrapCodeToolsForCheckID` carries the schema across (`outer.RegisterWithSchema(wrapped, schema)` whenever `inner.Schema(name)` has one; a tool without one stays plain — the provider's refusal is the right behaviour and is unchanged). Gate G-CODEay (reviewer, scripted endpoint): drive the REAL `streamTask` path (`POST /v1/code/task` on the gate binary, as G-CODEaf/ag already do) and assert the request the fake endpoint receives carries all five tool schemas (mutant: wrapper uses plain `Register` → 503 → RED). This closes the class, not just the instance: the provider gate must ride the handler path. (2) **Instrument (builder, `eval/code_bakeoff.py`, `TODO-CODE-EVAL.md` amended):** every row records `status` and `detail` (the HTTP status and the first 300 bytes of the body or the SSE `error` reason) so a 0/8 is never mute again; after every task — success, error, refusal or timeout — the driver closes the session (`POST /v1/code/close` with the session it opened, per docs/07) before the next `workspace` POST, and a workspace POST that still meets an open session sends `supersedes`; gate G-CEVAL-g (scripted shape: a task that errors is followed by a close, and the next row's workspace POST succeeds; mutant: skip the close → the next row is refused → RED). (3) **Provisioning (builder):** `scripts/provision-loadout.sh gemma4:31b-it-qat …` emits digest `0f8f81209e21…` while Ollama's manifest id for that tag is `e0812a55773b…` (the manifest carries a `projector` layer; the two single-layer entrants agree with Ollama); the appliance's verify rejects the entry and the roster is empty, so the third entrant "NEVER SERVED A TASK". The script derives the digest the way the appliance verifies it for multi-layer manifests, recorded in the script's header; gate: the existing provisioning gate gains a multi-layer manifest fixture (reviewer). **Order:** (1) first (one arc: gate, build), then (2) and (3) in the same or next arc; prover falsifies; the hand re-sweeps `gates/code-eval` + `gates/code` (also closing `24CODE-P49`) and starts run-3. The LIVE session is the acceptance for (1). **Reserved-set check:** not distribution, not the frozen set, not a constitution amendment, not MBOM (the roster contents do not change; the script that reads them does), not a live operator act. `delegated`; reopens at operator word.
+
+## D-C13 [`surface/code`, `24CODE-P57`] — D-21's tool-call echo retains every argument payload forever and nothing bounds the outgoing request against `turnContextWindow` — ruled 2026-10-15 06:35, operator's session hand (delegated)
+
+**Verdict: RULE — both halves of the prover's fix shape, ordered, before run-4.** The prover measured (pass 21, fake engine, real `agent.Loop`→`ollamaCodeModel.Turn`) linear growth of ≈23.6 KB per `edit` turn with a 300-line file as `data`: ≈29.7K tokens by step 5 of 8 against the pinned 32,768-token `num_ctx` (D-15), with no input-side check anywhere — Ollama would then truncate the prompt silently from the front, i.e. drop the system prompt and the task, which is worse than failing. The two halves are not alternatives; each covers what the other cannot:
+
+1. **Windowing (transcript side, `services/agent/loop.go`):** once a tool call has been answered and at least one later model turn has been made, the echoed `tool_calls[].function.arguments` of an `edit` op is replaced by the same op with `data` reduced to a reference string (`"<data: N bytes, applied; read the file to see it>"`), and any `role: tool` result older than the two most recent exchanges is capped at a fixed byte budget with an explicit `…[truncated M bytes]` tail. The most recent exchange is always carried whole; `tool_call_id` pairing (D-21) is never broken by the windowing — ids and names stay, only payload bodies shrink. Property: a loop of `codeMaxSteps` edits on a file of size S sends O(S) bytes per request, not O(S·steps).
+2. **Pre-send bound (wire side, `services/inference/ollama_code.go`):** before every request the provider estimates the prompt in tokens (conservative `len(bytes)/3`) and refuses to send when `estimate > turnContextWindow − maxTurnTokens` (the output reserve D-14 already pins), returning a visible Turn error `inference: request would exceed the context budget (N est. tokens > M)`; the agent loop ends the task with that as its terminal `detail` (the row-level `status/detail` from D-C11 carries it). Never a silent truncation, never a retry with a smaller window.
+
+**Derivations the builder does not get to make:** the byte budget for old tool results is a named constant next to `maxTurnTokens` (the reviewer picks it; 4 KB is the hand's suggested default); the estimate divisor is 3, not 4 (the prover's 4-bytes/token heuristic under-counts code). Gates: a multi-round fake-engine gate that drives ≥5 `edit` rounds with a ≥20 KB `data` and asserts the request size plateaus (window) and that a forced over-budget transcript yields the visible error (bound), each with a mutant. Order on the acceptance path: `24CODE-P56` (b74's rebuild, accept) → this → `24CODE-P55` → hand sweeps → run-4. Run-4's fixtures are small, so this does not change run-4's numbers, but it is on the L3.9 acceptance path and the LIVE session (docs/08) will edit real files.
+
+**Delegated; reopens at operator word.**
+
+## D-C14 [`surface/code`, `24CODE-P58`] — does the `run_check` fix surface sandbox stderr to the model, given `docs/01-ARCHITECTURE.md` §8's frozen "never a raw traceback" invariant? — ruled 2026-10-15 08:40, operator's session hand (delegated)
+
+**Verdict: RULE — option 1, the proposer's (r79) recommendation: sanitize, never surface raw.** `docs/01` §8 stands as written; the hand does not reinterpret it (option 2) and does not leave the measured failure mode in place (option 3: four identical fruitless retries, hand probe 07:20). What the model gets back from a failed check is a DIAGNOSIS, not a terminal: the sandbox wrapper (`wrapperFor`'s generated Python, `services/codeagent/check.go`) catches the exception itself and reports (a) the exception TYPE and its top-level message, one line, no frames, no file paths, no source lines — e.g. `AssertionError: 5 != -1`, `ImportError: No module named 'calc'`, `SyntaxError: invalid syntax (line 3)` (a line NUMBER within the checked file is allowed; a path is not); (b) for `python.unittest`, the counts `ran N, failures F, errors E` plus the first failure's test name and its one-line assertion message; (c) a `truncated` marker when the one line exceeds a named cap (the reviewer picks it; 512 bytes suggested). All of it fenced as untrusted exactly like `stdout`. The interpreter's own uncaught-exception path must never be the thing that writes stderr: the wrapper owns the last `except`. `cappedWriter`'s stderr capture stays "NEVER surfaced" verbatim — the diagnosis is produced by the wrapper on stdout-side JSON, not read back from stderr, so the invariant and the comment both remain literally true.
+
+**Gate shape (reviewer):** a sandbox-level gate that runs a script raising an exception with a frame-bearing traceback and asserts the tool reply contains the type+message line and contains NO `Traceback`, no `File "`, no absolute path; a `python.unittest` subcase asserting counts + first failure; mutants for each. Order: D-24 items 1+2 (G-CODEbe/bf, b76 building) → this (D-24 item 3) → `24CODE-P55` → hand sweeps → run-4.
+
+**Delegated; reopens at operator word.**
+
+## D-C15 [`surface/code`, `24CODE-P62`] — finishing: the step cap must not swallow a completed task, and the windowing reference must not read as "not done" — ruled 2026-10-15 14:10, operator's session hand (delegated)
+
+**Verdict: RULE — two small properties, measured by the hand on b81's uncommitted build (patch at `/tmp/hand-probe/b81-uncommitted.patch`, applied to a clone of 37ae70e4c, raw wire after `MARK8` in `/tmp/hand-probe/proxy.log`).** With P62 items 1+2 as b81 built them the model now keeps every argument, edits correctly, gets `python.unittest` to pass, and at turn 7 reasons "We need to produce final answer: summary of what we did and why" — then spends turns 7 and 8 re-reading and re-checking and hits `maxSteps=8` with `finished: false`. Two causes, both in the loop, neither in the model:
+
+1. **The reference text.** b81's placeholder for a superseded `edit` payload reads `"[omitted: data applied earlier, tool_call_id … op 0]"`; the model's turn-6 reasoning: "data: [omitted: …]. That seems wrong. We didn't actually modify the file." — it reads *omitted* as *not done* and re-edits. Property: the reference is a VALUE that states the fact, with no word that can be read as a negation — `"<applied: N bytes to <path>>"` — and nothing else (no tool_call_id, no "earlier", no "omitted").
+2. **The last turn.** When the loop reaches `maxSteps` it makes ONE more model turn with the same transcript, `tool_choice: "none"` (no `tools` offered), and a final user turn: `"You have used all tool steps. Write the plain-text summary of what you did and why now."`. If the model returns content, the task finishes with `finished: true` and `reason: "summary after step cap"`; the `change_set` and `checks` are whatever the loop already has; the row-level `detail` names it so the bake-off can tell a cap-summary from a voluntary finish. If it returns no content, the terminal stays `step_cap` as today. This turn does not count as a step and may not call tools, so it cannot loop.
+
+**Gates (reviewer, fake engine):** (1) the windowed `edit` argument carries exactly the value shape above and no `tool_call_id`/`omitted`; (2) a transcript driven to the cap gets exactly one extra request with no `tools` key and `tool_choice: "none"`, and content → `finished: true` + the named reason, no content → `step_cap`. Mutants for each. Builder: with b82's commit of b81's work. Order: these two, then the live end-to-end gate (P62 item 3), then the hand halts, sweeps, and starts run-4. Not a change to `codeMaxSteps`.
+
+**Delegated; reopens at operator word.**
+
+## D-C16 [`surface/code`, integration] — bring `main` into `surface/code` before the hand-off: merge direction, conflict policy, what must be green, what is NOT done here — ruled 2026-10-15 20:25, operator's session hand (delegated)
+
+**Context.** The code surface is complete to its own definition of done: L3.9 CODE verb accepted (r39), L5.8 wire gates green + SwiftUI built, Q-CODE-EVAL run-4 recorded (`ops/CODE-EVAL-evidence/SUMMARY-run-4.md`: gpt-oss:20b 32/40, gemma4:26b 35/40), one LIVE session by the real model (`ops/CODE-LIVE-evidence/`, 15c798447), D-C15 accepted (r87/r88), `24CODE-P62`/`P66` closed r88, `P65` built b86 (156d9e62a) awaiting its reviewer round. `main` has moved 444 commits past the merge-base `ce5a91aab` (r342 at ffa0394f7); `surface/code` 415. Fourteen files are touched on both sides (`OPEN-FINDINGS.md`, `api/prompts/prompts.go`, `api/wire/wire.go`, `cmd/scd/main.go`, `docs/00-PRODUCT.md`, `docs/07-APP-API.md`, `gates/antipattern/g_a03_ledger_test.go`, `ops/conductor/{ADDENDUM,DECISIONS-LOG,DECISIONS-PENDING,DIGEST-20261011,DIGEST-20261012}.md`, `services/inference/ollama.go`, `superConductor/Shell.swift`). (Earlier hand notes called this step "D-C12"; that id was consumed by the retracted P51 proposal in `DECISIONS-PENDING.md`, so the integration ruling is D-C16.)
+
+**Verdict: RULE.** (1) **Direction:** `main` is merged INTO `surface/code` here (`git merge --no-ff main`), in this worktree, by the hand. `surface/code` → `main` and any push are the operator's (reserved set, ADDENDUM §2) — the main-tree conductor schedules that merge from `ops/conductor/MERGE-PROMPT-surface-code.md`. (2) **Conflict policy:** ledgers (`OPEN-FINDINGS.md`, `DECISIONS-LOG.md`, `DECISIONS-PENDING.md`, `ADDENDUM.md`, digests) keep BOTH sides, rows/entries in their own files' order, no row rewritten; code-surface files (`cmd/scd/code.go`, `services/codeagent/**`, `services/agent/**`, `gates/code*/**`, `docs/design/L3.9*`, `eval/code-bakeoff/**`) take `surface/code`; main's own arcs' files take `main`; the five shared code files (`api/wire/wire.go`, `api/prompts/prompts.go`, `cmd/scd/main.go`, `services/inference/ollama.go`, `superConductor/Shell.swift`) are merged so BOTH sides' features survive, then rebuilt — a wire-hash change is expected and recorded, never papered over. (3) **Green before hand-off:** `go build ./... && go vet ./...`; `go test ./...` (non-gate); gates `L3.9`, `code`, `code-eval`, `L5.8` with `-tags 'gate livegate'`; `scripts/citations.sh --check`, `scripts/lineage.sh --check`, `TestG09`; both mutant sweeps (`gates/code-eval`, `gates/code`) on a clean clone of the merge commit; Release build `xcodebuild -project superConductor.xcodeproj -scheme superConductor -configuration Release -derivedDataPath "$PWD/build/dd" build`. A red that is a merge artefact is fixed by the hand in a follow-up commit on `surface/code`; a red that is a pre-existing `main` failure is recorded (CODE-TREE + the merge prompt), not fixed here. (4) **Not done here:** no push; no notarise/install; no model pull; no roster/MBOM change; `main` itself is not touched; L5.8 LIVE acceptance (the SwiftUI read) stays the operator's.
+
+**Delegated; reopens at operator word.**
+
 ### D-46 — integrate `surface/code` into `main` (direction `surface/code` -> `main`), operator word 2026-10-15 22:31
 
 **Verdict: RULE (operator word in chat, 22:31: "merge surface/code into main as the brief says" — the brief being

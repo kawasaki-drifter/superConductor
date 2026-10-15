@@ -6,6 +6,7 @@ import AppKit
 // screen, and a content area that swaps by selection. Re-presents L5.1–L5.5's verbs; decides nothing new.
 enum ShellSurface: String, CaseIterable, Identifiable {
     case ask = "Ask"
+    case code = "Code"
     case library = "Library"
     case system = "System"
     case provision = "Provision"
@@ -15,6 +16,7 @@ enum ShellSurface: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .ask: return "magnifyingglass"
+        case .code: return "hammer"
         case .library: return "books.vertical"
         case .system: return "gauge"
         case .provision: return "square.and.arrow.down"
@@ -30,6 +32,10 @@ struct Shell: View {
     // fresh AskModel per `case .ask: AskView()` (the pre-R3-2 shape) is reborn empty on every visit
     // because the switch statement below rebuilds that case's view from scratch each time.
     @StateObject private var askModel = AskModel()
+    // S1: the Code rail entry is drawn only when `GET /v1/code` reports serving — codeModel owns
+    // that poll, and lives here (not inside the switch) for the same R3-2 persistence reason askModel
+    // does: leaving Code and coming back must not re-lose the open workspace/task/result state.
+    @StateObject private var codeModel = CodeModel()
     @State private var selection: ShellSurface = .ask
 
     var body: some View {
@@ -37,7 +43,7 @@ struct Shell: View {
             StatusStripView(appliance: appliance)
             Divider().overlay(Theme.line)
             HStack(spacing: 0) {
-                RailView(selection: $selection, appliance: appliance)
+                RailView(selection: $selection, appliance: appliance, codeModel: codeModel)
                 Divider().overlay(Theme.line)
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -46,8 +52,8 @@ struct Shell: View {
         .background(Theme.ground)
         .frame(minWidth: 960, minHeight: 640)
         .preferredColorScheme(.dark)
-        .onAppear { appliance.start() }
-        .onDisappear { appliance.stop() }
+        .onAppear { appliance.start(); codeModel.start() }
+        .onDisappear { appliance.stop(); codeModel.stop() }
         // P6 — "activating [a citation/worth-a-look row] opens that document in Library": Ask/worth-a-look
         // set LibraryNavigation.shared.pendingDoc and post this notification; the shell owns the
         // rail selection, so it is the one place that can actually switch surfaces in response.
@@ -60,6 +66,7 @@ struct Shell: View {
     private var content: some View {
         switch selection {
         case .ask:       AskView(m: askModel)
+        case .code:      CodeView(m: codeModel)
         case .library:   LibraryView()
         case .system:    SystemView(appliance: appliance)
         case .provision: ProvisionView(appliance: appliance)
@@ -70,15 +77,21 @@ struct Shell: View {
 
 // P1's rail: ~240pt, persistent, the 5 surfaces (Recovery launches the separate L5.6 app rather than
 // swapping content — it is a distinct process, not a surface this window renders). P2's rail footer:
-// Custody / Network / Mission id, from live state, never cached.
+// Custody / Network / Mission id, from live state, never cached. S1: Code is a SIXTH entry, drawn
+// only when it can work (`codeModel.serving`) — absent, not disabled, until then (`R3-7`).
 struct RailView: View {
     @Binding var selection: ShellSurface
     @ObservedObject var appliance: ApplianceState
+    @ObservedObject var codeModel: CodeModel
+
+    private var visibleSurfaces: [ShellSurface] {
+        ShellSurface.allCases.filter { $0 != .code || codeModel.serving }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(ShellSurface.allCases) { surface in
+                ForEach(visibleSurfaces) { surface in
                     RailRow(surface: surface, selected: selection == surface) { selection = surface }
                 }
             }

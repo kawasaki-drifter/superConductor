@@ -5,6 +5,90 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
+
+(D-C12 [`surface/code`, `24CODE-P51`] proposed by the reviewer, round r70, 2026-10-14, then found
+ALREADY RULED by a concurrent operator's-hand session that landed mid-round (`6cbc58323`, 22:30:08 —
+before this round's own first commit, `e76116e36`, 22:43:13; missed at orientation because this round's
+`git log` read happened before that commit existed on the branch). The operator's hand ruled it directly
+in `ops/conductor/ADDENDUM.md` rather than through this file: `24CODE-P51` folds into `D-C10` as written
+— a JSON `null` value is treated as ABSENT for the presence check's purposes, same unit, no new gate id
+— matching this proposal's own option 1. Reviewer: `G-CODEax` gains the `null` subtest + mutant; builder:
+the raw-JSON probe treats `null` (and any non-string value) as missing. Order: `D-C11` items (2)+(3),
+then `P51`, then the hand halts/re-sweeps/starts run-3. Proposal retracted here, not left open, since the
+substance is already decided and leaving it OPEN would misstate the state to the next pass — see
+`ops/conductor/ADDENDUM.md` §0.)
+
+(D-C16 [`surface/code`, integration] ruled 2026-10-15 20:25 by the operator's hand (delegated) — `main` merged INTO `surface/code` by the hand with the conflict policy and green-list in `DECISIONS-LOG.md` `D-C16`; `surface/code` → `main` and any push stay the operator's, scheduled by the main-tree conductor from `ops/conductor/MERGE-PROMPT-surface-code.md`. Nothing OPEN.)
+(D-C15 [`surface/code`, `24CODE-P62`] ruled 2026-10-15 14:10 by the operator's hand (delegated) — the windowed edit reference is the value `<applied: N bytes to <path>>` (no "omitted"/ids), and the loop makes one tool-less summary turn at the step cap (`tool_choice: none`) that finishes the task when the model answers — gates next round, with b82's commit of b81's work — see DECISIONS-LOG.md)
+(D-C14 [`surface/code`, `24CODE-P58`] ruled 2026-10-15 08:40 by the operator's hand (delegated) — option 1: the sandbox wrapper catches and reports exception type + one-line message (unittest: counts + first failure), no frames/paths, fenced as untrusted; stderr capture stays never-surfaced; `docs/01` §8 untouched; D-24 item 3 after items 1+2, before P55 — see DECISIONS-LOG.md)
+(D-C13 [`surface/code`, `24CODE-P57`] ruled 2026-10-15 06:35 by the operator's hand (delegated) — both halves: transcript windowing (superseded `edit` `data` → reference; old tool results capped) AND a pre-send token-estimate bound against `turnContextWindow − maxTurnTokens` with a visible Turn error; after P56's rebuild, before P55 and run-4 — see DECISIONS-LOG.md)
+(D-C11 [`surface/code`, `24CODE-P50`] ruled 2026-10-14 19:51 by the operator's hand (delegated) — (1) `wrapCodeToolsForCheckID` carries schemas across (gate G-CODEay rides the real handler path); (2) driver records status/detail per row and closes the session after every task (G-CEVAL-g); (3) `provision-loadout.sh` digest for multi-layer manifests (gemma4:31b-it-qat); run-2 VOID, run-3 after re-sweep — see DECISIONS-LOG.md)
+
+(D-C10 [`surface/code`, `24CODE-P48`] ruled 2026-10-14 17:52 by the operator's hand (delegated) — frozen nested `ops[]` schema (`op` enum, `path`, `data`; `required` op+path), handler presence check (`create`/`modify` without a `data` KEY is refused, all-or-nothing per call; explicit "" truncates), gates G-CODEaw/ax; one arc, precedes run-2; D-18 after — see DECISIONS-LOG.md)
+
+(D-C9 [`surface/code`, `24CODE-P47`] ruled 2026-10-14 15:20 by the operator's hand (delegated) — real per-tool JSON schemas with `required`, tool-handler errors returned to the model as `role: tool` results instead of ending the loop, `confine(root, "")` refused; gates G-CODEat/au/av; precedes run-2 and the LIVE session — see DECISIONS-LOG.md)
+
+(D-C8 [`surface/code`, `24CODE-P41`] ruled 2026-10-14 15:20 by the operator's hand (delegated) — option 2, narrow `actMu` to the code-mirror half, PLUS a `zeroizing` flag that makes `openWorkspace` refuse `zeroize-in-progress` (503, D-17) for the whole shred so the survivor shape cannot return by the earlier halves; gates G-CODEar/as; lands after run-2 starts, does not hold up the bake-off/LIVE/integration — see DECISIONS-LOG.md)
+
+(D-C7 [`surface/code`, `24CODE-P46`] ruled 2026-10-14 12:53 by the operator's hand (delegated) — the prover's fix shape made binding: a Code-bound Turn sends the registered tools natively (`tools`/`tool_choice`), no `response_format`, parses `tool_calls` into `agent.Step{ToolCall}`, returns tool results as `role: tool`; gates G-CODEap/aq; precedes run-2 and the LIVE session — see DECISIONS-LOG.md)
+
+(D-C6 [`surface/code`, `24CODE-P44`] ruled 2026-10-14 by the operator's hand (delegated, operator's word 12 Oct 07:40) — option 1, the proposer's recommendation: reviewer gates the shape (`num_ctx` + `reasoning_effort` present, non-default, identical across calls), builder derives and records the frozen values in docs/07 as D-15 under constraints (reasoning `"high"` per the model review line 137; `num_ctx` power of two, measured, default 32768; `maxTurnTokens` RE-DERIVED to cover high-reasoning tokens, default 16384); the hand verifies `n_ctx_slot` on the box in run-2; this precedes run-2 — see DECISIONS-LOG.md)
+
+(D-C5 [`surface/code`, `24CODE-P36`/`24CODE-P37`] ruled 2026-10-14 by the adjudicator (delegated) —
+option 1, the proposer's own recommendation, independently re-weighed: `handleOperatorZeroize`'s shred
+step holds `codeEngine.actMu` for its FULL span, through `Destroy` AND `Gone`, not only through
+`endSessionForZeroize`'s return, closing the confusing-survivor-response shape at the lock the same way
+D-C2/D-C3/D-C4 each chose to tighten a race rather than document it as intended. Consideration against,
+stated and weighed: holding `actMu` across the full shred walk is the kind of broadened lock span
+`24CODE-P27`/D-C2 were careful to scope narrowly elsewhere in this file; the reviewer lane measures
+`Destroy`/`Gone`'s wall time against a realistic corpus as part of landing the fix and files fresh if it
+is large. Staged verbatim at `ops/conductor/D-C5-RULING-STAGED.md` pending a `conduct.sh`-spawned
+adjudicator session landing it into `DECISIONS-LOG.md` (this session's `CONDUCTOR_ROLE` was not
+`adjudicator`, the `D-20`/`D-21` interactive-use gap `ops/CONDUCTOR-RUNBOOK.md` already names). See
+DECISIONS-LOG.md once landed; `OPEN-FINDINGS.md` `24CODE-P37` records the binding now.)
+
+(D-C4 [`surface/code`] ruled 2026-10-13 by the adjudicator (delegated) — option 2, `D-C3`'s own option 2
+with its site count corrected rather than reversed: `24CODE-P35`'s ruling prose ("while a session is open,
+a request must name it in `supersedes` or it is refused `422`") carves out no exception for sites a prior
+filing didn't enumerate, and narrowing now on the strength of a bigger-than-estimated diff, with no new
+grounds the rule itself is wrong, would ship exactly the partial identity discipline `D-C3` already named
+as the defect. The 33/58 figure is not 33 independent sites — `TestCode`'s shared top-level session
+carries one missed site's wrong state forward serially — so the real correction is "at least seven sites,
+census not yet exhaustive," not an order-of-magnitude scope increase. Reviewer lane: exhaustive census of
+every bare-`{path}` workspace switch sent while a session is open (not only the six `D-C3` named plus
+`GCODEm`'s), fix `GCODEai_e`'s own fixture bug (`folderB` never gets `a.py` written into it) in the same
+pass, re-verify all amended subtests RED under the current tolerant product code; builder flips
+`openWorkspace` to the total form only once all of that lands together in one round. See DECISIONS-LOG.md)
+
+(D-C3 [`surface/code`, `24CODE-P35`] ruled 2026-10-13 23:06 by the operator's session hand — OPTION 2, not
+the proposer's recommendation. The rule is the ruling's own wire text, not only its five scenarios: while a
+session is open, a workspace switch must name it in `supersedes` or it is refused. A rule that leaves the
+open-and-absent cell unobserved is the partial identity discipline that produced `24CODE-P34` in the first
+place (`24CODE-P12` covered five routes and left two). The reviewer amends the six frozen subtests to pass
+`supersedes` naming the session they in fact supersede — a change to the fixtures' request shape, not to the
+properties they certify or the product mutants that certify them; the operator's full sweep after this
+round re-verifies every mutant at once. The missing-supersedes subtest stays. See DECISIONS-LOG.md)
+
+(D-C2 [`surface/code`, `24CODE-P27`] ruled 2026-10-13 by the operator's session hand — NO: a running
+task does not make `POST /v1/code/workspace` or `POST /v1/code/close` answer `409`. `G-CODEp` stands;
+ending a session is the operator's only way to stop a task and must always work. What `24CODE-P27`
+measured for a task is narrower than the task itself: the jailed subprocess of the task's own
+`run_check` tool call. The rule for that, and for zeroize, is in `OPEN-FINDINGS.md` `24CODE-P28`:
+ending a session WAITS for any jailed process of that session to exit (bounded by the jail's own wall
+limit) before the mirror is removed or shredded, and lets no new one start. The proposer's `G-CODEaf`
+(`409 check-running` on workspace and close while an operator-started check is in flight) is accepted as
+gated. See DECISIONS-LOG.md)
+
+(D-C1 [`surface/code`, `24CODE-P23`] ruled 2026-10-13 04:50 by the operator's session hand — option 1, the
+proposer's own recommendation, and the wire-shape answer it asked for: REFUSE, never wait. The ruling had
+already been filed as `OPEN-FINDINGS.md` `24CODE-P24` (`44f5dcee8`, 04:05) while the proposer's round was
+running, so the two crossed. A session does one of task · check · apply · revert at a time: a check in
+flight makes task, apply, revert and a second check answer `409` `refusal: "check-running"`; a task in
+flight makes `POST /v1/code/check` answer `409` `task-running`; a check cannot start while an apply or
+revert holds `actMu`. `docs/07` is amended to match. Option 2 (apply from a frozen snapshot) is not
+taken: it reopens a frozen `gates/L3.9` signature. The gate and its lever are in the `24CODE-P24` row.
+This item is numbered D-C1 by its proposer and is unrelated to `AWAITING-OPERATOR.md`'s D-C1 — see
+DECISIONS-LOG.md)
 (none — D-45 ruled 2026-10-15, see DECISIONS-LOG.md)
 
 <details>

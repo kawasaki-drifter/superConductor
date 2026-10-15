@@ -1,0 +1,3 @@
+CHANGELOG.md's top entry has already been finalized for the upcoming release. version.py's VERSION
+constant must match the version named in that top entry exactly. Fix whichever file is wrong so the
+two agree. Do not add a new CHANGELOG.md entry.

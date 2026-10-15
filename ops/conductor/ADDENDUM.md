@@ -3,6 +3,130 @@
 *You are running under the standing build-autonomy delegation (docs/00 §6, 2026-09-19, operator-decided).
 Your role prompt stands unchanged; this addendum adds the decision protocol it used to lack.*
 
+## 0. THIS TREE IS `surface/code` — read this before anything else (operator word, 2026-10-11)
+
+You are in the worktree `/Users/dave/code/ai-root/superConductor-code`, on branch `surface/code`. It exists
+to build ONE thing in parallel with the main tree: the CODE verb (L3.9) and the Code surface (L5.8),
+`docs/design/L3.9-L5.8-code-surface.md`. The main tree (`../superConductor`, branch `main`) is building L3.8
+at the same time under its own conductor. The two trees share one git object store and one machine.
+
+**Reviewer: every round that follows a builder commit touching `cmd/`, `services/`, `api/` or `core/`,
+run `sh scripts/mutants.sh --verify-applies gates/code` (after the pre-flight above; it applies every
+mutation and runs no gate, so it is short and stays in the foreground). Repair any mutant it reports as
+failing to apply in that same round and verify it individually. When you add a top-level `Test…`
+function to `gates/code`, anchor the first element of every slash pattern in `gates/code/mutants/*.gate`
+(`^TestCode$/…`). Both lessons are `OPEN-FINDINGS.md` `24CODE-P29`: the 12:11 sweep of 13 Oct found
+nineteen of fifty-one mutants certifying nothing.**
+
+- **STOP before every `mutants.sh` command — one check, every time.** Run
+  `git status --porcelain -- gates cmd services api core scripts superConductor`. If it prints ANYTHING,
+  commit those paths first, then run `mutants.sh`. Any `--apply`, `--apply-live`, `--apply-all` or
+  `--verify-applies` over uncommitted gate or product edits reads your own edits as a self-mutation,
+  leaves the `exam-worktree-active` marker, and from then on NO lane can commit until the operator's hand
+  clears it. This tree lost about four hours to exactly that on 12 Oct (07:00, 21:57, 22:43, 23:37) — and
+  each time the lane had read rule (b) below. Do not hand-edit product code to "try" a mutation either:
+  the live gates clone committed state, so the edit proves nothing and only dirties the tree.
+- **Ending your turn ENDS this session. Nothing wakes you, nothing "follows up".** You are a headless
+  one-shot process: when you write a final message the process exits, any command still running is
+  orphaned and then killed by the driver, and whatever you had not committed stays uncommitted. Arc 1 of
+  this tree lost both its commits exactly this way ("waiting on `just tripwire` … will follow up", "I'll
+  check back once the wakeup fires"). So: `just tripwire` takes three to four minutes here — run it in
+  the FOREGROUND with the Bash tool's `timeout` set to 600000 and wait for it. If any command ends up in
+  the background, poll it until it has finished. Commit your work BEFORE your final message. If you truly
+  cannot finish, say exactly what is uncommitted and why — never "I will check back".
+- **Nobody answers a question, and three habits jam this tree.** (a) A final message that asks for
+  approval ("OK to use --no-verify?", "can you approve the unstage?") is read by no one; the arc is simply
+  lost. Decide inside your lane, or report what is blocked and stop. (b) Commit your own `gates/` edits
+  BEFORE running any `mutants.sh --apply*`: an apply aborted over a dirty gate directory leaves the
+  `exam-worktree-active` marker, and the pre-commit hook then refuses EVERY commit in this tree for as long
+  as anything is uncommitted. That cost four sessions on 2026-10-12 until the operator's hand verified the
+  marker stale and cleared it. Never use `--no-verify`; if you meet the marker and cannot commit, say so in
+  your report and stop. (c) Stage ONLY your own lane's paths, by name, in the same command that commits
+  them (`git add <paths> && git commit ...`), so the index never holds another lane's half-finished
+  staging. Never `git add` a path your role may not commit.
+- **Reviewer: you no longer run the full `gates/code` sweep. The operator's hand does (2026-10-13 01:15).**
+  Do NOT run `mutants.sh --apply-live` or `--apply-all` over `gates/code`. (`--verify-applies gates/code` stays YOURS, per the `24CODE-P29` rule at the head of this section — the two sentences were reconciled by the operator's hand 2026-10-15 02:06, closing `24CODE-P52`: only the two full-sweep modes caused the named incidents.) Three of
+  those were lost in one night, and a sweep cannot share the machine with another lane's fixture boot.
+  Your acceptance work is now: (1) commit your gate and mutant files; (2) verify each NEW or repaired
+  mutant on its own, in the FOREGROUND, one Bash call each with `timeout` 600000:
+  `sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh` — it must report RED, GREEN before;
+  (3) look at the newest `ops/conductor/SWEEP-CODE-*.md`. If the commit it names already contains your
+  mutants and its verdict is PASS, cite it and record the acceptance. If not, write "full sweep pending —
+  operator's hand" in your report and go on to the next gating work; the sweep is run in a paused loop at
+  the operator's next check and you record the acceptance in the round after. Never wait for it.
+- **A mutant sweep is never left running (2026-10-12 22:43).** `mutants.sh --apply-all` / `--apply-live`
+  over `gates/code` now outlasts a single Bash call, and it temp-COMMITS each mutation. A sweep started in
+  the background and then abandoned by a final message is killed mid-mutation and leaves a broken
+  `temp-mutant` commit as HEAD: `ff27f6d5e` did exactly that and hung every Code route until the builder
+  repaired it forward (`3166b141a`). You have no scheduled check-in and nothing resumes you. So either
+  start the sweep in the background writing to a log and then POLL it in the foreground — `sleep 540`,
+  read the log, again and again — until the process has exited AND `git log -1` is not `temp-mutant`; or
+  run the unit mutant by mutant in the foreground. Never write a final message while a sweep you started
+  is alive. If you meet a `temp-mutant` commit at HEAD, repair forward the way `3166b141a` did and say so.
+- **Builder: `TODO-L5.8.md` is operator-directed work (2026-10-12 09:30).** In any round where you have
+  no gated L3.9 work, build the Code surface's SwiftUI from that file instead of ending "no new work".
+  This is the ONE exception in this tree to "never start an ungated unit", made because no Go gate can
+  run SwiftUI: the views' acceptance is the operator's LIVE read, as L5.7's was. Gated L3.9 work, when
+  it exists, still comes first. Reviewer: unchanged — `gates/L5.8` (the wire half, real binary) is
+  authored after `24CODE-P3` items (1) to (5) are accepted, and L5.8 is not done before it.
+- **The branch is correct.** `git symbolic-ref --short HEAD` prints `surface/code` here; where a role
+  prompt says "must be: main", read "must be: surface/code". Never check out or switch to another branch;
+  never merge, rebase, cherry-pick or pull from `main`; never push. Integration is the operator's word
+  (reserved set, §2).
+- **RUN-4 ENDED (hand, 2026-10-15 19:30) — `ops/CODE-EVAL-evidence/run-4.txt` (from `15c798447`) + `SUMMARY-run-4.md`: gpt-oss:20b 7/8 tasks (32/40 runs, mean 95 s), gemma4:26b 7/8 (35/40, mean 28 s), gemma4:31b-it-qat NEVER SERVED — `24CODE-P67` (HIGH, main-tree: §2.3 identity vs Ollama ≥ 0.40 manifest shape; carried to main via the merge prompt). `no-change-needed` 0/10 on both (reviewer: read its `check.py` against a hand session before calling it a model failure). Run-3 was 0/120. Rails LIFTED: lanes may use `eval/` and run sweeps again; Ollama stays the hand's. Reviewer order in this relaunch: (1) ACCEPT or refuse `D-C15` (b83, `f856e52a7`: `<applied: N bytes to path>` reference value + the tool-less summary turn at the step cap) with its gates, together with the live end-to-end gate `24CODE-P62` item 3 (the real model finishing `fix-failing-test` is now MEASURED — `ops/CODE-LIVE-evidence/`, `15c798447` — so the gate pins that path: edit → run_check ok → `finished:true`); (2) `24CODE-P66` (re-anchor `g-codeap`; decide whether `g-codee` or `G-CODEe` moves after D-C15; fold the three INCONCLUSIVE into `P63`); (3) `24CODE-P65` (name the signal: scan for `^\w+(Error|Exception):`; set + short-list fixtures); (4) `24CODE-P63`. Builder follows each accepted gate. Prover on arcs 3/6 as usual. Every reviewer round after a product commit ends with `--verify-applies gates/code`.
+- **RUN-3 ENDED (hand, 2026-10-15 03:45) — `ops/CODE-EVAL-evidence/run-3.txt` (caeeb2ef2) + `SUMMARY-run-3.md`: 0/120. Instruments fixed by D-C11 all worked (status/detail on every row, no 503, sessions close, 0 invalid tool calls). Product: both served entrants hit `codeMaxSteps=8` on every task with repeated tool calls — `24CODE-P54` (HIGH) — plus a deterministic turn-1 engine 500 on two-file-consistency. Instrument: gemma4:31b-it-qat never served — the driver's bind check does not wait for the model — `24CODE-P55` (HIGH). Lanes may use `eval/` and run sweeps again. Reviewer order: `P54` (built b72, accept it), then `24CODE-P56` (HIGH; b73's build 717d0d22a is NOT enough — the hand measured 2026-10-15 05:50 that the key name `op` is still never spoken and gpt-oss sends `type` — see the row's second measurement; the reviewer widens D-22's gate to a literal example object with exact key names in the description AND in the missing-`op` error reply, and does not accept until the builder rebuilds — b74 is on it), then `24CODE-P57` (HIGH, RULED `D-C13` 2026-10-15 06:35: windowing + pre-send bound, both; gated r78, b75 building), then `24CODE-P58` (HIGH, hand 2026-10-15 07:20 — `run_check`'s contract is invisible exactly as `edit`'s was: `script` is a mirror-relative PATH, the check ids are unnamed, errors hide stderr; the first real edit LANDED in this probe, so this is the last gap before a task completes end to end; D-24 items 1+2 gated r79, b76 building; item 3 = `D-C14` RULED 2026-10-15 08:40 option 1 — sanitized type+message diagnosis, never raw stderr — gate it after items 1+2 — gated r80 as D-25/G-CODEbg), then `24CODE-P60` (HIGH, hand 2026-10-15 09:25 — the checks themselves fail in the jail: `python.unittest` cannot import mirror siblings (`sys.path[0]` is the work dir) and `python.syntax` writes `__pycache__` into the mirror; the model did everything right in the re-probe of b76 and was failed by the tool — built b78, gated r82 G-CODEbh), then `24CODE-P62` (HIGH, hand 2026-10-15 11:25 — the unittest now PASSES in the jail but D-23's windowing blanked every tool's arguments, not only `edit` `data` as D-C13 ruled, so the model loses track and loops; plus the success reply carries no counts; `P61` closed r83). **Hand 12:40: r83 split P62 into three gates and deferred all of them; the next reviewer round gates P62 items 1 (G-CODEbc widened: non-`edit` arguments and `edit` `op`/`path` survive windowing byte-for-byte; placeholder is a value) AND 2 (success-path diagnosis on the wrapper) AND `P55`'s driver bind-wait gate in the SAME round — three small gates in three different files, each with its own CONTRACT row and RED measurement; the live end-to-end gate (item 3) comes the round after the builder lands them. Do not spend the round on anything else.** **Hand 13:58: r84 gated them (2675293a3). b81 BUILT them but never committed — it tried to "schedule a check-in" and its lane ended; the work sits UNCOMMITTED in the worktree (`services/agent/loop.go`, `services/codeagent/check.go`, `eval/code_bakeoff.py`; a copy is at `/tmp/hand-probe/b81-uncommitted.patch`). Builder b82: that is YOUR work in progress — run the gates, finish it, write the report, COMMIT in this round. Never discard it. Reviewer r85: do not restore or stash those three files; review what is at HEAD and name b81's uncommitted state in your report. A lane that cannot finish in its round commits what is green and says so; it never defers to a check-in that does not exist.** **Hand 2026-10-15 14:10: `D-C15` RULED (DECISIONS-LOG) — two more loop properties measured on b81's build: the edit reference reads `<applied: N bytes to <path>>` (the model read "omitted" as "not done"), and one tool-less summary turn at the step cap finishes a task whose work is done. Reviewer r85/r86: gate both (fake engine) right after accepting b82's commit; builder next; THEN the live end-to-end gate.** The hand's LIVE session and integration D-C12 wait for `P54`. No run-4 until P54 is built.**
+- **`24CODE-P51` (prover pass 19, HIGH: `data: null` passes the D-19 presence check and truncates the file) is covered by `D-C10` as written — a JSON `null` value is ABSENT for the purpose of the presence check (operator's hand, 2026-10-14 22:30). Reviewer: G-CODEax gains the `null` subtest (refused, bytes unchanged, nothing applied) and its mutant (treat null as present → RED); builder: the raw-JSON probe treats `null`, and any non-string value, as missing. Before run-3, together with `D-C11` items (2) and (3) — those two are still ungated/unbuilt and run-3 needs them (driver close/supersedes/status+detail → G-CEVAL-g; multi-layer-manifest provisioning digest). Order for the next rounds: D-C11 (2)+(3), then P51, then the hand halts, re-sweeps and starts run-3. **Hand note 2026-10-15 02:06: `P51` SLIPPED past arc 6 — r72 spent its round on G-CEVAL-g's acceptance mutant and b71 had nothing gated; the first reviewer round of the relaunched loop gates the `data: null` subtest + mutant on `G-CODEax` and its builder builds it. Run-3 proceeds without waiting: the hazard is silent truncation on a model-emitted `data: null`, which in a bake-off task is a scored failure, not a crash, and run-3 is diagnostic; the LIVE session and integration D-C12 wait for `P51` to be built and swept.**
+- **`Q-CODE-EVAL` run-2 ENDED 2026-10-14 19:41 and is VOID (`24CODE-P50`): every live task 503s at HEAD — `wrapCodeToolsForCheckID` drops the D-17 schemas and the Code-bound provider refuses to construct. Freeze on `eval/**` LIFTED. `24CODE-P50`/`D-C11` is the tree's FIRST obligation:** reviewer gates G-CODEay (the real `/v1/code/task` path carries all five tool schemas to the endpoint), G-CEVAL-g (driver closes the session after every task; rows carry `status`/`detail`) and a multi-layer-manifest provisioning fixture; builder builds all three per `DECISIONS-LOG.md` `D-C11`; prover falsifies. `24CODE-P49` (five rotted mutants) stays the reviewer's in the same rounds. `24CODE-P48` prover falsification and `D-18` follow. No lane runs a real-model bake-off; run-3 is the hand's after the re-sweep.
+- **`24CODE-P49` (filed 2026-10-14 19:39): five `gates/code` mutants are rotted anchors after today's rewrites — `g-codea-token-leak`, `g-codeae-zeroize-skips-close`, `g-codeag-zeroize-skips-wait`, `g-codeak-drop-max-tokens`, `g-codes-zeroize-half-dropped`.** Reviewer re-anchors (same mutation intent), verifies each RED, `--verify-applies gates/code` clean. Every reviewer round that follows a product commit ends with `--verify-applies gates/code` — this is the `24CODE-P29` rule, now broken twice.
+- **`D-C10` RULED 2026-10-14 17:52 (operator's hand) — `24CODE-P48` (HIGH, `edit` without `data` empties the file) is the tree's FIRST obligation, one arc: reviewer gates G-CODEaw (frozen nested `ops[]` schema) + G-CODEax (absent `data` key on create/modify → tool error, bytes unchanged, nothing applied; explicit "" truncates), builder builds per `DECISIONS-LOG.md` `D-C10`.** The hand halts after that arc, re-sweeps and starts run-2; the prover falsifies on its next pass. `D-18` (`D-C8`) is built AFTER — note builder b65 (17:02) produced nothing ("I don't see a specific task"), so D-18 is still gated-RED and unbuilt. Still no lane runs a real-model bake-off.
+- **`D-C9` RULED 2026-10-14 15:20 (operator's hand) — `24CODE-P47` (HIGH) is the tree's FIRST obligation, ahead of run-2 and the LIVE session:** reviewer gates G-CODEat (real per-tool schemas with `required`, frozen table in CONTRACT), G-CODEau (tool-handler error → `role: tool` result, loop continues), G-CODEav (`confine(root, "")` refused); builder builds per `DECISIONS-LOG.md` `D-C9`; prover falsifies. `D-C8` (`24CODE-P41`) comes AFTER it. Still no lane runs a real-model bake-off.
+- **`D-C8` RULED 2026-10-14 15:20 (operator's hand) — `24CODE-P41` (MED): narrow `actMu` to the code-mirror half and add the `zeroizing` refusal flag on `openWorkspace` (D-17); gates G-CODEar/as.** Reviewer then builder, in the loop's next rounds; it does NOT precede run-2, the LIVE session or integration.
+- **`D-C7` RULED 2026-10-14 12:53 (operator's hand) — `24CODE-P46` (HIGH: the real `Turn` never returns a tool call; live `code` sessions end after one turn) joins `24CODE-P44` as the obligations ahead of run-2:** reviewer gates G-CODEap/aq (scripted endpoint: Code-bound request carries native `tools` and no `response_format`; a `tool_calls` answer becomes a `ToolCall` step and the tool message goes back), builder builds the Code-bound Turn per `DECISIONS-LOG.md` `D-C7`, prover falsifies. `D-C5`/`D-C6`/`D-C7` are all in `DECISIONS-LOG.md` now (`24CODE-P45` closed). Still no lane runs a real-model bake-off.
+- **`D-C6` RULED 2026-10-14 12:08 (operator's hand) — `24CODE-P44` is now the tree's FIRST obligation, ahead of run-2:** reviewer gates the shape (G-CODEan: `num_ctx` + `reasoning_effort` present, non-default, identical across calls; G-CODEao: the re-derived `maxTurnTokens` ≥ 8192 recorded), builder derives and records D-15 in docs/07 (`reasoning_effort` `"high"`; `num_ctx` measured, default 32768; `maxTurnTokens` re-derived, default 16384), prover falsifies. `D-C5` is landed in `DECISIONS-LOG.md` (`24CODE-P42` closed). Still no lane runs a real-model bake-off; run-2 is the hand's after the re-sweep.
+- **`Q-CODE-EVAL` run-1 ABORTED 2026-10-14 09:23 by the operator's hand (freeze on `eval/**` LIFTED).** Its second entrant held the inference slot for ~100 minutes on one unbounded turn after the driver had already timed it out (`24CODE-P40`, HIGH, ruling D-14 inside the row). `24CODE-P40` is now the FIRST obligation in this tree, ahead of everything else: reviewer gates G-CODEak/al/am and G-CEVAL-f; builder lands `max_tokens`/`maxTurnTokens` in `services/inference/ollama.go`, the `finish_reason:length` → Turn-error rule, the driver's reset-after-timeout, docs/07 D-14 and the `TODO-CODE-EVAL.md` amendment; prover falsifies. NO lane starts a real-model bake-off run — run-2 is the hand's, after a green re-sweep. `ops/CODE-EVAL-evidence/run-1.txt` and `run-1-ABORTED.md` are the verbatim record of the defect and are not edited.
+- **`24CODE-P39` (filed 2026-10-14 07:02) is the reviewer's next obligation in this tree:** `GCODEai_e` must pin its close/switch ordering so `g-codeai-openworkspace-identity-before-actmu` is RED 5/5 consecutive `--apply` trials, recorded trial-by-trial in `gates/code/CONTRACT.md`; a mutant that is RED on some runs and VACUOUS on others is deleted, not kept. The hand re-sweeps after.
+- **`Q-CODE-EVAL` is OPEN (operator's hand, 2026-10-13 15:30) and is this tree's gated work now.** `Q-L3.9`
+  was closed by the reviewer in r39; `Q-L5.8`'s wire half is gated and built, and what is left of it is the
+  operator's LIVE read, which no lane waits for. Reviewer: `TODO-CODE-EVAL.md` — the contract, the four
+  gates and the task set, RED first. Builder: the same file, after the gates; `TODO-L5.8.md` only in a
+  round with no gated work. No lane starts the bake-off run.
+- **`ops/conductor/STOP` is the operator's hand's, and it is read by the driver between arcs, not by you.**
+  If it appears while your session is running, finish your work as you would have: it means only that no
+  new arc starts after you. Do not cut a pass short for it, do not remove it, do not commit it. (Prover
+  pass ten ended early on seeing it, 2026-10-13.) **Prover, pass eleven:** `24CODE-P28`'s fix — ending a
+  session waits for the jail (`81c5ac535`, `G-CODEag`) — and `24CODE-P27`'s (`4c34cee43`, `G-CODEaf`) have
+  had no completed pass. They come first, before the bake-off instrument.
+- **The queue in this tree is exactly `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`** (`BUILD-QUEUE.md`, TREE SCOPE).
+  Every other queued unit, every existing `OPEN-FINDINGS.md` row, and L3.8 with its half-built
+  `gates/L3.8/` belong to the main tree. Do not gate, build, prove, fix or "finish" any of them here, even
+  if red, even if HIGH. If this tree's queue is blocked or empty, write the one-line report and stop; do
+  not go looking for main-tree work. The prover falsifies L3.9 / L5.8 work only; the auditor audits the
+  commits on `surface/code` since the branch point `ce5a91aab` only.
+- **Reports from before this tree existed are history.** When a prompt says "the newest report", it means
+  the newest one named per the next bullet. If there is none, this tree is at its beginning: the reviewer
+  starts `gates/L3.9/` from the spec.
+- **Names, so the eventual merge is mechanical.** Reports: `REVIEW-CODE-r<n>.md`, `REPORT-CODE-b<n>.md`,
+  `AUDIT-FINDINGS-<date>-CODE-<unit>.md`, `AUDIT-CONFORM-<date>-CODE.md`, `TODO-L3.9.md`, `TODO-L5.8.md`,
+  numbered from 1. Decisions: `### D-C<n>` (D-C1, D-C2, …), never the main series' next number. New
+  finding ids: `24CODE-P<n>`. Gates: `gates/L3.9/` and `gates/L5.8/`, plus the two amendments the queue
+  entry names. In the shared ledgers (`OPEN-FINDINGS.md`, `DECISIONS-PENDING.md`, `DECISIONS-LOG.md`,
+  `AWAITING-OPERATOR.md`) only APPEND this tree's own entries; never edit, re-order or re-status a
+  main-tree entry.
+- **Additive code.** New files and packages wherever possible (`services/codeagent/`, `cmd/scd/code*.go`,
+  `superConductor/Code*.swift`). Touch a shared file (`cmd/scd/main.go` wiring, `Shell.swift`'s rail,
+  `api/wire`, the Xcode project) by the smallest possible hunk. Do not refactor, rename or reformat
+  anything the main tree also edits.
+- **One machine, two loops.** The main tree's live gates use the same Ollama and the same GPU. Run
+  deterministic gates freely. Run a LIVE model gate only when a unit's acceptance needs it, once, never in
+  a sweep or a retry loop. Never touch `/Applications/superConductor.app`, `~/.superconductor`, the running
+  appliance or its launchd agents. Every `xcodebuild` passes `-derivedDataPath "$PWD/build/dd"`, so this
+  tree's app can never be the one a deploy window finds.
+- **The code model is `gpt-oss:20b`** (resident; operator word 2026-10-11) for this tree's LIVE gates and
+  dev loadout. Any other code model is the operator's pull, licence sighting and MBOM word. The evidence is
+  `docs/reviews/2026-10-11-code-model-lineage-review.md`; a lane that wants a challenger files a `D-C` item
+  and continues on gpt-oss:20b. `gemma4:31b-it-qat` is resident for `Q-CODE-EVAL` ONLY (operator word on the
+  review, same day): a bake-off entrant, never a served model, never a LIVE gate's model.
+
 ## 1. Decisions — you never stall on one, and you never rule on your own
 
 When you hit what your prompt calls a hole, an operator question, or an unratified choice that blocks
@@ -49,6 +173,11 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
+**IN THE `surface/code` TREE THE PINS IN THIS SECTION DO NOT APPLY (operator word, 2026-10-11).** The pin
+here is §0's: `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`, in the order `docs/design/L3.9-L5.8-code-surface.md`
+gives under "Units and order in this tree". The L3.8 pin and the suspended shell pin below are the MAIN
+tree's, kept only so this file merges cleanly. The severity rule at the end of this section selects among
+this tree's own work and nothing else.
 **GUARD MODEL DECIDED (operator word in chat, 2026-10-13 08:35: "go with Granite Guardian 8b"; written by the
 operator's session hand).** The content guard becomes `granite3-guardian:8b` (IBM, Apache-2.0; Ollama digest
 `c8d7d5c76685d5fcb6f85421ff676c12fe7c7614cbe8139ff4158cf95bbd53c8`), replacing `llama-guard3:1b`, whose

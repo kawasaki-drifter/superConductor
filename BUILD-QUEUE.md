@@ -1,5 +1,48 @@
 # BUILD-QUEUE — Track B (attended) + scheduled-falsifier queue
 
+> **TREE SCOPE — this is the `surface/code` worktree (operator word, 2026-10-11).** In THIS tree the queue
+> is exactly the three entries directly below, in order. Every other entry in this file — `Q-L5.7`,
+> `Q-L3.8` and the rest — belongs to the main tree and is **NOT QUEUED here**: do not gate, build or prove
+> it in this tree, even where its `gates/` directory exists and is red. This block is branch-local: at
+> merge, `main`'s copy of this file wins and these entries are re-filed there at the operator's word.
+
+### Q-L3.9 — CODE: the workspace agent (QUEUED in this tree, worked first)
+
+Spec + gate properties C1–C13: `docs/design/L3.9-L5.8-code-surface.md`. Unit row: `docs/02` L3.9. Wire:
+`docs/07` rev 3. Method order unchanged: **reviewer authors `gates/L3.9/` FIRST** — CONTRACT, then the jail
+half (C1, C2, C3, C7), then the agent half — each gate with a real red; the builder builds to green; the
+mutant pass accepts. The reviewer may extend `gates/L2.1` for the `code` kind and `gates/wire` for the new
+routes, with the `docs/02` §5 row of 2026-10-11 as the recorded reason; no other existing gate is touched
+and none is relaxed. Prereq: none — router, registry, loop, jail and record are built.
+
+### Q-L5.8 — Code surface (QUEUED in this tree, after Q-L3.9's wire is green)
+
+Properties S1–S8, same spec. Unit row: `docs/02` L5.8. **Queued for the loop by the operator's word, as
+L5.7 was** — the NOT-QUEUED row for "L5 (all units)" below does not bar it. The reviewer gates the wire
+half in Go; the builder writes the SwiftUI from the S-checklist and reports what was NOT built;
+`xcodebuild` must succeed with `-derivedDataPath "$PWD/build/dd"`; acceptance is the operator's LIVE read,
+and nothing here grants a deploy. **2026-10-12 09:30, operator's hand: the SwiftUI half is being built NOW,
+in parallel, from `TODO-L5.8.md` — the builder takes it up in any round with no gated L3.9 work. The
+reviewer's wire-half exam still waits for `24CODE-P3` (1) to (5).**
+
+### Q-CODE-EVAL — the code-model bake-off instrument (OPEN in this tree since 2026-10-13 15:30)
+
+A registered eval through `scripts/eval-run.sh`: fixture workspaces with executable pass/fail checks, at
+least five runs per task, recording task success, schema-valid tool calls, loops, wall clock and peak
+memory, driven through the L3.9 agent itself. Task set authored and verified by separate contexts and
+committed before it is graded. First run: gpt-oss:20b, gemma4:26b and gemma4:31b-it-qat (all resident), diagnostic
+only; the 31B was pulled for this at the operator's word on the review (2026-10-11). Why, and which challengers: `docs/reviews/2026-10-11-code-model-lineage-review.md`. No pull, no
+roster change, no MBOM entry — those are the operator's.
+
+**2026-10-13 15:30, operator's hand: this unit is OPEN NOW.** Its precondition is `Q-L3.9`, not
+`Q-L5.8`'s LIVE read: the reviewer closed the last open row on the verb in round r39 against the 51-of-51
+sweep (`ops/conductor/SWEEP-CODE-20261013-1401.md`). The prover keeps falsifying the verb on its own
+cadence; that does not hold this unit. Who does what is in `TODO-CODE-EVAL.md`. The first RUN is the
+operator's hand's, with the loop paused — three resident models cannot share memory with fixture boots,
+and the run outlasts a lane session.
+
+---
+
 **2026-08-02 — the loop is retired to scheduled-only (docs/03 §7).** This queue is now primarily a
 Track-B (attended, human-led) work list. The two families below were RULED OPEN by the operator on their
 merits during the retirement triage and PROMOTED here as standing properties — each is ONE defect with many

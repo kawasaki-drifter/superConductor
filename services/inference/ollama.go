@@ -195,6 +195,32 @@ const systemGuide = "Reply ONLY as a JSON object {\"claims\":[{\"text\":string,\
 type chatMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+	// ToolCalls and ToolCallID are D-21's wire pairing (24CODE-P54) — populated only by the Code-bound
+	// path (ollama_code.go's Turn, from an agent.Message's own ToolCalls/ToolCallID); the ask/report
+	// path's registry is always empty (cmd/scd/compute.go, cmd/scd/verbs.go), so Loop.Run never
+	// produces a transcript with either set and these stay omitted there, byte-for-byte unchanged.
+	ToolCalls  []chatToolCallWire `json:"tool_calls,omitempty"`
+	ToolCallID string             `json:"tool_call_id,omitempty"`
+}
+
+// chatToolCallWire is one entry of an assistant message's "tool_calls" array — the OpenAI/Ollama
+// wire shape docs/08 §2 names, echoed back verbatim from what the engine itself returned (D-21,
+// 24CODE-P54): never re-derived, renamed, or re-serialized from a re-parsed value.
+type chatToolCallWire struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+// chatOptions carries Ollama's engine-level request options. NumCtx lives here (Ollama's native
+// `/api/chat` endpoint takes it nested inside "options"; the OpenAI-compatible endpoint this client
+// calls accepts the same object as a passthrough) rather than at the top level, matching D-15/D-C6's
+// own wire note that the field's path is the builder's choice and only its name is pinned.
+type chatOptions struct {
+	NumCtx int `json:"num_ctx"`
 }
 
 type chatRequest struct {
@@ -203,12 +229,43 @@ type chatRequest struct {
 	Stream         bool           `json:"stream"`
 	Temperature    float64        `json:"temperature"`
 	Seed           int            `json:"seed"`
+	MaxTokens      int            `json:"max_tokens"`
+	Options        chatOptions    `json:"options"`
 	ResponseFormat map[string]any `json:"response_format,omitempty"`
-	// ReasoningEffort is sent ONLY by the compose call (complete.go, ComposeText; `24L38-P3`). Empty —
-	// omitted from the request — everywhere else, so the ANSWER and attribution requests are
-	// byte-identical to what they were before this field existed.
+	// ReasoningEffort is sent by the compose call (complete.go, ComposeText; `24L38-P3`) and by the
+	// Code-bound Turn (ollama_code.go, D-15 / G-CODEan). Empty — omitted from the request — everywhere
+	// else, so the ANSWER and attribution requests are byte-identical to what they were before this
+	// field existed.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 }
+
+// reasoningEffort and turnContextWindow are D-15/D-C6's frozen candidate-definition constants
+// (`24CODE-P44`, HIGH; ruled by the operator's hand 2026-10-14 12:08, recorded in full at
+// docs/07-APP-API.md's D-C6 entry). C11 names an explicit context window and a pinned reasoning
+// level "requirements, not tuning" — gpt-oss's published coding scores were reproduced only with
+// native tool-calling, an explicit window AND a pinned reasoning level together, and until this
+// change neither field existed anywhere on the wire, so every real Turn call ran at whatever Ollama's
+// own unset default was. Frozen like deterministicSeed below, not a knob.
+const reasoningEffort = "high"
+const turnContextWindow = 32768
+
+// maxTurnTokens is the fixed output bound on every Turn request (24CODE-P40/D-14, HIGH; re-derived
+// under D-15/D-C6, 24CODE-P44). Run-1 of Q-CODE-EVAL measured a real engine run ONE `/chat/completions`
+// turn for ~100 minutes and 250,392 tokens after the driver's own watchdog had closed the client,
+// because this request carried no bound at all and an engine whose decode never emits EOS (a
+// grammar-constrained temperature-0 decode can simply never stop) then holds the appliance's single
+// inference slot indefinitely.
+//
+// D-14's original arithmetic (recorded in full at docs/07-APP-API.md's D-14 entry) sized this off the
+// largest legitimate Turn output the gates' own NON-REASONING scripted corpus is measured to produce —
+// 1,638 bytes (gates/L3.8/g_l38_x10_composed_prose_test.go's `l38ComposeQuestion`), roughly 410 tokens
+// at 4 bytes/token, ×4 headroom, rounded up to 2048. That arithmetic never priced in reasoningEffort
+// above: a model reasoning at HIGH effort spends output tokens on a chain-of-thought BEFORE its
+// answer, a cost no non-reasoning corpus measurement can see. D-15/D-C6 re-derives the floor to 16384 —
+// 8x D-14's original ceiling, comfortably above the 8192 floor the ruling names, sized to cover a
+// high-reasoning chain-of-thought on top of the same scripted-corpus answer ceiling D-14 measured.
+// Frozen like deterministicSeed below, not a knob.
+const maxTurnTokens = 16384
 
 // deterministicSeed is fixed, not random: Temperature 0 alone does not guarantee byte-identical
 // output across separate calls on a batched/parallel inference backend (llama.cpp/Metal's
@@ -226,6 +283,11 @@ type chatResponse struct {
 		Message struct {
 			Content string `json:"content"`
 		} `json:"message"`
+		// FinishReason is D-14 item 2's own signal (24CODE-P40): a value of "length" means the engine
+		// stopped because maxTurnTokens was reached, not because the model finished — the content, even
+		// if it happens to parse as syntactically complete JSON, is a budget-truncated fragment, never
+		// the model's honest, finished answer.
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Error *struct {
 		Message string `json:"message"`
@@ -244,12 +306,15 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 	}
 
 	body, err := json.Marshal(chatRequest{
-		Model:          m.tag,
-		Messages:       msgs,
-		Stream:         false,
-		Temperature:    0,
-		Seed:           deterministicSeed,
-		ResponseFormat: map[string]any{"type": "json_schema", "json_schema": claimsSchema},
+		Model:           m.tag,
+		Messages:        msgs,
+		Stream:          false,
+		Temperature:     0,
+		Seed:            deterministicSeed,
+		MaxTokens:       maxTurnTokens,
+		ReasoningEffort: reasoningEffort,
+		Options:         chatOptions{NumCtx: turnContextWindow},
+		ResponseFormat:  map[string]any{"type": "json_schema", "json_schema": claimsSchema},
 	})
 	if err != nil {
 		return agent.Step{}, fmt.Errorf("inference: marshalling chat request: %w", err)
@@ -306,6 +371,14 @@ func (m *ollamaModel) Turn(ctx context.Context, transcript []agent.Message) (age
 		// bytes through a wholly successful response. Withholding only the non-200 arm would have left the
 		// class open on the arm that does not look like a failure.
 		return agent.Step{}, hostFailure("the engine host reported an error", []byte(cr.Error.Message))
+	}
+	if len(cr.Choices) > 0 && cr.Choices[0].FinishReason == "length" {
+		// D-14 item 2 (24CODE-P40): a reply cut off by maxTurnTokens is parsed as a Step and applied
+		// exactly never — even when its content happens to be syntactically complete JSON, it is a
+		// budget-truncated fragment, not the model's honest, finished answer. The task ends on the
+		// bounded, honest incomplete terminal (C11, cmd/scd/code.go) the same way a step-cap exhaustion
+		// already does, never as agent.Step{Final: ...}.
+		return agent.Step{}, fmt.Errorf("inference: engine reply was truncated at the %d-token output bound (finish_reason \"length\")", maxTurnTokens)
 	}
 	if len(cr.Choices) == 0 || strings.TrimSpace(cr.Choices[0].Message.Content) == "" {
 		return agent.Step{}, fmt.Errorf("inference: engine returned no content")
@@ -430,14 +503,18 @@ func transportFailure(ctx context.Context, endpoint string, err error) error {
 	return &engineHostError{op: op, reply: opaque.Wrap(err.Error())}
 }
 
-// openAIRole maps an agent transcript role to the OpenAI chat role. A tool reply is fed back as a user
-// turn (the ask/report path registers no tools, so this is a defensive default, not a live branch).
+// openAIRole maps an agent transcript role to the OpenAI chat role. ToolReply -> "tool" is D-16's own
+// branch (24CODE-P46): the ask/report path registers no tools, so agent.Loop.Run never appends a
+// ToolReply message to ITS transcript and this branch stays unreached there; the Code-bound path
+// (ollama_code.go) is what actually exercises it.
 func openAIRole(r agent.Role) string {
 	switch r {
 	case agent.System:
 		return "system"
 	case agent.Assistant:
 		return "assistant"
+	case agent.ToolReply:
+		return "tool"
 	default:
 		return "user"
 	}

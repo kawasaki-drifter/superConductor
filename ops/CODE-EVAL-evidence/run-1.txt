@@ -1,0 +1,12 @@
+EVAL: code-bakeoff-v1
+INPUT-SET: eval/code-bakeoff/tasks.json blob=fc1f9f17479c89ea74196c21bfacb2ac3271bbb2
+MODEL: gpt-oss:20b digest=17052f91a42e
+MODEL: gemma4:26b digest=08ae7ec1744b
+MODEL: gemma4:31b-it-qat digest=e0812a55773b
+LINEAGE: violations=0
+DECODE: {"temperature":0}
+NOTE: Q-CODE-EVAL (TODO-CODE-EVAL.md, gates/code-eval/CONTRACT.md): live model generation through the real CODE agent loop (cmd/scd/services/codeagent, the codeeval-tagged model-override lever), never a fixture -- a rerun is not expected to be byte-identical. The product's own decode settings are used unmodified except the per-run seed the codeeval composition varies and records (TODO-CODE-EVAL.md item 4). Diagnostic only -- this registration changes no roster and no lane draws a roster conclusion from it; script is absent until the builder lands it (gates/code-eval G-CEVAL-a/b/c/d are RED for that honest reason).
+START: 2026-10-14T06:04:49Z
+code-bakeoff-v1: no arguments given -- this is the real run
+code-bakeoff-v1: entrant gpt-oss:20b
+code-bakeoff-v1: entrant gemma4:26b

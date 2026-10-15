@@ -78,6 +78,7 @@ they never guess a port and never hardcode a token.
 | **G-WIRE-b** | `X-Wire-Version` present on every manifest-governed response and equal to the served manifest's `version` | v1 Ask client drifted onto a retired contract — no single source of truth |
 | **G-WIRE-c** | app-facing surface bound loopback-only; a definite off-box reach is red | `docs/05` §4 "loopback only, never 0.0.0.0" |
 | **G-WIRE-d** | `/v1/roster` · `/v1/library` · `/v1/transparency` decode to the documented required-key shapes | a surface that drifts from the shape the chrome decodes |
+| **G-WIRE-e** | the served manifest (`/v1/wire`) lists every `/v1/code` route `docs/07` rev 3 names (`GET /v1/code`, `POST /v1/code/workspace`, `POST /v1/code/task`, `POST /v1/code/check`, `GET /v1/code/file`, `POST /v1/code/apply`, `POST /v1/code/revert`, `POST /v1/code/close`), each `auth:true` | a route `cmd/scd/main.go` mounts but `api/wire/wire.go`'s manifest never names — the v1 client-drift defect, this time hiding behind a route that otherwise works |
 
 ---
 
@@ -132,3 +133,4 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-10-13 | **Added G-WIRE-e (`surface/code` tree, reviewer round r39): the served manifest must list every `/v1/code` route.** Verified RED against the real binary (`go test -tags gate -run TestGWireE_ManifestListsCodeRoutes -v ./gates/wire/...`, 1/1 FAIL: "`/v1/wire` does not list `GET /v1/code`"); the three pre-existing gates re-ran clean alongside it, no rot. `mutants/` stays empty per this contract's own rule — nothing exists yet to mutate. | `docs/design/L3.9-L5.8-code-surface.md` "Units and order" step 3 ("Wire conformance... extended for the `/v1/code` routes"), authorized by `BUILD-QUEUE.md` Q-L3.9's own text ("the reviewer may extend ... `gates/wire` for the new routes, with the `docs/02` §5 row of 2026-10-11 as the recorded reason"). |

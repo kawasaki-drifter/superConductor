@@ -29,6 +29,14 @@ const (
 	Answer      Kind = "answer"
 	Report      Kind = "report"
 	Computation Kind = "computation"
+	// Code — the workspace agent's result (L3.9, added 2026-10-11 on the `surface/code` branch;
+	// `docs/02` L3.9/L2.1 change log). A fifth act the core records about itself: what it changed in
+	// an operator's folder, through the mirror/change-set discipline `gates/L3.9` owns. Never
+	// `Measured` — `services/codeagent.NewEnvelope` is the only constructor that ever stamps this
+	// Kind, and it hardcodes `Inferred` (see `gates/L3.9/CONTRACT.md` §C8); nothing in THIS package
+	// enforces that pairing, same as `Computation`/`Computed`'s pairing is caller discipline, not a
+	// core-level rule — `New`'s own refusal is unchanged: an unknown Kind still refuses.
+	Code Kind = "code"
 )
 
 // Class — the provenance class. MANDATORY on every envelope.
@@ -128,3 +136,4 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-10-11 | **Added `Code Kind = "code"` to the core's closed set.** The unknown-kind refusal (`New`/`known`) is unchanged; a new G21 case (`g21_code_kind_test.go`) asserts `code` is now accepted and `"detection"` still is not, so the amendment is proven additive rather than a widening. | `docs/02-DELIVERABLES.md` L3.9 row + 2026-10-11 change-log row: *"the kind-set amendment is recorded here so the reviewer may extend `gates/L2.1` with a stated reason instead of routing a new result through an existing kind."* `gates/L3.9/CONTRACT.md` §C8. |

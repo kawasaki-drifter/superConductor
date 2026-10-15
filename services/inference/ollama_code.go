@@ -153,12 +153,45 @@ type ollamaCodeModel struct {
 	tag      string
 }
 
+// contextBudgetByteDivisor is the frozen bytes-per-token estimate D-23 (`D-C13`, `24CODE-P57`) names:
+// 3, not the prover's own 4 — the ruling's own reasoning is that 4 under-counts code. Never
+// independently gated (G-CODEbd asserts the refusal EFFECT, not this arithmetic) but honoured here as
+// the frozen derivation.
+const contextBudgetByteDivisor = 3
+
+// contextBudgetTokens is the pre-send refusal threshold (D-23): the output-reserved budget
+// turnContextWindow - maxTurnTokens already pins (D-14/D-15) — 32768 - 16384 = 16384 tokens.
+const contextBudgetTokens = turnContextWindow - maxTurnTokens
+
+// estimateTranscriptTokens roughly sizes the outgoing prompt from its raw message bytes — a
+// deliberately simple pre-send estimate (D-23), never the engine's own real tokenizer count, honest
+// enough only to refuse BEFORE a request leaves this layer rather than let the engine silently
+// front-truncate a prompt that is actually too large.
+func estimateTranscriptTokens(transcript []agent.Message) int {
+	total := 0
+	for _, t := range transcript {
+		total += len(t.Content)
+		for _, tc := range t.ToolCalls {
+			total += len(tc.Name) + len(tc.Args)
+		}
+	}
+	return total / contextBudgetByteDivisor
+}
+
 // Turn sends the running transcript as native tool-calling input — no response_format, no
 // claimsSchema, no systemGuide (D-16) — and translates the reply back to an agent.Step: a tool_calls
 // reply becomes a ToolCall (checked FIRST, before finish_reason, so stray content alongside it is
 // never misread as a finished answer); an ordinary "stop" with content becomes Final; "length" is
 // D-14's existing truncation error; anything else is a Turn error, never a silent Final.
+//
+// Before any of that: a pre-send context-budget check (D-23, `D-C13`, `24CODE-P57`) — the prover's own
+// named worst case is a silent front-truncation that drops the original task message with no error
+// signal at all, so this refuses BEFORE the network call rather than let the engine do that.
 func (m *ollamaCodeModel) Turn(ctx context.Context, transcript []agent.Message) (agent.Step, error) {
+	if est := estimateTranscriptTokens(transcript); est > contextBudgetTokens {
+		return agent.Step{}, fmt.Errorf("inference: request would exceed the context budget (%d est. tokens > %d)", est, contextBudgetTokens)
+	}
+
 	msgs := make([]chatMessage, 0, len(transcript))
 	for _, t := range transcript {
 		cm := chatMessage{Role: openAIRole(t.Role), Content: t.Content, ToolCallID: t.ToolCallID}

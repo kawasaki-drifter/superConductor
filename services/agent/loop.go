@@ -85,16 +85,77 @@ func NewLoop(m Model, r *ToolRegistry, maxSteps int) (*Loop, error) {
 	return &Loop{model: m, registry: r, maxSteps: maxSteps}, nil
 }
 
+// oldToolResultByteBudget caps a stale `role:"tool"` result's echoed body (D-23, `D-C13`,
+// `24CODE-P57`) — named explicitly next to `maxTurnTokens`'s own precedent
+// (`services/inference/ollama.go`), not an inlined literal. The hand's own suggested default.
+const oldToolResultByteBudget = 4096
+
+// toolCallArgsReference stands in for an older tool call's full arguments once they are no longer the
+// most recent exchange (D-23): the model already saw the real arguments when it issued the call and
+// already saw the tool's result in the reply that followed — re-sending the full payload every later
+// round is what made growth linear (D-21's echo, 24CODE-P54/24CODE-P57). tool_call_id pairing lives on
+// ToolCall.ID/Message.ToolCallID, untouched here — only the argument BODY shrinks.
+func toolCallArgsReference(tc ToolCall) string {
+	return fmt.Sprintf(`{"note":"arguments applied earlier, omitted from this request","tool_call_id":%q}`, tc.ID)
+}
+
+// windowTranscript returns a copy of full with stale tool-exchange payloads shrunk (D-23, `D-C13`,
+// `24CODE-P57`): once a tool-call exchange (an Assistant turn carrying ToolCalls, paired with the
+// ToolReply that answers it) is no longer the single most recent one, its echoed arguments are
+// replaced by a short reference to what was applied; once an exchange is older than the two most
+// recent, its tool result is additionally capped at oldToolResultByteBudget with an explicit
+// truncation marker. The most recent exchange is always carried whole. full itself is never mutated.
+func windowTranscript(full []Message) []Message {
+	type exchange struct{ assistantIdx, replyIdx int }
+	var exchanges []exchange
+	for i := 0; i+1 < len(full); i++ {
+		if full[i].Role == Assistant && len(full[i].ToolCalls) > 0 && full[i+1].Role == ToolReply {
+			exchanges = append(exchanges, exchange{i, i + 1})
+		}
+	}
+	if len(exchanges) == 0 {
+		return full
+	}
+
+	out := make([]Message, len(full))
+	copy(out, full)
+
+	for idx, ex := range exchanges {
+		fromEnd := len(exchanges) - 1 - idx // 0 == the single most recent exchange
+		if fromEnd >= 1 {
+			windowed := make([]ToolCall, len(out[ex.assistantIdx].ToolCalls))
+			for i, tc := range out[ex.assistantIdx].ToolCalls {
+				tc.Args = []byte(toolCallArgsReference(tc))
+				windowed[i] = tc
+			}
+			msg := out[ex.assistantIdx]
+			msg.ToolCalls = windowed
+			out[ex.assistantIdx] = msg
+		}
+		if fromEnd >= 2 && len(out[ex.replyIdx].Content) > oldToolResultByteBudget {
+			msg := out[ex.replyIdx]
+			dropped := len(msg.Content) - oldToolResultByteBudget
+			msg.Content = fmt.Sprintf("%s...[truncated, %d bytes dropped]", msg.Content[:oldToolResultByteBudget], dropped)
+			out[ex.replyIdx] = msg
+		}
+	}
+	return out
+}
+
 // Run drives the loop over a task: it asks the Model for a Step; on a ToolCall it invokes the tool
 // through the registry and appends the result (or, on a handler error, that error as the tool's own
 // reply, D-17) to the transcript; on a Final it returns that text. It returns an error if the model
 // itself errors, the step is malformed, or maxSteps is exhausted without a Final — never because a
 // tool handler failed. The returned answer is the MODEL's — the loop never fabricates one.
+//
+// The Model only ever sees a WINDOWED view of the transcript (windowTranscript, D-23/D-C13/24CODE-P57)
+// — the full, unwindowed history is what this method keeps appending to, so every send re-derives its
+// windowing fresh rather than compounding an already-shrunk reference into a shorter one.
 func (l *Loop) Run(ctx context.Context, task string) (string, error) {
 	transcript := []Message{{Role: User, Content: task}}
 
 	for step := 0; step < l.maxSteps; step++ {
-		s, err := l.model.Turn(ctx, transcript)
+		s, err := l.model.Turn(ctx, windowTranscript(transcript))
 		if err != nil {
 			return "", fmt.Errorf("agent: model turn %d: %w", step, err)
 		}

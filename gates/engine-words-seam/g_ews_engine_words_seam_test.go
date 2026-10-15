@@ -471,6 +471,13 @@ func driveEveryEntryPoint(t *testing.T, b *box) []reading {
 	_, dnerr := st.RetrieveDense(ctx, []float32{0.1, 0.2, 0.3}, 10)
 	out = append(out, reading{"RetrieveDense", "the dense arm of the CITING path (Store.RetrieveDense)", dnerr})
 
+	// RetrieveDenseScoped (reviewer, 24REPORT-P1 / gates/report-scoped-retrieval acceptance): the dense
+	// arm's scoped sibling, same custody check and error-wrapping as RetrieveDense, driven here the
+	// instant it exists — the whole point of P3's reflect-over-the-class law (above) is that a new
+	// exported method REDS this arm until it is driven or excluded, never a silent gap.
+	_, dserr := st.RetrieveDenseScoped(ctx, []float32{0.1, 0.2, 0.3}, 10, []string{"does-not-exist"})
+	out = append(out, reading{"RetrieveDenseScoped", "the scoped dense arm of the CITING path (Store.RetrieveDenseScoped)", dserr})
+
 	// AllPrimaryTexts (A2-fix-3b STEP 2, ops/DEPLOY-WINDOW-RECORD-2026-09-10.md's "A2-fix-3 screen"
 	// adjudication): a full corpus_chunk/corpus_parent scan over the SAME tables Retrieve reads, added
 	// for the question-entity guard's corpus-scale lowercase census (services/knowledge/

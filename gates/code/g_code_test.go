@@ -3984,6 +3984,65 @@ func bootSealedCodeFixture(t *testing.T, operatorPub []byte) (base, token, runDi
 	return "", "", "", nil
 }
 
+// TestCodeExhaustion is G-CODEe's exhaustion subtest (24CODE-P66, re-anchoring the "silent
+// exhaustion" acceptance mutant after D-C15) — a SEPARATE Test function from TestCode, not a t.Run
+// inside it, because opening a second workspace supersedes TestCode's own shared session: a first
+// draft embedded this as a t.Run between GCODEe and GCODEc and it broke every LATER subtest that
+// still assumed the ORIGINAL session was open (GCODEi/GCODEj/GCODEk/GCODEm all failed with "no open
+// session named <original>" — measured directly, not assumed, before this file split the test out).
+//
+// A genuinely IRRECOVERABLE loop must still reach the wire as an honest Finished:false terminal —
+// never silently (no event at all). `CODE_GATE_EVALSTRESS` (already in the scripted vocabulary,
+// G-CEVAL-c) is the one existing fixture script that never returns Final regardless of transcript
+// length, so D-C15's own step-cap backstop (one tool-less turn offered before giving up, G-CODEbk)
+// also cannot rescue it — the ORIGINAL mutant's shrink-codeMaxSteps technique no longer reaches the
+// silent-return code path at all with the DEFAULT 3-turn script: any transcript length past the
+// scripted 1/3 cases falls to that script's own "default: Final" branch (cmd/scd/code_gate.go), so
+// the backstop turn always succeeds now, making the pre-D-C15 mutant vacuous
+// (`ops/conductor/SWEEP-CODE-20261015-1728.md`, `24CODE-P66`). This gate moves to a fixture shape the
+// backstop genuinely cannot save, rather than widening the old assertion in place.
+func TestCodeExhaustion(t *testing.T) {
+	base, token, _, stop := bootFixtureBinaryWithEnv(t)
+	t.Cleanup(stop)
+
+	exhaustRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(exhaustRoot, "a.py"), []byte("print('placeholder')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := postJSON(t, base, "/v1/code/workspace", token, fmt.Sprintf(`{"path":%q}`, exhaustRoot))
+	if out.status != 200 {
+		t.Fatalf("G-CODEe setup: POST /v1/code/workspace returned %d (body: %s).", out.status, out.body)
+	}
+
+	exhaustEvents := postSSE(t, base, "/v1/code/task", token, `{"task":"CODE_GATE_EVALSTRESS"}`)
+	results := eventsNamed(exhaustEvents, "result")
+	errs := eventsNamed(exhaustEvents, "error")
+	if len(results)+len(errs) == 0 {
+		t.Fatalf("G-CODEe FAILED: a genuinely exhausted loop (CODE_GATE_EVALSTRESS, repeats the "+
+			"same `read` forever) produced NO terminal event at all — silent exhaustion. Events: %s",
+			summarize(exhaustEvents))
+	}
+	if len(results) != 1 {
+		t.Fatalf("G-CODEe FAILED: want exactly one `result` event for the exhausted task, got %d "+
+			"result + %d error. Events: %s", len(results), len(errs), summarize(exhaustEvents))
+	}
+	var res wireCodeResult
+	if err := json.Unmarshal([]byte(results[0].data), &res); err != nil {
+		t.Fatalf("G-CODEe FAILED: the terminal result is not valid JSON: %v (data: %s)", err, results[0].data)
+	}
+	if res.Finished {
+		t.Fatalf("G-CODEe FAILED: CODE_GATE_EVALSTRESS reports Finished=true — this fixture script "+
+			"never returns a Final step, so a true here means the harness itself, not the loop, "+
+			"produced completion (or D-C15's backstop unexpectedly succeeded against a script that "+
+			"must not be rescuable). Result: %+v", res)
+	}
+	if !strings.Contains(res.Reason, "reached maxSteps") {
+		t.Fatalf("G-CODEe FAILED: terminal result has Finished=false but Reason=%q does not name "+
+			"the step-cap exhaustion (eval/code_bakeoff.py's own STEP_CAP_MARKER substring, "+
+			"\"reached maxSteps\") — an honest incomplete terminal must say why.", res.Reason)
+	}
+}
+
 // TestCodeZeroize is G-CODEae (24CODE-P19, D-11) — a SEPARATE Test function from TestCode, because its
 // boot (a sealed store + an armed operator trigger) is incompatible with TestCode's own `just run` boot.
 // REVIEWER-authored against the CURRENT, unfixed `cmd/scd/operator_zeroize.go` (its `shredEffect`

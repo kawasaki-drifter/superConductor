@@ -97,14 +97,32 @@ class.
 
 ---
 
-## Mutants — deferred to acceptance, correctly empty now
+## Mutants — authored at acceptance (2026-10-15), 3/3 RED
 
-`mutants/` does not exist yet and that is correct (`gates/README.md`): a mutant patches an
-implementation, so it cannot precede one. At acceptance (after `ingestion/corpus.py`'s `_CORPUS_SCHEMA`
-gains the `classification` column and G-CCP-a goes green), the reviewer writes mutants against the
-now-frozen gate and now-existing fix — candidates, not yet authored: reverting the column add (must red
-G-CCP-a), and independently breaking the comparator itself (e.g. comparing the wrong table, or dropping
-the length check) to confirm G-CCP-b/-c would catch a broken harness, not just a broken fix.
+The builder added `classification` to `ingestion/corpus.py`'s `_CORPUS_SCHEMA` (`4bf9b2db2`), turning
+`G-CCP-a` green. Against that fix:
+
+- **`g-ccp-a-revert-classification-column.sh`** — deletes the added column back out, reproducing
+  `24EXP-P1`'s own measured defect verbatim. Reds `GCCPa_corpus_chunk_parity`.
+- **`g-ccp-b-diverge-corpus-parent.sh`** / **`g-ccp-c-diverge-corpus-chunk-source.sh`** — NOT the
+  harness-breaking candidates this section originally proposed (comparing the wrong table, dropping the
+  length check). A REAL, independent divergence in each control table — the same class of drift
+  `24CORPUS-P1` named as systemic, applied to the table G-CCP-a never looks at — is the stronger mutant:
+  it is a bug a person could actually ship (`docs/03`'s own test for a mutant), and it still proves what
+  a harness-breaking mutant would ("G-CCP-b/-c can fail; they are not vacuously always-green"), without
+  needing a separate harness-sabotage mutant on top. Reds `GCCPb_corpus_parent_control` /
+  `GCCPc_corpus_chunk_source_control` respectively.
+
+```
+$ sh scripts/mutants.sh --apply-all gates/corpus-chunk-parity
+mutant applied: ingestion/corpus.py's corpus_chunk reverted to 12 columns, classification dropped
+  g-ccp-a-revert-classification-column.sh: RED  (gate TestCorpusChunkParity/GCCPa_corpus_chunk_parity caught it, -tags 'gate'; GREEN before the mutation)
+mutant applied: ingestion/corpus.py's corpus_parent.loc_start diverges from store.go's (TEXT vs INTEGER)
+  g-ccp-b-diverge-corpus-parent.sh: RED  (gate TestCorpusChunkParity/GCCPb_corpus_parent_control caught it, -tags 'gate'; GREEN before the mutation)
+mutant applied: ingestion/corpus.py's corpus_chunk_source.seq diverges from store.go's (TEXT vs INTEGER)
+  g-ccp-c-diverge-corpus-chunk-source.sh: RED  (gate TestCorpusChunkParity/GCCPc_corpus_chunk_source_control caught it, -tags 'gate'; GREEN before the mutation)
+MUTANT PASS: every recorded mutant made its gate RED (each GREEN before its mutation).
+```
 
 ## Holes (recorded)
 
@@ -126,3 +144,4 @@ the length check) to confirm G-CCP-b/-c would catch a broken harness, not just a
 | Date | Change | Reason |
 |---|---|---|
 | 2026-10-15 | Unit authored: `G-CCP-a` (RED), `G-CCP-b`/`-c` (GREEN, controls). | Initial authoring, gate-first, against `24CORPUS-P1`/`24EXP-P1`. |
+| 2026-10-15 | ACCEPTED: builder greened `G-CCP-a` (`4bf9b2db2`); 3/3 mutants authored and RED (`--apply-all`). | Mutant pass. Deviated from this file's own proposed G-CCP-b/-c mutants (harness-breaking) in favour of real-divergence mutants — recorded reason in the section above. |

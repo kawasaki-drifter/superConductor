@@ -104,7 +104,7 @@ func RegisterTools(reg *agent.ToolRegistry, ws Workspace, m *Mirror, cs *ChangeS
 		{"list", "list every file path in the workspace mirror", listHandler(m, emit)},
 		{"read", "read a file's contents, spotlighted as untrusted data", readHandler(m, emit)},
 		{"search", "search for a literal substring across the mirror", searchHandler(m, emit)},
-		{"edit", "apply create/modify/delete operations to the mirror; each create/modify op's \"data\" key must carry the file's complete new content (not a diff/patch fragment)", editHandler(m, cs, emit)},
+		{"edit", "apply create/modify/delete operations to the mirror; each op is an object with the exact keys \"op\", \"path\", \"data\" -- op is one of \"create\", \"modify\", \"delete\"; each create/modify op's \"data\" key must carry the file's complete new content (not a diff/patch fragment). Worked example: {\"op\": \"modify\", \"path\": \"calc.py\", \"data\": \"<full new file text>\"}", editHandler(m, cs, emit)},
 		{"run_check", "run a closed-enum check (e.g. python.run) inside the jail", runCheckHandler(runner, m, lim, emit)},
 	}
 	for _, r := range regs {
@@ -257,7 +257,7 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 			}
 		}
 		applied := 0
-		for _, op := range a.Ops {
+		for i, op := range a.Ops {
 			var effectErr error
 			switch op.Op {
 			case OpCreate, OpModify:
@@ -265,7 +265,25 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 			case OpDelete:
 				effectErr = m.Remove(op.Path)
 			default:
-				effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \"create\", \"modify\", \"delete\"", op.Op)
+				// Distinguish "the \"op\" key was never present at all" (e.g. the model sent
+				// {"type": "modify", ...}, no "op" key anywhere) from "the op key was present but held
+				// an unrecognized value" (e.g. {"op": "replace", ...}) -- the same raw-JSON presence
+				// technique D-19/D-C10/24CODE-P48 already uses for "data" above, applied to "op". The
+				// former is a model that believes it IS sending a valid op, just under the wrong key: it
+				// cannot recover from being told the three valid VALUES again, because it never named
+				// the key wrong. It needs to be told the KEY ITSELF is missing, plus a worked example.
+				opKeyPresent := false
+				if i < len(raw.Ops) {
+					_, opKeyPresent = raw.Ops[i]["op"]
+				}
+				if !opKeyPresent {
+					effectErr = fmt.Errorf("codeagent: edit: op object has no \"op\" key at all -- "+
+						"the key must be literally named \"op\" (not e.g. \"type\"), with a value of "+
+						"\"create\", \"modify\", or \"delete\". Worked example: "+
+						"{\"op\": \"modify\", \"path\": %q, \"data\": \"<full new file text>\"}", op.Path)
+				} else {
+					effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \"create\", \"modify\", \"delete\"", op.Op)
+				}
 			}
 			if effectErr != nil {
 				emit(ToolEvent{Tool: "edit", Path: op.Path, Outcome: effectErr.Error()})

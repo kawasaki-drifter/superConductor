@@ -72,6 +72,21 @@ lifeboat lever that kickstarts ONLY the owned agent). Evidence and design:
 in one line: (1) is subsumed by (2) — a lever needs a verdict; P2 before P1 because the lever is only safe against
 a process we own; these rank with the dogfood fixes (HIGH for dogfood), below nothing currently gated.
 
+**REPORT FROM NAMED DOCUMENTS, SHAPED BY A TEMPLATE (operator word in chat, 2026-10-15 11:51: "You are correct
+about the way I want an example/template doc to be treated. Make it so." — on the session hand's framing that a
+template SHAPES a report and never SOURCES it; written by the operator's session hand).** Three rows, in order:
+`24REPORT-P1` (scoped retrieval, `documents: [doc_id…]`, before fusion), `24REPORT-P2` (the template input —
+outline only; never a candidate, never citable, never in the known set; instruction-shaped content inert;
+`template: {name, sha256}` on the envelope), `24REPORT-P3` (per-section composition on the existing `/v1/report`
+verb, cited-or-`UNKNOWN` per line as docs/00 §2 already rules, `doc_id` on each citation). Design and gates by
+mechanism: `ops/24REPORT-design/DESIGN.md`. docs/00 and docs/07 rows staged at
+`prepared-diffs/REPORT-docs00-template-shapes-never-sources.md` and `REPORT-docs07-scoped-and-templated-report.md`,
+his to apply — the reviewer may gate P1 now (additive, inside the ratified API's own scope rule for `/v1/library`)
+and author P2/P3 CONTRACTs now, but the builder wires P2/P3's wire fields only once docs/07 rev 5 is applied. The
+hand's readings, his to overrule in one line: cross-document inference NOT ruled, stays refused; order P1 → P2 →
+P3; these rank as FEATURE below any HIGH finding and do not displace `24GROUND-P53`, `24SERVE-P1`'s lever or the
+`com.superconductor.ollama` registration.
+
 **V1 LINE ACCEPTED (operator word in chat, 2026-10-12 18:14: "accept the v1 line"; written by the operator's
 session hand. He had been given the line with four recommended changes at 18:12 and replied with those four
 words; the session hand reads that as accepting the recommendation as given. The reading is the session

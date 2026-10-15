@@ -42,7 +42,10 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
     loc_page       INTEGER NOT NULL DEFAULT 0,
     parent_id      TEXT    NOT NULL DEFAULT '' REFERENCES corpus_parent(id),
     ingest_id      TEXT    NOT NULL DEFAULT '',
-    ingest_time    TEXT    NOT NULL DEFAULT ''
+    ingest_time    TEXT    NOT NULL DEFAULT '',
+    -- L2.7 (gates/L2.7/CONTRACT.md §2/§3): the Scheme.Resolve-derived mark. Verbatim from
+    -- services/knowledge/store.go's own corpus_chunk declaration (24CORPUS-P1/24EXP-P1).
+    classification TEXT    NOT NULL DEFAULT ''
 );
 -- Indexes retrieval_text, NOT text (24INGEST-P3). `text` stays the verbatim locator target and
 -- the veto's input; BM25 needs surrounding context (a heading, a table header) that would break

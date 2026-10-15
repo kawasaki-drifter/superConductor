@@ -302,3 +302,15 @@ unsupported refused; 207 of 343. Candidate set **4 of 38** — rows 07, 12 (grou
 `gates/L3.8` X10d/X10i red as before. Two more group fixes landed after this replay's commit and are replayed in
 the next addendum: `e2168f9c2` (FCB-11/12, group A "so" coordinate clause) and `957bf0c48` (SPN-1/2, group C
 purpose-noun, rows 1/13/15).
+
+## Addendum, 18:30 on 15 Oct BST: after the "so" coordinate-clause and purpose-noun carve-outs (`e2168f9c2`, `957bf0c48`, `24GROUND-P53` groups A/C)
+
+Replays at `8f52bfdbf` (includes `e2168f9c2`, FCB-11/12 — the coordinate-clause "so" carve-out, group A — and
+`957bf0c48`, SPN-1/2 — the purpose-noun scope carve-out, group C rows 1/13/15; both accepted by r341 `21e4e5841`):
+**the largest movement since the set was cut.** Original set **13 of 13** true admitted (the v1 bar — the two
+L22A2 dog-handler sentences admit at last) and 3 of 3 refusals kept. Record **19 of 46** supported admitted (was
+12), 8 of 8 unsupported refused; 214 of 343. Candidate set **11 of 38** — rows 01, 07, 08, 12, 13, 15, 23, 34,
+42, 60, 62 — and **0 of 14 controls**. Rows 08, 23, 42, 60 moved without being the gate's named targets: the
+"so"/purpose-noun shapes recur across groups. `gates/L3.8` X10d/X10i red as before. Remaining 27 refusals are
+dominated by the "may"/"can"/"could" frames (17–28) and the adjunct-scope rows (43–66). v1 bar for the record set
+is 41 of 46; the distance is now 22 rows, down from 33 at the start of the week.

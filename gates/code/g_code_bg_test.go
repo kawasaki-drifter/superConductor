@@ -55,6 +55,27 @@
 // -- the underlying defect this widening exposes is still unfixed, so a mutant restoring today's
 // `splitlines()[-1]` would be indistinguishable from the code as it already stands; add one once the
 // extraction is fixed, same precedent as every other pre-fix amendment in this file.
+//
+// WIDENED AGAIN round 85/r85 (`24CODE-P65`, prover pass 23, falsifying the r83 ACCEPTED fix
+// (`a1e85cf35`) that closed `24CODE-P61`'s dict-mismatch shape): that fix's reverse-scan skip-set
+// (`" +-?"` leading characters) recovers the `AssertionError:` line only when every line of the
+// mismatch text AFTER it is diff-marker-prefixed -- true for a dict (`difflib.ndiff`, no trailing bare
+// lines) but false for a set (`assertSetEqual` emits NO diff block at all, just bare mismatched
+// elements on their own trailing lines) or a plain short list (`assertSequenceEqual`'s "First
+// differing element N:" report puts two bare values on trailing lines BEFORE its own diff block,
+// which the scan correctly skips, reaching the bare value stopped on instead of the exception line
+// above both). Two new subtests below, `TestGCodebg_UnittestSetMismatchNamesExceptionNotBareValue`
+// and `TestGCodebg_UnittestShortListMismatchNamesExceptionNotBareValue`, same helpers, no new lever.
+// Verified RED against the real, already-ACCEPTED (r83) build: extraction yields the bare values `4`
+// and `9` respectively, matching `24CODE-P65`'s own measured examples exactly (cross-checked first in
+// plain CPython 3 via a disposable scratch repro outside `gates/**`, deleted before this commit,
+// `git status --porcelain -- gates cmd services api core scripts superConductor` clean before and
+// after, modulo the pre-existing untracked `b81` builder WIP this round did not touch). All four
+// pre-existing `G-CODEbg` subtests still PASS, confirming the widening is additive, no rot. No mutant
+// added this round -- the underlying defect is still unfixed, same precedent as every other pre-fix
+// widening in this file; add one once `wrapperFor`'s extraction locates the actual exception line by
+// its own declared shape (e.g. scanning for `^\w+(Error|Exception):`) rather than by a closed set of
+// leading characters a bare trailing value will always evade.
 package code
 
 import (
@@ -279,6 +300,88 @@ func TestGCodebg_UnittestNonScalarAssertEqualNamesExceptionNotDiffFragment(t *te
 			"test (\"test_dict_mismatch\"). Reply: %q", haystack)
 	}
 	bgNoRawFrames(t, "G-CODEbg(b)/24CODE-P61", haystack, m.Root())
+}
+
+// bgSetMismatchSource (`24CODE-P65`) fails on a set-vs-set assertEqual -- unittest's own
+// assertSetEqual renders NO difflib block at all ("Items in the first set but not the second:\n4\n
+// Items in the second set but not the first:\n3\n" -- the mismatched elements on their own bare
+// trailing lines), so the reverse-scan skip-set `" +-?"` 24CODE-P61 added never has anything to skip
+// past: it reaches the bare element value first.
+const bgSetMismatchSource = `import unittest
+
+class T(unittest.TestCase):
+    def test_set_mismatch(self):
+        self.assertEqual({1, 2, 3}, {1, 2, 4})
+
+if __name__ == "__main__":
+    unittest.main()
+`
+
+func TestGCodebg_UnittestSetMismatchNamesExceptionNotBareValue(t *testing.T) {
+	root := t.TempDir()
+	bgSeed(t, root, "test_set.py", bgSetMismatchSource)
+	reg, m := bgRealRegistry(t, root)
+
+	outcome, haystack := bgInvoke(t, reg, "python.unittest", "test_set.py")
+
+	if outcome != string(sandbox.Errored) {
+		t.Fatalf("G-CODEbg(b)/24CODE-P65 INCONCLUSIVE: want outcome %q for a module with one failing "+
+			"test, got %q (reply: %q)", sandbox.Errored, outcome, haystack)
+	}
+	if !strings.Contains(haystack, "AssertionError") {
+		t.Fatalf("G-CODEbg(b)/24CODE-P65 FAILED (24CODE-P65): reply does not name the exception TYPE "+
+			"(\"AssertionError\") for a set-vs-set assertEqual failure -- unittest's own mismatch report "+
+			"here has no difflib block at all, just bare mismatched elements on their own trailing "+
+			"lines, so taking the last non-diff-marker line (today's extraction) lands on a bare digit "+
+			"instead of the exception. Reply: %q", haystack)
+	}
+	if !strings.Contains(haystack, "test_set_mismatch") {
+		t.Fatalf("G-CODEbg(b)/24CODE-P65 FAILED (24CODE-P65): reply does not name the FIRST FAILING "+
+			"test (\"test_set_mismatch\"). Reply: %q", haystack)
+	}
+	bgNoRawFrames(t, "G-CODEbg(b)/24CODE-P65", haystack, m.Root())
+}
+
+// bgShortListMismatchSource (`24CODE-P65`) fails on a plain, SHORT list-vs-list assertEqual -- no
+// pprint multi-line rendering involved, the single most ordinary assertEqual shape beyond a scalar.
+// assertSequenceEqual's own "First differing element N:" report puts the two bare differing values on
+// their own trailing lines BEFORE the real difflib diff block that follows, so the reverse scan walks
+// past the (diff-marker-prefixed) block correctly, reaches the first bare value from the end, and
+// stops there -- never reaching the "AssertionError:"/"Lists differ:" line above both.
+const bgShortListMismatchSource = `import unittest
+
+class T(unittest.TestCase):
+    def test_list_mismatch(self):
+        self.assertEqual([1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 9])
+
+if __name__ == "__main__":
+    unittest.main()
+`
+
+func TestGCodebg_UnittestShortListMismatchNamesExceptionNotBareValue(t *testing.T) {
+	root := t.TempDir()
+	bgSeed(t, root, "test_list.py", bgShortListMismatchSource)
+	reg, m := bgRealRegistry(t, root)
+
+	outcome, haystack := bgInvoke(t, reg, "python.unittest", "test_list.py")
+
+	if outcome != string(sandbox.Errored) {
+		t.Fatalf("G-CODEbg(b)/24CODE-P65 INCONCLUSIVE: want outcome %q for a module with one failing "+
+			"test, got %q (reply: %q)", sandbox.Errored, outcome, haystack)
+	}
+	if !strings.Contains(haystack, "AssertionError") {
+		t.Fatalf("G-CODEbg(b)/24CODE-P65 FAILED (24CODE-P65): reply does not name the exception TYPE "+
+			"(\"AssertionError\") for a short plain list-vs-list assertEqual failure -- "+
+			"assertSequenceEqual's own \"First differing element N:\" report puts bare differing "+
+			"values on trailing lines ahead of its own (correctly-skipped) diff block, so the reverse "+
+			"scan stops on the first bare value instead of reaching the exception line above it. "+
+			"Reply: %q", haystack)
+	}
+	if !strings.Contains(haystack, "test_list_mismatch") {
+		t.Fatalf("G-CODEbg(b)/24CODE-P65 FAILED (24CODE-P65): reply does not name the FIRST FAILING "+
+			"test (\"test_list_mismatch\"). Reply: %q", haystack)
+	}
+	bgNoRawFrames(t, "G-CODEbg(b)/24CODE-P65", haystack, m.Root())
 }
 
 // =============================================================================

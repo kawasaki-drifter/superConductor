@@ -6,6 +6,11 @@
 # THE DEFECT: probeModelServer returns "ok" as soon as /api/ps succeeds, never attempting /api/generate.
 # The measured incident (2026-10-14: the model server itself was up while generation alone was wedged)
 # reads as "ok" again.
+#
+# REANCHORED 2026-10-15 (24SERVE-P3, reviewer): the statement right after the /api/ps status check
+# changed from "genReq, err := http.NewRequest(...)" to "genBody, err := json.Marshal(...)" when the
+# body-realistic fix landed (2197a331e) — genReq is built one statement later now. The anchor targets
+# "genBody" in its place; the inserted early return is unchanged.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/cmd/scd/model_server_probe.go"
@@ -18,8 +23,8 @@ fi
 python3 - "$f" <<'PYEOF'
 import sys
 path = sys.argv[1]
-anchor = '\tif psResp.StatusCode != http.StatusOK {\n\t\treturn "unresponsive"\n\t}\n\n\tgenReq'
-replacement = '\tif psResp.StatusCode != http.StatusOK {\n\t\treturn "unresponsive"\n\t}\n\treturn "ok"\n\n\tgenReq'
+anchor = '\tif psResp.StatusCode != http.StatusOK {\n\t\treturn "unresponsive"\n\t}\n\n\tgenBody'
+replacement = '\tif psResp.StatusCode != http.StatusOK {\n\t\treturn "unresponsive"\n\t}\n\treturn "ok"\n\n\tgenBody'
 src = open(path).read()
 if anchor not in src:
     print("mutant g-post-model-server-ps-only: exact anchor not found — the mutant misread the source", file=sys.stderr)

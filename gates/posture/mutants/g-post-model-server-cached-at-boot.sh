@@ -6,6 +6,10 @@
 # subsequent call, for the life of the process. A model server that goes from healthy to wedged after
 # scd has booted keeps reading "ok" on /v1/posture forever — exactly the "boot-time-only" regression
 # this gate exists to catch.
+#
+# REANCHORED 2026-10-15 (24SERVE-P3, reviewer): the import block gained "encoding/json" when the body-
+# realistic fix landed (2197a331e). The import anchor now matches the post-fix source; the inserted
+# memoisation wrapper is unchanged.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 f="${root}/cmd/scd/model_server_probe.go"
@@ -20,8 +24,8 @@ import sys
 path = sys.argv[1]
 src = open(path).read()
 
-import_anchor = 'import (\n\t"bytes"\n\t"net/http"\n\t"os"\n\t"strings"\n\t"time"\n)'
-import_replacement = 'import (\n\t"bytes"\n\t"net/http"\n\t"os"\n\t"strings"\n\t"sync"\n\t"time"\n)'
+import_anchor = 'import (\n\t"bytes"\n\t"encoding/json"\n\t"net/http"\n\t"os"\n\t"strings"\n\t"time"\n)'
+import_replacement = 'import (\n\t"bytes"\n\t"encoding/json"\n\t"net/http"\n\t"os"\n\t"strings"\n\t"sync"\n\t"time"\n)'
 if import_anchor not in src:
     print("mutant g-post-model-server-cached-at-boot: import block anchor not found — the mutant misread the source", file=sys.stderr)
     sys.exit(1)

@@ -160,7 +160,7 @@ except Exception as _sc_e:
     sys.exit(1)
 `, quoted, quoted), nil
 	case PythonUnittest:
-		return scPreamble(mirrorRoot) + fmt.Sprintf(`import importlib.util, unittest
+		return scPreamble(mirrorRoot) + fmt.Sprintf(`import importlib.util, re, unittest
 
 try:
     spec = importlib.util.spec_from_file_location("codeagent_check", %s)
@@ -177,10 +177,13 @@ try:
     test_case, tb_text = outcomes[0]
     last = ""
     if tb_text.strip():
-        for _sc_ln in reversed(tb_text.rstrip().splitlines()):
-            if _sc_ln.strip() and _sc_ln[0] not in " +-?":
-                last = _sc_one_line(_sc_ln)
+        lines = tb_text.rstrip().splitlines()
+        for _sc_ln in reversed(lines):
+            if re.match(r"^\w+(Error|Exception):", _sc_ln.strip()):
+                last = _sc_one_line(_sc_ln.strip())
                 break
+        if not last:
+            last = _sc_one_line(lines[0])
     print("ran {}, failures {}, errors {}: {} {}".format(
         result.testsRun, len(result.failures), len(result.errors), test_case, _sc_cap(last)))
     sys.exit(1)

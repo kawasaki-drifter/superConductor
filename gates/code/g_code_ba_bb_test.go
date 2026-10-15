@@ -96,6 +96,31 @@ func baNamesDataContentRule(s string) bool {
 	return false
 }
 
+// baHasLiteralExampleObject is the WIDENING added this round (`24CODE-P56`'s second measurement,
+// operator's hand, 2026-10-15 05:50, against b73's build `717d0d22a`): naming the three op VALUES and
+// the data-content RULE is not enough — b73's rendered description does exactly that
+// ("apply create/modify/delete operations to the mirror; each create/modify op's \"data\" key must
+// carry the file's complete new content") and STILL never speaks the KEY NAME "op" itself, so the
+// model emits `{"type":"modify","path":"calc.py","data":"..."}` — right op, right path, right data,
+// wrong KEY — three times running, because nothing it was shown ever told it the key is spelled "op".
+// The property must be literal, not lexical: the quoted key names "op", "path", "data" must appear
+// together, in that order, as they would inside one worked example object
+// (`{"op": "modify", "path": "calc.py", "data": "<full new file text>"}`) — not merely scattered,
+// unquoted mentions of the same three English words anywhere in the prose.
+func baHasLiteralExampleObject(s string) bool {
+	opIdx := strings.Index(s, `"op"`)
+	if opIdx < 0 {
+		return false
+	}
+	rest := s[opIdx+len(`"op"`):]
+	pathIdx := strings.Index(rest, `"path"`)
+	if pathIdx < 0 {
+		return false
+	}
+	rest = rest[pathIdx+len(`"path"`):]
+	return strings.Contains(rest, `"data"`)
+}
+
 // =============================================================================
 // G-CODEba — the real wire request's "edit" tool carries the per-op contract in its TOP-LEVEL
 // function.description (the one channel `24CODE-P56` measured a real engine actually reads), not
@@ -147,6 +172,16 @@ func TestGCodeba_EditToolDescriptionNamesThePerOpContract(t *testing.T) {
 			"operation's FULL new content -- a model that correctly guesses the op name can still fail "+
 			"by sending a diff/patch fragment instead of the whole file. Got description: %q", desc)
 	}
+	if !baHasLiteralExampleObject(desc) {
+		t.Fatalf("G-CODEba FAILED (D-22/24CODE-P56, SECOND MEASUREMENT, widened this round): naming "+
+			"the op values and the data-content rule in prose is not enough -- the hand's second probe "+
+			"against b73's build (717d0d22a) shows that description doing exactly that and the model "+
+			"STILL emitting {\"type\":\"modify\",...} instead of {\"op\":\"modify\",...}, because the "+
+			"KEY NAME \"op\" itself is never spoken. The description must carry a literal example object "+
+			"with the exact quoted key names \"op\", \"path\", \"data\" in that order (e.g. "+
+			"{\"op\": \"modify\", \"path\": \"calc.py\", \"data\": \"<full new file text>\"}). "+
+			"Got description: %q", desc)
+	}
 }
 
 // =============================================================================
@@ -193,6 +228,41 @@ func TestGCodebb_EditErrorsRestateTheContractAlone(t *testing.T) {
 				"(\"requires a \\\"data\\\" key\") and then abandoning the edit for three turns of "+
 				"fruitless search rather than retrying with the full content in the same key. "+
 				"Got error: %q", err.Error())
+		}
+	})
+
+	// wrong_key_name is the WIDENING added this round (`24CODE-P56`'s second measurement, operator's
+	// hand, 2026-10-15 05:50, against b73's build `717d0d22a`): the op object the model actually sent
+	// was NOT an unknown op VALUE (the subtest above) -- it was the right op, right path, right data,
+	// under the wrong KEY ({"type":"modify",...} instead of {"op":"modify",...}), which today's
+	// EditOp/json.Unmarshal silently reads as Op=="" (the key is simply absent, not malformed), and
+	// which falls through the data-presence check (op.Op is neither OpCreate nor OpModify) straight to
+	// the generic "unknown op \"\", valid ops are ..." error -- a message that re-states the three
+	// VALUES again but never says the word "op" is itself the expected KEY NAME, so the model (whose
+	// own reasoning at turn 7 was "each op must have type 'create', 'modify', or 'delete'") has no way
+	// to learn its key name was wrong at all.
+	t.Run("wrong_key_name_names_the_op_key_itself", func(t *testing.T) {
+		reg, _, _ := awaxSeededFixture(t)
+		args := awaxArgs(t, map[string]any{
+			"ops": []map[string]any{{"type": "modify", "path": "existing.txt", "data": "x"}},
+		})
+		_, err := reg.Invoke(context.Background(), "edit", args)
+		if err == nil {
+			t.Fatalf("G-CODEbb INCONCLUSIVE: an op object with no \"op\" key at all (key \"type\" " +
+				"instead, the finding's own second-measurement trace) was never refused at all")
+		}
+		if !strings.Contains(err.Error(), `"op"`) {
+			t.Fatalf("G-CODEbb FAILED (D-22/24CODE-P56, SECOND MEASUREMENT): an op object sent under "+
+				"the wrong key name (\"type\" instead of \"op\") produces an error that never names the "+
+				"KEY \"op\" itself -- it only re-lists the three valid VALUES, which a model that already "+
+				"believes it IS using one of those values (just under a different key) cannot act on. "+
+				"The error must say the \"op\" key is missing. Got error: %q", err.Error())
+		}
+		if !baHasLiteralExampleObject(err.Error()) {
+			t.Fatalf("G-CODEbb FAILED (D-22/24CODE-P56, SECOND MEASUREMENT): the wrong-key-name error "+
+				"names \"op\" but does not carry a literal example object with the exact quoted key "+
+				"names \"op\", \"path\", \"data\" in that order, so the model has no worked example to "+
+				"copy on its very next try. Got error: %q", err.Error())
 		}
 	})
 }

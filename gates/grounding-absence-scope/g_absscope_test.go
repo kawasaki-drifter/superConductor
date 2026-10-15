@@ -308,6 +308,61 @@ func TestGABSSCOm_TrailingUnrelatedSelfReferenceTwoSentencesStillMeasures(t *tes
 	assertArtifactMeasures(t, scopeArtifactTrailingUnrelatedTwoSentences, "G-ABSSCO-m")
 }
 
+// -----------------------------------------------------------------------------
+// G-ABSSCO-n/-o — THE IMPERSONAL BRANCH'S OWN OVER-CAP MIRROR (amendment #6, 24GROUND-P66): this unit's
+// own instance of G-ABSCAP-n/-o/-p/-q, on the absenceScopeNounRE structural mechanism ("these documents")
+// rather than the literal marker list. See gates/grounding-absence-cap/g_abscap_test.go's own comment for
+// the full reasoning; not restated here. Two of the four shapes (passive, bare-negation), representative
+// rather than exhaustive — same posture as every other amendment in this unit.
+// -----------------------------------------------------------------------------
+
+const (
+	scopeImpersonalPassiveWarrantyCard = "No service hotline is mentioned in the warranty card, looking at these documents."
+	scopeImpersonalBareNegWarrantyCard = "A service hotline is not mentioned in the warranty card, which is among these documents."
+)
+
+func TestGABSSCOn_ImpersonalPassiveTrailingUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	assertImpersonalArtifactMeasures(t, scopeImpersonalPassiveWarrantyCard, "G-ABSSCO-n")
+}
+
+func TestGABSSCOo_ImpersonalBareNegTrailingUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	assertImpersonalArtifactMeasures(t, scopeImpersonalBareNegWarrantyCard, "G-ABSSCO-o")
+}
+
+// assertImpersonalArtifactMeasures mirrors gates/grounding-absence-cap's own helper of the same name: a
+// claim phrased with an IMPERSONAL absence verb, naming its own sub-artifact referent, must stay measured
+// despite an unrelated self-reference phrase elsewhere in the claim.
+func assertImpersonalArtifactMeasures(t *testing.T, claimText, id string) {
+	t.Helper()
+	claims := askAbsencescope(t)
+	c, ok := claims[claimText]
+	if !ok {
+		t.Fatalf("%s HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"served claims: %v", id, claimText, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("%s FAILED: the claim\n  %q\nnames its own sub-artifact referent (the warranty card) in an\n"+
+			"IMPERSONAL absence verb (passive/bare-negation), with an unrelated self-reference phrase\n"+
+			"(\"these documents\", absenceScopeNounRE's own structural match) elsewhere in the claim. The\n"+
+			"absence is still predicated of the warranty card, not of the corpus's own silence. It is backed\n"+
+			"at entailment score 1.0 (verbatim containment) and must be served measured. Served class=%q\n"+
+			"instead.\n\n"+
+			"24GROUND-P66: the impersonal branch's axis-2 check (claimHasSelfReference) is computed ONCE,\n"+
+			"claim-wide, by OR-ing over every clause — unlike the active-transitive branch's clause-scoped\n"+
+			"check (activeTransitiveSubject), it has no referent-awareness, so an unrelated self-reference\n"+
+			"phrase anywhere in the claim wrongly caps this row.", id, claimText, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("%s FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", id, claimText, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("%s FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", id, claimText)
+	}
+}
+
 // assertArtifactMeasures is the shared body (l)/(m) share — extracted here rather than duplicated a fifth
 // time: a claim quoting a genuinely-backed sub-artifact absence must be served measured, cited
 // fixture-known-2, with citation_withheld false/absent.

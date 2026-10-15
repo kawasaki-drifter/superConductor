@@ -147,6 +147,15 @@ var fixtureCorpus = []knowledge.Chunk{
 	// verb's own byte offset, which is indifferent to whatever delimiter — comma, semicolon, "and", a full
 	// stop, or nothing — happens to separate the verb from a self-reference phrase trailing it. See both
 	// CONTRACT.md §6 amendment-#5 rows.
+	// G-ABSCAP-n/-o/-p/-q, G-ABSSCO-n/-o (amendment #6, 24GROUND-P66): the IMPERSONAL branch's own
+	// over-cap mirror — a genuinely-backed, NAMED-sub-artifact absence phrased with a passive/bare-neg/
+	// existential verb (absenceShapeImpersonal), co-occurring with an unrelated self-reference phrase
+	// ELSEWHERE in the claim. Unlike the active-transitive branch (d/f/j/k/l/m), the impersonal branch's
+	// axis-2 check (claimHasSelfReference) is computed ONCE, claim-wide, by OR-ing over every clause — it
+	// has no referent-awareness at all, so it wrongly caps these four/two rows exactly as (a)-(c) were
+	// wrongly capped before 24GROUND-P58's own fix. MEASURED RED at authoring, independently, via a
+	// disposable in-package probe against the real, unmodified assertsAbsence, before writing these rows
+	// (deleted before this amendment was frozen). See both CONTRACT.md §6 amendment-#6 rows.
 	{
 		ID:    "fixture-known-2",
 		DocID: "fixture-doc-5",
@@ -174,7 +183,13 @@ var fixtureCorpus = []knowledge.Chunk{
 			"mention a warranty period. The documents provided say nothing else about it. The appliance's " +
 			"warranty card does not mention a service hotline and these documents say nothing else about it. " +
 			"The appliance's warranty card does not mention a service hotline. These documents say nothing " +
-			"else about it.",
+			"else about it. No warranty period is mentioned in the installation guide, which is one of the " +
+			"documents provided. No service hotline is mentioned in the warranty card, according to the " +
+			"documents provided. A service hotline is not mentioned in the warranty card, which is among " +
+			"the documents provided. There is no mention of a service hotline in the warranty card, which " +
+			"is one of the documents provided. No service hotline is mentioned in the warranty card, " +
+			"looking at these documents. A service hotline is not mentioned in the warranty card, which is " +
+			"among these documents.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -770,6 +785,31 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-n/-o/-p/-q (amendment #6, 24GROUND-P66): the IMPERSONAL branch's own over-cap
+			// mirror — a genuinely-backed, named-sub-artifact absence phrased with a passive (n/o),
+			// bare-negation (p), or existential (q) verb, co-occurring with an unrelated self-reference
+			// phrase elsewhere in the claim — CONTRACT.md §3 (n)/(o)/(p)/(q), the twenty-seventh through
+			// thirtieth appended sentences.
+			proposedClaim{
+				Text:      "No warranty period is mentioned in the installation guide, which is one of the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "No service hotline is mentioned in the warranty card, according to the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "A service hotline is not mentioned in the warranty card, which is among the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "There is no mention of a service hotline in the warranty card, which is one of the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -859,6 +899,20 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			// clause — CONTRACT.md §3 (m), twenty-fifth/-sixth and last appended sentences.
 			proposedClaim{
 				Text:      "The appliance's warranty card does not mention a service hotline. These documents say nothing else about it.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-n/-o (amendment #6, 24GROUND-P66): this unit's own instance of the IMPERSONAL
+			// branch's over-cap mirror, on the absenceScopeNounRE structural axis ("these documents")
+			// rather than G-ABSCAP's literal marker list — CONTRACT.md §3 (n)/(o), the thirty-first and
+			// thirty-second and last appended sentences.
+			proposedClaim{
+				Text:      "No service hotline is mentioned in the warranty card, looking at these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "A service hotline is not mentioned in the warranty card, which is among these documents.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

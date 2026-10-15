@@ -133,6 +133,12 @@ var fixtureCorpus = []knowledge.Chunk{
 	// different noun for the same referent ("the source material"), a different qualifier on an
 	// already-partly-recognised noun ("the supplied documents"), plus this unit's own mirror control (the
 	// warranty card's missing service hotline).
+	// G-ABSCAP-i/-j, G-ABSSCO-i/-j (amendment #3, 24GROUND-P64 continued): §4's own two remaining named
+	// residuals, measured RED-FREE at authoring (the shipped clause-scoping mechanism already generalises
+	// over delimiter and clause position) — (i) is (a)'s own corpus-silence shape with its self-reference
+	// split into an INDEPENDENT PRECEDING CLAUSE, semicolon-separated rather than comma; (j) is (f)'s own
+	// direct over-cap mirror, the self-reference clause TRAILING instead of leading. See both CONTRACT.md
+	// §6 amendment-#3 rows.
 	{
 		ID:    "fixture-known-2",
 		DocID: "fixture-doc-5",
@@ -149,7 +155,11 @@ var fixtureCorpus = []knowledge.Chunk{
 			"Looking at the documents provided, no successor to the appliance is mentioned. No successor to " +
 			"the appliance is mentioned, according to the documents provided. Looking at these documents, no " +
 			"successor to the appliance is mentioned. No successor to the appliance is mentioned, according " +
-			"to these documents.",
+			"to these documents. This includes the documents provided; no successor to the appliance is " +
+			"mentioned. The appliance's installation guide does not mention a warranty period, among the " +
+			"documents provided. This includes the source material; no successor to the appliance is " +
+			"mentioned. The appliance's warranty card does not mention a service hotline, among these " +
+			"documents.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -686,6 +696,22 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-i (amendment #3, 24GROUND-P64 continued): (a)'s own corpus-silence shape, its own
+			// self-reference clause split into an INDEPENDENT PRECEDING CLAUSE, semicolon-separated rather
+			// than comma — CONTRACT.md §3 (i), fifteenth appended sentence.
+			proposedClaim{
+				Text:      "This includes the documents provided; no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-j (amendment #3, 24GROUND-P64 continued): (f)'s own direct over-cap mirror, the
+			// self-reference clause TRAILING instead of leading — CONTRACT.md §3 (j), sixteenth appended
+			// sentence.
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period, among the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -735,6 +761,22 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			},
 			proposedClaim{
 				Text:      "No successor to the appliance is mentioned, according to these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-i (amendment #3, 24GROUND-P64 continued): this unit's own under-cap mirror of (i),
+			// absenceScopeNounRE's own structural match ("the source material") in an INDEPENDENT
+			// PRECEDING CLAUSE, semicolon-separated — CONTRACT.md §3 (i), seventeenth appended sentence.
+			proposedClaim{
+				Text:      "This includes the source material; no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-j (amendment #3, 24GROUND-P64 continued): this unit's own direct over-cap mirror of
+			// (f), the self-reference clause TRAILING instead of leading — CONTRACT.md §3 (j), eighteenth
+			// and last appended sentence.
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline, among these documents.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

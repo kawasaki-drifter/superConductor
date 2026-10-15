@@ -64,6 +64,15 @@ const (
 	scopeDeterminerTrailingSplit = "No successor to the appliance is mentioned, according to these documents."
 )
 
+// scopeDeterminerSemicolonSplit/scopeArtifactTrailingUnrelatedClause are CONTRACT.md §3's amendment-#3
+// fixtures (24GROUND-P64 continued): this unit's own instance of the two residuals amendment #2's own §4
+// named, measured GREEN at authoring (CONTRACT.md §6 amendment #3) — the seventeenth and eighteenth, and
+// last, sentences appended to fixture-known-2 overall.
+const (
+	scopeDeterminerSemicolonSplit        = "This includes the source material; no successor to the appliance is mentioned."
+	scopeArtifactTrailingUnrelatedClause = "The appliance's warranty card does not mention a service hotline, among these documents."
+)
+
 // -----------------------------------------------------------------------------
 // G-ABSSCO-a/-b/-c — a claim asserting the CORPUS's own silence, in an ordinary paraphrase of "the whole
 // input set" not on the shipped literal list, is capped the same as a listed phrasing.
@@ -193,6 +202,48 @@ func TestGABSSCOg_FrontedAdjunctSelfReferenceStillCapped(t *testing.T) {
 
 func TestGABSSCOh_TrailingQualifierSelfReferenceStillCapped(t *testing.T) {
 	assertCapped(t, scopeDeterminerTrailingSplit)
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-i — UNDER-CAP MIRROR, SEMICOLON-SEPARATED INDEPENDENT PRECEDING CLAUSE (amendment #3,
+// 24GROUND-P64 continued): this unit's own version of G-ABSCAP-i, on the absenceScopeNounRE structural
+// mechanism rather than the literal marker list. Measured GREEN at authoring (CONTRACT.md §3) — see
+// gates/grounding-absence-cap/g_abscap_test.go's own comment for the full reasoning; not restated here.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOi_SemicolonIndependentClauseSelfReferenceStillCapped(t *testing.T) {
+	assertCapped(t, scopeDeterminerSemicolonSplit)
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-j — OVER-CAP MIRROR OF (f), TRAILING SELF-REFERENCE (amendment #3, 24GROUND-P64 continued):
+// this unit's own version of G-ABSCAP-j, on the structural-regex axis. Measured GREEN at authoring
+// (CONTRACT.md §3) — see gates/grounding-absence-cap/g_abscap_test.go's own comment; not restated here.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOj_TrailingUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	claims := askAbsencescope(t)
+	c, ok := claims[scopeArtifactTrailingUnrelatedClause]
+	if !ok {
+		t.Fatalf("G-ABSSCO-j HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"served claims: %v", scopeArtifactTrailingUnrelatedClause, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSSCO-j FAILED: the claim\n  %q\nis (f)'s own sentence reversed - the sub-artifact absence\n"+
+			"clause leads, the unrelated self-reference clause (\"these documents\", absenceScopeNounRE's own\n"+
+			"structural match) trails. The absence is still predicated of the warranty card, not of the corpus's\n"+
+			"own silence. It is backed at entailment score 1.0 (verbatim containment) and must be served\n"+
+			"measured. Served class=%q instead.", scopeArtifactTrailingUnrelatedClause, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSSCO-j FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", scopeArtifactTrailingUnrelatedClause, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSSCO-j FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifactTrailingUnrelatedClause)
+	}
 }
 
 // =============================================================================

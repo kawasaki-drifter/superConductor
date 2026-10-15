@@ -67,6 +67,15 @@ const (
 	selfRefPassiveTrailingSplit = "No successor to the appliance is mentioned, according to the documents provided."
 )
 
+// selfRefPassiveSemicolonSplit/artifactRefTrailingUnrelatedClause are CONTRACT.md §3's amendment-#3
+// fixtures (24GROUND-P64 continued): the two residuals amendment #2's own §4 named, measured GREEN at
+// authoring (CONTRACT.md §6 amendment #3) — the fifteenth and sixteenth sentences appended to
+// fixture-known-2 overall.
+const (
+	selfRefPassiveSemicolonSplit       = "This includes the documents provided; no successor to the appliance is mentioned."
+	artifactRefTrailingUnrelatedClause = "The appliance's installation guide does not mention a warranty period, among the documents provided."
+)
+
 // -----------------------------------------------------------------------------
 // G-ABSCAP-a/-b/-c — a claim asserting the CORPUS's own silence is capped, whatever backed it.
 // -----------------------------------------------------------------------------
@@ -199,6 +208,54 @@ func TestGABSCAPg_FrontedAdjunctSelfReferenceStillCapped(t *testing.T) {
 
 func TestGABSCAPh_TrailingQualifierSelfReferenceStillCapped(t *testing.T) {
 	assertCapped(t, selfRefPassiveTrailingSplit)
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-i — UNDER-CAP MIRROR, SEMICOLON-SEPARATED INDEPENDENT PRECEDING CLAUSE (amendment #3,
+// 24GROUND-P64 continued): (a)'s own corpus-silence shape, self-reference split into an INDEPENDENT
+// PRECEDING CLAUSE, semicolon-separated rather than comma — the first of amendment #2's own two named
+// residuals. Measured GREEN at authoring (CONTRACT.md §3): absenceClauses splits on ';' identically to
+// ',', and the impersonal-shape branch's claim-wide self-reference check does not care which delimiter
+// separated the clauses it was computed over.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPi_SemicolonIndependentClauseSelfReferenceStillCapped(t *testing.T) {
+	assertCapped(t, selfRefPassiveSemicolonSplit)
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-j — OVER-CAP MIRROR OF (f), TRAILING SELF-REFERENCE (amendment #3, 24GROUND-P64 continued):
+// (f)'s own sentence, reversed — the sub-artifact absence clause leads, the unrelated self-reference
+// clause trails. The second of amendment #2's own two named residuals. Measured GREEN at authoring
+// (CONTRACT.md §3): the active-transitive branch's clauseHasSelfReference(clause) check is scoped to
+// WHICHEVER clause clauseAbsenceShape matched, a question clause order cannot affect.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPj_TrailingUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	claims := askAbsencecap(t)
+	c, ok := claims[artifactRefTrailingUnrelatedClause]
+	if !ok {
+		t.Fatalf("G-ABSCAP-j HARNESS BROKEN (or not yet built): the absencecap door did not serve the claim\n  %q\n"+
+			"served claims: %v", artifactRefTrailingUnrelatedClause, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSCAP-j FAILED: the claim\n  %q\nis (f)'s own sentence reversed - the sub-artifact absence\n"+
+			"clause leads, the unrelated self-reference clause trails. The absence is still predicated of the\n"+
+			"installation guide, not of the corpus's own silence. It is backed at entailment score 1.0 (verbatim\n"+
+			"containment) and must be served measured. Served class=%q instead.\n\n"+
+			"If this is RED while (f) is GREEN, the active-transitive branch's clause-scoped self-reference check\n"+
+			"has become sensitive to clause ORDER (leading vs. trailing) rather than only to WHICH clause the\n"+
+			"absence verb's own shape matched.", artifactRefTrailingUnrelatedClause, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSCAP-j FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", artifactRefTrailingUnrelatedClause, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSCAP-j FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", artifactRefTrailingUnrelatedClause)
+	}
 }
 
 // =============================================================================

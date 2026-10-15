@@ -1,0 +1,79 @@
+CLAIM  The L22A2 variant is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.
+  [p3-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=false scopeAdjunctDropped=true
+  SENT   [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+
+CLAIM  The SA80 can also have the Laser Light Module Mk3 attached.
+  [p3-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=false scopeAdjunctDropped=true
+  SENT   - Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3.
+
+CLAIM  SUSAT or SpecterOS Lightweight Day Sights are used with the SA80.
+  [p3-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=true scopeAdjunctDropped=true
+  SENT   ## Vision systems
+
+- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80.
+
+CLAIM  L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+  [q-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=true scopeAdjunctDropped=false
+  SENT   [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+
+CLAIM  SUSAT is used with SA80.
+  [q-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=true scopeAdjunctDropped=true
+  SENT   ## Vision systems
+
+- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80.
+
+CLAIM  SpecterOS Lightweight Day Sights are used with SA80.
+  [q-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=true scopeAdjunctDropped=true
+  SENT   ## Vision systems
+
+- Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS Lightweight Day Sights (LDS) - for use with the SA80.
+
+CLAIM  Laser Light Module Mk3 is used with SA80 A3.
+  [q-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=false scopeAdjunctDropped=true
+  SENT   - Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3.
+
+CLAIM  SMASH X4 sighting system is mounted on SA80 A3.
+  [q-sa80.json] frameGuard=false missing=[target] frontedAdjunctDropped=false scopeAdjunctDropped=false
+  SENT   [16]
+- SMASH X4 sighting system - anti-drone sight mounted on the SA80 A3 that automatically acquires a target from the sight's field-of-view, and then displays a box around the target in the shooter's reflex sight, only allowing the shooter to fire when the sight is aligned to hit the target.
+
+CLAIM  States may employ cyber tools that are unlawful under international law as collective countermeasures.
+  [q-cm.json] frameGuard=false missing=[could] frontedAdjunctDropped=true scopeAdjunctDropped=false
+  SENT   Nevertheless, within the growing tendency of states to form alliances or at least seek to coordinate their responses to malicious cyber operations, there is some evidence that they are employing cyber tools that are on their face unlawful under international law, and thus could constitute collective countermeasures.
+
+CLAIM  The L22A2 is used primarily by vehicle and helicopter crews for self‑defence and by dog handlers.
+  [q-sa80b.json] frameGuard=true missing=[] frontedAdjunctDropped=true scopeAdjunctDropped=true
+  SENT   [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+
+CLAIM  SA80 can also have Laser Light Module Mk3 attached.
+  [x10-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=false scopeAdjunctDropped=true
+  SENT   - Laser Light Module (LLM Mk3 ) - used for aiming and illumination with the SA80 A3.
+
+CLAIM  L22A2 is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+  [x10-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=true scopeAdjunctDropped=false
+  SENT   [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+
+CLAIM  Project Grayburn is the replacement project for SA80.
+  [x10-sa80.json] frameGuard=false missing=[expected future] frontedAdjunctDropped=true scopeAdjunctDropped=false
+  SENT   ## Small-arms equipment
+
+## Future assault rifle, Project Grayburn
+
+Project Grayburn is the replacement project for the SA80, expected to be delivered in 2026.
+
+CLAIM  Project Grayburn is expected to be delivered in 2026.
+  [x10-sa80.json] frameGuard=false missing=[future] frontedAdjunctDropped=true scopeAdjunctDropped=true
+  SENT   ## Small-arms equipment
+
+## Future assault rifle, Project Grayburn
+
+Project Grayburn is the replacement project for the SA80, expected to be delivered in 2026.
+
+CLAIM  The L22A2 variant is used primarily by dog handlers.
+  [p41-sa80.json] frameGuard=true missing=[] frontedAdjunctDropped=false scopeAdjunctDropped=true
+  SENT   [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+
+CLAIM  A state can freeze assets belonging to perpetrators or the responsible state.
+  [p41-cm.json] frameGuard=false missing=[could] frontedAdjunctDropped=true scopeAdjunctDropped=false
+  SENT   They could also amount to non-cyber action, such as the freezing of assets belonging to the perpetrators or the responsible state, or the suspension of payments owed to that state to make it stop and/or repair the effects of the ransomware operation.
+

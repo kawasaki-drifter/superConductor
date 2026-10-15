@@ -1,0 +1,61 @@
+import SwiftUI
+import AppKit
+
+// Harness: hosts the shell's real AskView in a window of its own process (no bundle, no anchors), pointed
+// at whatever SC_RUN_DIR names; asks each question in turn through the real model, snapshots after each.
+// Usage: askharness <out-prefix> <height> <question> [<question> ...]
+let args = CommandLine.arguments
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let model = AskModel()
+    let size = NSSize(width: 1180, height: Double(args[2]) ?? 900)
+    let host = NSHostingView(rootView: AskView(m: model)
+        .frame(width: size.width, height: size.height)
+        .background(Theme.ground)
+        .preferredColorScheme(.dark))
+    let win = NSWindow(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: size),
+                       styleMask: [.titled], backing: .buffered, defer: false)
+    win.contentView = host
+    win.orderFrontRegardless()
+    let questions = Array(args.dropFirst(3))
+    var next = 0
+    var started = false
+    var settling = false
+    @MainActor func snap(_ name: String) {
+        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: args[1] + name + ".png"))
+        print("wrote", args[1] + name + ".png", "turns:", model.turns.count, "thread:", model.threadID == nil ? "none" : "set",
+              "kept:", model.threadKept.map { String($0) } ?? "nil")
+    }
+    snap("-0-empty")
+    Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+        MainActor.assumeIsolated {
+            if model.busy || settling { return }
+            if started {
+                // give the scroll and the worth-a-look fetch a moment, then snapshot the finished turn
+                started = false
+                settling = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                    MainActor.assumeIsolated {
+                        settling = false
+                        snap("-\(next)-done")
+                        if next >= questions.count { exit(0) }
+                    }
+                }
+                return
+            }
+            if next < questions.count && model.asking == nil {
+                model.question = questions[next]
+                next += 1
+                started = true
+                model.submit()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    MainActor.assumeIsolated { snap("-\(next)-asking") }
+                }
+            }
+        }
+    }
+    app.run()
+}

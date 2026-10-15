@@ -29,11 +29,13 @@
 set -eu
 s=api/grounding/support.go
 
-nirr="$(grep -c '^	"planned": true, "plans": true, "proposed": true, "projected": true, "target": true,$' "${s}")"
-nhedge="$(grep -c '"probably": true' "${s}")"
-ncond="$(grep -c '"pending": true' "${s}")"
-nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
-if [ "${nirr}" -ne 1 ] || [ "${nhedge}" -ne 1 ] || [ "${ncond}" -ne 1 ] || [ "${nadj}" -ne 1 ]; then
+# RE-AUTHORED 2026-10-13 (REVIEW-r285): 24GROUND-P56's FCB-3 carve-out (conditionClassOperators)
+# duplicates the "pending" row this script only ever verifies SURVIVED — widened to "at least one".
+nirr="$(grep -c '^	"planned": true, "plans": true, "proposed": true, "projected": true, "target": true,$' "${s}" || true)"
+nhedge="$(grep -c '"probably": true' "${s}" || true)"
+ncond="$(grep -c '"pending": true' "${s}" || true)"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
+if [ "${nirr}" -ne 1 ] || [ "${nhedge}" -lt 1 ] || [ "${ncond}" -lt 1 ] || [ "${nadj}" -ne 1 ]; then
     echo "gfrc-c-fold-irrealis-into-hedging: expected exactly one IRREALIS block head, one 'probably'" >&2
     echo "        entry, one 'pending' entry and one condition-(5) guard in ${s}; found ${nirr}," >&2
     echo "        ${nhedge}, ${ncond}, ${nadj}. The lexicon has been reshaped — re-author this mutant." >&2

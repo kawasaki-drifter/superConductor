@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Appliance-owned Ollama LaunchAgent (`24SERVE-P2`, `gates/model-server-isolation/CONTRACT.md`). A foreign
+  job on the box's SHARED `ollama serve` (port 11434) can wedge generation for the appliance with no word
+  why (evidence: `ops/24SERVE-P1-model-server-starvation-evidence/README.md`) — this agent is a THIRD
+  LaunchAgent, a peer of superd and recovery, running the bundled/pinned `ollama serve` bound to the
+  appliance's OWN frozen loopback port (`127.0.0.1:41434`, CONTRACT.md §1) so a wedge on the shared host
+  port never touches an appliance answer. Same family as com.superconductor.superd.plist and
+  com.superconductor.recovery.plist: KeepAlive/RunAtLoad/ProcessType identical.
+
+  BundleProgramArguments is bundle-root-relative, same convention as superd's BundleProgram, so it
+  resolves wherever the .app is installed; `serve` is Ollama's own subcommand to run the server rather than
+  the CLI. OLLAMA_MODELS (the appliance's own model store path) is install-location-specific, like superd's
+  SUPERD_RUN_DIR — injected into the launchd user-domain environment at registration time (Anchors.swift),
+  NOT hardcoded here (CONTRACT.md §4). OLLAMA_HOST here is the SAME frozen address G-MSI-endpoint measures
+  in `cmd/scd/endpoint.go`'s defaultOllamaEndpoint — the two must never drift to two different numbers.
+  OLLAMA_KEEP_ALIVE=-1 keeps the roster resident (docs/05 §4); OLLAMA_MAX_LOADED_MODELS is sized to the
+  roster at registration-authoring time (no fixed roster count is pinned in docs/ to check a specific value
+  against, CONTRACT.md §4).
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.superconductor.ollama</string>
+
+    <key>BundleProgramArguments</key>
+    <array>
+        <string>Contents/Resources/ollama/ollama</string>
+        <string>serve</string>
+    </array>
+
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>OLLAMA_HOST</key>
+        <string>127.0.0.1:41434</string>
+        <key>OLLAMA_KEEP_ALIVE</key>
+        <string>-1</string>
+        <key>OLLAMA_MAX_LOADED_MODELS</key>
+        <string>4</string>
+    </dict>
+
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>

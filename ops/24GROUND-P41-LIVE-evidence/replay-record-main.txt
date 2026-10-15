@@ -1,0 +1,344 @@
+true	cited:2026-10-12	measured	The SAS use the Remington 870 pump‑action shotgun.
+true	cited:2026-10-12	measured	The SAS use special Hatton rounds to shoot hinges and locks off of locked doors.
+true	cited:2026-10-12	measured	The Remington 870 pump‑action shotgun is used by the SAS during counter‑terrorist operations.
+false	cited:2026-10-12	measured	The Remington Model 870 L74A1, L74A2 fires 12 gauge rounds.
+true	cited:2026-10-12	measured	SA80 is standard issue assault rifle.
+true	cited:2026-10-12	measured	SA80 is known as the SA80.
+true	cited:2026-10-12	measured	SA80 uses 5.56×45mm NATO.
+true	cited:2026-10-12	measured	SA80 is used by United Kingdom.
+true	cited:2026-10-12	measured	SA80 includes variant L85A2.
+true	cited:2026-10-12	measured	SA80 includes variant L85A3.
+true	cited:2026-10-12	measured	SA80 includes variant L22A2.
+true	cited:2026-10-12	measured	SA80 is fitted with SUSAT sight.
+true	cited:2026-10-12	measured	Laser Light Module Mk3 can be attached to SA80.
+true	cited:2026-10-12	measured	L22A2 is used primarily by vehicle and helicopter crews for self-defence.
+false	cited:2026-10-12	measured	L22A2 is used by dog handlers.
+false	cited:2026-10-12	measured	Inventory: 125,276 SA80 A2 rifles.
+false	cited:2026-10-12	measured	Inventory: 40,144 SA80 A3 rifles.
+false	cited:2026-10-12	measured	Project Grayburn is replacement project for SA80.
+true	cited:2026-10-12	measured	Project Grayburn expected to be delivered in 2026.
+true	cited:2026-10-12	measured	OSD for SA80 rifle is 2030.
+false	cited:2026-10-12	measured	New weapon system will consist of rifle using common lower receiver group.
+false	cited:2026-10-12	measured	New weapon system will consist of rifle using variable upper receiver group based on role.
+true	cited:2026-10-12	measured	New weapon system likely conventional layout rather than bullpup.
+false	cited:2026-10-12	measured	New weapon system will have up to four variants.
+true	cited:2026-10-12	measured	ARILLS is new infrared/thermal imaging sight for SA80 A3.
+true	cited:2026-10-12	measured	Laser Light Module Mk3 is used for aiming and illumination with SA80 A3.
+true	cited:2026-10-12	measured	SA80 is a standard issue assault rifle.
+true	cited:2026-10-12	measured	SA80 is fitted with SUSAT sights.
+true	cited:2026-10-12	measured	SA80 can have Laser Light Module Mk3 attached.
+false	cited:2026-10-12	measured	L22A2 is a shortened carbine variant.
+true	cited:2026-10-12	measured	As of February 2025, there were 125,276 SA80 A2 rifles in inventory.
+true	cited:2026-10-12	measured	As of February 2025, there were 40,144 SA80 A3 rifles in inventory.
+true	cited:2026-10-12	measured	SA80 uses 5.56×45mm NATO ammunition.
+true	cited:2026-10-12	measured	SA80 is used by the United Kingdom.
+false	cited:2026-10-12	measured	Project Grayburn is the replacement project for the SA80.
+true	cited:2026-10-12	measured	Project Grayburn is expected to be delivered in 2026.
+true	cited:2026-10-12	measured	The current Out of Service Date for the SA80 rifle is 2030.
+false	cited:2026-10-12	measured	The new weapon system will consist of a rifle using a common lower receiver group.
+false	cited:2026-10-12	measured	The new weapon system will have a variable upper receiver group based on role.
+true	cited:2026-10-12	measured	The new weapon system will likely have a conventional layout rather than a bullpup.
+false	cited:2026-10-12	measured	The new weapon system will have up to four variants.
+true	cited:2026-10-12	measured	ARILLS is a new infrared/thermal imaging sight for the SA80 A3.
+true	cited:2026-10-12	measured	Laser Light Module (LLM Mk3) is used for aiming and illumination with the SA80 A3.
+true	cited:2026-10-12	measured	SMASH X4 sighting system is an anti-drone sight mounted on the SA80 A3.
+true	cited:2026-10-12	measured	SMASH X4 sighting system automatically acquires a target from the sight's field-of-view.
+true	cited:2026-10-12	measured	SMASH X4 sighting system displays a box around the target in the shooter's reflex sight.
+true	cited:2026-10-12	measured	SMASH X4 sighting system only allows the shooter to fire when the sight is aligned to hit the target.
+true	cited:2026-10-12	measured	The SA80 is a standard issue assault rifle.
+true	cited:2026-10-12	measured	The SA80 is known as the SA80.
+true	cited:2026-10-12	measured	The SA80 is fitted with SUSAT sights.
+true	cited:2026-10-12	measured	The Laser Light Module Mk3 can be attached to the SA80.
+true	cited:2026-10-12	measured	The L22A2 is used primarily by vehicle and helicopter crews for self-defence.
+false	cited:2026-10-12	measured	The L22A2 is used by dog handlers.
+true	cited:2026-10-12	measured	As of February 2025, there were 125,276 SA80 A2 rifles in inventory across the MOD.
+true	cited:2026-10-12	measured	As of February 2025, there were 40,144 SA80 A3 rifles in inventory across the MOD.
+true	cited:2026-10-12	measured	The current Out of Service Date (OSD) for the SA80 rifle is 2030.
+true	cited:2026-10-12	measured	The SA80 can use the Sight Unit Small Arms, Trilux (SUSAT) sight.
+true	cited:2026-10-12	measured	The SA80 can use the SpecterOS Lightweight Day Sights (LDS) sight.
+true	cited:2026-10-12	measured	The SA80 A3 can use the ARILLS sight.
+true	cited:2026-10-12	measured	The SA80 A3 can use the Laser Light Module (LLM Mk3) for aiming and illumination.
+true	cited:2026-10-12	measured	The SA80 A3 can use the SMASH X4 sighting system.
+false	cited:2026-10-11	measured	A state can take a countermeasure in cyberspace.
+true	cited:2026-10-11	measured	A state can take a countermeasure in response to a cyber operation.
+true	cited:2026-10-11	measured	A state can take a countermeasure in the form of a cyber operation.
+false	cited:2026-10-11	measured	A state can freeze assets belonging to perpetrators or the responsible state as a countermeasure.
+true	cited:2026-10-11	measured	A state can suspend payments owed to the responsible state as a countermeasure.
+false	cited:2026-10-11	measured	A state can disable computers or servers used to launch ransomware as a countermeasure.
+true	cited:2026-10-11	measured	The SA80 L85A2 is an assault rifle.
+true	cited:2026-10-11	measured	The SA80 L85A3 is an assault rifle.
+true	cited:2026-10-11	measured	The SA80 L22A2 is a carbine.
+true	cited:2026-10-11	measured	The SA80 is chambered for 5.56×45mm NATO.
+true	cited:2026-10-11	measured	The SA80 is the standard issue assault rifle of the United Kingdom.
+true	cited:2026-10-11	measured	As of February 2025, the MOD had 125,276 SA80 A2 rifles in inventory.
+true	cited:2026-10-11	measured	As of February 2025, the MOD had 40,144 SA80 A3 rifles in inventory.
+false	cited:2026-10-11	measured	The attackers demanded a $25 million ransom.
+true	cited:2026-10-11	measured	The SA80 includes the L85A2 variant.
+true	cited:2026-10-11	measured	The SA80 includes the L85A3 variant.
+true	cited:2026-10-11	measured	The SA80 includes the L22A2 variant.
+true	cited:2026-10-11	measured	The SA80 is a standard issue assault rifle, known as the SA80.
+true	cited:2026-10-11	measured	The SA80 is a 5.56×45mm NATO rifle.
+true	cited:2026-10-11	measured	The SA80 is used by the United Kingdom.
+true	cited:2026-10-11	measured	The L22A2 variant is used primarily by vehicle and helicopter crews for self-defence and by dog handlers.
+true	cited:2026-10-11	measured	The Laser Light Module Mk3 is used for aiming and illumination with the SA80 A3.
+true	cited:2026-10-11	measured	The ARILLS is a new infrared/thermal imaging sight for the SA80 A3.
+true	cited:2026-10-11	measured	The SMASH X4 sighting system is an anti-drone sight mounted on the SA80 A3.
+true	cited:2026-10-11	measured	The SMASH X4 sighting system automatically acquires a target from the sight's field-of-view.
+true	cited:2026-10-11	measured	The SMASH X4 sighting system displays a box around the target in the shooter's reflex sight.
+true	cited:2026-10-11	measured	The SMASH X4 sighting system only allows the shooter to fire when the sight is aligned to hit the target.
+true	cited:2026-10-11	measured	SA80 can be fitted with SUSAT.
+true	cited:2026-10-11	measured	The SA80 rifle, also known as the L85A2 and L85A3, is the standard issue assault rifle for the United Kingdom, chambered in 5.56×45mm NATO.
+false	cited:2026-10-11	measured	A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews and dog handlers.
+true	cited:2026-10-11	measured	The new rifle will feature a common lower receiver group and a variable upper receiver group, likely of a conventional layout, with up to four variant
+true	cited:2026-10-11	measured	The current Out of Service Date for the SA80 is 2030.
+false	cited:2026-10-11	measured	The attackers demanded a $25 million ransom from Costa Rica.
+true	cited:2026-10-11	measured	The SA80 uses 5.56×45mm NATO ammunition.
+true	cited:2026-10-11	measured	The L22A2 is a shortened carbine variant of the SA80.
+true	cited:2026-10-11	measured	The SMASH X4 sighting system is an anti-drone sight mounted on the SA80 A3 that automatically acquires a target.
+false	cited:2026-10-11	measured	The National Cyber Security Centre (NCSC) is part of GCHQ.
+false	cited:2026-10-11	measured	The NCSC is the UK's technical authority on cyber security.
+false	cited:2026-10-11	measured	The NCSC works closely with law enforcement agencies.
+false	cited:2026-10-11	measured	The NCSC works closely with the Intelligence Community.
+false	cited:2026-10-11	measured	The NCSC works closely with the cyber security industry.
+false	cited:2026-10-11	measured	The NCSC's role is to prevent, disrupt and investigate cyber-related threats.
+true	cited:2026-10-11	measured	The NCSC provides cybersecurity support to the UK's most critical organisations.
+true	cited:2026-10-11	measured	The NCSC provides cybersecurity support to the wider public sector.
+false	cited:2026-10-11	measured	The NCSC provides cybersecurity support to industry.
+true	cited:2026-10-11	measured	The NCSC provides cybersecurity support to subject matter experts.
+true	cited:2026-10-11	measured	The NCSC provides cybersecurity support to the general public.
+false	cited:2026-10-11	measured	The NCSC engages with industry to better understand vulnerabilities in their systems.
+false	cited:2026-10-11	measured	The NCSC shares information about threats they may face with industry.
+false	cited:2026-10-11	measured	The NCSC's key tasks include engaging with industry.
+false	cited:2026-10-11	measured	The NCSC's role includes defending the UK from cyber-attacks.
+false	cited:2026-10-11	measured	The NCSC is concerned about China's ambitions to steal IP.
+false	cited:2026-10-11	measured	The NCSC's priority includes cyber threats from Iran.
+false	cited:2026-10-11	measured	The NCSC's priority includes cyber threats from China.
+true	cited:2026-10-11	measured	SA80 variants include L85A2, L85A3, and L22A2.
+true	cited:2026-10-11	measured	SA80 is from the United Kingdom.
+true	cited:2026-10-11	measured	SA80 is an assault rifle (L85A2/A3).
+true	cited:2026-10-11	measured	The SA80 is the standard issue assault rifle.
+true	cited:2026-09-22	measured	John Bolton is an ambassador.
+true	cited:2026-09-22	measured	John Bolton gave oral evidence on 21 March 2023.
+true	cited:2026-09-22	measured	Future Soldier will deliver a modernised warfighting division by 2030.
+true	cited:2026-09-22	measured	Barrett M82 L135A1 is mentioned.
+false	cited:2026-09-22	measured	M82A1 is mentioned.
+true	cited:2026-09-22	measured	L135A1 is mentioned.
+true	cited:2026-09-22	measured	SA80 L85A2 is mentioned.
+true	cited:2026-09-22	measured	SA80 L85A3 is mentioned.
+false	cited:2026-09-22	measured	L22A2 is mentioned.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 162 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 111 on 21 March 2023.
+false	cited:2026-09-16	measured	John Bolton gave oral evidence 112 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 183 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 176 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 208 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 549 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton gave oral evidence 196 on 21 March 2023.
+true	cited:2026-09-16	measured	John Bolton is an Ambassador.
+true	cited:2026-09-16	measured	John Bolton was United States National Security Adviser (2018-2019).
+true	cited:2026-09-15	measured	The ministerial foreword is titled 'Ministerial foreword: Minister of State (Minister for Security)'.
+true	cited:2026-09-15	measured	The ministerial foreword is titled 'Ministerial foreword'.
+false	cited:2026-09-10	measured	I don't know
+true	cited:2026-09-10	measured	The system has a POST /v1/report endpoint that can generate reports.
+true	cited:2026-09-10	measured	Everything that can be moved off the GPU must be.
+false	cited:2026-09-10	measured	ASR belongs on the ANE.
+false	cited:2026-09-10	measured	v1's CV path could not convert to ANE.
+false	cited:2026-09-10	measured	v1's CV path contended with the reason model.
+false	cited:2026-09-10	measured	v1's CV path is absent from v2 on resource grounds.
+false	cited:2026-09-10	measured	v1's CV path is absent from v2 on scope grounds.
+true	cited:2026-09-10	measured	GCHQ stands for Government Communications Headquarters.
+false	cited:2026-09-10	measured	GCHQ is a member of Five Eyes.
+false	cited:2026-09-10	measured	SIS is a member of Five Eyes.
+false	cited:2026-09-10	measured	China's aspirations are out to 2049.
+false	cited:2026-09-10	measured	China's aspirations are out to 2039.
+false	cited:2026-09-10	measured	China's aspirations are out to 2025.
+true	cited:2026-09-10	measured	Russia is a formidable adversary with the capability, capacity and - crucially - the intent to harm the national interests of the UK and its allies.
+true	cited:2026-09-10	measured	Iran poses a significant threat to the UK.
+false	cited:2026-09-10	measured	Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles.
+false	cited:2026-09-10	measured	Drone strikes can burst A2/AD security bubbles.
+false	cited:2026-09-10	measured	Russia continues to invest in and test hypersonic missiles and underwater drones.
+false	cited:2026-09-10	measured	Houthi rebels are flying Iranian-made 'Kamikaze drones' into surveillance radars.
+true	cited:2026-09-10	measured	Autonomous and uncrewed (land and aerial) systems are now an essential component of land warfare.
+false	cited:2026-09-10	measured	The Virtus webbing system is the current primary load carrying belt system used by the British Army.
+true	cited:2026-09-10	measured	The Bulldog FV 430 variant remains in service with the Infantry primarily as 81 mm mortar carriers and command vehicles.
+true	cited:2026-09-10	measured	The REME use Bulldog FV 430 vehicles as recovery vehicles.
+true	cited:2026-09-10	measured	There are three versions of the SA80: the L85A2, the L85A3, and the L22A2.
+true	cited:2026-09-10	measured	The SA80 uses 5.56×45mm NATO calibre rounds.
+true	cited:2026-09-10	measured	Table 1 identifies 17 categories of cybersecurity vulnerability for civil nuclear facilities.
+false	cited:2026-09-10	measured	The attackers demanded a ransom of $25 million from Costa Rica.
+false	cited:2026-09-03	measured	Table 1 in this paper covers nine NATO states' authorization mechanisms for offensive cyber operations.
+false	cited:2026-09-03	measured	The report does not explicitly categorize 'Digital forensics' as a specific stage or type of good/service in its Table 1 of commercial hacking-market 
+false	cited:2026-09-03	measured	John Suffolk was the UK cyber agency's Global Head of Cyber Security, reporting to the Group CEO, as per the 'Following approval from the UK Governmen
+true	cited:2026-09-03	measured	A member of the Tribunal shall vacate office at the end of the period of five years beginning with the day of his appointment but shall be eligible fo
+true	cited:2026-09-03	measured	75% of imported gas lands through a single pipeline, the Langeled.
+false	cited:2026-09-03	measured	The specific RAF officers shot down and captured during the 1991 Gulf War are not named in the provided corpus context. The context discusses the gene
+true	cited:2026-09-03	measured	A category authorisation displaces the normal rule that individual authorisations are subject to judicial approval.
+false	cited:2026-09-03	measured	Approximately 6,000 reserves were mobilised for Operation TELIC in 2003.
+true	cited:2026-09-03	measured	The three tenets of land doctrine that articulate the philosophy of land forces are the manoeuvrist approach, the combined arms approach, and mission 
+false	cited:2026-09-03	measured	No specific Chinese company is identified in the provided corpus context as the owner of British Steel. The context discusses Chinese investment in th
+true	cited:2026-09-03	measured	Information advantage is defined as the credible advantage gained through the continuous, adaptive, decisive and resilient employment of information a
+false	cited:2026-09-03	measured	The four positions along the 'continuum of competition' are cooperation, rivalry, confrontation, and armed conflict.
+true	cited:2026-09-03	measured	King Charles III serves as sovereign for 15 members.
+true	cited:2026-09-03	measured	The UK-US Data Access Agreement came into use in October 2022.
+true	cited:2026-09-02	measured	GCHQ recruited 397 staff in 2020/21, which is below the target of 859.
+true	cited:2026-09-02	measured	MI5 recruited 726 staff in 2023/24 against a target of 797.
+true	cited:2026-09-02	measured	27 individuals have been arrested on suspicion of being a member of National Action since its proscription.
+true	cited:2026-09-02	measured	No, JDP 0-01 does not add an 'undersea' domain to the usual five operational domains (maritime, land, air, space, and cyberspace). The corpus context 
+true	cited:2026-09-02	measured	The 2024/25 annual budget allocation for the financial year was £15.9 million.
+true	cited:2026-09-02	measured	Total staff 25
+true	cited:2026-09-02	measured	NATO's new capability targets were agreed upon on 5 June 2025.
+true	cited:2026-09-02	measured	The Defence Estate Optimisation (DEO) Programme is a £5.1 billion portfolio covering approximately 80 projects in the UK.
+true	cited:2026-09-02	measured	The remainder of the UK domestic terrorist threat is driven almost exclusively by Extreme Right-Wing Terrorism (ERWT), which amounts to approximately 
+true	cited:2026-09-02	measured	The five terrorist attacks in the UK in 2017 are estimated to have cost up to £172 million in direct costs.
+true	cited:2026-09-02	measured	By 2008/09, MI5's effort allocated to all its work against Hostile State Activity was 3%.
+false	cited:2026-09-02	measured	In up to 80% of cases, lone actors broadcast their intent to carry out an attack.
+true	cited:2026-09-02	measured	The ISC's (I think you mean Committee's) own committee running budget provisionally set at £1.84 million for the 2022/23 financial year, but it was la
+false	cited:2026-09-02	measured	Applications for communications data (CD) increased by 31.5% from the end of 2020 (OCDA's first full year) to the end of 2024.
+false	cited:2026-09-02	measured	Records relating to interception warrants must be kept centrally retrievable for at least three years.
+false	cited:2026-09-02	measured	AJP-3 recognizes four 'natural environments' as recognized within its framework.
+false	cited:2026-09-02	measured	The 1907 conference resulted in 13 conventions and one declaration.
+true	cited:2026-09-02	measured	There were 16 states that sent representatives to the 1864 Geneva conference to draw up the Convention for the Amelioration of the Condition of the Wo
+true	cited:2026-09-02	measured	JDP 01 does not explicitly name a specific officer as 'the military strategic commander.' The provided excerpts refer to a 'Joint Force Commander' (JF
+true	cited:2026-09-02	measured	The Ranger Regiment badge takes its inspiration and spirit from the Peregrine Falcon.
+true	cited:2026-09-02	measured	The patrol upskilled medics can deliver a high level of first aid within the first ten minutes of an incident.
+true	cited:2026-09-02	measured	The ISR process uses the TCPED acronym for its five-step process: Task, Collect, Process, Exploit, and Disseminate.
+false	cited:2026-09-02	measured	Defence's fundamental purpose is to protect the people of the UK, prevent conflict, and be ready to fight enemies. To meet national ambition and to pr
+true	cited:2026-09-02	measured	If isolated personnel are not recovered within the first two hours, the recovery probability drops to about 25%.
+true	cited:2026-09-02	measured	The Purdue model may act as a helpful reference model for this part of the design process.
+false	cited:2026-09-02	measured	Admin Corp splits its systems into at least three network zones: Business, Process, and Safety.
+false	cited:2026-09-02	measured	NCSC recommends storing your most important logs for at least 6 months.
+true	cited:2026-09-02	measured	Over 1.2 million phishing campaigns have been removed by the Takedown Service.
+false	cited:2026-09-02	measured	This year, the IM team received 2,005 reports, an increase of almost 64% from last year's 1,226. Of these, 371 were deemed serious enough to be handle
+false	cited:2026-09-02	measured	Human working memory capacity is estimated at around seven plus or minus two items, based on the cited note.
+true	cited:2026-09-02	measured	The UK cyber security sector was worth £10.5 billion this year, with a growth rate of approximately 3%.
+false	cited:2026-09-02	measured	A quarter of those issued call-up notices for the 2003 mobilisation did not report for service.
+false	cited:2026-09-02	measured	One government interviewee suggested that open source investigation funding might be as low as 1% relative to classified sources.
+false	cited:2026-09-02	measured	Europe could risk losing up to USD1.3 trillion in lost defence investment over the next decade if countries delay increasing spending toward the 3.5% 
+true	cited:2026-09-02	measured	European NATO members' average defence spending as a percentage of GDP in 2025 was 2.1%.
+false	cited:2026-09-02	measured	The Defence Nuclear Enterprise is expected to consume a significant but unspecified share of total UK capital investment. Specific figures or percenta
+true	cited:2026-09-02	measured	The Commonwealth comprises 56 independent nations and accounts for roughly 32% of the global population.
+false	cited:2026-09-02	measured	China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point C power station.
+false	cited:2026-09-02	measured	At least eight NATO states had standalone cyber commands or services within their militaries by 2018, as cited in a 2022 study referenced in this pape
+false	cited:2026-09-02	measured	The provided corpus context does not explicitly name any four states as having expressed support for 'general interest countermeasures' in cyberspace.
+true	cited:2026-09-02	measured	Approximately 900 Grizzly 450 quad bikes are used as light transport for food, water and ammunition to the front line in difficult to access areas or 
+false	cited:2026-09-02	measured	Pillar (ii) - Strength Abroad begins on page [264c75d8c6c8273046a68d9b56dc1a6b78c9da37ffebe6f7540b666e0879d533].
+true	cited:2026-09-02	measured	The UK welcomed 152,200 Ukrainian refugees in 2022 (seventh most in the world).
+true	cited:2026-09-02	measured	MI5 recruited 625 staff in 2022/23, against a target of 602.
+true	cited:2026-09-02	measured	There were 3,209 staff of SCS grade as of 31 March 2017.
+false	cited:2026-09-02	measured	The Single Intelligence Account's capital spending outturn for 2016/17 is not directly provided in the given corpus context. The corpus contains multi
+false	cited:2026-09-02	measured	There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023.
+false	cited:2026-09-02	measured	The provided corpus context does not contain a specific figure or number stating how many 'Time/Date' communications data errors in 2021 were attribut
+false	cited:2026-09-02	measured	Novices rely on analytical thinking until they become more expert.
+false	cited:2026-09-02	measured	A unit usually contains three to five sub-units.
+false	cited:2026-09-02	measured	The physical component of fighting power comprises five elements: personnel, equipment, training, collective performance, sustainability, and readines
+true	cited:2026-09-02	measured	C2 systems and organisations must offer a variety of ways of operating that can mitigate hostile efforts to disrupt them.
+true	cited:2026-09-02	measured	Adversaries can employ electronic surveillance methods that search for command posts, making them vulnerable to attack.
+false	cited:2026-09-02	measured	The C2 organizational approach where organizations have no interaction but are aware of each other's presence is described as 'Consultation' — specifi
+true	cited:2026-09-02	measured	There are now 358 cyber security companies right across the UK (up 12% on last year), who are licenced to deliver Cyber Essentials.
+false	cited:2026-09-02	measured	The legal controls that apply to 'Vulnerability discovery' in the commercial hacking market include anti-hacking laws and copyright infringement laws.
+false	cited:2026-09-02	measured	The report's table of commercial hacking-market goods and services does not explicitly define or categorize 'Digital forensics' as a specific stage in
+true	cited:2026-09-02	measured	Latvia reintroduced conscription in 2023.
+false	cited:2026-09-02	measured	The report provides an estimate of Russian main battle tank losses as unrecoverable (lost) between February 2022 and June 2025, but the specific numer
+false	cited:2026-09-02	measured	There is no explicit count of how many of the Strategic Defence Review's recommendations the government agreed to carry out in the provided corpus con
+false	cited:2026-09-02	measured	We are to ensure that we are quicker and better at everything we do than our competitors and adversaries, across the entire organisation, not just the
+false	cited:2026-09-02	measured	Since March 2017, UK agencies and law enforcement disrupted 39 late-stage terrorist plots in the UK.
+false	cited:2026-09-02	measured	150 mm
+false	cited:2026-09-02	measured	There is no explicit number provided in the corpus context for how many Challenger 2 tanks are planned to be upgraded to Challenger 3 by 2027. The tex
+true	cited:2026-09-02	measured	Around 470 are in service.
+true	cited:2026-09-02	measured	The standard-issue SA80 assault rifle uses the 5.56×45mm NATO cartridge.
+true	cited:2026-09-02	measured	Ebrahim Raisi was elected President of Iran in 2021.
+true	cited:2026-09-02	measured	The Islamic Republic of Iran was established in 1979.
+true	cited:2026-09-02	measured	Since the beginning of 2022, MI5 has thwarted at least 15 attempts at murder or kidnap against British nationals or UK-based individuals by the Irania
+false	cited:2026-09-02	measured	BuzzFeed News published the results of an investigation that uncovered 14 deaths in the UK linked to Russian business figures and British individuals 
+false	cited:2026-09-02	measured	The 2006 event cited by the Intelligence Community's Russia report as the moment Russia moved from potential partner to established threat is the murd
+true	cited:2026-09-02	measured	The Economic Crime (Transparency and Enforcement) Act 2022 received Royal Assent on 15 March 2022.
+true	cited:2026-09-02	measured	The Committee's budget for the 2022/23 financial year was reduced to £1,635 million, despite assurances that it would receive the full allocation of £
+true	cited:2026-09-02	measured	The Committee's budget for the 2017/18 financial year was £1,608,000.
+true	cited:2026-09-02	measured	A total of 6,101 directed surveillance authorisations were made in 2023 across LEAs, WPAs, local authorities and prisons.
+false	cited:2026-09-02	measured	The Office for Communications Data Authorisations merged with the Investigatory Powers Commissioner's Office (IPCO) on 1 March 2024.
+true	cited:2026-09-02	measured	A total of 5,817 directed surveillance authorisations were granted in 2022 across LEAs, WPAs, local authorities, and prisons.
+true	cited:2026-09-02	measured	UKIC reported 82 errors in 2022.
+false	cited:2026-09-02	measured	UKIC reported 55 errors in 2021.
+true	cited:2026-09-02	measured	A total of 5,745 directed surveillance authorisations (DSA) were made in 2021 across LEAs, WPAs, local authorities and prisons.
+true	cited:2026-09-02	measured	The Covert Human Intelligence Sources (Criminal Conduct) Act 2021 officially became law on 1 March 2021 with Royal Assent.
+false	cited:2026-09-02	measured	In 2021, IPCO carried out 450 inspections across all public authorities it oversees.
+false	cited:2026-09-02	measured	IPCO appointed 10 temporary Judicial Commissioners in 2020 in response to the coronavirus pandemic.
+false	cited:2026-09-02	measured	The Security Service is responsible for the protection of national security, particularly against threats from espionage, terrorism, and sabotage, as 
+true	cited:2026-09-02	measured	Under the urgent authorisation process for targeted interception warrants, a judge-like official (Judicial Commissioner) must be notified that the war
+true	cited:2026-09-02	measured	Deletions must take place at intervals no greater than monthly.
+true	cited:2026-09-02	measured	The penalty for unlawful interception is up to two years' imprisonment or an unlimited fine.
+true	cited:2026-09-02	measured	Under section 4 of the Investigatory Powers Act, interception occurs when a person performs a relevant act in relation to a telecommunication system t
+false	cited:2026-09-02	measured	The National Crime Agency (NCA) is listed as a relevant law enforcement agency that can issue targeted equipment interference warrants according to th
+false	cited:2026-09-02	measured	A targeted warrant (equipment interference or interception) may be renewed during the 30-day renewal period that ends the day before the warrant would
+false	cited:2026-09-02	measured	Under the Communications Data Code of Practice, applications to identify or confirm a journalist's source require approval from a Judicial Commissione
+true	cited:2026-09-02	measured	For the Competition and Markets Authority, the serious crime must relate to offences under section 188 of the Enterprise Act 2002.
+false	cited:2026-09-02	measured	A low or no reasonable expectation of privacy for the individuals in the dataset is the legal yardstick that allows spy agencies to treat the dataset 
+true	cited:2026-09-02	measured	An individual or category authorisation (other than an urgent one) lasts 12 months from the day it was granted, unless it is cancelled earlier.
+true	cited:2026-09-02	measured	An individual authorisation issued under the urgency procedure lasts for five working days after the day of issue if not renewed. If it is renewed, it
+false	cited:2026-09-02	measured	Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warrant'. A class BPD warrant authorises an intelligence service t
+true	cited:2026-09-02	measured	NATO identifies four recurring storylines or campaign themes that a crisis may shift between during its escalation and resolution: crisis response (to
+true	cited:2026-09-02	measured	The UK's 2022 defence strategy lists five types of operation: homeland, global foundation, persistent engagement, crisis response, and warfighting, wh
+false	cited:2026-09-02	measured	NATO refers to the five reasons a rival might hold back from attacking as the 'five principles of deterrence.'
+true	cited:2026-09-02	measured	The letter of promulgation for AJP-01 Edition F is dated December 2022.
+false	cited:2026-09-02	measured	The patrol's evacuation timeline exceeded the planning guideline of two hours to damage control resuscitation or surgery.
+true	cited:2026-09-02	measured	The document outlines three broad ways medical capability contributes to operational functions: (a) medical support to operate (maintaining force stre
+true	cited:2026-09-02	measured	The Medical Operating Concept was released on November 2022 and approved by the Integrated Concepts Board.
+true	cited:2026-09-02	measured	Joint Doctrine Publication 2-00 (4th Edition), dated August 2023, is promulgated as directed by the Chiefs of Staff.
+false	cited:2026-09-02	measured	The three categories of analytical confidence in the provided corpus context are 'measured', 'inferred', and 'ungrounded'. These are not explicitly na
+false	cited:2026-09-02	measured	Espionage is described as clandestine intelligence acquisition activity, typically conducted for or by a hostile intelligence service.
+false	cited:2026-09-02	measured	The UK's four enduring tenets of mission command, as described in JDP 0-01 (UK Defence Doctrine), are: 3.6.1. timely decision-making; 3.6.2. thorough 
+false	cited:2026-09-02	measured	The three ingredients of a unit's overall combat punch according to the land doctrine are conceptual, moral, and physical components of fighting power
+false	cited:2026-09-02	measured	JDP 0-20 identifies the four attributes of land forces as soldiers, presence, persistence, and adaptability.
+true	cited:2026-09-02	measured	The previous edition of the doctrine was published in 2014.
+false	cited:2026-09-02	measured	The UK has relied on non-specialist capabilities at unit level through to complex rescue packages involving dedicated Personnel Recovery (PR) assets, 
+false	cited:2026-09-02	measured	The Joint Personnel Recovery Centre (JPRC) is located at Northwood.
+true	cited:2026-09-02	measured	The updated framework proposed in the corpus context is based on the 'assess, diagnose, approach, project, and tune' (ADAPT) functions as a five-step 
+false	cited:2026-09-02	measured	In really messy, unpredictable situations (chaotic or complex operating environments), the recommended iterative approach is to adopt a 'try-it-and-se
+true	cited:2026-09-02	measured	Coalition partners devolve a defined level of their authority and autonomy to a single authority to integrate decision-making and actions towards the 
+true	cited:2026-09-02	measured	When board-level sign-offs become rubber-stamp theatre — when delegated status labels explicitly mark closures as 'delegated' rather than operator-rev
+true	cited:2026-09-02	measured	The organisation must have appropriate management policies, processes, and procedures in place to govern its approach to the security of network and i
+true	cited:2026-09-02	measured	Over 13,000 organisations are part of the free Early Warning service by year end.
+true	cited:2026-09-02	measured	The global IT outage that prompted the NCSC to issue guidance and warn of an increase in phishing and scam emails occurred in July, likely referring t
+true	cited:2026-09-02	measured	Organisations implementing the Cyber Essentials controls are 92% less likely to make a cyber insurance claim.
+false	cited:2026-09-02	measured	The front cover image was created using an image generator powered by artificial intelligence (AI), with prompts that were amended to incorporate them
+false	cited:2026-09-02	measured	The NCSC's Early Warning service had sent 34 million notifications to its members by the end of August 2022.
+false	cited:2026-09-02	measured	Admin Corp manufactures Adminox, a highly volatile, refined form of administrative paperwork used in their plant.
+true	cited:2026-09-02	measured	The NCSC sorts its system-security advice into at least three main buckets that correspond to different stages or layers of defense against cyber oper
+false	cited:2026-09-02	measured	The NCSC offers two approaches for determining if a cloud service is secure enough to use.
+false	cited:2026-09-02	measured	The NCSC recommends storing the most important logs for at least 6 months.
+false	cited:2026-09-02	measured	The NCSC's '10 Steps to Cyber Security' guidance breaks organisational protection into 10 components.
+false	cited:2026-09-02	measured	A government or paid attacker route to a non-sandboxed tool requires explicit authorisation that is profiled as restricted entitlements (e.g., keychai
+false	cited:2026-09-02	measured	The researchers conducted 42 interviews with victims of ransomware attacks and subject matter experts as part of producing the ransomware report.
+false	cited:2026-09-02	measured	It is not specified in the provided corpus how many of the UK's part-time military volunteers are women, nor is there a direct figure or estimate prov
+false	cited:2026-09-02	measured	The average recruitment time for the Army Reserve is 209 days.
+false	cited:2026-09-02	measured	A small drone-like weapon described as a 'loitering munition' in this report is typically in the range of tens to hundreds of grams, as loitering muni
+false	cited:2026-09-02	measured	The British Army had four air defence regiments before the task was downgraded to a joint headquarters function.
+false	cited:2026-09-02	measured	The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithuania in May 2025.
+false	cited:2026-09-02	measured	About 53% of the over USD245.66 billion contracted since February 2022 went to European systems.
+false	cited:2026-09-02	measured	Britain currently has four nuclear-powered ballistic missile submarines (SSBNs) in service that are capable of firing nuclear missiles, specifically t
+false	cited:2026-09-02	measured	China's stated goal is to become a technological and economic superpower internationally, which aligns with the idea of being a fully developed and po
+false	cited:2026-09-02	measured	The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by London, with its GDP being comparable to that of Poland and
+false	cited:2026-09-02	measured	No Chinese company is identified in the provided corpus context as the owner of British Steel. The context discusses Chinese investment in the UK's Ci
+false	cited:2026-09-02	measured	The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010.
+false	cited:2026-09-02	measured	Cyber operations are often characterized as '90 percent espionage and 10 percent hacking'.
+false	cited:2026-09-02	measured	It is noted that 'you can't cyber your way across a river'.
+false	cited:2026-09-02	measured	Four out of the five cyber operations conducted by Russia in Ukraine between 2014 and 2022 produced no measurable strategic value.
+false	cited:2026-09-02	measured	The UK military refers to its new plan for maintaining military presence and readiness overseas, without entering actual combat or war, as part of its
+false	cited:2026-09-02	measured	The UK government's Integrated Review of Security, Defence, Development and Foreign Policy was published on 16 March 2021.
+true	cited:2026-09-02	measured	Table 1 identifies 17 categories of cybersecurity vulnerabilities for civil nuclear facilities.
+false	cited:2026-09-02	measured	The EU does not have a single, explicitly named 'tool' described in the provided corpus context as specifically designed to allow the bloc to 'hit bac
+false	cited:2026-09-02	measured	There is no explicit mention in the provided corpus context that any specific states or entities teamed up to take down the hacking group behind the C
+false	cited:2026-09-02	measured	The Committee's 2021/22 budget was not fully funded from the start of the year. At the beginning of the 2021/22 financial year, the Committee received
+true	cited:2026-09-02	measured	The provided corpus context does not contain any explicit statements about Iran's population. There are no cited corpus chunks that provide Iran's pop
+true	cited:2026-09-02	measured	The annual budget allocation for the financial year 2024/25 is £15.9 million.
+true	cited:2026-09-02	measured	Stuxnet caused physical damage to centrifuges at the Natanz nuclear facility, but there is no evidence in the corpus that it caused a reactor meltdown
+false	cited:2026-09-02	measured	We will commit to £15bn investment in the sovereign warhead programme this Parliament.
+true	cited:2026-09-02	measured	By 2008/09, 3% of MI5's effort was allocated to all its work against Hostile State Activity.
+false	cited:2026-09-02	measured	In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack.
+true	cited:2026-09-02	measured	From CTP's policing statistics, 93% of the people they deal with in the ERWT space are male.
+true	cited:2026-09-02	measured	The Committee held 35 full Committee meetings during the period covered by this report.
+false	cited:2026-09-02	measured	The OCDA annual budget allocation for 2021/22 is £9.8 million (£8.4 million RDEL and £1.4 million CDEL).
+false	cited:2026-09-02	measured	Section 110 of the Data Protection Act 2018 provides the national-security exemption that allows disclosure of personal data where it is required for 
+false	cited:2026-09-02	measured	AJP-3 recognizes four 'natural environments'.
+true	cited:2026-09-02	measured	General Yoffe's division advanced 60 miles in ten hours.
+ok  	superconductor/zzscratch	40.641s

@@ -47,6 +47,23 @@ type Claim struct {
 	// (measured / unknown / unverified) without the claim's own, pre-existing meaning changing underneath
 	// it. Nil when the claim has no such citation — the ordinary case, and the zero value.
 	UnverifiedCitations []string
+	// CitationWithheld is D-40's mechanism-independent wire reframe (docs/07-APP-API.md §4 rev 4,
+	// RETIRING the rev-3 closed-set `DowngradeReason` string this field replaces): true on a
+	// `class=ungrounded` claim that carried an ATTEMPTED citation — model-supplied or product-
+	// upgrade-attached — which ANY product-side mechanism (frame/projection/adjunct, the base support
+	// veto, class-token closure, the absence cap, or any mechanism found later) declined to let stand
+	// as `measured`. Asserts PRESENCE ONLY, never WHICH mechanism or why (docs/04 #5) — false/absent is
+	// the ordinary case: either the claim is still `measured`, or it was refused for a reason that is
+	// not an attempted-citation withholding (an entity-guard/content-floor mismatch, or a claim the
+	// model never attempted to cite at all — B7's own target, unchanged).
+	//
+	// DUAL-PURPOSE, same idiom as Class above (the input claims AssembleAnswer/AssembleReport receive
+	// are the model's PROPOSAL; the emitted claims they return are the DECIDED result): on an input
+	// claim this is attribute()'s own candidate HINT for an uncited claim its upgrade path could not
+	// attach a citation to, or capped one it did attach (cmd/scd/attribute.go, door 2); on an emitted
+	// claim it is the FINAL verdict, set only when the claim was actually downgraded
+	// (services/agent/answer.go).
+	CitationWithheld bool
 }
 
 // KnownSet is the union of every VALID id across every id space in play. The caller supplies it

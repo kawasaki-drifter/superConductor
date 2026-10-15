@@ -121,6 +121,71 @@ directions gated: throttle must not restart, and Down must.**
 
 ---
 
+## L0.2a — Model-server-unresponsive classification (amendment, `24SERVE-P1`) → `core/supervisor`
+
+*Added 2026-10-14, reopening the frozen L0.2 signature above (`docs/06-AUDIT.md` §3; reason recorded in the
+Change log). `24SERVE-P1` (`OPEN-FINDINGS.md`, HIGH for dogfood, operator word 2026-10-14 09:16 "Can I have
+options 2 and 3?"): measured 2026-10-14 07:11–09:07, a foreign job on the host's shared Ollama left
+generation wedged for ~2h while a normal canary probe of **`scd`'s own liveness** kept reporting fine — the
+finding's own words: "`supervisor.Classify` sees only what `probe.json`/the target report and neither probes
+Ollama." The gap `Classify` cannot see today: `CanaryOK` is computed over **scd's own canary response**
+(L0.1 above), which says nothing about whether the SEPARATE model-server process scd depends on is itself
+responsive. A wedged shared Ollama can coexist with `CanaryOK=true` — exactly the measured incident.*
+
+**This unit is the VERDICT only.** `24SERVE-P1`'s own text splits into (a) the classification below and (b)
+"Restart model server," a Recovery lifeboat lever — out of scope here: it is SwiftUI (Track B, `docs/00` §6,
+not loop work) and it structurally depends on `24SERVE-P2` (an appliance-OWNED Ollama instance) existing
+first, because a lever must never kickstart a process it does not own (today that would be the operator's
+own host-shared `ollama serve`). "A lever needs a verdict" (`ops/conductor/ADDENDUM.md`'s MODEL SERVER pin)
+— this amendment is that verdict, nothing more. **`repair.Select`'s response to the new class is explicitly
+NOT gated here** (see Holes) — it is additive-only below precisely so this can land without touching it.
+
+```go
+package supervisor
+
+// Signal gains one field. ModelServerDown is a SEPARATE probe from CanaryOK: scd's own canary can hold
+// (the service answers) while the model server it depends on is independently wedged — the measured
+// incident. Zero-value false preserves every existing Signal literal's classification unchanged (additive,
+// not a redefinition of CanaryOK) — gates/heal's and gates/superd's own already-accepted `healthy` fixtures
+// construct Signal without this field and must keep classifying Healthy.
+type Signal struct {
+	Live            bool
+	CanaryOK        bool
+	ThermalPressure bool
+	ModelServerDown bool // NEW: a budgeted direct probe of the model server itself failed (24SERVE-P1)
+}
+
+const (
+	Healthy              Class = iota
+	Down
+	DegenerateByThrottle
+	ModelServerUnresponsive // NEW: CanaryOK held, but the model server's own probe did not (24SERVE-P1)
+)
+
+// Classify's amended rule: CanaryOK held AND ModelServerDown ⇒ ModelServerUnresponsive, never Healthy —
+// the one case this amendment exists to add. CanaryOK held AND !ModelServerDown ⇒ Healthy, UNCHANGED (every
+// existing caller that never sets ModelServerDown keeps classifying exactly as before). !CanaryOK is
+// UNCHANGED in every branch — ModelServerDown is not consulted there; a canary that has already failed
+// is already Down or DegenerateByThrottle on its own evidence, and this amendment adds no second path to
+// either.
+func Classify(s Signal) Class
+```
+
+**Frozen assertions (amendment):**
+
+| id | assertion |
+|---|---|
+| **G-L02d** | `Classify(Signal{Live:true, CanaryOK:true, ModelServerDown:true})` is `ModelServerUnresponsive` — never `Healthy`. This is the measured incident shape: the service's own canary holds while the model server it depends on does not. |
+| **G-L02e** (control) | `Classify(Signal{Live:true, CanaryOK:true, ModelServerDown:false})` is `Healthy` — proves the amendment is additive: a Signal that never sets the new field (every pre-existing caller, including `gates/heal`'s and `gates/superd`'s own already-accepted fixtures) classifies exactly as it did before this amendment landed. |
+| **G-L02f** | `Classify(Signal{Live:true, CanaryOK:false, ModelServerDown:true, ThermalPressure:true})` is `DegenerateByThrottle`, not `ModelServerUnresponsive` — `ModelServerDown` is not consulted once the canary has already failed; the pre-existing throttle/down classification is undisturbed. |
+
+**Forbidden:** a `Classify` that returns `Healthy` when `CanaryOK=true, ModelServerDown=true` (reproduces the
+measured incident: the heal loop reports fine while every answer hangs forever); a `Classify` that changes
+the result for ANY Signal literal that does not set `ModelServerDown` (a regression to the already-accepted
+L0.2 behaviour, caught by G-L02e and transitively by `gates/heal`/`gates/superd` continuing to pass unmodified).
+
+---
+
 ## L0.3 — Repair broker: the allow-list is the *second* line → `core/repair-broker`
 
 *`docs/02` L0.3 · `docs/01` §5.4. The model emits a structured object whose `playbook_id` is a **schema enum**
@@ -391,6 +456,27 @@ health closure). **The mutant rule proves all four go red.**
   promotes and a failed one auto-reverts, both observed through `Active()`; the gate observes that effect, not
   the boundary. Same shape of hole as L0.2's classifier and L0.4's recorder — recorded so a move lands with a
   reason. **(L0.5 deterministic half authored `2026-07-20`; was previously "a later pass, not authored here".)**
+- **`repair.Select(ModelServerUnresponsive)` is deliberately NOT gated by the L0.2a amendment.** Today's
+  `Select` defaults to `Restart` for any class other than `DegenerateByThrottle` — so, unamended, it would
+  select `Restart` for the new class too, which restarts `scd` and does nothing for a wedged shared model
+  server (the same structurally-wrong remedy `docs/01` §5.2 already forbids for a throttle, for the same
+  reason: restarting the wrong thing does not fix the actual failure). This is a REAL gap, named, not
+  silently accepted — but the correct remedy (kickstart the appliance's OWN model-server agent) does not
+  exist to select YET: it depends on `24SERVE-P2` landing first (`ops/conductor/ADDENDUM.md`'s MODEL SERVER
+  pin, "a lever needs a verdict... P2 before P1 because the lever is only safe against a process we own").
+  Pinning "not Restart" now without a real alternative to name would force the builder to invent a
+  placeholder `PlaybookID` speculatively, ahead of the lever's own design. The follow-on unit that gates
+  `Select`'s actual response — once `24SERVE-P2` exists and the lever's mechanism is decided — owns this.
+- **`24SERVE-P1`'s own probe mechanism (how `scd` learns `ModelServerDown`) is specified at the wire, in
+  `gates/posture`'s own amendment, not here.** This unit gates the classification logic in isolation
+  (`Classify` is a pure function over `Signal`); it does not gate how `Signal.ModelServerDown` gets set in
+  production — that is `cmd/superd`'s observe step, same "logic vs. wiring" split `gates/heal` vs.
+  `gates/superd` already draws for `CanaryOK`/`ThermalPressure`. Wiring `scd`'s probe result through to
+  `superd`'s `probe.json` (so the real heal loop, not just `/v1/posture`, sees it) is a NAMED HOLE, not
+  gated by this round: no production writer of `probe.json` exists yet for ANY field (`core/supervisor`'s
+  own doc comment on `Canary`: the real golden-answer probe against a live model is LIVE, L0.6-adjacent),
+  so requiring this amendment to also build that channel would be scope beyond the verdict this pin asked
+  for. A future unit gates that wiring once it exists.
 
 ## Change log
 
@@ -402,3 +488,4 @@ table was not.*
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-10-14 | Added L0.2a: `Signal.ModelServerDown` + `Class.ModelServerUnresponsive`, additive to the frozen L0.2 `Classify` signature (G-L02d/e/f, RED at authoring — the field and const do not exist on `core/supervisor` yet). `repair.Select`'s response to the new class explicitly deferred (Holes). | `24SERVE-P1` (OPEN-FINDINGS.md, HIGH for dogfood, operator word 2026-10-14 09:16 "Can I have options 2 and 3?"), the verdict half, ranked after `24SERVE-P2` per `ops/conductor/ADDENDUM.md`'s MODEL SERVER pin — arc slot 2, "keep the builder fed" (only one RED/builder-actionable unit existed at session start: `gates/model-server-isolation`; `gates/grounding-frame-clause-boundary`'s FCB-5/FCB-6 was mid-build, uncommitted, not waiting). |

@@ -17,8 +17,10 @@ import pathlib
 p = pathlib.Path("cmd/scd/verbs.go")
 src = p.read_text()
 
-old = '\texplanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines)\n'
-new = ('\texplanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines)\n'
+old = ('\texplanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines, back,\n'
+       '\t\trequest, e.composeFunc(ctx, model))\n')
+new = ('\texplanation := agent.AssembleExplanation(explainProposedTexts(proposed), rep.Lines, back,\n'
+       '\t\trequest, e.composeFunc(ctx, model))\n'
        '\tfor i := range explanation.Body {\n'
        '\t\texplanation.Body[i].State = agent.SpanMeasured\n'
        '\t}\n')

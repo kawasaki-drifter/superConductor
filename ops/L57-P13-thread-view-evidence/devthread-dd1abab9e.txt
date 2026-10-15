@@ -1,0 +1,16 @@
+Q: What is the L129A1?
+  65.3s sent_thread=- returned_thread=1cf1463d kind=answer class=ungrounded refused=5
+   [summary factual/measured c=1] The L129A1 is a designated marksman rifle with an in-line Magnum Universal Night Sight.
+   [summary factual/measured c=1] It uses 7.62×51mm NATO ammunition and is part of the LMT MWS MARS-H L129A1, L129A2 system.
+   [summary factual/unknown c=0] Some aspects of this question could not be fully verified against the corpus; see the gaps marked below.
+   [body factual/measured c=1] The L129A1 is a designated marksman rifle equipped with an in-line Magnum Universal Night Sight providing night-time capability.
+   [body factual/measured c=1] The L129A1 uses 7.62×51mm NATO ammunition and is part of the LMT MWS MARS-H L129A1, L129A2 system.
+   [body factual/unverified c=1] L129A1 is issued to sniper pairs for use by the spotter.
+   [body factual/unverified c=1] L129A1 is fitted with a L17A2 scope (Schmidt & Bender 3-12x50).
+   [body factual/unverified c=1] L129A1 is usually fitted with a suppressor.
+   [body factual/unverified c=1] L129A1 has been issued since 2010 to augment long-range firepower of infantry sections.
+   [body factual/unverified c=1] L129A1 is equipped with a 6x48 ACOG optical sight.
+   [body connective/measured c=2] The measured facts above are drawn directly from the cited corpus material.
+Q: What cartridge does it use?
+  9.8s sent_thread=1cf1463d returned_thread=1cf1463d kind=answer class=ungrounded refused=1
+   [body factual/unverified c=1] The L129A1 uses the 7.62×51mm NATO cartridge.

@@ -1,0 +1,192 @@
+[
+ {
+  "n": 1,
+  "claim": "L22A2 is used by dog handlers.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=6/5 | FACT: L22A2 is used by dog handlers. | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || "
+ },
+ {
+  "n": 7,
+  "claim": "New weapon system will have up to four variants.",
+  "why": "frame(missing=[likely]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=7/7 | FACT: New weapon system will have up to four variants. | UNIT: [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with u || "
+ },
+ {
+  "n": 8,
+  "claim": "L22A2 is a shortened carbine variant.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=5/5 | FACT: L22A2 is a shortened carbine variant. | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || "
+ },
+ {
+  "n": 12,
+  "claim": "The new weapon system will have up to four variants.",
+  "why": "frame(missing=[likely]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: The new weapon system will have up to four variants. | UNIT: [275] The new weapon system will consist of a rifle using a common lower receiver group and a variable upper receiver group based on role, likely of a conventional layout rather than a bullpup, with u || "
+ },
+ {
+  "n": 13,
+  "claim": "The L22A2 is used by dog handlers.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=6/5 | FACT: The L22A2 is used by dog handlers. | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || "
+ },
+ {
+  "n": 15,
+  "claim": "A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews and dog handlers.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=14/13 | FACT: A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews  | UNIT: [7][27] A shortened carbine variant, the L22A2, is used primarily by vehicle and helicopter crews for self-defence and by dog handlers. || "
+ },
+ {
+  "n": 17,
+  "claim": "The NCSC engages with industry to better understand vulnerabilities in their systems.",
+  "why": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=6/7 | FACT: The NCSC engages with industry to better understand vulnerabilities in their systems. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || "
+ },
+ {
+  "n": 18,
+  "claim": "The NCSC shares information about threats they may face with industry.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=8/8 | FACT: The NCSC shares information about threats they may face with industry. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || "
+ },
+ {
+  "n": 19,
+  "claim": "The NCSC's key tasks include engaging with industry.",
+  "why": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=4/6 | FACT: The NCSC's key tasks include engaging with industry. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || "
+ },
+ {
+  "n": 20,
+  "claim": "The NCSC's role includes defending the UK from cyber-attacks.",
+  "why": "frame(missing=[may]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=4/6 | FACT: The NCSC's role includes defending the UK from cyber-attacks. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || "
+ },
+ {
+  "n": 21,
+  "claim": "The NCSC is concerned about China's ambitions to steal IP.",
+  "why": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=7/7 | FACT: The NCSC is concerned about China's ambitions to steal IP. | UNIT: In July 2019, the Chief Executive Officer of the NCSC told the Committee: ' In our role trying to defend the UK from cyber-attacks, China's ambitions to steal IP is one of the principal things that we || "
+ },
+ {
+  "n": 22,
+  "claim": "M82A1 is mentioned.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=1/2 | FACT: M82A1 is mentioned. | UNIT: The British Army uses the M82A1 under the L135A1 Long Range Precision Anti-Structure (LRPAS) Rifle designation. || "
+ },
+ {
+  "n": 23,
+  "claim": "L22A2 is mentioned.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=2/2 | FACT: L22A2 is mentioned. | UNIT: | SA80 L85A2, L85A3, L22A2 | United Kingdom | Assault rifle (L85A2/A3) Carbine (L22A2) | 5.56\u00d745mm NATO | Standard issue assault rifle, known as the SA80. || "
+ },
+ {
+  "n": 24,
+  "claim": "ASR belongs on the ANE.",
+  "why": "frame(missing=[could]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=4/3 | FACT: ASR belongs on the ANE. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and"
+ },
+ {
+  "n": 25,
+  "claim": "v1's CV path could not convert to ANE.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=7/6 | FACT: v1's CV path could not convert to ANE. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and"
+ },
+ {
+  "n": 26,
+  "claim": "v1's CV path contended with the reason model.",
+  "why": "frame(missing=[could]) ; entailer-alone(label=1,p=0.87,ok=true) ; overlap=6/6 | FACT: v1's CV path contended with the reason model. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and"
+ },
+ {
+  "n": 27,
+  "claim": "v1's CV path is absent from v2 on resource grounds.",
+  "why": "frame(missing=[could]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: v1's CV path is absent from v2 on resource grounds. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and"
+ },
+ {
+  "n": 28,
+  "claim": "v1's CV path is absent from v2 on scope grounds.",
+  "why": "frame(missing=[could]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: v1's CV path is absent from v2 on scope grounds. | UNIT: This is why ASR belongs on the ANE and why v1's CV path \u2014 which could not convert to ANE and"
+ },
+ {
+  "n": 32,
+  "claim": "Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=10/10 | FACT: Drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. | UNIT: Operation SPIDER'S WEB, the Ukrainian kinetic attack on the Olenya base in June 2025, demonstrated that drone strikes and Electronic Warfare (EW) can burst A2/AD security bubbles. || "
+ },
+ {
+  "n": 34,
+  "claim": "Russia continues to invest in and test hypersonic missiles and underwater drones.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=8/8 | FACT: Russia continues to invest in and test hypersonic missiles and underwater drones. | UNIT: Despite the shock of this strike, Russia continues to invest in and test hypersonic missiles and underwater drones, alongside submarines and surface vessels. || "
+ },
+ {
+  "n": 37,
+  "claim": "Approximately 6,000 reserves were mobilised for Operation TELIC in 2003.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=6/7 | FACT: Approximately 6,000 reserves were mobilised for Operation TELIC in 2003. | UNIT: However, even mobilising approximately 6,000 reserves for Operation TELIC in 2003 caused problems, with inadequate notice || "
+ },
+ {
+  "n": 38,
+  "claim": "In up to 80% of cases, lone actors broadcast their intent to carry out an attack.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=12/10 | FACT: In up to 80% of cases, lone actors broadcast their intent to carry out an attack. | UNIT: However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful || "
+ },
+ {
+  "n": 42,
+  "claim": "NCSC recommends storing your most important logs for at least 6 months.",
+  "why": "frame(missing=[can]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=11/10 | FACT: NCSC recommends storing your most important logs for at least 6 months. | UNIT: It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. || "
+ },
+ {
+  "n": 43,
+  "claim": "One government interviewee suggested that open source investigation funding might be as low as 1% relative to classified sources.",
+  "why": "frame(missing=[may]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=17/15 | FACT: One government interviewee suggested that open source investigation funding might be as lo | UNIT: Assigning values to these questions is difficult, but one government interviewee suggested that funding for open source investigation may be as little as 1% relative to classified sources, while the p || "
+ },
+ {
+  "n": 44,
+  "claim": "China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point C power station.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=12/15 | FACT: China General Nuclear Power Corp (CGN) originally held a 33.5% stake in the Hinkley Point  | UNIT: Chinese investment in the former has included China General Nuclear Power Corp (CGN)'s original 33.5 per cent stake in the Hinkley Point C power station, for which CGN has now ceased additional fundin || "
+ },
+ {
+  "n": 46,
+  "claim": "There were 131 errors relating to surveillance, property interference, TEI, and CHIS (including relevant sources) reported during 2023.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=8/8 | FACT: There were 131 errors relating to surveillance, property interference, TEI, | UNIT: - 13.16 As set out in table 13.3, there were 131 errors relating to surveillance, property interference, TEI, || pass ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=7/7 | FACT: CHIS (including relevant sources) reported during 2023. | UNIT: CHIS (including relevant sources) reported during 2023. || "
+ },
+ {
+  "n": 51,
+  "claim": "In 2021, IPCO carried out 450 inspections across all public authorities it oversees.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.97,ok=true) ; overlap=10/11 | FACT: In 2021, IPCO carried out 450 inspections across all public authorities it oversees. | UNIT: IPCO carried out 450 inspections across all public authorities in 2021, using a mix of remote and in-person activity appropriate to the organisation under review. || "
+ },
+ {
+  "n": 52,
+  "claim": "The Security Service is responsible for the protection of national security, particularly against threats from espionage, terrorism, and sabotage, as ",
+  "why": "frame(missing=[shall]) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=21/24 | FACT: The Security Service is responsible for the protection of national security, particularly  | UNIT: - (2) The function of the Service shall be the protection of national security and, in particular, its protection against threats from espionage, terrorism and sabotage, from the activities of agents  || "
+ },
+ {
+  "n": 55,
+  "claim": "Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warrant'. A class BPD warrant authorises an intelligence service t",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=34/20 | FACT: Part 7 provides for two types of warrant: a 'class BPD warrant' and a 'specific BPD warran | UNIT: 3.3 Section 200(3) describes the two types of warrant provided for by Part 7: a 'class BPD warrant' authorising an intelligence service to retain, or to retain and examine, BPDs that fall within a cla || "
+ },
+ {
+  "n": 57,
+  "claim": "The patrol's evacuation timeline exceeded the planning guideline of two hours to damage control resuscitation or surgery.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.91,ok=true) ; overlap=7/12 | FACT: The patrol's evacuation timeline exceeded the planning guideline of two hours to damage co | UNIT: However, due to the geographical distance of the patrol, the time to reach the Role 2 exceeds the planning guideline of two hours to damage control resuscitation/ surgery. || "
+ },
+ {
+  "n": 60,
+  "claim": "The NCSC recommends storing the most important logs for at least 6 months.",
+  "why": "frame(missing=[can]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=10/9 | FACT: The NCSC recommends storing the most important logs for at least 6 months. | UNIT: It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. || "
+ },
+ {
+  "n": 61,
+  "claim": "The researchers conducted 42 interviews with victims of ransomware attacks and subject matter experts as part of producing the ransomware report.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=12/14 | FACT: The researchers conducted 42 interviews with victims of ransomware attacks and subject mat | UNIT: - Semi-structured interviews : The primary dataset for the paper is based on 42 semi-structured interviews with victims of ransomware attacks and with subject matter experts from across the ransomware || "
+ },
+ {
+  "n": 62,
+  "claim": "The average recruitment time for the Army Reserve is 209 days.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=7/7 | FACT: The average recruitment time for the Army Reserve is 209 days. | UNIT: despite improvements, the average recruitment time for the Army Reserve is 209 days. || "
+ },
+ {
+  "n": 63,
+  "claim": "The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithuania in May 2025.",
+  "why": "adjunct(fronted=true,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=13/13 | FACT: The German 45th Armoured Brigade was inaugurated as a permanently stationed force in Lithu | UNIT: Germany, for instance, in May 2025 inaugurated its 45th Armoured Brigade (designated 'Brigade Litauen') as a permanently stationed force in Lithuania. || "
+ },
+ {
+  "n": 64,
+  "claim": "About 53% of the over USD245.66 billion contracted since February 2022 went to European systems.",
+  "why": "frame(missing=[approximately]) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=10/12 | FACT: About 53% of the over USD245.66 billion contracted since February 2022 went to European sy | UNIT: Indeed, while some in Europe remain concerned by what they consider to be an overreliance on US defence equipment, IISS data shows that, of the over USD245.66bn contracted since February 2022, about 5 || "
+ },
+ {
+  "n": 65,
+  "claim": "The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by London, with its GDP being comparable to that of Poland and",
+  "why": "frame(missing=[nearly]) ; entailer-alone(label=1,p=0.98,ok=true) ; overlap=21/24 | FACT: The British economy, as shown in the regional GDP cartogram in this atlas, is dominated by | UNIT: As the cartogram shows,the British economy is dominated by London, whose GDP is comparable to the economy of Poland, and nearly \u00a350 billion greater than the combined economic output of the UK's bottom || "
+ },
+ {
+  "n": 66,
+  "claim": "The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010.",
+  "why": "adjunct(fronted=false,scope=true) ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=10/10 | FACT: The Huawei Cyber Security Evaluation Centre (HCSEC) started operating in November 2010. | UNIT: 816 The Huawei Cyber Security Evaluation Centre (HCSEC) (commonly referred to as the 'Cell') opened in November 2010 under a set of arrangements between Huawei and HMG to mitigate any perceived risks  || "
+ },
+ {
+  "n": 70,
+  "claim": "In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack.",
+  "why": "adjunct(fronted=true,scope=false) ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=12/10 | FACT: In up to 80% of cases, Lone Actors broadcast their intent to carry out an attack. | UNIT: However, a review commissioned by the Counter Terrorism Senior Responsible Officer 80 into the counter-terrorism approach to PLAs determined that the term itself was misleading, perpetuating unhelpful || "
+ }
+]

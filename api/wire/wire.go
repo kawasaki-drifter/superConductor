@@ -77,6 +77,10 @@ var routes = []Route{
 		Response: "this manifest (docs/07 §1)."},
 	{Method: "GET", Path: "/v1/roster", Auth: true,
 		Response: "array of {name, capability, tier, origin, resident} from the signed loadout (docs/07 §3)."},
+	{Method: "GET", Path: "/v1/inventory", Auth: true,
+		Response: "object {loadout, models: [{role, name, runtime, tier, origin, license, digest, digest_source, " +
+			"pinned_by, state}], tools: [{name, version, kind, source}]} — what this appliance is running; a value " +
+			"nothing on the box records is served empty (cmd/scd/inventory.go)."},
 	{Method: "GET", Path: "/v1/library", Auth: true,
 		Response: "array of onboard corpus rows carrying provenance (docs/07 §3; source/last_refreshed complete at Phase 4)."},
 	{Method: "GET", Path: "/v1/transparency", Auth: true,

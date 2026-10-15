@@ -1,9 +1,23 @@
 package agent
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"log"
+
 	"superconductor/api/envelope"
 	"superconductor/api/grounding"
 )
+
+// ClaimHash is the frozen fingerprint CONTRACT.md (gates/perf-entail-sharing) pins for both trace
+// lines below: the first 8 hex chars of sha256(claim text). Single-sourced here so
+// cmd/scd/attribute.go's stage-1 trace and backs()'s stage-2 trace can never drift apart on what
+// "the same claim" hashes to — the exact two-independent-readers shape backing.backs's own doc
+// comment already names as the 207/350 stage-1/stage-2 disagreement's cause, one level up.
+func ClaimHash(claim string) string {
+	sum := sha256.Sum256([]byte(claim))
+	return fmt.Sprintf("%x", sum)[:8]
+}
 
 // THE VETO GOVERNS EVERY `measured` CLAIM THAT CARRIES A CITATION — whoever supplied the citation.
 //
@@ -74,6 +88,27 @@ type Backing map[string]BackingText
 
 func (Backing) isAssembleInput() {}
 
+// AttributionVerdict is one stage-1 (attribution, cmd/scd/attribute.go's scoreCandidates) entailment
+// verdict for a (chunk, claim) pair — 24PERF-P1: stage 1 already asked the identical (premise, claim)
+// question backs() below would otherwise ask again for the same ask's citation veto. Reason is the raw
+// zeroReason (CitationWithheldFor maps it onto D-40's bool, same posture as backVerdict.reason).
+type AttributionVerdict struct {
+	ChunkID      string
+	Claim        string
+	Backed       bool
+	UsedFallback bool
+	Reason       string
+}
+
+// AttributionVerdicts is the additive, optional assembleInput carrying every stage-1 verdict computed
+// for this ask (gates/perf-entail-sharing/CONTRACT.md). Omitted (nil) is always safe: splitInputs below
+// seeds nothing, backs() finds no memo hit and dispatches the backend fresh — exactly the pre-24PERF-P1
+// behaviour. This seam never REMOVES backs()'s own dispatch, only skips it when stage 1 already
+// computed the identical (premise, claim) answer.
+type AttributionVerdicts []AttributionVerdict
+
+func (AttributionVerdicts) isAssembleInput() {}
+
 // backing is the assembler-side view of the option list: the texts, plus whether a Backing was supplied at
 // all. The distinction is load-bearing and it is the honest reading of an omitted option — the same rule
 // `stamp` already applies to `Artefact`: an assembler told nothing about the chunks claims no knowledge of
@@ -97,11 +132,14 @@ type backing struct {
 // backingKey is (premise, claim) — see backing.memo's comment for why the pair, not just the premise.
 type backingKey struct{ premise, claim string }
 
-// backVerdict is one memoised answer: whether the premise backed the claim, and whether reaching that
-// answer needed the fallback premise (24ENTAIL-P3/P4) because the primary would have truncated.
+// backVerdict is one memoised answer: whether the premise backed the claim, whether reaching that
+// answer needed the fallback premise (24ENTAIL-P3/P4) because the primary would have truncated, and
+// the raw zeroReason the refusal carried, "" when backed or not one of the guards that sets one —
+// grounding.CitationWithheldFor maps it onto D-40's bool.
 type backVerdict struct {
 	backed       bool
 	usedFallback bool
+	reason       string
 }
 
 // splitInputs separates the option list into its two kinds. Artefacts keep their documented "last value
@@ -109,13 +147,31 @@ type backVerdict struct {
 func splitInputs(in []assembleInput) ([]Artefact, backing) {
 	var arts []Artefact
 	var b backing
+	var verdicts AttributionVerdicts
 	for _, opt := range in {
 		switch v := opt.(type) {
 		case Artefact:
 			arts = append(arts, v)
 		case Backing:
 			b = backing{texts: v, supplied: true, memo: make(map[backingKey]backVerdict, len(v))}
+		case AttributionVerdicts:
+			verdicts = v
 		}
+	}
+	// 24PERF-P1: seed the memo from stage 1's own verdicts BEFORE backs() is ever called, so the
+	// citation veto reuses an already-computed (premise, claim) answer instead of a second backend
+	// dispatch. Keyed on premise TEXT (bt.Primary), matching backs()'s own memo key exactly — a
+	// verdict for a chunk this ask's Backing does not carry seeds nothing (fail-closed, same posture
+	// backs() itself takes for an unknown id).
+	for _, v := range verdicts {
+		if b.memo == nil {
+			continue // no Backing supplied at all — backs() never consults memo on that path either
+		}
+		bt, ok := b.texts[v.ChunkID]
+		if !ok {
+			continue
+		}
+		b.memo[backingKey{premise: bt.Primary, claim: v.Claim}] = backVerdict{backed: v.Backed, usedFallback: v.UsedFallback, reason: v.Reason}
 	}
 	return arts, b
 }
@@ -127,16 +183,25 @@ func splitInputs(in []assembleInput) ([]Artefact, backing) {
 // Memoised on (premise actually asked, claim): parent-child chunking arc, Step 2 — several ids can share
 // one parent, so two citations on the same claim asking about the identical section text ask the NLI
 // specialist once, not once per row (the arc's own "do not triple the NLI cost").
-func (b backing) backs(id, claim string) (backed, usedFallback bool) {
+//
+// reason (D-30 bind 3) is the raw zeroReason a refusal carried — "" when backed is true. keptCitations
+// below maps it onto docs/07 §4 rev 3's closed wire set via grounding.DowngradeReasonFor.
+func (b backing) backs(id, claim string) (backed, usedFallback bool, reason string) {
 	if !b.supplied {
-		return true, false // nothing was established about the chunks; see the type's doc
+		log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), false)
+		return true, false, "" // nothing was established about the chunks; see the type's doc
 	}
 	bt, ok := b.texts[id]
 	if !ok {
-		return false, false // fail closed inside a supplied backing
+		log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), false)
+		return false, false, "" // fail closed inside a supplied backing
 	}
+	// G-PERF-instrumented (gates/perf-entail-sharing/CONTRACT.md): this line is UNCONDITIONAL, on
+	// every invocation of backs() regardless of outcome — its absence must mean backs() was never
+	// called, never "it was a hit so nothing was logged".
 	if v, hit := b.memo[backingKey{premise: bt.Primary, claim: claim}]; hit {
-		return v.backed, v.usedFallback
+		log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), true)
+		return v.backed, v.usedFallback, v.reason
 	}
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive: stage 2 (this function) must ask the challenger
 	// entailer the SAME single-call-per-chunk question stage 1 (cmd/scd/attribute.go's
@@ -157,15 +222,24 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 	// CONSTRAINT this mirrors — the exact 207/350 stage-1/stage-2 disagreement shape this must not
 	// reopen).
 	backsClaim := grounding.ChunkBacksClaimWithFallbackDocScoped
+	backsClaimReason := grounding.ChunkBacksClaimWithFallbackDocScopedReason
 	if grounding.ChallengerWholeChunkModeActive() {
 		backsClaim = grounding.WholeChunkBacksClaimWithFallbackDocScoped
+		backsClaimReason = grounding.WholeChunkBacksClaimWithFallbackDocScopedReason
 	}
 	backed, usedFallback = backsClaim(bt.Primary, bt.Fallback, bt.DocID, claim)
-	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback}
-	if usedFallback {
-		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed}
+	// D-30 bind 3: the *Reason sibling is asked ONLY on the refusal path — the common (backed) case
+	// pays no second entailer pass, and backed/usedFallback above are never overwritten by it (see that
+	// function's own doc comment for why its own copies of them are discarded here).
+	if !backed {
+		_, _, reason = backsClaimReason(bt.Primary, bt.Fallback, bt.DocID, claim)
 	}
-	return backed, usedFallback
+	b.memo[backingKey{premise: bt.Primary, claim: claim}] = backVerdict{backed: backed, usedFallback: usedFallback, reason: reason}
+	if usedFallback {
+		b.memo[backingKey{premise: bt.Fallback, claim: claim}] = backVerdict{backed: backed, reason: reason}
+	}
+	log.Printf("scd: backing-verdict-trace chunk=%s claim_hash=%s cache_hit=%v", id, ClaimHash(claim), false)
+	return backed, usedFallback, reason
 }
 
 // keptCitations is the ONE citation-survival rule, used by AssembleAnswer and AssembleReport alike. A
@@ -201,7 +275,16 @@ func (b backing) backs(id, claim string) (backed, usedFallback bool) {
 // changes NO existing disposition — `kept` and `groundedChildOnly` are computed exactly as before, so
 // AssembleAnswer's downgrade and AssembleReport's literal-Unknown are untouched; this is a new, read-only
 // observation layered beside them for the span assembler (explain.go) to use.
-func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string) {
+//
+// citationWithheld (D-40, docs/07 §4 rev 4) is true iff this claim carried an ATTEMPTED citation that
+// resolved into `known` and was then declined by a product-side mechanism — either the class-token
+// closure check just below (a citation on a claim the product did not recognise as `measured`), or the
+// support veto (grounding.CitationWithheldFor, mapping b.backs' own refusal reason). In practice there
+// is one citation per claim on every path that reaches this today, so "first mechanism found" is not a
+// real choice among competing ones. False when nothing refused maps to withheld (content-floor,
+// entity-guard, ...) or the claim never attempted a citation at all, matching the wire rule that the
+// field is false/absent for every other case.
+func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept []string, groundedChildOnly bool, refusedResolved []string, citationWithheld bool) {
 	for _, cite := range c.Citations {
 		id, ok := grounding.ResolveCitation(cite, known)
 		if !ok {
@@ -220,13 +303,21 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		// two assemblers keep their DIFFERENT dispositions over one shared predicate: the answer downgrades
 		// a claim with no surviving citation, the report turns it into the literal UNKNOWN, and neither has
 		// to learn what a non-canonical class is.
+		//
+		// D-40/D-38: this IS class-token closure, one of the named mechanisms `citation_withheld` must
+		// cover — a resolved citation is being withheld here, from a claim whose own class the product
+		// never recognised, so it sets the same bool the support veto below sets.
 		if !c.Class.Known() {
+			citationWithheld = true
 			continue
 		}
 		if c.Class == envelope.Measured {
-			backed, usedFallback := b.backs(id, c.Text)
+			backed, usedFallback, reason := b.backs(id, c.Text)
 			if !backed {
 				refusedResolved = append(refusedResolved, id)
+				if !citationWithheld {
+					citationWithheld = grounding.CitationWithheldFor(reason)
+				}
 				continue
 			}
 			if usedFallback {
@@ -235,5 +326,5 @@ func keptCitations(c grounding.Claim, known grounding.KnownSet, b backing) (kept
 		}
 		kept = append(kept, id)
 	}
-	return kept, groundedChildOnly, refusedResolved
+	return kept, groundedChildOnly, refusedResolved, citationWithheld
 }

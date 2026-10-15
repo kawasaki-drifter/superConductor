@@ -1,8 +1,11 @@
 // Command scd-entail is the meaning-aware veto's entailment specialist, run OUT-OF-PROCESS so the native
 // onnxruntime library (loaded via purego, no cgo) is the only thing in this binary — the main app and scd
 // never link it. It reads newline-delimited JSON requests {"premise","hypothesis"} on stdin and writes
-// {"label","prob"} on stdout. "prob" is the entailment probability; the product owns the threshold and the
-// veto decision (docs/design/meaning-aware-veto.md). Deterministic: a classifier, no sampling.
+// {"label","prob"} on stdout. "prob" is the WINNING label's own softmax probability (24GROUND-P44: it was
+// always probs[1], the entailment-class probability, regardless of which label won the argmax — so a
+// confident Contradiction verdict always carried the near-zero entailment probability, making the
+// product's own Contradiction threshold check structurally unreachable). The product owns the threshold
+// and the veto decision (docs/design/meaning-aware-veto.md). Deterministic: a classifier, no sampling.
 //
 // 24ENTAIL-P3: a pair the tokenizer would have to TRUNCATE to fit its configured window is refused here,
 // before the model ever runs, rather than classified over whatever survived the cut. tk.EncodePair (the
@@ -117,7 +120,7 @@ func classify(rt *ort.Runtime, sess *ort.Session, tk *tokenizer.Tokenizer, premi
 			best = i
 		}
 	}
-	return labels[best], probs[1], false, nil
+	return labels[best], probs[best], false, nil
 }
 
 func softmax(x []float32) []float64 {

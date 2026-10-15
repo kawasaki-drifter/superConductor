@@ -95,6 +95,7 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: LIVE artefact binding: %v", err)
 	}
+	s.engine = binding // read-only use by GET /v1/inventory (inventory.go)
 	rtr, err := router.NewAttesting(manifest, store.Available, store.Open,
 		binding.VerifyOnDisk, binding.EstablishAtEngine)
 	if err != nil {
@@ -140,35 +141,62 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: LIVE verbs: %v", err)
 	}
+	compose, err := prompts.Get("compose")
+	if err != nil {
+		log.Fatalf("scd: LIVE verbs: %v", err)
+	}
 
 	// The content-refusal/output-redaction layer (docs/01 §6, 24REDACT-P1): llama-guard3:1b via Ollama,
 	// screening the assembled answer before the terminal envelope. Same endpoint as the reasoning provider.
 	// SC_GUARD_MODEL overrides the resident guard tag. op-access reads the operator shell's engaged state
 	// (defaults not-engaged until the 24OPACC engage-trigger wires it — the honest screening posture).
+	//
+	// 24GUARD-P2 (f): absent an SC_GUARD_MODEL override, the loadout's OWN guard-capability entry chooses
+	// the resident tag — not the hardcoded default — so the attested provenance record (24MBOM-P2) and
+	// the tag actually serving content guard never drift apart (GET /v1/inventory, gates/guard-adapter's
+	// G-GO-pin-f). A loadout with no guard entry falls through to the hardcoded default unchanged
+	// (G-GO-pin-g's already-honest cold state).
 	guardModel := os.Getenv("SC_GUARD_MODEL")
 	if guardModel == "" {
 		guardModel = "llama-guard3:1b"
+		for _, e := range manifest.Entries {
+			if e.Capability == router.Guard {
+				guardModel = e.Name
+				break
+			}
+		}
 	}
 	// LlamaGuard uses Ollama's NATIVE /api/chat + /api/version (root-relative), not the OpenAI-compatible
 	// /v1 base the reasoning provider uses — strip the /v1 suffix so the guard resolves the right host.
+	s.guardModel = guardModel // the tag in use, for GET /v1/inventory
 	guardBase := strings.TrimSuffix(strings.TrimRight(endpoint, "/"), "/v1")
-	contentGuard := guard.NewGuardrail(guard.NewLlamaGuard(guardBase, guardModel), func() {
+	// NewForModel dispatches on the tag's own family (24GUARD-P2, gates/guard-adapter) rather than
+	// constructing LlamaGuard unconditionally — an unregistered SC_GUARD_MODEL is refused, not run
+	// through another family's parser. A refused tag degrades the guardrail (nil model: G-GO-f's
+	// existing fail-degraded-and-visible path) rather than bricking the appliance.
+	guardAdapter, guardAdapterErr := guard.NewForModel(guardBase, guardModel)
+	if guardAdapterErr != nil {
+		log.Printf("scd: SC_GUARD_MODEL %q has no registered adapter — guardrail will report degraded (24GUARD-P2): %v", guardModel, guardAdapterErr)
+	}
+	contentGuard := guard.NewGuardrail(guardAdapter, func() {
 		log.Printf("scd: content guard degraded — outputs unscreened, structural gates intact (24REDACT-P1)")
 	})
 
 	s.verbs = &verbEngine{
-		corpus:       s.provisionedCorpus(),
-		retrieve:     s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
-		provider:     provider,
-		rtr:          rtr,
-		class:        "unclassified",
-		askPrompt:    ask,
-		reportPrompt: report,
-		now:          time.Now,
-		newID:        genID,
-		guard:        contentGuard,
-		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:     s.opAccessEngaged,
+		corpus:        s.provisionedCorpus(),
+		retrieve:      s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
+		chunksByID:    s.threadChunksByID,   // 24THREAD-P1: targeted, uncapped re-fetch for thread citations
+		provider:      provider,
+		rtr:           rtr,
+		class:         "unclassified",
+		askPrompt:     ask,
+		reportPrompt:  report,
+		composePrompt: compose,
+		now:           time.Now,
+		newID:         genID,
+		guard:         contentGuard,
+		path:          guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:      s.opAccessEngaged,
 	}
 }
 
@@ -360,6 +388,21 @@ func (s *server) provisionedCorpus() []knowledge.Chunk {
 	chunks, err := s.store.Load().Retrieve(context.Background(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
 	if err != nil {
 		log.Fatalf("scd: LIVE corpus: %v", err)
+	}
+	return chunks
+}
+
+// threadChunksByID is `threadChunks`'s production seam (`24THREAD-P1`): a TARGETED, uncapped re-fetch of
+// exactly the cited ids a thread names, via `knowledge.Store.ChunksByID` — never a lookup over
+// `provisionedCorpus`'s own `MaxLimit`-bounded boot snapshot, which is the capped structure the live defect
+// was found in (a cited chunk whose id sorted past the cap was permanently unreachable on the follow-up).
+// MISSION-ONLY, same discipline as `provisionedCorpus`: thread memory is mission-scoped (CONTRACT T5;
+// docs/00 §3), and the self-knowledge store carries no thread data of its own.
+func (s *server) threadChunksByID(ids []string) []knowledge.Chunk {
+	chunks, err := s.store.Load().ChunksByID(context.Background(), ids)
+	if err != nil {
+		log.Printf("scd: threadChunks by-id lookup: %v", err)
+		return nil
 	}
 	return chunks
 }

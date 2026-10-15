@@ -1,0 +1,19 @@
+#!/bin/sh
+# Why does main refuse each of the record claims labelled "supported"? Development clone only; nothing committed.
+set -u
+R=/private/tmp/sc-dev/repo
+E=/Users/dave/code/ai-root/superConductor/ops/24GROUND-P41-LIVE-evidence
+cd "$R" || exit 1
+git checkout -q -- . 2>/dev/null
+git fetch -q origin main && git checkout -q FETCH_HEAD || exit 1
+git log --oneline -1
+cp /private/tmp/sc-dev/zz_why.go.txt api/grounding/zz_why.go
+mkdir -p zzscratch
+sed -e 's#"/private/tmp/sc-dev/p41probe.json"#"/private/tmp/sc-dev/record/recprobe.json"#' \
+    -e 's#^\t\tfmt.Printf("%v\\t%s\\t%s\\t%.150s\\n", backed, r.File, r.State, r.Text)#\t\twhy := ""\n\t\tif !backed {\n\t\t\twhy = grounding.ZZWhy(r.Chunks[0], r.Text)\n\t\t}\n\t\tfmt.Printf("%v\\t%s\\t%s\\t%.150s\\t%s\\n", backed, r.File, r.State, r.Text, why)#' \
+    "$E/p41replay_test.go.txt" > zzscratch/p41replay_test.go
+grep -c ZZWhy zzscratch/p41replay_test.go
+(CGO_ENABLED=1 go test -count=1 -timeout 20m -v -run TestZZP41Replay ./zzscratch/ 2>&1 | grep -v '^=== \|^--- \|^PASS' > /private/tmp/sc-dev/record/rec-why.txt); tail -1 /private/tmp/sc-dev/record/rec-why.txt
+rm -rf zzscratch api/grounding/zz_why.go
+git status --short | head -3
+echo RECWHY-DONE

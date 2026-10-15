@@ -56,6 +56,16 @@ type Store struct {
 	db        *sql.DB
 	anchorKey []byte // 24REC-P2: MAC key for the record anchor; nil = structural-only until the seal wires (24WIRE-P1)
 
+	// classCol is whether THIS opened file's corpus_chunk carries the classification column (L2.7,
+	// gates/L2.7/CONTRACT.md §3). CREATE TABLE IF NOT EXISTS (below) adds it only to a brand-new table —
+	// an older file, or a gate fixture that raw-SQL-seeded corpus_chunk before this column existed
+	// (gates/L3.8, gates/library-scoped-reads), keeps the shape it was created with. Read once at Open
+	// (classificationColumnPresent) rather than requireCurrentCorpusSchema's refuse-the-store treatment:
+	// unlike retrieval_text/parent_id, a document's classification is additive wire metadata no citing
+	// path depends on, so the honest response to its absence is "this store has none to report", not a
+	// refusal to open.
+	classCol bool
+
 	// THIS PROCESS CLOSED THE DOOR IT WAS READING THROUGH — a fact the appliance OWNS (24REC-P11,
 	// attestationOutcome in record_chain.go). It is one of exactly two acts that let a failed attestation
 	// stay silent, and it is held here rather than read off an error string for a reason that is not
@@ -157,7 +167,29 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	classCol, err := s.classificationColumnPresent()
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	s.classCol = classCol
 	return s, nil
+}
+
+// classificationColumnPresent reports whether THIS file's corpus_chunk carries the classification
+// column (L2.7) — same pragma_table_info idiom requireCurrentCorpusSchema uses just below, and for the
+// same reason: a string destination read from a named column, never a column-count assumption.
+func (s *Store) classificationColumnPresent() (bool, error) {
+	rows, err := s.db.Query(`SELECT name FROM pragma_table_info('corpus_chunk') WHERE name = 'classification'`)
+	if err != nil {
+		return false, fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	has := rows.Next()
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("knowledge: reading corpus_chunk's schema: %w", err)
+	}
+	return has, nil
 }
 
 // requireCurrentCorpusSchema refuses a store provisioned before retrieval_text existed (24INGEST-P3) or
@@ -447,7 +479,11 @@ CREATE TABLE IF NOT EXISTS corpus_chunk (
 	loc_page       INTEGER NOT NULL DEFAULT 0,
 	parent_id      TEXT    NOT NULL DEFAULT '' REFERENCES corpus_parent(id),
 	ingest_id      TEXT    NOT NULL DEFAULT '',
-	ingest_time    TEXT    NOT NULL DEFAULT ''
+	ingest_time    TEXT    NOT NULL DEFAULT '',
+	-- L2.7 (gates/L2.7/CONTRACT.md §2/§3): the Scheme.Resolve-derived mark, or '' for a store/row that
+	-- predates this column (classCol is false for such a store; the read path never selects this column
+	-- by name in that case, so a pre-existing corpus_chunk missing it is never queried for it).
+	classification TEXT    NOT NULL DEFAULT ''
 );
 -- FTS5 gives BM25 over exact tokens (part numbers, callsigns, IDs) — the lexical half of L2.5's
 -- funnel. The store provides the index; the dense+RRF+rerank funnel is L2.5.
@@ -851,12 +887,19 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	// chunk. COALESCE to the empty/zero value on the unmatched side — parent_id can be '' (an older-shape
 	// row that requireCurrentCorpusSchema would already have refused to open, or a defaulted test fixture)
 	// — and NULL is not a type gates/scan-destination's intCell/string destinations accept.
+	// classSelect/classScan — L2.7 (gates/L2.7/CONTRACT.md §3): appended only when THIS file's
+	// corpus_chunk carries the column (classCol), so a fixture that raw-SQL-seeded the older shape
+	// (gates/L3.8, gates/library-scoped-reads) is queried for exactly the columns it has.
+	classSelect := ""
+	if s.classCol {
+		classSelect = ", c.classification"
+	}
 	if strings.TrimSpace(q.Text) != "" {
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
-			        c.ingest_id, c.ingest_time
+			        c.ingest_id, c.ingest_time`+classSelect+`
 			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
 			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
 			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
@@ -867,7 +910,7 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
 			        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
-			        c.ingest_id, c.ingest_time
+			        c.ingest_id, c.ingest_time`+classSelect+`
 			   FROM corpus_chunk c
 			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
 			  WHERE c.provenance <> '' ORDER BY c.id LIMIT ?`,
@@ -889,9 +932,13 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 		// one that has no withholding at all — it fails BEFORE chunkSources is ever called, so
 		// corpusReadError cannot help it.
 		var start, end, page, parentStart, parentEnd intCell
-		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
+		dest := []any{&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
 			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
-			&c.IngestID, &c.IngestTime); err != nil {
+			&c.IngestID, &c.IngestTime}
+		if s.classCol {
+			dest = append(dest, &c.Classification)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("knowledge: retrieve scan: %w", err)
 		}
 		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
@@ -916,6 +963,143 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 			// The error is returned AS IT CAME. It is composed by the function that holds the identity, and
 			// composing it here — where out[i].ID is also in scope and `%q` is right there — is what
 			// 24SPILL-P4 measured. See corpusReadError below.
+			return nil, err
+		}
+		out[i].Sources = srcs
+	}
+	return out, nil
+}
+
+// DocIDsForChunks resolves exactly the chunk ids it is given to their document ids — a TARGETED lookup,
+// never a bulk scan. `Retrieve`'s own `TopK` is capped at `MaxLimit` (docs/02 L2.2), which is the right
+// bound for a retrieval round but the wrong tool for "does chunk X still exist": a caller that built a
+// chunk-id→doc-id map by bulk-scanning the first `MaxLimit` chunks would silently lose any id sorting past
+// the cap once the corpus exceeds it (`24WALR-P3`). This issues one `WHERE id IN (...)` against the ids
+// actually asked for, so the result is correct at any corpus size — it costs one query sized to the
+// caller's own citation list, not to the corpus. A chunk id with no matching row (removed from the corpus,
+// never existed, or not citable — same `provenance <> ''` guard `Retrieve` enforces) is simply absent from
+// the returned map: honest absence, not an error.
+func (s *Store) DocIDsForChunks(ctx context.Context, chunkIDs []string) (map[string]string, error) {
+	out, err := s.docIDsForChunks(ctx, chunkIDs)
+	return out, withheldEngineWords(roleCorpus, err)
+}
+
+func (s *Store) docIDsForChunks(ctx context.Context, chunkIDs []string) (map[string]string, error) {
+	out := map[string]string{}
+	// Dedupe so the query (and its placeholder count) is sized to the DISTINCT ids asked for, never to
+	// however many times one chunk happens to be cited across the caller's rows.
+	seen := make(map[string]bool, len(chunkIDs))
+	args := make([]any, 0, len(chunkIDs))
+	placeholders := make([]string, 0, len(chunkIDs))
+	for _, id := range chunkIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		args = append(args, id)
+		placeholders = append(placeholders, "?")
+	}
+	if len(args) == 0 {
+		return out, nil
+	}
+	if err := s.takeCorpusInventoryCustodyAtRead(ctx); err != nil {
+		return nil, err
+	}
+	const op = "resolving citation chunk ids to document ids"
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, doc_id FROM corpus_chunk WHERE provenance <> '' AND id IN (`+
+			strings.Join(placeholders, ",")+`)`, args...)
+	if err != nil {
+		return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, docID string
+		if err := rows.Scan(&id, &docID); err != nil {
+			return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+		}
+		out[id] = docID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+	}
+	return out, nil
+}
+
+// ChunksByID resolves exactly the chunk ids it is given to their full chunk content — a TARGETED lookup,
+// never a bulk scan, the SAME shape DocIDsForChunks already takes for 24WALR-P3's doc-id resolution
+// (`WHERE id IN (...)`, sized to the caller's own id list, correct at any corpus size). It exists because a
+// caller that resolves a PRIOR citation by bulk-scanning Retrieve's own capped top-K (or a boot-time
+// snapshot bounded by MaxLimit) silently loses any id sorting past that cap once the corpus exceeds it —
+// `24THREAD-P1`, the same class of defect 24WALR-P3 named for document-id resolution. A requested id with
+// no matching row (removed from the corpus, never existed, or not citable — the same `provenance <> ''`
+// guard Retrieve enforces) is simply absent from the result: honest absence, not an error.
+func (s *Store) ChunksByID(ctx context.Context, chunkIDs []string) ([]Chunk, error) {
+	out, err := s.chunksByID(ctx, chunkIDs)
+	return out, withheldEngineWords(roleCorpus, err)
+}
+
+func (s *Store) chunksByID(ctx context.Context, chunkIDs []string) ([]Chunk, error) {
+	seen := make(map[string]bool, len(chunkIDs))
+	args := make([]any, 0, len(chunkIDs))
+	placeholders := make([]string, 0, len(chunkIDs))
+	for _, id := range chunkIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		args = append(args, id)
+		placeholders = append(placeholders, "?")
+	}
+	if len(args) == 0 {
+		return nil, nil
+	}
+	if err := s.takeCorpusInventoryCustodyAtRead(ctx); err != nil {
+		return nil, err
+	}
+	const op = "resolving citation chunk ids to their chunk content"
+	// Same column set, same parent join and classCol handling as retrieveCorpus's own scan (above) — a
+	// targeted lookup is still a read of the same table shape, not a second, independently-tuned one.
+	classSelect := ""
+	if s.classCol {
+		classSelect = ", c.classification"
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
+		        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
+		        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
+		        c.ingest_id, c.ingest_time`+classSelect+`
+		   FROM corpus_chunk c
+		   LEFT JOIN corpus_parent p ON p.id = c.parent_id
+		  WHERE c.provenance <> '' AND c.id IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	if err != nil {
+		return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []Chunk
+	for rows.Next() {
+		var c Chunk
+		var start, end, page, parentStart, parentEnd intCell
+		dest := []any{&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
+			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
+			&c.IngestID, &c.IngestTime}
+		if s.classCol {
+			dest = append(dest, &c.Classification)
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+		}
+		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
+		c.ParentLocator.Start, c.ParentLocator.End = int(parentStart), int(parentEnd)
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, corpusReadFailure(op, fmt.Sprintf("%d requested chunk id(s)", len(args)), err)
+	}
+	for i := range out {
+		srcs, err := s.chunkSources(ctx, out[i].ID)
+		if err != nil {
 			return nil, err
 		}
 		out[i].Sources = srcs
@@ -1245,6 +1429,11 @@ type Chunk struct {
 	// ("") for any caller that has not opted in (e.g. a single-store test). Retrieve/Query build a fresh
 	// Chunk per row every call (no reuse across rows or calls), so setting this post-hoc is race-free.
 	Store string
+	// Classification is the Scheme.Resolve-derived mark this chunk's document was ingested with (L2.7,
+	// gates/L2.7/CONTRACT.md §2). "" when the opened store's corpus_chunk predates the column
+	// (classCol false) — never defaulted to Unmarked, which would be exactly the under-marking bait C2
+	// exists to catch, one layer up the read path instead of inside Resolve itself.
+	Classification string
 }
 
 // SourceRef pairs a contributing source document with the locator of this chunk's text INSIDE that source

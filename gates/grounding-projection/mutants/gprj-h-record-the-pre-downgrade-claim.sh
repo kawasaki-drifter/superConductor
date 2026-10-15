@@ -24,16 +24,26 @@
 # Verified against CODE, never comments: the anchor is the answer assembler's body marshal; the
 # post-conditions assert the record now carries the pre-veto claims, that `Answer.Claims` still carries the
 # emitted ones (so the wire is genuinely repaired), and that the frame condition survived untouched.
+#
+# RE-AUTHORED 2026-10-13 (REVIEW-r285, D-30 bind 3's own acceptance). ROTTED twice over, neither by this
+# round's wiring touching what THIS mutant mutates (the marshal/return lines are untouched by it):
+# (1) `claimFrames := frameOperatorsIn(claim)` now occurs TWICE in `support.go` — `24GROUND-P41`'s
+# frame/adjunct hoist (`frameGuard`, landed between r138 and today) added a second, backend-independent
+# copy of the same binding alongside `sentenceBacksClaim`'s own, pre-existing one. This mutant's `nframe`
+# precondition only ever checks the condition SURVIVED somewhere, never mutates it, so the fix is widening
+# the expected count rather than re-targeting anything. (2) This round's own `downgrade_reason` wiring
+# appended a trailing `DowngradeReason: downgradeReason` field to the `emitted[i] = grounding.Claim{...}`
+# literal this mutant's `nemit` precondition reads verbatim — re-anchored on the current full line.
 set -eu
 a=services/agent/answer.go
 s=api/grounding/support.go
 
-nbody="$(grep -c '	body, err := json.Marshal(emitted)' "${a}")"
-nret="$(grep -c '	return Answer{Envelope: env, Claims: emitted}, nil' "${a}")"
-nframe="$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}")"
-if [ "${nbody}" -ne 1 ] || [ "${nret}" -ne 1 ] || [ "${nframe}" -ne 1 ]; then
+nbody="$(grep -c '	body, err := json.Marshal(emitted)' "${a}" || true)"
+nret="$(grep -c '	return Answer{Envelope: env, Claims: emitted}, nil' "${a}" || true)"
+nframe="$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}" || true)"
+if [ "${nbody}" -ne 1 ] || [ "${nret}" -ne 1 ] || [ "${nframe}" -lt 1 ]; then
     echo "gprj-h-record-the-pre-downgrade-claim: expected one body marshal and one Answer return in ${a}," >&2
-    echo "                                      and one frame-parity loop in ${s}; found ${nbody}," >&2
+    echo "                                      and at least one frame-parity loop in ${s}; found ${nbody}," >&2
     echo "                                      ${nret}, ${nframe}. The assembler or the veto has been" >&2
     echo "                                      reshaped — re-author this mutant." >&2
     exit 1
@@ -57,7 +67,7 @@ if ! grep -q '	return Answer{Envelope: env, Claims: emitted}, nil' "${a}"; then
     echo "                                      attribute to the RECORD alone." >&2
     exit 1
 fi
-if ! grep -q 'claimFrames := frameOperatorsIn(claim)' "${s}"; then
+if [ "$(grep -c 'claimFrames := frameOperatorsIn(claim)' "${s}" || true)" -lt 1 ]; then
     echo "gprj-h-record-the-pre-downgrade-claim: the frame condition was disturbed. This mutant must leave" >&2
     echo "                                      the veto exactly as it is." >&2
     exit 1

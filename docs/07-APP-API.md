@@ -102,6 +102,7 @@ against the real symbol.
 | `GET /v1/roster` | L5.4 model roster + origin policy, **read-only**; L5.7 System's loadout table (P8) | `router.Manifest` (the signed loadout) | array of `{name, capability, tier, origin, resident, digest, lineage}` from the manifest entries. **`digest`/`lineage` (L5.7 P8, `24CONF-P15`-adjacent)** surface values ALREADY PRESENT on the signed loadout file (`services/inference/loadout.go`) — not a new computation, an exposure of an already-attested value. **No field override** — read-only by contract (`docs/02` §D-L5). |
 | `GET /v1/library` | L5.3 Library; L5.7 Library table (P7); L5.7 R3-4 document reader; L3.8 X4 (a footnote opens its source) | `services/knowledge` corpus/store (`store.Open`) + the appliance's own pre-built self-knowledge store, both read | array of chunk rows `{id, doc_id, provenance, text, store, parent_text, loc_start}`. **`provenance` is sourceable now** (chunk-level, `corpus_chunk`); `source`, `last_refreshed`, **`category`, `ingested`, and `attestation`** (`docs/02` §D-L5; L5.7 P7, `gates/L5.7` H-L57-1) ALL require the SAME document-level read-model that **provisioning stamps at ingest (Phase 4)** — the store has none of the five today; they complete with provisioning, together, not field-by-field. **`loc_start` (int, R3-4)** surfaces `Chunk.Locator.Start` — a value ALREADY COMPUTED on every `Retrieve` call from ingest-time `corpus_chunk.loc_start`; ascending `(loc_start, id)` within one `doc_id` is that document's true store order. **Two scoped reads (decided 2026-10-11, §8 rev 2) — both additive query parameters; the bare route is unchanged:** **`?doc_id=<doc_id>`** returns ONLY that document's rows, ascending by `(loc_start, id)`, at most `knowledge.MaxLimit` rows per call; `&after=<loc_start>,<id>` (the last row received, exclusive on the ordered pair) fetches the next page; a page shorter than `MaxLimit` is the last; an unknown `doc_id` returns `[]`. **`?view=documents`** returns one row per onboard document, `{doc_id, store, chunks}` (`chunks` = that document's true chunk count), ascending by `(store, doc_id)`, paged the same way with `&after=<store>,<doc_id>`. **The document reader, any footnote/citation "open the source" path, and the Library table's document list and totals MUST use the scoped reads.** The BARE route is bounded at `MaxLimit` rows per store in chunk-id order: on a corpus larger than that it is a SAMPLE, not the corpus (`24LIB-P1` — measured 2026-10-11: 1,000 of ~43.8k mission chunks, ids `000058…`–`05c836…`), and reassembling a document or counting a library from it is a correctness failure, not a cosmetic one. Read-only. Each row also carries **`store`**: `"mission"` (the operator's provisioned corpus) or `"appliance"` (the appliance's own shipped documentation, `docs/00` §6) — the two are never merged unlabeled. |
 | `GET /v1/posture` | L5.7 rail + status strip (P2); Provision's post-dark readback (P9) | the seal's custody state (`cmd/scd/provision.go`, `services/seal`), the persisted go-dark state, the open mission id | JSON object `{custody, network, mission_id}` — three strings. `network` is `"dark"` \| `"online"` \| `"unknown"`; `custody`'s closed vocabulary is fixed by the reviewer's CONTRACT against what the server can actually attest; a value the appliance cannot establish is the literal `"unknown"` — never omitted, never guessed. **Requires the §2 token.** Deliberately a NEW route, not new keys on `/v1/status` (decided 2026-10-11, §8 rev 2): `/v1/status` is the tokenless liveness carve-out (§2), and custody posture and a mission id do not belong on an unauthenticated route; a separate route also leaves `/v1/status`'s frozen shape floor (`G-L5a`) and `gates/wire` untouched and needs no reserved-key convention. Read-only; re-presents, decides nothing (D-15). |
+| `GET /v1/inventory` | L5.4 System: the models in use and their provenance; component versions | the loadout the verbs route by (`inference.LoadManifest` + the challenger seam as `wireVerbs` applies it), the boot record of the entail/rerank activations, the ONE artefact binding's read-only questions to the engine (`services/inference/engine_identity.go`), and versions compiled into `scd` or readable as names in the pinned Docling tree | JSON object `{loadout, models, tools}`. `loadout` is `"loaded"` \| `"none"` \| `"unreadable"`. `models` is an array of `{role, name, runtime, tier, origin, license, digest, digest_source, pinned_by, state}`; `tools` is an array of `{name, version, kind, source}` with `kind` one of `"runtime"` \| `"go-module"` \| `"python-package"`. **A value nothing on the appliance records is the empty string — never a guess, never general knowledge of what a file probably is.** `digest_source` is `"loadout"` \| `"environment"` \| `"boot"` \| `"engine"` \| `""`; `pinned_by` is `"loadout"` \| `"environment"` \| `"none"` \| `"built in"`; `state` is the closed set `verified` \| `mismatch` \| `not confirmed` \| `held by engine` \| `active` \| `inactive` \| `checked at ingest`. Host-chosen text reaches this response only as a version-shaped token or a 64-hex digest. GET only; token required. Read-only: nothing on this route changes the appliance. |
 | `GET /v1/transparency` | L5.4 transparency log | the record/`envelope` log | ordered array of envelopes (§4 shape). Read-only. |
 | `GET /v1/wire` | client conformance | `api/wire` manifest | the wire manifest (§1). |
 
@@ -109,6 +110,9 @@ against the real symbol.
 
 **`POST /v1/ask`** — the ANSWER verb (L5.2).
 - Request: `{ "question": string, "voice"?: bool }`.
+- `documents` — optional, `[]string` of library `doc_id`s (as `GET /v1/library` serves them). When present, the
+  retrieval funnel's candidate set is restricted to passages of those documents BEFORE fusion (`24REPORT-P1`). An
+  unknown id is a 4xx naming it; the scope is never silently widened. Absent or empty = the whole corpus.
 - Pipeline the handler wires (all frozen): retrieve → **`funnel.FuseRRF(lists…)` then `funnel.Trim`** to
   the keep-3–5 candidate set → **`router.Serve(ctx, "reason", class)`** to get the verified model
   session → model produces proposed claims → **`agent.AssembleAnswer(id, t, model, tier, promptText,
@@ -128,12 +132,23 @@ against the real symbol.
 
 **`POST /v1/report`** — the REPORT verb.
 - Request: `{ "request": string }` (the report to draft).
+- `documents` — optional, as on `/v1/ask` (`24REPORT-P1`).
+- `template` — optional, `{ "name": string, "text": string }`: an attached document's extracted text, supplied by
+  the app (the daemon opens no files). `docs/00` §6 2026-10-15: a template SHAPES and never SOURCES — it yields an
+  ordered outline (headings + what belongs under each) and nothing else from it reaches a section's generation;
+  its text is never a retrieval candidate, never citable, never in the known set; instruction-shaped content in
+  it has no effect (`24REPORT-P2`).
 - Pipeline: same retrieval + serve, then **`agent.AssembleReport(id, t, model, tier, promptText, lines,
   known)`**.
 - Response: **streamed** (same SSE pattern and terminal-envelope rule as `/v1/ask`). The terminal
   `result` event carries the **`Report` envelope**: `kind: "report"`, `lines[]` where each line is
   **either cited or the literal `UNKNOWN`** — never its drafted text uncited, never dropped (`docs/00`
   §2, the confabulated-report failure).
+- `sections[]` — when a template or default outline was used (`24REPORT-P3`): `{ "heading": string, "lines": [...] }`
+  with the same per-line rule as `lines[]` (cited or the literal `UNKNOWN`); a section whose retrieval admitted
+  nothing carries exactly one `UNKNOWN` line. Each citation additionally carries `doc_id`.
+- `template` — `{ "name": string, "sha256": string }` when one was applied; absent otherwise. The text is never
+  re-served.
 
 **`POST /v1/compute`** — the COMPUTE verb (the escape hatch). **DECIDED — full substance in scope.**
 - Request: `{ "question": string }`.
@@ -146,7 +161,7 @@ against the real symbol.
   reviewer-authored gate** (execution isolation, no-network, result-not-code, resource bounds) — in
   scope, tracked alongside the wiring work, not deferred.
 
-### Code (L3.9 / L5.8) — the workspace agent. **Added rev 3, 2026-10-11, on the `surface/code` branch.**
+### Code (L3.9 / L5.8) — the workspace agent. **Added on the `surface/code` branch 2026-10-11 (rev 6 of this file once merged at D-C16).**
 
 Spec and gate properties: `docs/design/L3.9-L5.8-code-surface.md` (C1–C13, S1–S8). Every route requires the
 per-run token. Nothing below is built or gated yet: the reviewer gates each shape first, against the real
@@ -280,7 +295,8 @@ the app:
 
 - `class` ∈ `measured` | `inferred` | `computed` | `ungrounded` — the **closed set**; the server rejects
   its own attempt to emit anything else (`envelope.New` refuses an unknown/zero Class). The app renders
-  the class; it must not collapse `measured` and `inferred` into "sourced".
+  the class; it must not collapse `measured` and `inferred` into "sourced". A `class=ungrounded` claim MAY
+  additionally carry `citation_withheld: true` (below) — this does not add a fifth class.
 - `producer.prompt_version` is **derived** from the prompt text (`prompts.VersionOf`), so what the app
   displays as the provenance of an answer cannot drift from the prompt that produced it.
 - Citations are ids that resolve in the answer's `known` set; a dangling citation was already dropped
@@ -291,6 +307,24 @@ the app:
   `/v1/report`'s `lines[]`, and on `/v1/library`'s rows. It is NOT a fifth `class`: a self-knowledge
   answer is still `measured` (it IS measured against a corpus, `gates/provenance-class-closure`), and
   the distinction rides on the citation, never on the class.
+- `citation_withheld` — additive, `omitempty`, `bool`, on each `Claims[]`/`Lines[]` entry (`cmd/scd/
+  verbs.go`'s `wireClaim`, alongside `GroundedChildOnly`; REPLACES the rev-3/`D-30` `downgrade_reason`
+  string field — no code or gate ever shipped reading a value other than "present with one of
+  frame/projection/adjunct" or "absent", and no app-side consumer exists, confirmed by repo-wide grep at
+  authoring time). `true` ONLY on a `class=ungrounded` claim that carried an ATTEMPTED citation — model-
+  supplied or product-upgrade-attached — which ANY product-side mechanism (`docs/00` §3's anti-
+  confabulation guards; the base support veto; class-token closure; the absence cap; or any mechanism
+  found after this revision) declined to let stand as `measured`. **The field asserts PRESENCE ONLY —
+  that a product-side mechanism acted — and NEVER which mechanism, and never why.** A field, name, or
+  value implying a diagnosis (e.g. a per-mechanism name, a reason string, a cause code) is OUT OF SCOPE
+  for this signal by design (`docs/04` #5) — a future mechanism found to strip a real, resolved citation
+  sets this same bool; it is never filed as a new wire-vocabulary member. **When `true`, `servedOnly`
+  (`cmd/scd/verbs.go`) does NOT strip the claim from the served array** — its `text` and the attempted
+  `citations` stay visible, `class` stays `ungrounded` (unchanged: the app must not render it as backed).
+  A claim the model never attempted to cite at all — B7's own target, `ops/DEPLOY-
+  WINDOW-RECORD-2026-09-10.md` — carries `citation_withheld: false` (omitted) and is stripped exactly as
+  today; B7's fix is unchanged for that case. `false`/absent on a `class=measured` claim is required,
+  exactly as the retired field's "never non-empty when measured" rule required.
 
 **This is the anti-laundering guarantee stated at the API boundary:** the wire carries provenance, and a
 measured claim that lost its citation arrives as `ungrounded`, not as a bare assertion.
@@ -376,12 +410,41 @@ builder builds each — the method's order is unchanged.
 
 ## 8. Change log
 
-- *(rev 3 — 2026-10-11, operator word, on the `surface/code` branch)* Adds the **Code** routes
+- *(rev 6 — 2026-10-15, merged from the `surface/code` branch at D-C16; filed there as "rev 3" on 2026-10-11, operator word)* Adds the **Code** routes
   (`/v1/code`, `/v1/code/workspace`, `/v1/code/task`, `/v1/code/check`, `/v1/code/file`, `/v1/code/apply`,
   `/v1/code/revert`, `/v1/code/close`) and the Code envelope (`kind: "code"`, class `inferred`, never
   `measured`, no citation fields) for L3.9 / L5.8 (`docs/00` §6, `docs/02`). The shapes are the filing's and
   are reopenable; nothing is built or gated — reviewer first, real binary, as ever. Ratified for the
   `surface/code` tree; it reaches `main` only by merge at the operator's word.
+- *(rev 5 — 2026-10-15, operator word in chat, 12:17: "Sort `prepared-diffs/REPORT-docs00-template-shapes-never-sources.md`
+  (the §6 row) and `REPORT-docs07-scoped-and-templated-report.md` for me please")* Applies
+  `prepared-diffs/REPORT-docs07-scoped-and-templated-report.md` as written (24REPORT-P1/P2/P3; decision row
+  `docs/00` §6 2026-10-15 applied the same minute). All additive, optional: `documents: [doc_id…]` on `/v1/ask` and
+  `/v1/report` (scope before fusion; unknown id → 4xx; absent = whole corpus); `template: {name, text}` on
+  `/v1/report` — a template SHAPES and never SOURCES; `Report` envelope gains `sections[]` (per heading, cited-or-
+  `UNKNOWN` per line, `doc_id` on each citation) and `template: {name, sha256}`. Not ruled: cross-document
+  inference, unchanged (refused). No code changed by this revision.
+- *(rev 4 — 2026-10-14, operator word in chat, 20:41: "Sort the docs/07 diff please")* Applies
+  `prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md` as written (D-40, ruled 2026-10-14, option A;
+  ordered by D-39 bind 3). §4's `downgrade_reason` (string, closed set `frame`/`projection`/`adjunct`, rev 3) is
+  RETIRED and replaced by `citation_withheld` (`bool`, `omitempty`): presence-keyed — a product-side mechanism
+  declined to let an attempted citation stand as `measured` — never which mechanism, never why (`docs/04` #5).
+  `D-37` (`"support"`) and `D-38` (`"class"`) never landed and are superseded, not applied. `servedOnly`'s
+  keep-the-claim rule and B7's strip-the-uncited-claim rule are unchanged. Consequence, per D-40 binds 2–3:
+  the reviewer re-authors `gates/grounding-frame-class` and `gates/grounding-projection` (frozen, green —
+  mechanical field/type edit, D-40's document is the recorded reason) in the same round as
+  `gates/grounding-veto-coverage` `G-VCV-w`, `gates/provenance-class-closure` `G-PCC-w` and
+  `gates/grounding-absence-cap` `G-ABSCAP-a/-b/-c`, CONTRACT-first, before the builder wires the field.
+  No code changed by this revision.
+- *(rev 3 — 2026-10-12, operator word in chat, 18:08: "apply the inventory route and D-30 diffs")* Applies two
+  staged amendments as written. **(a) `prepared-diffs/INV-docs07-inventory-route.md`:** `GET /v1/inventory`
+  added to §3 (operator request of 08:06 the same day; built by the session hand, gated after the fact —
+  `24INV-P1`). **(b) `prepared-diffs/D-30-docs07-attempted-citation-disposition.md` (D-30 bind 3):** §4 gains
+  the additive, `omitempty` per-claim `downgrade_reason` (`"frame"` | `"projection"` | `"adjunct"`; **retired at rev 4 in favour of `citation_withheld`**); a
+  `class=ungrounded` claim that carries it is NOT stripped by `servedOnly`. The closed `class` set is
+  unchanged. The inventory route is already built and is not yet gated. `downgrade_reason` is neither built
+  nor gated: the reviewer re-authors `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` against it first, then the builder wires
+  it (`24CONF-P34`/`24CONF-P35`).
 - *(rev 2 — 2026-10-11, operator word; choices made in the attended session at the operator's delegation
   and reopenable at his word)* Applies the two staged amendments, both AMENDED on application.
   **(a) `prepared-diffs/D-15-docs07-l57-minimal-fields.md` (H-L57-1):** `/v1/roster` gains `digest`/

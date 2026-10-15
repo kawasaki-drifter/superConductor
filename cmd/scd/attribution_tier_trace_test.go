@@ -31,7 +31,7 @@ func TestAttributionTierTrace_Tier2NotFired_NoMarkerInQuestion(t *testing.T) {
 		{ID: "a", Text: "The unit had 12 vehicles.", RetrievalText: "## Force Structure\nThe unit had 12 vehicles."},
 	}
 	logged := captureLog(t, func() {
-		id, _, ok := attributeByArgmax(admitted, "The unit had 12 vehicles.", "How many vehicles did the unit have?", "")
+		id, _, ok, _, _ := attributeByArgmax(admitted, "The unit had 12 vehicles.", "How many vehicles did the unit have?", "")
 		if !ok || id != "a" {
 			t.Fatalf("expected a clean certify, got id=%q ok=%v", id, ok)
 		}
@@ -52,7 +52,7 @@ func TestAttributionTierTrace_Tier2NotFired_MarkerButNoCandidateMatches(t *testi
 	}
 	t.Setenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER", "1")
 	logged := captureLog(t, func() {
-		id, _, ok := attributeByArgmax(admitted, "The unit had 12 vehicles.", "According to the introduction, how many vehicles did the unit have?", "")
+		id, _, ok, _, _ := attributeByArgmax(admitted, "The unit had 12 vehicles.", "According to the introduction, how many vehicles did the unit have?", "")
 		if !ok || id != "a" {
 			t.Fatalf("expected a clean certify (tier2 falls back to the full set), got id=%q ok=%v", id, ok)
 		}
@@ -77,7 +77,7 @@ func TestAttributionTierTrace_Tier2FiredButDidNotChangeTheWinner(t *testing.T) {
 	}
 	t.Setenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER", "1")
 	logged := captureLog(t, func() {
-		id, _, ok := attributeByArgmax(admitted, "The unit had 12 vehicles.", "According to the introduction, how many vehicles did the unit have?", "")
+		id, _, ok, _, _ := attributeByArgmax(admitted, "The unit had 12 vehicles.", "According to the introduction, how many vehicles did the unit have?", "")
 		if !ok || id != "intro" {
 			t.Fatalf("expected the introduction chunk to win, got id=%q ok=%v", id, ok)
 		}
@@ -106,7 +106,7 @@ func TestAttributionTierTrace_Tier2FiredAndChangedTheWinner(t *testing.T) {
 	}
 	t.Setenv("SC_ATTRIBUTION_SECTION_SCOPE_CHALLENGER", "1")
 	logged := captureLog(t, func() {
-		id, _, ok := attributeByArgmax(admitted, "The unit had 12 vehicles.", "According to the introduction, how many vehicles did the unit have?", "")
+		id, _, ok, _, _ := attributeByArgmax(admitted, "The unit had 12 vehicles.", "According to the introduction, how many vehicles did the unit have?", "")
 		if ok || id != "" {
 			t.Fatalf("expected a refusal (tier2 correctly narrows to the non-entailing intro chunk), got id=%q ok=%v", id, ok)
 		}

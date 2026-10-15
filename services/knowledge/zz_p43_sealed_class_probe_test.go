@@ -156,6 +156,15 @@ func p43cDriveSealedSurface(t *testing.T, ss *SealedStore, ak []byte, stage stri
 	_, iderr := ss.DistinctDocIDs(ctx)
 	out = append(out, p43cReading{"DistinctDocIDs", iderr})
 
+	// RetrieveDoc/DocumentSummaries (24LIB-P1, gates/library-scoped-reads): two more corpus_chunk scans
+	// over the SAME table Retrieve/AllPrimaryTexts/DistinctDocIDs read, added for the library's scoped
+	// reads. Driven here for the identical reason those are — a damaged page on corpus_chunk must
+	// degrade both to the same legible, withheld sentence, not a silent or opaque one.
+	_, rderr := ss.RetrieveDoc(ctx, DocQuery{DocID: "any-doc", Limit: 10})
+	out = append(out, p43cReading{"RetrieveDoc", rderr})
+	_, dserr := ss.DocumentSummaries(ctx)
+	out = append(out, p43cReading{"DocumentSummaries", dserr})
+
 	// RetrieveDense: this fixture never ingests through the real Python pipeline, so corpus_embedding
 	// (Ingestion-owned, dense.go's own doc comment) does not exist here — isNoSuchTable degrades this to
 	// (nil, nil) before any page damage on corpus_chunk is even reached. Driven anyway so the METHOD

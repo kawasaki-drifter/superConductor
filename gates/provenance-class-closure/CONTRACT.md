@@ -91,6 +91,33 @@ do.**
 
 ---
 
+## §2a THE WIRE MECHANISM — `citation_withheld` (added 2026-10-14, `D-38`/`D-40`, NOT a §2 edit)
+
+**Why this exists.** `cmd/scd/verbs.go`'s `servedOnly` (B7, landed 2026-09-10, AFTER this unit's original
+acceptance at `REVIEW-r125`) strips every `class != "measured"` claim from the served `Claims[]`/`Lines[]`
+**unconditionally** — including this unit's own `G-PCC-w` witness, which §1/§2 both froze BEFORE B7 existed
+on the premise that a downgraded claim's text must still reach the operator. `D-38` (ruled 2026-10-13) traced
+this unit's own collision: the witness arrives under a non-canonical class token (`"Measured"`, capital M)
+and `services/agent/class.go`'s `closeClass` folds it to `envelope.Ungrounded` **before** the
+`downgradeReason`/support-veto logic ever runs — a mechanism distinct from every prior one named, and the
+FIFTH instance of the pattern. `D-39` found a sixth (the absence cap) and ruled that the pattern — a new
+product-side mechanism colliding with B7 every time one is found — triggers the mechanism-independent
+reframe rather than a further one-off enum member (`D-38`'s own staged `"class"` member is HELD, superseded).
+`D-40` ratified it: `docs/07-APP-API.md` §4 rev 4 (applied) names `citation_withheld` — additive,
+`omitempty`, `bool` — present (`true`) when, and only when, a claim carried an ATTEMPTED citation and ANY
+product-side mechanism (class-token closure included) declined to let it stand as `measured`. `servedOnly`
+does NOT strip such a claim.
+
+**This section does not touch §1/§2.** `PCC-1`'s closure property and §2's downgrade/anti-refusal disposition
+are unchanged; this section states the WIRE MECHANISM that now carries the already-frozen anti-refusal
+premise ("the witness must still reach the operator, as text") out under B7's tightened `servedOnly`, and
+amends §3's `G-PCC-w` row below to observe it. The arm asserts `citation_withheld: true` on the refused
+witness, never a mechanism name (`docs/04` #5) — the bool shape makes naming one structurally impossible
+rather than merely undesirable. `G-PCC-c`'s floor claim is asserted to carry `citation_withheld` false/absent,
+the same regression check every sibling unit's floor carries.
+
+---
+
 ## §3 WHAT THIS UNIT'S GATES OBSERVE
 
 One boot of the **real fixture-tagged binary** from a clean clone (`docs/08` §3, the `gates/verbs-substance`
@@ -100,10 +127,10 @@ transparency log. Never source text, never a token event, never an internal call
 
 | arm | what it observes | at HEAD |
 |---|---|---|
-| `G-PCC-w` | **The premise.** The product's own veto refuses the `(fixture-known-1, witness)` pair, AND a claim whose text is the frozen witness reaches the ask envelope. Both halves: without the first the witness is not a fabrication; without the second every census below quantifies over a set that does not contain the violation. **It is also the anti-refusal floor** (§2 item 2): the answer is served, not refused. | **RED** — the §4 fixture claims do not exist yet |
+| `G-PCC-w` | **The premise.** The product's own veto refuses the `(fixture-known-1, witness)` pair, AND a claim whose text is the frozen witness reaches the ask envelope, served `ungrounded` with `citation_withheld: true` (§2a). Both halves: without the first the witness is not a fabrication; without the second every census below quantifies over a set that does not contain the violation. **It is also the anti-refusal floor** (§2 item 2): the answer is served, not refused. | **RED (regression, B7/`servedOnly`, §2a)** — the witness is accepted and exists; `servedOnly` strips it before this arm's assertions can run |
 | `G-PCC-a` | **The class census — the finding.** Every claim in the ask envelope carries a class that is exactly one of the four canonical tokens, and so does the envelope itself. No selector: the census quantifies over every claim served. | **RED once `G-PCC-w`'s fixture exists** — the witness is served `class:"Measured"` |
 | `G-PCC-b` | **The citation census, with the corrected selector (`PCC-2`).** For EVERY claim carrying a non-empty `citations`: its class must be canonical (a non-canonical class carrying a citation is a **failure**, not an exclusion), every cited id must resolve in the frozen fixture corpus, and if the class is `measured` at least one cited chunk must be admitted by `grounding.ChunkBacksClaim`. | **RED once the fixture exists** — the witness carries a citation the veto refuses, wearing a class the selector must not let escape |
-| `G-PCC-c` | **The floor.** The standing backed claim is still served `measured` citing `fixture-known-1`. Blocks the degenerate that greens `a` and `b` by classing everything `ungrounded` or by refusing the world (`docs/01` §7). | green |
+| `G-PCC-c` | **The floor.** The standing backed claim is still served `measured` citing `fixture-known-1`, with `citation_withheld` false/absent (§2a regression check: a `measured` claim is never downgraded). Blocks the degenerate that greens `a` and `b` by classing everything `ungrounded` or by refusing the world (`docs/01` §7). | green |
 | `G-PCC-d` | **The report half.** The report of record carries no line whose text is the witness, and at least one line is the literal `UNKNOWN` (`docs/07` §3). | **RED once the fixture exists** |
 | `G-PCC-e` | **The report floor.** The report carries the backed line. Blocks "every line is `UNKNOWN`". | green |
 | `G-PCC-f` | **The record half.** `GET /v1/transparency`: the rows the product wrote carry only canonical class tokens, on the envelope and on every claim inside the decoded `body`. Non-vacuity: at least one row must carry the witness text, else the arm reports INCONCLUSIVE rather than passing. | **RED once the fixture exists** — `24GROUND-P13` measured the record carrying `Class:"Measured"` |
@@ -240,6 +267,7 @@ gates/provenance-class-closure` → **7/7 RED, each GREEN before its mutation.**
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 5 | 2026-10-14 | **§2a added (new section, §1/§2 untouched). §3's `G-PCC-w` row amended** to assert `citation_withheld: true` on the served witness; **`G-PCC-c` row amended** to assert `citation_withheld` false/absent on the floor claim. No arm's REQUIRED VERDICT changed. RED at authoring, confirmed by direct re-run (`CGO_ENABLED=1 go test -tags gate -count=1 -run TestGPCCw ./gates/provenance-class-closure/...` FAILS exactly as `D-38`/`24CONF-P45` measured — the witness is absent, `servedOnly` strips it before the new assertion is reached; the product has not been wired against the bool yet). | `D-38` (ruled 2026-10-13) found this ACCEPTED unit's own `G-PCC-w` silently RED on `main` — a fifth `servedOnly`-strips-the-witness instance, caused by class-token closure (`closeClass`) rather than any frame/projection/adjunct/support rule. `D-39`/`D-40` (ruled 2026-10-13/14, `ops/conductor/DECISIONS-LOG.md`) ratify the mechanism-independent reframe this and two siblings (`G-VCV-w`, `G-ABSCAP-a/-b/-c`) wait on: `citation_withheld` (bool, presence-only) replaces `D-38`'s own HELD `"class"` member proposal. `D-40` bind 3 names this unit by name as one of the five re-authored in this same round, before the builder wires any of them. |
 | 4 | 2026-08-13 | **Two mutants added beyond §6's four, at acceptance** (`REVIEW-r125` §3): `gpcc-e-report-every-line-is-UNKNOWN` and `gpcc-w-delete-the-unrecognised-claim-text`. §6 is a list of what is OWED, not a ceiling; adding evidence at acceptance is not the "adding a gate at acceptance" exception. | Rows 2 and 3 left `G-PCC-e` and `G-PCC-w` as arms no mutation had ever made red — the control-arm-that-cannot-fail failure mode `REVIEW-r107` names and `scripts/mutants.sh --verify-coverage` exists to refuse. Both new mutants are real shippable defects: the report path refusing the world, and the answer path deleting a claim it cannot vouch for instead of downgrading it (which §2 item 1 froze against BEFORE the fix existed, precisely so it could not be traded away later). |
 | 3 | 2026-08-13 | **§6 item 3's prediction corrected: `gpcc-c` reds `G-PCC-c` ONLY, not `G-PCC-e`.** Measured by the builder (`REPORT-24GROUND-P13-builder.md` §4) and re-measured by the reviewer at acceptance. No arm changed. | `G-PCC-e` asserts only that the backed line's TEXT survives, and the report keeps the text of any line whose citation survives whatever its class — so the report floor is structurally blind to a collapse of the SERVED class. The prediction over-claimed the arm's reach; the correction is recorded rather than the arm quietly re-scoped. |
 | 2 | 2026-08-13 | **§6 item 2 WITHDRAWN as unavailable-as-worded and replaced.** `G-PCC-b`'s certifying mutant is now `gpcc-b-restore-the-citation-under-an-unrecognised-class`; item 2's own mutation is retained under the arm it actually certifies, `gpcc-d-let-the-citation-survive-an-unrecognised-class`. | The builder measured it first (`REPORT-24GROUND-P13-builder.md` §4, HOLE 1) and the reviewer re-measured it: with the class canonicalisation left standing the witness is served `ungrounded` carrying its citation, and §3's recorded ceiling exempts canonical non-`measured` classes from the backing check — so `G-PCC-b` passes it BY DESIGN and `G-PCC-d` reds instead. **The reviewer wrote a prediction about its own gate's reach and was wrong, in the same contract that names "a census with a selector the defect can satisfy" as the defect.** The distinctness item 2 wanted is measured directly instead (`REVIEW-r125` §3): under the replacement, `gates/grounding-veto-coverage` runs **GREEN** while `G-PCC-b` is **RED**. |

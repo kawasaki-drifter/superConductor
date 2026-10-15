@@ -34,7 +34,7 @@ func TestClaimEchoesRedactionMarker_OriginalP18CaseVerbatim(t *testing.T) {
 		{Text: claim, Class: "ungrounded"},
 	}
 	e := &verbEngine{}
-	got := e.attribute(context.Background(), nil, proposed, admitted, "", "How many FTE staff did SIS recruit in 2021/22, against what target?")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "How many FTE staff did SIS recruit in 2021/22, against what target?", nil)
 	if len(got[0].Citations) != 0 {
 		t.Fatalf("a claim echoing the redaction marker verbatim must not survive with a citation, got %v", got[0].Citations)
 	}
@@ -84,7 +84,7 @@ func TestAttribute_GenuineNumberStillCertifies(t *testing.T) {
 		{Text: claim, Class: "measured"},
 	}
 	e := &verbEngine{}
-	got := e.attribute(context.Background(), nil, proposed, admitted, "", "How many FTE staff did SIS recruit in 2021/22, against what target?")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "How many FTE staff did SIS recruit in 2021/22, against what target?", nil)
 	if len(got[0].Citations) != 1 {
 		t.Fatalf("a claim with real, correct numbers must still certify, got citations=%v", got[0].Citations)
 	}

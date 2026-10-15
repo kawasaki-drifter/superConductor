@@ -150,6 +150,9 @@ var p48SiteRoute = map[string]string{
 	"(*Store).Retrieve":           "driven directly on the booted store (the citing path)",
 	"(*Store).AllPrimaryTexts":    "driven directly on the booted store (the question-entity guard's corpus-scale census source, A2-fix-3b STEP 2)",
 	"(*Store).DistinctDocIDs":     "driven directly on the booted store (the cross-store routing gate's fixed identity set, A3)",
+	"(*Store).RetrieveDoc":        "driven directly on the booted store (the library's doc-scoped read, 24LIB-P1)",
+	"(*Store).DocumentSummaries":  "driven directly on the booted store (the library's document view, 24LIB-P1)",
+	"(*Store).ChunksByID":         "driven directly on the booted store (the thread citation re-fetch's targeted lookup, 24THREAD-P1)",
 	"(*Store).RetrieveDense":      "driven directly on the booted store (the dense arm)",
 	"(*Store).Close":              "driven INDIRECTLY: beneath SealedStore.Close, the shutdown that re-seals",
 	"(*Store).corpusExtent":       "driven INDIRECTLY, twice: checkSealedCorpus at the boot, and the Seal that Close runs",
@@ -515,6 +518,18 @@ func p48Drive(t *testing.T, ss *SealedStore, ak []byte, stage string, page int) 
 	// set, routed through the SAME withheldEngineWords seam Retrieve/AllPrimaryTexts are.
 	_, iderr := ss.DistinctDocIDs(ctx)
 	record("Store.DistinctDocIDs", iderr)
+	// RetrieveDoc/DocumentSummaries (24LIB-P1, gates/library-scoped-reads): two more corpus_chunk scans,
+	// routed through the SAME withheldEngineWords seam Retrieve/AllPrimaryTexts/DistinctDocIDs are.
+	_, rderr := ss.RetrieveDoc(ctx, DocQuery{DocID: "any-doc", Limit: 10})
+	record("Store.RetrieveDoc", rderr)
+	_, dserr := ss.DocumentSummaries(ctx)
+	record("Store.DocumentSummaries", dserr)
+	// ChunksByID (24THREAD-P1): a targeted corpus_chunk lookup added for threadChunks's uncapped
+	// citation re-fetch, routed through the SAME withheldEngineWords seam Retrieve/DistinctDocIDs/
+	// RetrieveDoc/DocumentSummaries are. The id need not resolve to a row — this exercises the SQL path
+	// over the damaged mission, same as every sibling call above.
+	_, cberr := ss.ChunksByID(ctx, []string{"p48-probe-any-id"})
+	record("Store.ChunksByID", cberr)
 	// corpus_embedding does not exist in this fixture (Ingestion-owned, never written by the Go writers
 	// this probe's mission goes through) — isNoSuchTable degrades this to (nil, nil), so `record` sees a
 	// no-op here, same posture as the sibling arm above on a fixture that hasn't damaged it.

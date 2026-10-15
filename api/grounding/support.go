@@ -188,16 +188,17 @@ func markTruncated(ctx context.Context) {
 // fallback is decided one layer up, at the *WithFallback entry points, when the primary premise hit
 // ErrWouldTruncate and no distinct fallback premise was available to retry.
 //
-// THREE FURTHER VALUES beyond the docket's five are added here for the NATIVE per-sentence-decomposed path
-// (ChunkEntailmentScore) only — numeric-guard, denial-guard, redaction-guard. The docket's own evidence
-// (OPEN-FINDINGS 24RETR-P20) is about the CHALLENGER whole-chunk arm (WholeChunkEntailmentScore), which has
-// no sentence-scoped guards at all (WholeChunkEntailmentScore's own doc comment: "numericGuard/denialGuard
-// are NOT applied here") — for that path the five named values are a complete, exact mapping, one guard/
-// outcome to one reason. The native path's sentenceScore additionally runs numericGuard/denialGuard/
-// redactionGuard PER SENTENCE before ever reaching the Entailer; folding one of THOSE failures into
-// "non-entailment" would misreport that the Entailer ran when it did not, which this file's own standing
-// discipline (docs/00 §2: provenance classes never launder) rules out. Naming them honestly, rather than
-// silently absorbing them into the nearest named bucket, is worth three extra constants.
+// FIVE FURTHER VALUES beyond the docket's five are added here for the NATIVE per-sentence-decomposed path
+// (ChunkEntailmentScore) only — numeric-guard, denial-guard, redaction-guard, frame-guard, adjunct-guard.
+// The docket's own evidence (OPEN-FINDINGS 24RETR-P20) is about the CHALLENGER whole-chunk arm
+// (WholeChunkEntailmentScore), which has no sentence-scoped guards at all (WholeChunkEntailmentScore's own
+// doc comment: "numericGuard/denialGuard are NOT applied here") — for that path the five named values are
+// a complete, exact mapping, one guard/outcome to one reason. The native path's sentenceScore additionally
+// runs numericGuard/denialGuard/redactionGuard, and (24GROUND-P41) frameGuard/adjunctGuard, PER SENTENCE
+// before ever reaching the Entailer; folding one of THOSE failures into "non-entailment" would misreport
+// that the Entailer ran when it did not, which this file's own standing discipline (docs/00 §2: provenance
+// classes never launder) rules out. Naming them honestly, rather than silently absorbing them into the
+// nearest named bucket, is worth five extra constants.
 type zeroReason string
 
 const (
@@ -209,7 +210,30 @@ const (
 	zeroReasonNumericGuard        zeroReason = "numeric-guard"
 	zeroReasonDenialGuard         zeroReason = "denial-guard"
 	zeroReasonRedactionGuard      zeroReason = "redaction-guard"
+	zeroReasonFrameGuard          zeroReason = "frame-guard"
+	zeroReasonAdjunctGuard        zeroReason = "adjunct-guard"
 )
+
+// CitationWithheldFor maps a zeroReason (this file's own internal diagnostic, as returned by the
+// *Reason-suffixed functions below) onto D-40's mechanism-independent bool (docs/07-APP-API.md §4 rev
+// 4, RETIRING the rev-3 closed wire set this function used to populate — see git history for
+// DowngradeReasonFor). frameGuard and adjunctGuard are the anti-confabulation rule families the rev-3
+// set already named; nonEntailment joins them per D-37 (ruled 2026-10-13): the shipped lexical veto
+// can label a refusal only Entailment/Neutral, never Contradiction, so "this chunk flatly denies the
+// claim" and "this chunk does not state it" both surface as zeroReasonNonEntailment, and D-37 found a
+// real case (gates/grounding-veto-coverage's flat-contradiction witness) where that refusal must still
+// read as withheld rather than silently invisible. entityGuard and contentFloor stay false — D-37 bind
+// 2's own scoping, carried forward: those two guards fire when nothing about the candidate related to
+// the claim at all, never on a chunk a citation attempt actually pointed at, and extending them is its
+// own question for whichever lane next measures a concrete gate needing it.
+func CitationWithheldFor(reason string) bool {
+	switch zeroReason(reason) {
+	case zeroReasonFrameGuard, zeroReasonAdjunctGuard, zeroReasonNonEntailment:
+		return true
+	default:
+		return false
+	}
+}
 
 // zeroReasonTracker is carried on ctx exactly the way truncationTracker (just above) already is — additive,
 // no signature change to any existing function, absent (nil lookup) on every pre-existing caller.
@@ -347,6 +371,20 @@ func ChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim string
 	return backed, true
 }
 
+// ChunkBacksClaimWithFallbackDocScopedReason reports WHY ChunkBacksClaimWithFallbackDocScoped refused
+// the SAME (primary, fallback, docID, claim) — D-40, docs/07 §4 rev 4's `citation_withheld`.
+// services/agent/backing.go's `backs` calls this ONLY when the plain function above already refused,
+// so the common (backed) path pays no extra cost and the two calls are never asked to disagree about
+// backed itself — this function's own backed/usedFallback are DISCARDED by that caller, kept here only
+// because they fall out of the SAME invariant this file already documents (ChunkBacksClaim(t,c) ==
+// ChunkEntailmentScore(t,c) >= Threshold), so asking the score path a second time for a reason can be
+// verified, not merely assumed, to reach the identical verdict. reason is the raw zeroReason string
+// (CitationWithheldFor maps it onto D-40's bool); "" whenever the zero reason was never set.
+func ChunkBacksClaimWithFallbackDocScopedReason(primary, fallback, docID, claim string) (backed, usedFallback bool, reason string) {
+	score, usedFallback, reason, _ := ChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim)
+	return score >= defaultVeto.Threshold, usedFallback, reason
+}
+
 // W1 (24GROUND-P33 architecture review, 2026-08-27; docs/00-PRODUCT.md §6's "refusal is a SYSTEM
 // property" invariant): the generative attribution turn is DELETED, not fixed — attributeOne asked a
 // 7B model to pick one of several numbered passages, and listwise index-picking by a generative model
@@ -385,13 +423,15 @@ func (v Veto) ChunkEntailmentScore(ctx context.Context, chunkText, claim string)
 		return 0
 	}
 	best := 0.0
+	var prevSentence string
 	for _, sentence := range splitSentences(chunkText) {
-		if v.sentenceContradicts(ctx, sentence, claim) {
+		if v.sentenceContradicts(ctx, sentence, prevSentence, claim) {
 			return 0 // a contradicting fact poisons the chunk, same posture as ChunkBacksClaim; sentenceContradicts already marked the reason
 		}
 		if s := v.factScore(ctx, sentence, claim); s > best {
 			best = s
 		}
+		prevSentence = sentence
 	}
 	return best
 }
@@ -422,7 +462,7 @@ func (v Veto) factScore(ctx context.Context, sentence, claim string) float64 {
 	return minScore
 }
 
-// sentenceScore mirrors sentenceBacks exactly: the SAME three deterministic guards, in the SAME
+// sentenceScore mirrors sentenceBacks exactly: the SAME five deterministic guards, in the SAME
 // order, then the SAME Entailer call — returning the raw Entailment probability (0 if any guard
 // refuses, if the label is not Entailment, or if the Entailer errors) instead of thresholding it
 // here. The threshold is applied once, by the caller, against the ARGMAX across candidates
@@ -439,6 +479,16 @@ func (v Veto) sentenceScore(ctx context.Context, chunkText, claim string) float6
 	}
 	if !redactionGuard(chunkText, claim) {
 		markZeroReason(ctx, zeroReasonRedactionGuard, 0)
+		return 0
+	}
+	// 24GROUND-P41: same hoist as sentenceBacks above — deterministic, backend-independent, checked
+	// before the Entailer is ever consulted.
+	if !frameGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonFrameGuard, 0)
+		return 0
+	}
+	if !adjunctGuard(chunkText, claim) {
+		markZeroReason(ctx, zeroReasonAdjunctGuard, 0)
 		return 0
 	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
@@ -765,6 +815,14 @@ func WholeChunkBacksClaimWithFallbackDocScoped(primary, fallback, docID, claim s
 	return backed, true
 }
 
+// WholeChunkBacksClaimWithFallbackDocScopedReason reports WHY WholeChunkBacksClaimWithFallbackDocScoped
+// refused — see ChunkBacksClaimWithFallbackDocScopedReason's own doc comment for the invariant this
+// rests on, why `reason` is the raw zeroReason string, and why this is called only on the refusal path.
+func WholeChunkBacksClaimWithFallbackDocScopedReason(primary, fallback, docID, claim string) (backed, usedFallback bool, reason string) {
+	score, usedFallback, reason, _ := WholeChunkEntailmentScoreWithFallbackDocScopedReason(primary, fallback, docID, claim)
+	return score >= defaultVeto.Threshold, usedFallback, reason
+}
+
 // Veto is the product-side veto, holding the injected Entailer and the calibrated threshold.
 type Veto struct {
 	Entailer  Entailer
@@ -802,13 +860,15 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 		return false
 	}
 	backed := false
+	var prevSentence string
 	for _, sentence := range splitSentences(chunkText) {
 		if v.factBacks(ctx, sentence, claim) {
 			backed = true
 		}
-		if v.sentenceContradicts(ctx, sentence, claim) {
+		if v.sentenceContradicts(ctx, sentence, prevSentence, claim) {
 			return false // a contradicting fact poisons the chunk, even if another fact backs the claim
 		}
+		prevSentence = sentence
 	}
 	return backed
 }
@@ -821,7 +881,27 @@ func (v Veto) ChunkBacksClaim(ctx context.Context, chunkText, claim string) bool
 // Contradiction at 0.2% against an unrelated claim), not a real signal that the chunk denies the claim, and
 // must not poison a sentence elsewhere in the same chunk that entails it at 95%+. Inert under the lexical
 // stub, which never returns Contradiction.
-func (v Veto) sentenceContradicts(ctx context.Context, sentence, claim string) bool {
+//
+// CWP-3 (24GROUND-P51, D-35): a topical/entity-overlap precondition, checked BEFORE the Entailer is
+// consulted, mirroring entityGuard/claimContentFloor's own posture for the admission side. The real
+// cross-encoder NLI model is poorly calibrated between Neutral and Contradiction on topically-unrelated
+// premise/hypothesis pairs — it argmaxes Contradiction at 0.9+ confidence for sentences that share no
+// subject matter at all (measured: "The seal holds."/"The quarterly report ships on Friday." at 0.91) — so
+// a bare label+threshold check poisons chunks the sentence never actually denies. sharesTopicalContent is
+// deliberately NEITHER of the two naive mechanisms CWP-3 names as insufficient: not bare entity identity
+// (G-CWP-neg's "seal"/"valve B" pairs share no capitalized entity and must still poison), and not bare
+// content-token identity (G-CWP-ctl-genericword's ACOG/SUSAT pair shares only the generic verb "used" and
+// must NOT poison).
+// precedingSentence is the chunk's own immediately preceding sentence (splitSentences order), or "" for
+// the chunk's first sentence — CWP-4's (24GROUND-P54) antecedent for a bare pronoun subject. Never the
+// claim: resolving a pronoun to the claim's own subject is the naive mechanism G-CWP-ctl-pronoun-
+// wrongantecedent exists to catch (CONTRACT §1 CWP-4).
+func (v Veto) sentenceContradicts(ctx context.Context, sentence, precedingSentence, claim string) bool {
+	if !sharesTopicalContentResolved(sentence, precedingSentence, claim) {
+		return false // no genuine topical/entity overlap: a high-confidence Contradiction here is the
+		// model's own Neutral/Contradiction miscalibration on an unrelated pair, not evidence the sentence
+		// denies the claim (CWP-3) — fails closed on the REFUSAL side, same as an Entailer error already does.
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, sentence, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
@@ -1057,6 +1137,14 @@ func (v Veto) sentenceBacks(ctx context.Context, chunkText, claim string) bool {
 	if !redactionGuard(chunkText, claim) {
 		return false
 	}
+	// 24GROUND-P41: frame and adjunct preservation, deterministic and backend-independent, same call
+	// position as the three guards above. See frameGuard/adjunctGuard's own doc comments.
+	if !frameGuard(chunkText, claim) {
+		return false
+	}
+	if !adjunctGuard(chunkText, claim) {
+		return false
+	}
 	lab, prob, err := v.Entailer.Entails(ctx, chunkText, claim)
 	if err != nil {
 		if errors.Is(err, ErrWouldTruncate) {
@@ -1243,6 +1331,254 @@ func redactionGuard(sentence, claim string) bool {
 		return true // claim asserts no figure; nothing here for a redaction to have replaced
 	}
 	return !redactionMarkerRe.MatchString(sentence)
+}
+
+// temporalRestrictionOperators is frameOperators' own TEMPORAL RESTRICTION section (its definition, just
+// above), carved out and named here because it is NOT hoisted into frameGuard below. Every other
+// frameOperators class (CONDITION, multi-word CONDITION/HEDGING, IRREALIS, ATTRIBUTION/EVIDENTIALITY,
+// DEONTIC) has no ordinary reading OTHER than frame-setting — "pending certification," "planned," "must"
+// do not also mean something else in ordinary prose. TEMPORAL RESTRICTION words are genuinely AMBIGUOUS:
+// frameOperators models the RESTRICTIVE reading ("the pump activates WHEN pressure exceeds threshold" —
+// does not hold outside that window), but the identical words equally carry a plain NARRATIVE-SEQUENCING
+// reading that entails both halves ("the alarm was reset BEFORE the reactor exceeded its limit" — asserts
+// both events happened). sentenceBacksClaim's own condition (4) has carried this ambiguity, unmeasured,
+// since 24GROUND-P14/P15 — inert everywhere except the lexical backend, because nothing before
+// 24GROUND-P41 made it reachable from any other Entailer. MEASURED, not hypothesised, carving it out:
+// gates/grounding-veto-denial-wrapper's accepted, mutant-certified G-DNW ctl-unrelated-marker row
+// ("...was reset before the reactor exceeded its thermal limit." ⊢ "The reactor exceeded its thermal
+// limit.") is exactly this narrative-sequencing shape, incidental to the denial axis G-DNW actually tests
+// — hoisting the FULL frameOperators table into a backend-independent guard (reachable from ANY Veto,
+// including G-DNW's own alwaysEntailer test double) reds that accepted gate. 24GROUND-P41's own measured
+// breakdown (gates/grounding-backend-parity/CONTRACT.md §4) never exercises this class — none of its
+// eleven refuse-rows use a TEMPORAL RESTRICTION operator — so excluding it here costs the finding nothing
+// measured. The lexical backend's own handling of this class is UNCHANGED (sentenceBacksClaim, condition
+// (4), still reads the full frameOperators map); only the real backend's treatment of THIS ONE class
+// remains unfixed by this change, named as a residual rather than silently patched over.
+var temporalRestrictionOperators = map[string]bool{
+	"when": true, "whenever": true, "while": true, "whilst": true, "until": true,
+	"till": true, "after": true, "before": true, "during": true, "temporarily": true,
+	"initially": true, "eventually": true,
+}
+
+// frameGuard reports whether claim carries every epistemic-frame operator (frameOperatorsIn) that sentence
+// uses, EXCLUDING the TEMPORAL RESTRICTION class (temporalRestrictionOperators, immediately above — see
+// its own doc comment for why) — 24GROUND-P41: this is sentenceBacksClaim's own condition (4) (see its doc
+// comment for the full reasoning), HOISTED to a deterministic, backend-independent guard instead of living
+// only inside the lexical stub's Entails implementation. BEFORE this change the frame check was reachable
+// ONLY from lexicalEntailer.Entails -> sentenceBacksClaim, so a real Entailer backend (installed via
+// UseEntailer) never saw it at all: a chunk's own hedge, condition or authority-marker was silently
+// invisible to the veto the moment the backend swapped away from the lexical stub, measured directly
+// (24GROUND-P41's own row: the SAME frozen (chunk, claim) pair, admitted under the real backend, refused
+// under the lexical one). Same call position and posture as numericGuard/denialGuard/redactionGuard above:
+// a deterministic precondition checked BEFORE the Entailer is ever consulted, so injection cannot loosen it
+// and no backend can bypass it (docs/00-PRODUCT.md:105, model-independent).
+func frameGuard(sentence, claim string) bool {
+	claimFrames := frameOperatorsIn(claim)
+	for op := range frameOperatorsScoped(sentence, claim) {
+		if temporalRestrictionOperators[op] {
+			continue
+		}
+		if !claimFrames[op] {
+			return false
+		}
+	}
+	return true
+}
+
+// frameClauseSplit divides sentence on its FIRST comma into a leading segment and a trailing remainder —
+// 24GROUND-P48 mechanism (c), the frame-guard clause-boundary half (gates/grounding-frame-clause-boundary,
+// G-FCB). English fronts most frame-setters (dropsFrontedAdjunct's own doc comment, condition (5)): an
+// operator AT OR BEFORE the first comma scopes FORWARD over the whole sentence — "Pending certification,
+// the unit ships to operators." — and every sibling frame-class fixture (gates/grounding-frame-class's
+// accepted a1/a2/a3, b1/b2) already requires that reading unconditionally, so `lead` keeps it. An operator
+// found only in `rest` is different in kind: "Project Grayburn is the replacement project for the SA80,
+// expected to be delivered in 2026." hedges only the delivery date, not the replacement-project fact that
+// precedes it — frameOperatorsScoped below only requires it of a claim that is actually ABOUT `rest`.
+// No comma: `rest` is empty and `lead` is the whole sentence, so comma-less sentences (the pump-may-fail
+// case gates/grounding-frame-class's own PINNED residual r2 depends on) are completely unaffected.
+func frameClauseSplit(s string) (lead, rest string) {
+	lead, rest, ok := strings.Cut(s, ",")
+	if !ok {
+		return s, ""
+	}
+	return lead, rest
+}
+
+// frameSentenceHasCoordinatingSo reports whether sentence contains a standalone "so" token used as a
+// coordinating connective joining two independently asserted clauses (FCB-11/FCB-12, 24GROUND-P53 group
+// A) — "it can be months before incidents are detected SO NCSC recommends storing...", as opposed to the
+// multi-word CONDITION operator "so long as" (conditionClassOperators/frameOperators), which this
+// excludes by checking the two following tokens rather than matching "so" alone.
+func frameSentenceHasCoordinatingSo(sentence string) bool {
+	fields := strings.Fields(sentence)
+	for i, f := range fields {
+		if strings.ToLower(strings.Trim(f, ".,;:!?()[]\"'")) != "so" {
+			continue
+		}
+		if i+2 < len(fields) {
+			next1 := strings.ToLower(strings.Trim(fields[i+1], ".,;:!?()[]\"'"))
+			next2 := strings.ToLower(strings.Trim(fields[i+2], ".,;:!?()[]\"'"))
+			if next1 == "long" && next2 == "as" {
+				continue
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// frameClauseOverlapsClaim reports whether claim's own asserted content (assertedTokens — the same set
+// condition (5)/(6) already read as "material the claim kept") shares any token with segment. This is the
+// discriminator frameOperatorsScoped uses to decide whether a TRAILING sub-clause's own frame operator
+// scopes the claim at all: a claim stating a different sub-fact shares nothing with the hedge's own
+// segment and never had anything to carry the hedge forward from.
+func frameClauseOverlapsClaim(segment, claim string) bool {
+	segToks := assertedTokens(segment)
+	if len(segToks) == 0 {
+		return false
+	}
+	claimSet := assertedSet(contentTokens(claim))
+	for _, t := range segToks {
+		if claimSet[t] {
+			return true
+		}
+	}
+	return false
+}
+
+// frameRestSubclauses splits rest into its own comma-bounded sub-clauses (FCB-5/FCB-6, 24GROUND-P53 group
+// A). frameClauseSplit only ever cuts the sentence on its FIRST comma, so `rest` can itself carry LATER
+// commas bounding a further sub-clause unrelated to the first — "likely of a conventional layout rather
+// than a bullpup, with up to four variants." is one `rest` but two sub-facts. Splitting here lets
+// frameOperatorsScoped below test an operator's overlap against its OWN sub-clause rather than against
+// all of `rest` undivided, the same way frameClauseSplit itself already separates `lead` from `rest`.
+func frameRestSubclauses(rest string) []string {
+	return strings.Split(rest, ",")
+}
+
+// frameOperatorsScoped reports the frame operators sentence requires claim to carry, after mechanism
+// (c)'s clause-boundary scoping (frameClauseSplit). frameGuard and condition (4) of sentenceBacksClaim
+// both call this — one computation, so the hoisted backend-independent guard and the lexical backend's
+// own inline check (24GROUND-P41: frameGuard IS condition (4), hoisted, not a second rule) cannot drift
+// apart the way a second, independently-maintained copy of this scoping logic would risk.
+func frameOperatorsScoped(sentence, claim string) map[string]bool {
+	lead, rest := frameClauseSplit(sentence)
+	if rest == "" && frameSentenceHasCoordinatingSo(sentence) {
+		// FCB-11/FCB-12 (24GROUND-P53 group A, closing CONTRACT §5 residual 8's "so" half): a
+		// sentence with NO comma at all but a coordinating "so" joins two INDEPENDENTLY ASSERTED
+		// clauses, the same reason "and"/"but"/"or" are absent from frameOperators itself (see that
+		// map's own doc comment) — a claim stating only the clause AFTER "so" never had anything to
+		// carry an operator sitting only in the clause BEFORE it forward from, and vice versa. Neither
+		// side's operator is required of a claim about the other side. This does not re-derive the
+		// refusal FCB-12's own control needs — adjunctGuard (or another independent mechanism) is left
+		// to catch a claim that overclaims the hedged side's own fact unhedged.
+		return nil
+	}
+	required := frameOperatorsIn(lead)
+	if rest == "" {
+		return required
+	}
+	restOps := frameOperatorsIn(rest)
+	if len(restOps) == 0 {
+		return required
+	}
+	// FCB-5/FCB-6 (24GROUND-P53 group A): test overlap per sub-clause of rest, not against the whole of
+	// rest — a later sub-clause's own fact must not drag in an earlier sub-clause's own hedge just
+	// because BOTH sit on the trailing side of the sentence's first comma.
+	subs := frameRestSubclauses(rest)
+	for i, sub := range subs {
+		subOps := frameOperatorsIn(sub)
+		if len(subOps) == 0 {
+			// FCB-7/FCB-8 (24GROUND-P60), generalized by FCB-9/FCB-10 (24GROUND-P61): a bare,
+			// operator-less NON-FIRST piece of `rest` — whatever its position, and however many
+			// pieces `rest` carries in total — introduced by the coordinator "with", is not
+			// automatically an independent sub-fact of its own (FCB-5's shape); it can instead be a
+			// further bare complement of the SAME hedged predicate the FIRST piece carries, which it
+			// inherits rather than needing one of its own. Discriminator: the FIRST piece's own
+			// operator takes an INFINITIVAL complement ("expected TO ENTER trials in 2027") — a verb
+			// phrase a later bare "with" piece can be read as coordinating with ("...with full
+			// production in 2029" ~ "and [expected to reach] full production in 2029"). A purely
+			// ATTRIBUTIVE hedge ("likely OF a conventional layout...", no infinitival complement)
+			// governs no verb phrase for a later "with" piece to coordinate with, so that piece stays
+			// independent and unhedged — FCB-5/FCB-6, untouched. The discriminator is the FIRST
+			// piece's own operator and THIS piece's own "with" prefix — not this piece's index or
+			// `rest`'s total piece count (FCB-9's own generalization).
+			if i > 0 {
+				firstOps := frameOperatorsIn(subs[0])
+				if len(firstOps) > 0 && frameHedgeTakesInfinitive(subs[0]) &&
+					strings.HasPrefix(strings.TrimSpace(sub), "with ") {
+					for op := range firstOps {
+						required[op] = true
+					}
+				}
+			}
+			continue
+		}
+		if frameClauseOverlapsClaim(sub, claim) {
+			for op := range subOps {
+				required[op] = true
+			}
+			continue
+		}
+		// FCB-3 (24GROUND-P56): the no-overlap exemption above is correct for an ATTRIBUTION/
+		// EVIDENTIALITY-class trailing hedge (it qualifies only the sub-clause it sits in, so a claim
+		// stating a DIFFERENT sub-clause's fact never had anything to carry it forward from), but a
+		// CONDITION-class operator conditions the WHOLE preceding clause regardless of which side of the
+		// comma it is written on — the same way `lead`'s own operators above are required unconditionally.
+		// A trailing condition with no token overlap is not exempt; it is scoped the same as `lead`.
+		for op := range subOps {
+			if conditionClassOperators[op] {
+				required[op] = true
+			}
+		}
+	}
+	return required
+}
+
+// frameHedgeTakesInfinitiveRe matches an infinitival complement ("to enter", "to be", ...) anywhere in a
+// sub-clause — the structural signal frameOperatorsScoped uses (FCB-7/FCB-8, 24GROUND-P60) to tell a
+// hedge that governs a verb phrase ("expected TO ENTER trials...") from one that is purely attributive
+// ("likely OF a conventional layout...", no infinitive at all).
+var frameHedgeTakesInfinitiveRe = regexp.MustCompile(`(?i)\bto\s+[a-z]+`)
+
+// frameHedgeTakesInfinitive reports whether sub's own hedge takes an infinitival complement, per
+// frameHedgeTakesInfinitiveRe.
+func frameHedgeTakesInfinitive(sub string) bool {
+	return frameHedgeTakesInfinitiveRe.MatchString(sub)
+}
+
+// conditionClassOperators is frameOperators' own CONDITION class (its definition, below), carved out
+// here for the same reason temporalRestrictionOperators is above: frameOperatorsScoped needs to tell
+// this ONE class apart from the trailing-position no-overlap exemption that correctly applies to every
+// other frame class (FCB-3, 24GROUND-P56, gates/grounding-frame-clause-boundary). Unlike
+// temporalRestrictionOperators, which is carved OUT of a guard, this is carved IN to one: a trailing
+// CONDITION operator is required of the claim even with no token overlap, because it conditions the
+// fact it attaches to in full, wherever it is written.
+var conditionClassOperators = map[string]bool{
+	"if": true, "unless": true, "once": true, "provided": true, "providing": true,
+	"assuming": true, "contingent": true, "conditional": true, "otherwise": true,
+	"pending": true, "barring": true, "where": true, "wherever": true,
+	"subject to": true, "as long as": true, "so long as": true, "only if": true, "only when": true,
+	"in the event of": true, "in the event that": true, "on condition that": true,
+	"in case of": true, "except where": true, "contingent on": true, "conditional on": true,
+	"depending on": true,
+}
+
+// adjunctGuard reports whether claim keeps the fronted and scope adjuncts sentence carries — conditions
+// (5) and (6) of sentenceBacksClaim (dropsFrontedAdjunct, dropsScopeAdjunct), hoisted for the identical
+// reason frameGuard above is: "the same property as (4) again," per those functions' own doc comments,
+// unreachable from a real Entailer backend before this change. contentTokens(claim) is computed once here
+// and passed to both — the same tokenisation dropsFrontedAdjunct/dropsScopeAdjunct already require of their
+// claimToks parameter.
+func adjunctGuard(sentence, claim string) bool {
+	claimToks := contentTokens(claim)
+	if dropsFrontedAdjunct(sentence, claimToks) {
+		return false
+	}
+	if dropsScopeAdjunct(sentence, claimToks) {
+		return false
+	}
+	return true
 }
 
 // ClaimEchoesRedactionMarker reports whether claim ITSELF contains a redaction placeholder
@@ -2266,6 +2602,16 @@ func listMarkerPrefix(s string) (string, bool) {
 // them: an OR over the paragraph means a claim need only find ONE sentence that both states it and shares
 // its frames, so a hedge in a neighbouring sentence can never refuse a claim the sentence beside it asserts
 // flatly. Pooling frames across a paragraph would refuse most of a real corpus.
+//
+// CONDITIONS (4)/(5)/(6) ARE ALSO ENFORCED UPSTREAM, FOR EVERY BACKEND, SINCE 24GROUND-P41: frameGuard and
+// adjunctGuard (above numericGuard/denialGuard/redactionGuard's own definitions) run in sentenceBacks and
+// sentenceScore BEFORE this function is ever reached, on every (chunkFact, claimFact) pair, regardless of
+// which Entailer is installed. This function's own copies of (4)/(5)/(6) are consequently redundant, not
+// load-bearing, on the path that reaches them (lexicalEntailer.Entails, this function's one caller) — kept
+// here rather than deleted because sentenceBacksClaim is the measured, frozen definition of the lexical
+// stub's OWN entailment approximation (conditions (1)-(3) still live only here), and splitting (4)/(5)/(6)
+// out of that definition while leaving (1)-(3) in it would make this function's six-condition doc comment
+// describe three conditions instead, for no behavioural gain under the lexical backend.
 func sentenceBacksClaim(chunkText, claim string) bool {
 	chunkToks := contentTokens(chunkText)
 	claimToks := contentTokens(claim)
@@ -2411,7 +2757,7 @@ func sentenceBacksClaim(chunkText, claim string) bool {
 	// function, so one condition here closes both (PRJ-2). A rule installed at one of them would be
 	// 24GROUND-P12 again, one round later.
 	claimFrames := frameOperatorsIn(claim)
-	for op := range frameOperatorsIn(chunkText) {
+	for op := range frameOperatorsScoped(chunkText, claim) {
 		if !claimFrames[op] {
 			return false
 		}
@@ -2552,6 +2898,64 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	}
 	claimSet := assertedSet(claimToks)
 
+	// G-PCX-head (24GROUND-P45, D-32): the comma is not always a frame/adjunct boundary — "Sight Unit
+	// Small Arms, Trilux (SUSAT) or ..." is ONE entity's own full designation, continuing past the comma
+	// to its own parenthetical acronym, not a fronted adjunct followed by a main clause. A claim that
+	// cites the entity by that acronym alone has not dropped anything: it named the same entity the
+	// sentence itself names, in the short form the sentence itself supplies. Scoped to the exact shape —
+	// the acronym must be the FIRST parenthesised token reached after the comma, before any coordinator
+	// ends the entity's own name — so an unrelated acronym elsewhere in the sentence (a second list item)
+	// cannot satisfy it.
+	// ALS-1 (24GROUND-P55): leadNamesOwnAcronym presupposes `lead` denotes the entity whose own name
+	// continues past the comma into the acronym — the same precondition CLD-3/FRA-3 already carry at the
+	// two call sites below. Without it, a fronted FRAME ("In early trials,") is mistaken for an entity
+	// whenever the main clause happens to contain any parenthesised acronym the claim names.
+	if leadDenotesEntity(sentence[:i]) && leadNamesOwnAcronym(sentence[i+1:], claimSet) {
+		return false
+	}
+
+	// G-CLD (24GROUND-P48 mechanism (b)): the comma can ALSO fall inside entity1's own name while a
+	// SECOND coordinated entity follows it — "Sight Unit Small Arms, Trilux (SUSAT) or SpecterOS
+	// Lightweight Day Sights (LDS) - for use with the SA80." A claim stating that SECOND entity by its
+	// own full designation (no acronym substitution at all — leadNamesOwnAcronym's shape, above, does not
+	// apply, since the claim names the OTHER list member) has not dropped `lead` either: `lead` is never a
+	// fronted adjunct here, it is the FIRST coordinated item's own name, and whether a claim about a
+	// DIFFERENT item repeats it has no bearing on whether anything was dropped.
+	// CLD-3 (24GROUND-P52): secondDisjunctByFullName presupposes `lead` denotes the first coordinated
+	// entity's own name, the same precondition FRA-3 already established for mainClauseRenamesLead below.
+	// Without it, a genuine fronted adjunct ("In early trials,") is mistaken for that entity's name, and a
+	// claim naming only the second coordinated member wrongly keeps admitting regardless of the frame.
+	if leadDenotesEntity(sentence[:i]) && secondDisjunctByFullName(sentence[i+1:], claimSet) {
+		return false
+	}
+
+	// G-FRA (24GROUND-P48 mechanism (a), D-34): the fronted segment can be a purely descriptive,
+	// non-restrictive appositive NP whose own referent the MAIN CLAUSE independently renames a second
+	// time, by a different surface form, before the main clause's own verb — "A shortened carbine
+	// variant, the L22A2, is used primarily by ...". Unlike G-PCX-head above (one entity's name
+	// continuing past the comma into ITS OWN parenthetical acronym, inside the SAME segment), this is
+	// TWO spans of the sentence — the fronted NP and the main clause's own subject — that happen to name
+	// the same thing; the fronted NP is droppable only because the main clause's own text already carries
+	// the referent forward. A claim that drops the fronted segment's vocabulary entirely but states the
+	// main clause's fact using THAT renaming has lost nothing the fronted segment alone supplied.
+	//
+	// Scoped to exactly the shape measured (CONTRACT.md §5 residual 2): the renaming must be a SHORT
+	// bare NP sitting between the fronted segment's own comma and a SECOND comma that closes it before
+	// the main clause proper begins, it must not itself be a continuation of the fronted segment's own
+	// name (no shared vocabulary with lead — that is G-PCX-head's shape, not this one), and the claim
+	// must use that renaming. No pronoun, no multi-clause fronted segment, no form of renaming other
+	// than "a second NP immediately re-naming the subject" is read here — those are explicitly out of
+	// scope (CONTRACT.md §5 item 2) and would be over-claiming past what this fixture measures.
+	//
+	// FRA-3 (24GROUND-P50): the carve-out presupposes `lead` denotes a referent the main clause's own
+	// text can rename a second time — leadDenotesEntity, checked on the RAW text before the comma,
+	// because assertedTokens has already stripped the one signal that distinguishes a descriptive
+	// appositive ("A shortened carbine variant,") from a scope-limiting frame ("In early trials,"): the
+	// leading preposition. A frame has no referent for anything after it to rename, whatever noun follows.
+	if leadDenotesEntity(sentence[:i]) && mainClauseRenamesLead(sentence[i+1:], lead, claimSet) {
+		return false
+	}
+
 	hasValueFlag := false
 	for w := range valueFlagWords {
 		if claimSet[w] {
@@ -2563,6 +2967,27 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 		return false // SBLF-1: a fronted restatement of the flagged value's own reference condition
 	}
 
+	// FRL-1 (24GROUND-P53, gates/grounding-fronted-lead): a fronted PP headed by a CLOSED-CLASS
+	// CONCESSIVE PREPOSITION ("despite" / "in spite of" / "notwithstanding"), optionally preceded by a
+	// single coordinator ("and" / "but"), asserts no fact of its own that the main clause's truth depends
+	// on — "the main clause holds NOTWITHSTANDING the named circumstance" backgrounds the circumstance,
+	// it does not scope the main clause's truth to it (unlike scopeAdjunctHeads' "under"/"given"/"per",
+	// which name a CONDITION the clause holds UNDER). A claim dropping such a lead entirely, keeping the
+	// main clause verbatim, must not be refused merely for not retaining the lead's own vocabulary.
+	//
+	// FRL-2: THIS IS NOT A LICENSE TO INVERT THE CONCESSION INTO A CAUSE. "X because of the shock of this
+	// strike" states something the sentence does not — the exact opposite relation "despite" asserts — and
+	// CONTRACT.md §0 measured that refusal is already independent of dropsFrontedAdjunct (a separate,
+	// backend-level non-entailment check on the causal claim itself), so leadIsConcessive only answers
+	// "was the lead dropped harmlessly," never "is the claim's own relation to the main clause correct."
+	// Scoped to exactly the two rows CONTRACT.md §0 isolated (admit-34, admit-62): leadIsConcessive reads
+	// ONLY the closed class FRL-1 names, at the lead's own head position, so a fronted PP headed by any
+	// other preposition (a temporal frame, a genuine scope-adjunct) is unaffected and falls through to the
+	// ordinary survival test below, unwidened.
+	if leadIsConcessive(sentence[:i]) {
+		return false
+	}
+
 	for _, t := range lead {
 		if claimSet[t] {
 			return false // some of the segment survived into the claim: shortened, not dropped
@@ -2570,6 +2995,232 @@ func dropsFrontedAdjunct(sentence string, claimToks []string) bool {
 	}
 	return true
 }
+
+// concessivePrepositions is the closed class FRL-1 names (gates/grounding-fronted-lead/CONTRACT.md §1):
+// a concessive adjunct's own semantics is "the main clause holds NOTWITHSTANDING the named circumstance,"
+// the circumstance backgrounded rather than a condition the main clause's truth is scoped to — the
+// opposite of scopeAdjunctHeads' CIRCUMSTANCE/CONDITION class (whose "notwithstanding" entry, used by
+// dropsScopeAdjunct at any position in the sentence, is that function's own, separately-measured reading
+// and is untouched by this map). BOUNDED TO THE THREE PREPOSITIONS CONTRACT.md §1 NAMES — no survey of
+// further concessive markers ("although", "even though", "regardless of") has been measured against any
+// row, so widening this class on the strength of a resemblance would be exactly what CONTRACT.md §0's
+// "what this does not license" paragraph forbids.
+var concessivePrepositions = map[string]bool{
+	"despite": true, "notwithstanding": true,
+}
+
+// concessivePrepositionPhrase is the one multi-word entry in concessivePrepositions' class ("in spite
+// of") kept as its own literal rather than folded into the single-token map, the same reason
+// frameOperators' multi-word entries (24GROUND-P15 (b)) are matched as n-grams rather than single tokens.
+const concessivePrepositionPhrase = "in spite of"
+
+// leadIsConcessive reports whether `rawLead` (the sentence text before the fronted segment's own comma,
+// UNPROCESSED — assertedTokens has already discarded the one signal this needs, since the leading
+// preposition is a structural stopword for "despite"-class heads just as it is for leadDenotesEntity's
+// frontedFramePrepositions) opens with a concessivePrepositions entry, optionally preceded by exactly one
+// clauseCoordinators entry ("and despite improvements," — admit-62's own phrasing). Matched at position 0
+// (or position 1 past a single leading coordinator) because FRL-1 names a FRONTED lead: the preposition
+// must head the segment, not merely occur somewhere inside it, or a sentence that happens to use "despite"
+// in its main clause would read as conceding something it never fronted.
+func leadIsConcessive(rawLead string) bool {
+	trimmed := strings.TrimSpace(rawLead)
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, concessivePrepositionPhrase) {
+		return true
+	}
+	fields := strings.Fields(trimmed)
+	if len(fields) == 0 {
+		return false
+	}
+	first := strings.ToLower(strings.Trim(fields[0], ".,;:!?()[]\"'"))
+	if concessivePrepositions[first] {
+		return true
+	}
+	if clauseCoordinators[first] && len(fields) > 1 {
+		second := strings.ToLower(strings.Trim(fields[1], ".,;:!?()[]\"'"))
+		if concessivePrepositions[second] {
+			return true
+		}
+		rest := strings.TrimSpace(trimmed[len(fields[0]):])
+		if strings.HasPrefix(strings.ToLower(rest), concessivePrepositionPhrase) {
+			return true
+		}
+	}
+	return false
+}
+
+// leadNamesOwnAcronym reports whether `afterComma` (the sentence text immediately following the fronted
+// segment's comma) continues the SAME entity's own name into a parenthesised acronym the claim cites —
+// e.g. `", Trilux (SUSAT) or SpecterOS ..."` — before any coordinator ends that entity's own designation.
+// Only the FIRST parenthesised token reached counts: a later list member's own acronym ("(LDS)") sits past
+// the "or" that ends THIS entity's name, so it never reaches this loop.
+func leadNamesOwnAcronym(afterComma string, claimSet map[string]bool) bool {
+	for _, raw := range strings.Fields(afterComma) {
+		clean := strings.Trim(raw, ".,;:!?")
+		if clean == "" {
+			continue
+		}
+		lower := strings.ToLower(clean)
+		if clauseCoordinators[lower] {
+			return false // left the entity's own name before any acronym appeared
+		}
+		if strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")") {
+			acronym := strings.ToLower(strings.Trim(clean, "()"))
+			return acronym != "" && claimSet[acronym]
+		}
+	}
+	return false
+}
+
+// secondDisjunctByFullName reports whether `afterComma` continues entity1's own name (the same acronym-
+// bounded span leadNamesOwnAcronym reads) into a clause coordinator introducing a SECOND coordinated
+// entity, itself closed by its own parenthesised acronym — e.g. "Trilux (SUSAT) or SpecterOS Lightweight
+// Day Sights (LDS) ..." — and whether `claim` states that second entity by its own FULL designation (no
+// acronym substitution; that is leadNamesOwnAcronym's own shape, checked separately, above). 24GROUND-P48
+// mechanism (b): `lead` (the text before the comma) is never a fronted adjunct in this shape — it is the
+// FIRST coordinated item's own name — so a claim correctly naming the list's OTHER member has dropped
+// nothing, whichever member the sentence happens to state first or how many commas that member's own
+// name needs.
+//
+// BOUNDED TO THE EXACT SHAPE MEASURED (CONTRACT.md §5 residual 1/2): exactly one coordinator separates
+// entity1 from entity2, and entity2's own name is closed by its own acronym, the same convention
+// leadNamesOwnAcronym already requires of entity1. A list of three or more members, or a second entity
+// named with no acronym at all, is unmeasured and not read here — widening either would be a guess, not
+// a measurement.
+func secondDisjunctByFullName(afterComma string, claimSet map[string]bool) bool {
+	fields := strings.Fields(afterComma)
+	closedEntity1 := false
+	start := -1
+	for idx, raw := range fields {
+		clean := strings.Trim(raw, ".,;:!?")
+		if clean == "" {
+			continue
+		}
+		lower := strings.ToLower(clean)
+		switch {
+		case !closedEntity1:
+			if clauseCoordinators[lower] {
+				return false // a coordinator reached before entity1's own acronym closed its name
+			}
+			if strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")") {
+				closedEntity1 = true
+			}
+		case start < 0:
+			if clauseCoordinators[lower] {
+				start = idx + 1 // entity2's own span begins right after the coordinator
+			}
+		case strings.HasPrefix(clean, "(") && strings.HasSuffix(clean, ")"):
+			span := assertedTokens(strings.Join(fields[start:idx], " "))
+			if len(span) == 0 {
+				return false
+			}
+			for _, t := range span {
+				if !claimSet[t] {
+					return false // claim did not state entity2's full name, only part of it
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// frontedFramePrepositions open a SCOPE-LIMITING temporal frame rather than an entity-denoting appositive
+// NP — FRA-3 (24GROUND-P50, prover pass 209). "In early trials," and "Following extended trials," share
+// mainClauseRenamesLead's structural shape (short, comma-bounded, no shared vocabulary with the renaming
+// span) with a genuine appositive like "A shortened carbine variant," but introduce no referent at all: a
+// comma-set-off subject after a frame like this is the main clause's own ordinary subject, not a second
+// naming of anything the frame introduced. BOUNDED TO EXACTLY THE TWO PREPOSITIONS THIS UNIT'S OWN FIXTURE
+// MEASURES (CONTRACT.md §4's p50 rows) — other frame-introducing prepositions (temporalRestrictionOperators'
+// "during"/"after"/"before"/"while"/"when", scopeAdjunctHeads' "under"/"given"/"per") are UNMEASURED by
+// this fixture in the fronted-lead position specifically and are named here as a residual rather than
+// folded in on the strength of a resemblance.
+var frontedFramePrepositions = map[string]bool{
+	"in": true, "following": true,
+}
+
+// leadDenotesEntity reports whether `rawLead` (the sentence text before the fronted segment's own comma,
+// UNPROCESSED — assertedTokens has already discarded the one signal this needs, since the leading
+// preposition of a scope-limiting frame is a structural stopword) opens with something other than a
+// frontedFramePrepositions entry. FRA-3: mainClauseRenamesLead's carve-out presupposes `lead` denotes a
+// referent capable of being renamed a second time; a fronted segment that is itself a prepositional frame
+// denotes no such referent, whatever noun phrase follows the preposition.
+func leadDenotesEntity(rawLead string) bool {
+	fields := strings.Fields(rawLead)
+	if len(fields) == 0 {
+		return false
+	}
+	first := strings.ToLower(strings.Trim(fields[0], ".,;:!?()[]\"'"))
+	return !frontedFramePrepositions[first]
+}
+
+// mainClauseRenamesLead reports whether `afterComma` (the sentence text immediately following the fronted
+// segment's own comma) opens with a SHORT bare NP that renames the fronted segment's referent a second
+// time — bounded by a SECOND comma that closes it before the main clause proper begins — and whether the
+// claim states the sentence's fact using that renaming. `lead` is the fronted segment's own asserted
+// tokens (already computed by the caller), used only to confirm the renaming span is NOT a continuation of
+// the fronted segment's own vocabulary — that shape is leadNamesOwnAcronym's, not this one.
+//
+// "A shortened carbine variant, the L22A2, is used primarily by ..." — afterComma is " the L22A2, is used
+// primarily by ...", the renaming span is "the L22A2", and a claim stating "L22A2 is used primarily by
+// ..." or "The L22A2 is used primarily by ..." has used that renaming, so the fronted NP's own vocabulary
+// is not the only route the referent survives by.
+//
+// BOUNDED NARROW, ON PURPOSE (CONTRACT.md §5 residual 2). The renaming span must: close with a second
+// comma (no second comma, no renaming span — a fronted segment followed directly by a verb is read as
+// before, by the existing "none of it survived" test below); contain no clause coordinator (a coordinator
+// means the span is not one bare NP, it is already into a list or a second clause); be short enough to be
+// an appositive and not a clause in its own right (capped at maxRenamingSpanWords); and share NO asserted
+// token with `lead` (a span continuing the fronted segment's OWN name is leadNamesOwnAcronym's shape, and
+// conflating the two would widen past what either row of this fixture measures). A renaming span meeting
+// all four is read as evidence the main clause itself re-names the referent; whether the CLAIM used that
+// renaming is then answered the same way the rest of this function answers survival — by asserted-token
+// membership, not substring or position.
+func mainClauseRenamesLead(afterComma string, lead []string, claimSet map[string]bool) bool {
+	j := strings.Index(afterComma, ",")
+	if j <= 0 {
+		return false // no second comma, or one with nothing before it: no renaming span to read
+	}
+	between := afterComma[:j]
+	renaming := assertedTokens(between)
+	if len(renaming) == 0 || len(renaming) > maxRenamingSpanWords {
+		return false // empty, or too long to be a bare renaming NP rather than a clause of its own
+	}
+	leadSet := make(map[string]bool, len(lead))
+	for _, t := range lead {
+		leadSet[t] = true
+	}
+	sawContent := false
+	for _, raw := range strings.Fields(between) {
+		clean := strings.Trim(raw, ".,;:!?")
+		if clean == "" {
+			continue
+		}
+		if clauseCoordinators[strings.ToLower(clean)] {
+			return false // the span is a list/clause boundary, not one bare renaming NP
+		}
+		if tok, ok := contentTokenOf(raw); ok && !isLoneLetter(tok) {
+			sawContent = true
+			if leadSet[tok] {
+				return false // shares the fronted segment's OWN vocabulary: leadNamesOwnAcronym's shape
+			}
+		}
+	}
+	if !sawContent {
+		return false
+	}
+	for _, t := range renaming {
+		if !claimSet[t] {
+			return false // the claim did not use this renaming either: nothing established the referent
+		}
+	}
+	return true
+}
+
+// maxRenamingSpanWords bounds mainClauseRenamesLead's renaming span to a bare appositive NP's length
+// ("the L22A2" is two) rather than a clause's. Measured against this unit's own fixture only (CONTRACT.md
+// §5 residual 2); not derived from a corpus census, so it is named here rather than left as a bare literal.
+const maxRenamingSpanWords = 4
 
 // frontedLeadIsBaselineCondition reports whether `lead` (the sentence text before the first comma) opens
 // with a scope-adjunct head immediately followed by a baselineConditionMarkers word — dropsScopeAdjunct's
@@ -2720,11 +3371,51 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		if n == 0 {
 			continue
 		}
+		// 24GROUND-P43 mechanism C (gates/grounding-frame-precision/CONTRACT.md §4, G-FPR-adj): a
+		// RESTRICTION "for" ("for factory acceptance builds", "for a continuous duty cycle") is never
+		// immediately followed by a gerund — a gerund immediately after "for" is the PURPOSE reading
+		// ("used FOR AIMING and illumination"), which elaborates WHAT FOR rather than restricting UNDER
+		// WHAT CONDITION the claim holds, and must not be treated as a scope adjunct at all. Scoped to
+		// "for" alone: it is the one head this unit's fixture measures with both readings.
+		if clean[i] == "for" && i+n < len(clean) && strings.HasSuffix(clean[i+n], "ing") {
+			continue
+		}
+		// G-PCX-head (24GROUND-P45, D-32): "use" is the SAME purpose reading mechanism C already
+		// carves out, in its nominalised form — "SpecterOS ... - for use with the SA80" states WHAT FOR
+		// exactly as "used for aiming" does, not a condition the claim must repeat. A second, narrow
+		// member of the same reading, kept as its own condition rather than folded into the suffix check
+		// above so that check's own accepted text (G-FPR's own mutant anchors on it verbatim) stays
+		// byte-for-byte unchanged. "use" is the one deverbal noun this unit's fixture measures, not a
+		// class of them.
+		if clean[i] == "for" && i+n < len(clean) && clean[i+n] == "use" {
+			continue
+		}
+		// SPN-1 (24GROUND-P53 group C, gates/grounding-scope-purpose-noun): "self-defence" is a second
+		// member of G-PCX-head's same purpose-reading family -- "used FOR SELF-DEFENCE" names WHAT the
+		// activity is for, not a restricting condition. SPN-2's own corollary is the guard on it: this
+		// must not let a claim reassign a scalar modifier (scopeAdjunctPurposeNounExempt below) that the
+		// sentence actually places on a DIFFERENT, earlier coordinated group onto whatever group survives
+		// after dropping this phrase (G-FRA's own accepted ctl_dropped, measured, CONTRACT §0).
+		if clean[i] == "for" && i+n < len(clean) && clean[i+n] == "self-defence" &&
+			scopeAdjunctPurposeNounExempt(fields, clean, i, claimSet) {
+			continue
+		}
 		// SBL-2: only an adjunct that ITSELF names the baseline/reference condition is exempted — the
 		// word immediately after the head, checked against the closed `baselineConditionMarkers` set.
 		// A flagged value with an exceptional-condition adjunct (`G-SBL-b3`/`b4`) does not match and
 		// falls through to the ordinary drop test below, unwidened.
 		if hasValueFlag && i+n < len(clean) && baselineConditionMarkers[clean[i+n]] {
+			continue
+		}
+		// G-PCX-headop (24GROUND-P45, D-32): a "for" reached from a copula ("is"/"are"/"was"/"were")
+		// through nothing but a determiner and the noun(s) it introduces — "Project Grayburn IS THE
+		// replacement project FOR the SA80" — heads that NOUN'S OWN complement, not a condition the main
+		// clause holds under. The predicate noun names what the subject IS, and "for X" is part of
+		// naming it ("a replacement project" is incomplete without saying what it replaces), not
+		// separable scope-bearing material the claim could drop and still state the same thing. "is
+		// rated for X"/"opens ... for X" do not match — no determiner sits between the copula (or no
+		// copula at all) and "for" — so the ordinary scope-adjunct reading is unchanged for them.
+		if clean[i] == "for" && copulaPrecedesThroughDeterminer(fields, clean, i) {
 			continue
 		}
 		end := i + n
@@ -2771,6 +3462,123 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		}
 	}
 	return false
+}
+
+// copulaPrecedesThroughDeterminer reports whether, scanning backward from `forIdx` (the position of a
+// "for" head in `clean`) to the start of the clause, the first copula reached has a determiner somewhere
+// between it and "for" — "is/are/was/were ... (the|a|an|this|that|these|those) ... for" — the shape of a
+// predicate noun phrase whose own complement is introduced by "for" ("is THE REPLACEMENT PROJECT for the
+// SA80"). Leaving the clause (a comma/semicolon/colon or a coordinator) before any copula is reached means
+// no copula governs this "for" at all, so the ordinary scope-adjunct reading applies unchanged — exactly
+// the case for "Pump A IS RATED for a continuous duty cycle" (no determiner between "is" and "for": the
+// participle "rated" sits in between, not a predicate noun) and "the valve opens ... for factory
+// acceptance builds" (no copula in the clause at all).
+//
+// G-HOS (24GROUND-P49): the scan above is bounded to the noun phrase that actually governs THIS "for" —
+// it must not fire merely because a copula and a determiner both occur somewhere earlier in the clause,
+// however many words apart. The token directly before "for" decides: a noun continuing the determiner's
+// own apposition chain ("the designated backup GENERATOR for X", "...GENERATOR UNIT for X") is the shape
+// this carve-out is for; a participle sitting there instead ("a component RATED for X", "a sensor
+// CALIBRATED for X") governs the "for" itself — the noun phrase further back never reaches it, whatever
+// copula and determiner precede it. governsForDirectly below is the bound.
+func copulaPrecedesThroughDeterminer(fields, clean []string, forIdx int) bool {
+	if forIdx > 0 && governsForDirectly(clean[forIdx-1]) {
+		return false
+	}
+	sawDeterminer := false
+	for j := forIdx - 1; j >= 0; j-- {
+		if copulaVerbs[clean[j]] {
+			return sawDeterminer
+		}
+		if nominalDeterminers[clean[j]] {
+			sawDeterminer = true
+		}
+		if endsClause(fields[j]) || clauseCoordinators[clean[j]] {
+			return false // left the clause without reaching a copula
+		}
+	}
+	return false
+}
+
+// governsForDirectly reports whether tok is a past participle of the "-ate" verb class (rate→rated,
+// calibrate→calibrated, isolate→isolated, insulate→insulated, activate→activated, regulate→regulated,
+// ...) — the shared morphology of both of `24GROUND-P49`'s fixture participles, and, measured against
+// this unit's own fixture (CONTRACT §4), not shared by any noun it has been exercised against
+// ("generator", "unit", "component", "sensor" all end differently). A token in this class sitting
+// immediately before "for" is a reduced relative clause's own predicate ("NOUN that IS PARTICIPLE for X")
+// and governs that "for" directly — it is never part of the determiner's own noun phrase, however far
+// back a copula and determiner sit in the same clause.
+//
+// NAMED RESIDUAL (CONTRACT §5 item 2): this is a morphological class, not a full participle/finite-verb
+// detector — a governing participle outside the "-ate" family ("mounted", "sealed", "powered") is not
+// caught here and would need its own measured extension, the same way this class was.
+func governsForDirectly(tok string) bool {
+	return strings.HasSuffix(tok, "ated") && len(tok) > len("ated")
+}
+
+// scopeAdjunctPurposeNounExempt reports whether dropsScopeAdjunct's purpose-noun carve-out (SPN-1,
+// 24GROUND-P53 group C, gates/grounding-scope-purpose-noun) may fire for the "for" head at clean[forIdx]
+// without licensing SPN-2's own named regression: scanning backward from forIdx through the same clause,
+// a claim that KEEPS a scalarGroupModifiers token (e.g. "primarily") must also keep some content token of
+// the group that modifier actually heads IN THE SENTENCE — the span between the modifier and this "for" —
+// or it has reassigned the sentence's own modifier onto whatever group survives after the purpose phrase
+// is dropped, exactly G-FRA's accepted `ctl_dropped` ("...is used primarily by dog handlers.", dropping
+// "vehicle and helicopter crews" too and reassigning "primarily" to "dog handlers" alone — CONTRACT §0).
+// A claim that drops the modifier entirely (G-SPN-admit-01/-13) or keeps it beside the group it actually
+// heads (G-SPN-admit-15) has reassigned nothing, so the purpose-noun carve-out may fire for either.
+func scopeAdjunctPurposeNounExempt(fields, clean []string, forIdx int, claimSet map[string]bool) bool {
+	for j := forIdx - 1; j >= 0; j-- {
+		// endsClause bounds the scan the same way copulaPrecedesThroughDeterminer's own backward scan
+		// does. clauseCoordinators is deliberately NOT a bound here: "vehicle AND helicopter crews" is a
+		// compound noun phrase, not two independent clauses, and the modifier this check looks for sits
+		// on the far side of it.
+		if endsClause(fields[j]) {
+			break
+		}
+		if !scalarGroupModifiers[clean[j]] {
+			continue
+		}
+		if !claimSet[clean[j]] {
+			return true // the claim does not keep the modifier at all: nothing to reassign
+		}
+		for k := j + 1; k < forIdx; k++ {
+			// "by" is not in structuralStopwords (contentTokenOf would call it content) but it is the
+			// bare preposition introducing EVERY coordinated "by X" group in this sentence, including
+			// the one the claim wrongly reassigns the modifier onto — matching on it alone would prove
+			// nothing about which group's own name the claim actually kept.
+			if clean[k] == "by" {
+				continue
+			}
+			if tok, isContent := contentTokenOf(fields[k]); isContent && claimSet[tok] {
+				return true // the claim keeps the modifier beside the group it actually heads
+			}
+		}
+		return false // the claim keeps the modifier but severed it from the group it heads
+	}
+	return true
+}
+
+// scalarGroupModifiers is the one word this unit's own fixture measures (SPN-2, CONTRACT §0/§1) as the
+// scalar/frequency modifier a claim can reassign onto the wrong coordinated group once a purpose phrase
+// between them is dropped. Kept to the measured word, same discipline as valueFlagWords/
+// baselineConditionMarkers above: an unlisted synonym ("mainly", "chiefly") is a hole, not a defect.
+var scalarGroupModifiers = map[string]bool{
+	"primarily": true,
+}
+
+// copulaVerbs are the finite forms of "be" that introduce a predicate nominal — the ONLY verbs this check
+// looks for, deliberately not the fuller set structuralStopwords carries (which also includes "be"/"been"/
+// "being", non-finite forms that cannot themselves open a predicate-nominal clause the way a finite form
+// does).
+var copulaVerbs = map[string]bool{
+	"is": true, "are": true, "was": true, "were": true,
+}
+
+// nominalDeterminers mark the start of the noun phrase a predicate-nominal "for" complement attaches to.
+// `a` is included here (unlike structuralStopwords, which omits it for isLoneLetter's reason, 24GROUND-P21
+// — a different question, token survival, not this one, clause-position scanning over `clean`).
+var nominalDeterminers = map[string]bool{
+	"the": true, "a": true, "an": true, "this": true, "that": true, "these": true, "those": true,
 }
 
 // valueFlagWords are the three words D-13 (`24GROUND-P36`'s post-`SUP-2` residual) and the irrealis
@@ -2905,12 +3713,67 @@ func frameOperatorsIn(s string) map[string]bool {
 	out := make(map[string]bool)
 	for i := range toks {
 		for n := 1; n <= maxFrameOperatorWords && i+n <= len(toks); n++ {
-			if op := strings.Join(toks[i:i+n], " "); frameOperators[op] {
-				out[op] = true
+			op := strings.Join(toks[i:i+n], " ")
+			if !frameOperators[op] {
+				continue
 			}
+			if !frameOperatorSenseActive(op, toks, i, n) {
+				continue
+			}
+			out[op] = true
 		}
 	}
 	return out
+}
+
+// frameOperatorSenseActive reports whether the frameOperators match at toks[i:i+n] is being used in its
+// epistemic-frame sense rather than an unrelated, ordinary one — 24GROUND-P43 mechanism B (homograph
+// over-refusal, gates/grounding-frame-precision/CONTRACT.md §4). frameOperatorsIn otherwise records a
+// match on the bare surface string with no sense check at all, which is correct for every operator whose
+// ordinary reading already IS its frame-bearing one (frameOperators' own comment: the lexicon stays SHORT
+// rather than exhaustive because an entry added on a rare scope-bearing reading over-refuses the word's
+// ordinary ones — the same argument, read here for the three entries measured to have an everyday reading
+// with NO epistemic frame at all, where bare occurrence cannot tell the two apart).
+//
+// MEASURED, not guessed at: these are the only three rows gates/grounding-frame-precision's CONTRACT §4
+// fixes, and this function does not claim to exhaust the ATTRIBUTION/IRREALIS classes' own homograph
+// exposure (that contract's own §5 residual 2) — an operator not named in the switch below falls through
+// to `true`, unchanged from before this fix.
+func frameOperatorSenseActive(op string, toks []string, i, n int) bool {
+	switch op {
+	case "states", "reports":
+		// ATTRIBUTION reporting-verb sense ("the report STATES THAT the valve failed") licenses a
+		// "that"-clause; the far more common ordinary reading is a plain plural noun ("the affected
+		// STATES agreed...", "field REPORTS from three regional offices...") and carries no frame to
+		// strip. Requiring the complementizer is conservative in the SAME direction frameOperators'
+		// own asymmetry argument already takes (docs/01 §7): a genuine reporting verb with no "that"
+		// ("officials reported the delay") is left unflagged, an unmeasured residual, not a widening.
+		return i+n < len(toks) && toks[i+n] == "that"
+	case "target":
+		// IRREALIS forecast-value sense premodifies another noun ("the TARGET throughput is...", "the
+		// TARGET date is...") — the forecast is OF that following noun. The ordinary direct-object noun
+		// ("struck its TARGET after launch") is not itself followed by a further noun it modifies; it is
+		// followed by a structural word, a temporal-restriction operator, or a clause coordinator.
+		if i+n >= len(toks) {
+			return false
+		}
+		next := toks[i+n]
+		return !structuralStopwords[next] && !temporalRestrictionOperators[next] && !clauseCoordinators[next]
+	case "future":
+		// FPR-3 (24GROUND-P46/P53): IRREALIS forecast sense premodifies the following noun directly
+		// ("FUTURE upgrades will integrate..."). The ordinary noun sense is headed by a determiner and
+		// followed by "of" ("secure the FUTURE of the maintenance depot") — a plain noun phrase, not a
+		// forecast; nothing follows it that a dropped claim need carry forward.
+		return !(i+n < len(toks) && toks[i+n] == "of")
+	case "provided":
+		// FPR-4 (24GROUND-P46/P53): CONDITION sense fronts the clause it conditions ("PROVIDED the fault
+		// clears within 30 seconds, the device will restart automatically"). The ordinary sense is the
+		// passive verb "to provide", continued by "for" ("policing is PROVIDED FOR by the Police Grant")
+		// — no condition to strip, just a paraphrasable verb.
+		return !(i+n < len(toks) && toks[i+n] == "for")
+	default:
+		return true
+	}
 }
 
 // maxFrameOperatorWords is the longest operator in the lexicon, in words. Derived from the table rather than
@@ -3205,6 +4068,25 @@ func admitsBlockRelocation(chunkToks, claimToks []string) bool {
 			if len(rest) >= 2 && containsRun(chunkToks, block) && containsRun(chunkToks, rest) {
 				return true
 			}
+			// G-PCX-foot (24GROUND-P45, D-32): a length-2 block is still the chunk's own material, moved
+			// once, if it is the chunk's own TWO tokens with their internal order reversed — the
+			// appositive shape "NOUN, the LABEL," restated as "The LABEL NOUN" ("...carbine variant, the
+			// L22A2,..." ⊢ "The L22A2 variant...") is the same two tokens naming the same referent, not a
+			// relation inversion: unlike "A exceeds B" ⊢ "B exceeds A", where the two swapped arguments
+			// sit on OPPOSITE sides of a shared predicate and excising either one always leaves a
+			// remainder the chunk does not literally carry (this function's own header comment), an
+			// appositive pair is ADJACENT in the chunk on both sides of the swap, so reversing it changes
+			// nothing surrounding it — the remainder is byte-for-byte the chunk's own text either way.
+			// Scoped to length exactly 2 (one pair, reversed) rather than any block: reversing a LONGER
+			// span is a different, unmeasured transformation this fixture does not exercise, and PCX-2
+			// requires the control row (the SAME chunk, a claim that drops an argument and reassigns the
+			// predicate) to stay refused, which it does — dropping material breaks `rest`'s literal match
+			// regardless of this swap, so this addition does not reach it. Kept as its own condition,
+			// not folded into the one above, so that line (SUP-2/SUP-5's own accepted mutant anchors on
+			// it verbatim) stays byte-for-byte unchanged.
+			if len(rest) >= 2 && len(block) == 2 && containsRun(chunkToks, []string{block[1], block[0]}) && containsRun(chunkToks, rest) {
+				return true
+			}
 		}
 	}
 	return false
@@ -3281,11 +4163,118 @@ var negationMarkers = map[string]bool{
 // narrows or deletes the isLoneLetter branch, the article becomes a content token everywhere and the arc's
 // admit floors fail loudly, instead of this row silently restoring the behaviour that shipped 24GROUND-P21.
 // `an` stays: it is two characters, it reaches this test, and it is a stopword by the ordinary route.
+// "they"/"something" (24GROUND-P43 mechanism B, gates/grounding-frame-precision G-FPR-hom): the SAME
+// pronoun-is-not-content argument that already puts "it"/"its"/"them"/"their" in this table, extended to
+// the one nominative-plural pronoun and the one indefinite placeholder noun this unit's own fixture needs
+// — a claim that generalises a dropped noun to "they" or "something" asserts a strict subset of the
+// sentence (FPR-1) and must not be refused merely because the generalised word is not the chunk's own
+// literal token. Not a closed survey of either pronoun class (entityStopwords, used for claim-side entity
+// extraction rather than this coverage question, already carries the fuller personal-pronoun paradigm —
+// "he"/"she"/"we"/"you"/"i" — unmeasured here and left out rather than guessed into this table too).
 var structuralStopwords = map[string]bool{
 	"the": true, "an": true, "of": true, "in": true, "on": true, "at": true, "to": true,
 	"is": true, "are": true, "was": true, "were": true, "be": true, "been": true, "being": true,
 	"it": true, "its": true, "and": true, "or": true, "for": true, "with": true, "from": true,
 	"that": true, "this": true, "these": true, "those": true, "which": true, "into": true, "than": true,
 	"then": true, "them": true, "their": true, "has": true, "have": true, "had": true, "does": true,
-	"do": true, "did": true, "under": true,
+	"do": true, "did": true, "under": true, "they": true, "something": true,
+}
+
+// sharesTopicalContent reports whether sentence and claim share at least one content token that is not a
+// genericVerb — sentenceContradicts's CWP-3 precondition (24GROUND-P51, D-35). A shared ordinary content
+// token (an object, a system name, a lowercase common noun like "seal" or "valve") is genuine topical
+// overlap; a shared genericVerb alone is not, because a genericVerb is common across sentences about
+// completely unrelated subjects precisely because it carries no subject-matter information of its own.
+func sharesTopicalContent(sentence, claim string) bool {
+	claimTopical := topicalTokenSet(claim)
+	for _, tok := range contentTokens(sentence) {
+		if genericVerbs[tok] {
+			continue
+		}
+		if claimTopical[tok] {
+			return true
+		}
+	}
+	return false
+}
+
+// pronounSubjects are the personal/demonstrative pronoun forms structuralStopwords already strips from
+// BOTH sides of sharesTopicalContent's comparison (CWP-4, 24GROUND-P54) — reusing that exact membership,
+// not a second survey of pronoun forms, is the same "one question, one tokeniser" discipline 24GROUND-P19
+// states for contentTokenOf/contentTokens. A sentence carrying one of these forms is exactly the shape
+// sharesTopicalContentResolved falls through for: the pronoun itself can never satisfy the overlap test,
+// by construction, so whether it SHOULD is a question about its antecedent, never about the pronoun word.
+var pronounSubjects = map[string]bool{
+	"it": true, "its": true, "this": true, "that": true, "they": true, "them": true, "their": true,
+}
+
+// containsPronounSubject reports whether sentence carries a bare personal/demonstrative pronoun — the
+// precondition sharesTopicalContentResolved checks before resolving to a preceding-sentence antecedent.
+func containsPronounSubject(sentence string) bool {
+	for _, raw := range strings.Fields(sentence) {
+		if pronounSubjects[strings.ToLower(strings.Trim(raw, ".,;:!?()[]\"'"))] {
+			return true
+		}
+	}
+	return false
+}
+
+// sharesTopicalContentResolved is sharesTopicalContent's CWP-4 corollary (24GROUND-P54): a bare personal/
+// demonstrative pronoun subject carries no surface token the direct comparison can see — structuralStopwords
+// strips "it"/"its"/"this"/"that"/"they"/"them"/"their" on both sides, by design (CWP-3's own discipline,
+// this file's §0) — so a sentence whose only route to the claim's subject is a pronoun shares zero tokens
+// with the claim regardless of what the pronoun actually refers to. Before concluding "no overlap, don't
+// poison", retry: if sentence carries one of those pronoun forms and direct overlap is empty, resolve the
+// pronoun to the chunk's own IMMEDIATELY PRECEDING sentence (splitSentences order) and re-run the SAME
+// comparison against ITS topical content — never against the claim, which is the naive mechanism CWP-4
+// names as insufficient and G-CWP-ctl-pronoun-wrongantecedent is the control against. If there is no
+// preceding sentence (the chunk's first sentence), there is nothing to resolve to and the direct (empty)
+// result stands.
+func sharesTopicalContentResolved(sentence, precedingSentence, claim string) bool {
+	if sharesTopicalContent(sentence, claim) {
+		return true
+	}
+	if precedingSentence == "" || !containsPronounSubject(sentence) {
+		return false
+	}
+	return sharesTopicalContent(precedingSentence, claim)
+}
+
+// topicalTokenSet is contentTokens' output as a set, minus genericVerbs — not a second tokeniser
+// (24GROUND-P19's own rule): one side of sharesTopicalContent's membership test, built the same way as
+// the other.
+func topicalTokenSet(s string) map[string]bool {
+	out := make(map[string]bool)
+	for _, tok := range contentTokens(s) {
+		if !genericVerbs[tok] {
+			out[tok] = true
+		}
+	}
+	return out
+}
+
+// genericVerbs are light, topic-incidental verbs — common actions/relations that appear across sentences
+// about completely unrelated subject matter and so, on their own, are not evidence of shared topicality.
+// CWP-3's own adversarial control (G-CWP-ctl-genericword) is "used": the ACOG sentence and the SUSAT claim
+// share nothing else, and the real entailer still argmaxes Contradiction at 0.999 against the pairing on
+// that shared verb alone. This is a CLASS, not a one-word patch for that control (CONTRACT.md §4 residual
+// 5 names the risk of the latter directly): any light verb that denotes a common action without carrying
+// subject-matter content belongs here on the same argument "used" does. NOT a closed survey of every such
+// verb in English — a fix is free to widen this list the same way frameOperators/structuralStopwords above
+// are widened, by a fresh measured case, not by guessing ahead of one.
+var genericVerbs = map[string]bool{
+	"used": true, "use": true, "uses": true, "using": true,
+	"make": true, "makes": true, "made": true, "making": true,
+	"give": true, "gives": true, "gave": true, "given": true, "giving": true,
+	"take": true, "takes": true, "took": true, "taken": true, "taking": true,
+	"put": true, "puts": true, "putting": true,
+	"get": true, "gets": true, "got": true, "getting": true,
+	"come": true, "comes": true, "came": true, "coming": true,
+	"go": true, "goes": true, "went": true, "going": true,
+	"show": true, "shows": true, "showed": true, "shown": true, "showing": true,
+	"provide": true, "provides": true, "provided": true, "providing": true,
+	"based": true, "related": true, "associated": true, "involved": true,
+	"known": true, "called": true, "named": true, "found": true,
+	"include": true, "includes": true, "included": true, "including": true,
+	"contain": true, "contains": true, "contained": true, "containing": true,
 }

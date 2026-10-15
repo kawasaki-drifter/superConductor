@@ -274,3 +274,51 @@ func TestRetrieveBounds(t *testing.T) {
 		t.Fatal("Retrieve accepted TopK 0")
 	}
 }
+
+// ChunksByID is a TARGETED lookup (24THREAD-P1, the production backing for threadChunks's uncapped
+// re-fetch) — this proves it is real: it resolves exactly the ids asked for, in no particular bulk-scan
+// order dependency, honestly omits an id with no matching row, and enforces the same provenance guard
+// Retrieve does (an uncitable chunk never leaves either read path).
+func TestChunksByID(t *testing.T) {
+	s := mk(t)
+	ctx := context.Background()
+	seed := [][5]string{
+		{"c1", "d1", "the quick brown fox", "doc-d1#0", ""},
+		{"c2", "d1", "lazy dog sleeps", "", ""}, // no provenance — must be dropped
+		{"c3", "d2", "brown bear", "doc-d2#0", ""},
+	}
+	for _, row := range seed {
+		if _, err := s.db.ExecContext(ctx,
+			`INSERT INTO corpus_chunk (id, doc_id, text, retrieval_text, provenance, injection_tag) VALUES (?,?,?,?,?,?)`,
+			row[0], row[1], row[2], row[2], row[3], row[4]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := s.ChunksByID(ctx, []string{"c3", "c2", "nonexistent", "c1"})
+	if err != nil {
+		t.Fatalf("ChunksByID: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("want 2 resolvable ids (c2 uncitable, nonexistent absent), got %d: %+v", len(got), got)
+	}
+	byID := make(map[string]Chunk, len(got))
+	for _, c := range got {
+		byID[c.ID] = c
+	}
+	if c, ok := byID["c1"]; !ok || c.Text != "the quick brown fox" || c.DocID != "d1" {
+		t.Fatalf("c1 did not resolve correctly: %+v", byID["c1"])
+	}
+	if c, ok := byID["c3"]; !ok || c.Text != "brown bear" || c.DocID != "d2" {
+		t.Fatalf("c3 did not resolve correctly: %+v", byID["c3"])
+	}
+	if _, ok := byID["c2"]; ok {
+		t.Fatal("the empty-provenance chunk c2 was resolved — the citability guard did not hold")
+	}
+
+	// Empty/all-absent input is a no-op, not an error — no query is even issued.
+	none, err := s.ChunksByID(ctx, nil)
+	if err != nil || len(none) != 0 {
+		t.Fatalf("ChunksByID(nil) = %+v, %v; want (nil, nil)", none, err)
+	}
+}

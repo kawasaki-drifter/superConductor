@@ -135,3 +135,160 @@ fixture to match the wrong mechanism). All nine gates green; reviewer's nine acc
 9/9 RED (REVIEW-r247, `348e2b2f1`). **L3.8 ACCEPTED.** Full account in `REPORT-L3.8.md` (written
 retroactively at REVIEW-r247's own flagged gap — no report existed past this file's Phase-1 entry).
 No new holes beyond those recorded above.
+
+## X10 (compose-then-verify), 2026-10-11 — `24L38-P1`/REVIEW-r248
+
+`composeMeasured`/`composeTwo`/`composedSentenceCertified` built in `services/agent/explain.go`,
+`AssembleExplanation` threaded a third `Backing` param, `assembleSummary` capped at 3 factual spans
+(`918efef17`). X10a, X10c, X10d, X10e GREEN. **X10b RED — argued in `REPORT-L3.8.md`'s new X10 section
+to be a gate defect** (its bait check does not exclude `state=unknown`/`unverified` spans the way X2's
+own accepted gate does, and fails on the pre-existing, already-accepted bait-as-unknown rendering, not
+on anything composition introduced). Not routed around; handed back per this role's standing rule.
+Next unblocked work in this lane: none on L3.8 until the reviewer rules on X10b's own correctness —
+see `REPORT-L3.8.md`'s "Next" for the two readings I see.
+
+## Superseded mid-round by concurrent OPERATOR work — `24L38-P2`
+
+While the above was in flight, the operator's lane landed `f654ea17f`/`4d4d4b5e0`/`0347acff9` on top of
+`918efef17`: `24L38-P2` names `composeMeasured`'s concatenation as meeting X10(a)-(c) mechanically
+without ever producing real composed prose, fixes the X10 MECHANISM in
+`docs/design/L3.8-explainer.md` (a real generator-model composer call over measured claims only, each
+composed sentence re-vetoed by `backing.backs` against every passage it cites, concatenation REMOVED
+rather than kept as the fallback), and pins new gates X10(f)-(j) — (f)'s own mutant shape is "replace
+the composer call with concatenation (`918efef17`'s behaviour) → RED", so my X10a/c implementation is
+explicitly superseded, not merely extended.
+
+**Checked at this round's end: `gates/L3.8/CONTRACT.md` is still at r248 (X10(a)-(e)) — the reviewer has
+not yet authored X10(f)-(j).** Per `ops/conductor/ADDENDUM.md` §4's own order for this ("(1) reviewer
+amends CONTRACT.md and authors gates X10(f)-(j)... (2) builder builds exactly that mechanism... (3) the
+mutant pass accepts") and this prompt's own rule ("a unit you build before its gate exists is a unit
+whose gate learns its shape"), building the generator-composer mechanism now would be building ahead of
+an ungated shape — not done this round. **Blocked on the reviewer's step 1.** Left `composeMeasured`'s
+concatenation in place rather than reverting it speculatively: it is not a builder's call to pre-empt a
+gate amendment that has not landed, and the currently-frozen gates (X10a/c/d/e, X1-X9) it satisfies are
+still the record of what is accepted today. It will need replacing, not extending, once X10(f)-(j) land.
+
+## X10(f)-(j) — the real generator-composer call, 2026-10-11 night — `24L38-P2`/REVIEW-r249
+
+Reviewer authored X10(f)-(j) (`90e5c897e`, REVIEW-r249). Built this round, `a5477ad3b`: `services/agent/
+compose.go` (new) — `ComposeFunc`, `BuildComposeMessages`, `parseComposerReply`, `resolveComposedLine`,
+`composedSentenceVerified`, `buildComposeStatements`, `composeBody` — replaces `composeMeasured`/
+`composeTwo`/`composedSentenceCertified`/`constituentCertified` entirely (X10 MECHANISM item 5: "the
+concatenation is REMOVED, not kept as a fallback"). `AssembleExplanation` gained `question`/`compose`
+params; `assembleSummary` restates the composer's own verified SUMMARY-section sentences when present,
+falling back to its pre-X10(f)-(j) behaviour otherwise (byte-identical to `348e2b2f1` when composition
+never runs — every X1-X9 gate's own fixture question grounds exactly one measured claim, below
+`composeMinStatements`, so none of them reach the new code path at all). `cmd/scd/verbs.go` gained
+`composeFunc` (binds the SAME bound, artefact-verified model this round's draft already ran on — no
+second router resolution) and threads it + `question`/`request` into both `streamAnswer`/`streamReport`'s
+`AssembleExplanation` calls. `cmd/scd/verbs_gate.go` gained the scripted canary CONTRACT.md §2a names —
+`composeReply`, recognising the compose call by its own seam and reading back whichever statement numbers
+the real grouping assigned (never hardcoded) — plus a new `compose` prompt artifact
+(`api/prompts/prompts.go`, starting text verbatim from `docs/design/L3.8-composer-prompt.md`), wired in
+both `verbs_gate.go` and `verbs_prod.go`.
+
+**Gate run this round (`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.8/...`, grouped as
+CONTRACT.md §4 groups them):**
+
+| id | result |
+|---|---|
+| X1-X9 | all PASS — zero regression |
+| X10a | **FAILED** |
+| X10b | **FAILED (INCONCLUSIVE premise: X10a)** |
+| X10c | PASS |
+| X10d | PASS |
+| X10e | PASS |
+| X10f | **FAILED** |
+| X10g | PASS |
+| X10h | PASS |
+| X10i | PASS |
+| X10j | **FAILED** |
+
+**X10c/d/e/g/h/i are REAL, demonstrated improvements over `918efef17`** — X10i and X10h in particular are
+the forcing-lever gates CONTRACT.md §3 named as previously unreachable; both now exercise a genuine
+fallback/discard path, not a vacuous pass.
+
+**X10a/f/j FAILED for ONE shared, measured, non-builder-side reason — filed `D-29`
+(`ops/conductor/DECISIONS-PENDING.md`), not routed around.** The ONE pair this fixture needs merged into
+real prose (the base claim + the projection-floor claim, both citing `fixture-known-1`) can only be
+rendered as HONEST PROSE by reordering the chunk's own two clauses — concatenation is forbidden by X10f's
+own check and by its own acceptance mutant shape. Measured directly against `api/grounding`'s
+`ChunkBacksClaimWithFallbackDocScoped` (the exact function `backing.backs` calls, with the exact two
+strings CONTRACT.md §2a froze), in the EXACT execution shape `gates/L3.8/harness_l38_test.go`'s `l38Boot`
+drives (no `SC_LOADOUT`, no `SC_ENTAIL_*` — confirmed both absent from this session's own environment via
+`os.Getenv`): `backed=false`. `cmd/scd/main.go`'s `activateEntail()` only wires the NLI specialist from a
+signed loadout or from `SC_ENTAIL_*`, neither ever set by the gate harness, `run.sh`, or the `justfile` —
+so the LEXICAL veto governs every `backing.backs` call the gate's real round trip makes, and that veto's
+own condition (3), the bigram/adjacency check that exists specifically to catch an inverted relation,
+refuses this specific two-clause reordering (it is not a single relocated contiguous block, so
+`admitsBlockRelocation`'s own exception does not cover it either). CONTRACT.md §2a's own text says this
+sentence was "measured directly against the real on-box entailer... activated with
+`ops/24RETR-P19-evidence/loadout-entail.json`'s pins" — a PROGRAMMATIC activation inside a one-off probe
+process, not something the gate's own `/v1/ask` round trip ever does. **This is the identical failure
+SHAPE `REVIEW-r249` itself found and fixed in X10b** ("this gate could not be satisfied by correct code,
+measured, not assumed") — except the fix here is not a one-file filter correction, it is a choice about
+whether this unit's gates may assume a resident NLI entailer, which is an operator-tier/environment
+question (D-29's three options), not a reviewer-pen correction and not a thing this role may decide or
+route around (no veto-weakening, no hardcoded special case for this one sentence, no reworded composer
+output invented here). X10g/X10h, which need no entailer (content-coverage and tag-validity alone refuse
+them), are unaffected and green. X10a/j fail only as the DOWNSTREAM, documented consequence of the same
+one blocked merge (both read the same "did composition happen" observable X10f's own merge would set).
+
+**Next unblocked work in this lane: none on L3.8 until D-29 is ruled** — a veto change, a harness change,
+or a CONTRACT.md reword all land outside this role's pen. `services/agent/compose.go`'s mechanism itself
+is built, tested structurally (temporary probes in `services/agent` and `api/grounding`, run and deleted
+this round, same discipline as the reviewer's own X10 probes — `git status` is clean of them), and does
+not need rework once D-29 resolves one of its three ways; only the fixture's own certifiability is
+blocked.
+
+## Post-D-29 check-in, post-`REVIEW-r251` (`652a39b43`) — still no builder work
+
+D-29 ruled (`d75fc9efb`): harness activates the real entailer. `REVIEW-r250` implemented that, found a
+new claim-set contradiction (`24L38-P4`), filed it without writing mutants. `REVIEW-r251` resolved
+`24L38-P4` (stale attribution, not stale numbers; root cause routed to new finding `24GROUND-P41`),
+corrected `CONTRACT.md` §2a and the test fixture's `l38ComposeMeasuredTexts`/`wantRefused`, and authored
+mutants for X10(a)-(c)/(e)-(j) (X10d recorded unreachable). Re-ran the full gate this round
+(`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.8/...`): **ok, 144s** — confirms r251's own
+"19/19 pass" with zero code change in `services/agent`/`cmd/scd` since `a5477ad3b`. The mutant RED-check
+and acceptance (`ops/conductor/ADDENDUM.md` §4 step 3) is reviewer work and has not run yet. Checked the
+whole reordered pin (`24LIB-P1`, `R3-4`, `24WALR-P3`, `R3-5`, `24ROSTER-P1`, `24GROUND-P41`, `24L38-P3`)
+— every row is OPEN · REVIEWER lane, gate-first, and none is gated yet. Nothing in this lane to build.
+Full account: `REPORT-post-r251-builder-no-work.md`.
+
+## X10k — green, `6e4889a6a`, this round (post-`REVIEW-r333`/`REVIEW-r334`)
+
+`REVIEW-r333` (`6d53d4c07`) authored `g_l38_x10k_cross_passage_fallback_test.go` and `CONTRACT.md` §2a
+case 3 (the `"crossmerge"` scripted-canary trigger) — confirmed RED at authoring because the fixture case
+was MISSING from `cmd/scd/verbs_gate.go`'s `composeReply`, not because any product logic was wrong.
+Verified that reading myself before touching anything: `services/agent/compose.go`'s
+`composedSentenceVerified` already requires EVERY cited passage to back the composed text (a plain `for`
+loop, `if !backed { return false }` — no OR-shortcut), so the ALL-cites conjunction X10k exists to gate
+was already correct, built for X10f/g/h. The only missing piece was the canary reply itself.
+
+Added Case 3 to `composeReply` (`cmd/scd/verbs_gate.go`, between the existing `"composerfail"` trigger and
+the clean-case match, now renumbered Case 4) — exactly `CONTRACT.md` §2a case 3's frozen reply shape:
+reads back `b`'s (projection-floor) and `c`'s (convoy-restatement) own Statement numbers from the prompt
+the real grouping assigned, replies `[b,c] <b's text>` tagged to both, so the composed line names a
+passage (the SENSITIVE chunk) that does not back it — exercising the ALL-vs-ANY distinction the CONTRACT's
+own measurement note describes. Committed first (`6e4889a6a`) before testing — `l38CloneHEAD` clones from
+`HEAD`, so a working-tree-only edit is invisible to the harness (the exact discipline `REVIEW-r334` named
+for its own X10l mutant verification).
+
+**Verified, foreground, to completion:**
+```
+CGO_ENABLED=1 go build ./...                                                   clean
+CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGL38X10k_' -v ./gates/L3.8/...   PASS
+CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.8/...                    ok, 167s (all 20 gates)
+sh scripts/citations.sh --check                                                violations=0
+sh scripts/lineage.sh --check                                                  violations=0
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/             ok
+just tripwire                                                                  deterministic subset GREEN
+```
+
+No new HOLES. X10k's own mutant is reviewer work (`CONTRACT.md` §5 already records the shape — weaken
+`composedSentenceVerified`'s conjunction to ANY — deferred as a shape while the gate was red, same
+discipline X10l used); now that X10k is green on the unmutated tree, the next reviewer round can write and
+run it as a real file rather than a deferred shape.
+
+**Next unblocked work in this lane: none on L3.8.** No unit in `gates/L3.8/CONTRACT.md` is RED-and-waiting
+for the builder as of this commit.

@@ -1,0 +1,28 @@
+scd: attribution-candidate-trace chunk=db03ed85 score=0.9808 used_fallback=false
+scd: attribution-candidate-trace chunk=782fb247 score=0.0000 used_fallback=false zero_reason=numeric-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=249b21c0 score=0.0000 used_fallback=false zero_reason=numeric-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=22b1d6f3 score=0.0000 used_fallback=false zero_reason=numeric-guard zero_prob=0.0000
+scd: attribution-tier-trace question_marker="" admitted=8 entity_filtered=4 tier2_fired=false tier2_pool=4 tiered_best=db03ed85 untiered_best=db03ed85 changed=false best_score=0.9808 threshold=0.50
+scd: verifier-trace claim="The British Army has 288 Challenger 2 main battle tanks." cited_chunk=db03ed85 score=0.9808 class=measured
+scd: attribution-candidate-trace chunk=2430bd09 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=45542190 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=f7e10610 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=25ceeb26 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=d6361a7a score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=91a56a1a score=0.9953 used_fallback=false
+scd: attribution-candidate-trace chunk=9836d466 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=5039d8c2 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=db03ed85 score=0.9953 used_fallback=false
+scd: attribution-tier-trace question_marker="" admitted=9 entity_filtered=9 tier2_fired=false tier2_pool=9 tiered_best=91a56a1a untiered_best=91a56a1a changed=false best_score=0.9953 threshold=0.50
+scd: verifier-trace claim="Challenger 2 equips three Regular Armoured Regiments of the Royal Armoured Corps." cited_chunk=91a56a1a score=0.9953 class=measured
+scd: attribution-candidate-trace chunk=2430bd09 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=45542190 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=f7e10610 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=25ceeb26 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=d6361a7a score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=91a56a1a score=0.6846 used_fallback=false
+scd: attribution-candidate-trace chunk=9836d466 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=5039d8c2 score=0.0000 used_fallback=false zero_reason=entity-guard zero_prob=0.0000
+scd: attribution-candidate-trace chunk=db03ed85 score=0.6846 used_fallback=false
+scd: attribution-tier-trace question_marker="" admitted=9 entity_filtered=9 tier2_fired=false tier2_pool=9 tiered_best=91a56a1a untiered_best=91a56a1a changed=false best_score=0.6846 threshold=0.50
+scd: verifier-trace claim="Challenger 2 equips one reserve Armoured Regiment of the Royal Armoured Corps, the Royal Wessex Yeomanry." cited_chunk=91a56a1a score=0.6846 class=measured

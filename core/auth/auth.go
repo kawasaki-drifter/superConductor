@@ -27,6 +27,10 @@ type Gate string
 const (
 	Zeroize  Gate = "zeroize"
 	OpAccess Gate = "op-access"
+	// Export authorises L3.6's export surface (gates/L3.6/CONTRACT.md §2/§4, addendum §0: "the
+	// signing-domain list, one new domain, export"). Its own domain: a Zeroize or OpAccess grant's
+	// signature does not verify against it, because the gate is part of the signed bytes.
+	Export Gate = "export"
 )
 
 // Grant is exactly WHAT is being authorised. The signature binds all of it — gate, payload and

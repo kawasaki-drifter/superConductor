@@ -19,6 +19,7 @@ about the **gate**, never as a licence about the **product**.
 | probe | verdict, measured at acceptance (`REVIEW-r127` §3) | what it means |
 |---|---|---|
 | `gfrc-x-delete-condition-five` | **GREEN — reds nothing, in the WHOLE unit** (`--apply` run against the whole `TestGroundingFrameClass` pattern, all seven arms) | Condition (5), the DROPPED FRONTED ADJUNCT — the half of the `24GROUND-P15` fix sold as *"closed over a class rather than over a list"* and whose own comment says it *"cannot be defeated by choosing a different word"* — can be **deleted outright** without moving a single arm of the unit filed to gate it. |
+| `gfrc-r-close-the-contrastive` | **GREEN — reds `G-FRC-r` nothing** (moved from `mutants/` 2026-10-13, `REVIEW-r285`; see `CONTRACT.md` change-log row 6 and the script's own header) | `24GROUND-P56`'s FCB-3 clause-boundary scoping added a second gate (`conditionClassOperators`) a TRAILING, non-overlapping operator must also clear; `but` (CONTRASTIVE) is correctly absent from that CONDITION-class table, so adding it to `frameOperators` alone no longer reaches the comma-separated witness `r1`. The non-comma witness `e2` is unaffected. |
 
 ## What that verdict means, stated against this unit
 

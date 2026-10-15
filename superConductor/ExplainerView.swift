@@ -43,10 +43,24 @@ struct ExplainerView: View {
     private var bareCount: Int { (summary + spans).filter(\.isBareMeasured).count }
     private var summaryHasGapNotice: Bool { summary.contains { !$0.isProse } }
 
+    // With only a few grounded sentences the summary can be the explanation over again. Drawing the same
+    // sentences twice helps nobody, so the summary is shown only when it is shorter than, or says
+    // something differently from, the explanation. Nothing is hidden: every sentence is still on screen.
+    private var summaryRepeatsBody: Bool {
+        let bodyProse = spans.filter {
+            $0.isProse && !($0.kind == "connective"
+                && $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == Self.attributionBoilerplate)
+        }
+        let sumProse = summary.filter(\.isProse)
+        guard !sumProse.isEmpty, bodyProse.count <= 3 else { return false }
+        let bodyTexts = Set(bodyProse.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) })
+        return sumProse.allSatisfy { bodyTexts.contains($0.text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
     var body: some View {
         let nums = numbers
         VStack(alignment: .leading, spacing: 14) {
-            if summary.contains(where: \.isProse) {
+            if summary.contains(where: \.isProse) && !summaryRepeatsBody {
                 section("SUMMARY") {
                     Text(prose(summary, nums))
                         .font(Theme.sans(14)).lineSpacing(4).textSelection(.enabled)
@@ -60,10 +74,14 @@ struct ExplainerView: View {
             }
 
             if spans.contains(where: \.isProse) {
-                section("EXPLANATION") {
+                section(summaryRepeatsBody ? "ANSWER" : "EXPLANATION") {
                     Text(prose(spans, nums))
-                        .font(Theme.sans(13)).lineSpacing(4).textSelection(.enabled)
+                        .font(Theme.sans(summaryRepeatsBody ? 14 : 13)).lineSpacing(4).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
+                    if summaryRepeatsBody && (unknownCount > 0 || !unverified.isEmpty) {
+                        Text("Parts of this question could not be grounded in your documents — see below.")
+                            .font(Theme.sans(11)).foregroundColor(Theme.amber)
+                    }
                 }
             }
 
@@ -129,10 +147,19 @@ struct ExplainerView: View {
         }
     }
 
+    // The appliance closes every explanation with one fixed connective sentence saying the facts above
+    // come from the cited material (services/agent/explain.go, synthesizeGlueCandidate). The numbered
+    // source list directly below the prose says exactly that, so the sentence is not drawn — this one
+    // exact sentence, matched whole; any other connective span is prose like the rest.
+    private static let attributionBoilerplate =
+        "The measured facts above are drawn directly from the cited corpus material."
+
     // Prose spans, in wire order, each followed by its footnote numbers.
     private func prose(_ list: [Span], _ nums: [String: Int]) -> AttributedString {
         var out = AttributedString()
         for s in list where s.isProse {
+            if s.kind == "connective",
+               s.text.trimmingCharacters(in: .whitespacesAndNewlines) == Self.attributionBoilerplate { continue }
             out += marked(s, nums, color: Theme.text)
             out += AttributedString(" ")
         }

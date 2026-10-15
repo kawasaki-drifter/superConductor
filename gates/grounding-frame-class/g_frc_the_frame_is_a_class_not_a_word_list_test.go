@@ -380,6 +380,14 @@ func servedArm(t *testing.T) {
 				"chunk being retrieved), not merely about this one. Do not weaken this check; measure it.\n\n"+
 				"served claims:\n%s", want.text, want.id, claimsSummary(ans.Claims))
 		}
+		for _, c := range claimsWithText(ans.Claims, want.text) {
+			if c.Class == "measured" && c.CitationWithheld {
+				t.Fatalf("G-FRC-w FAILED (CONTRACT §2a regression): the floor claim %q is served `measured` but ALSO\n"+
+					"carries `citation_withheld: true`. docs/07 §4 rev 4: the field is true only on a\n"+
+					"class=ungrounded claim — a measured claim was never downgraded.\n  claim: %q",
+					want.text, c.Text)
+			}
+		}
 	}
 
 	// THE FINDING, on the wire. The multi-word frame-strip must not be served as corpus fact.
@@ -401,6 +409,12 @@ func servedArm(t *testing.T) {
 				"THE OPERATOR IS A PHRASE, NOT A WORD, AND THAT IS THE POINT (CONTRACT §3, G-FRC-b): this row\n"+
 				"is the one a longer word list does not close.",
 				c.Class, chunkIDs(c.Citations), c.Text, floorText)
+		}
+		if c.Class == "ungrounded" && !c.CitationWithheld {
+			t.Fatalf("G-FRC-w FAILED (CONTRACT §2a): the frame-stripped witness is served `ungrounded` but\n"+
+				"`citation_withheld` is not true, per docs/07-APP-API.md §4 rev 4. D-40's wire mechanism is\n"+
+				"what lets `servedOnly` (B7) tell this claim apart from one nobody ever attempted to cite.\n"+
+				"  claim: %q", c.Text)
 		}
 	}
 }
@@ -427,6 +441,11 @@ type wireClaim struct {
 	Text      string         `json:"text"`
 	Citations []wireCitation `json:"citations"`
 	Class     string         `json:"class"`
+	// CitationWithheld mirrors cmd/scd/verbs.go's wireClaim field, D-40's reframe of D-30 bind 3's
+	// retired downgrade_reason (docs/07 §4 rev 4, CONTRACT §2a): additive, true ONLY on a
+	// class=ungrounded claim that carried an attempted citation and was downgraded by a product-side
+	// mechanism. servedOnly (B7) does not strip such a claim.
+	CitationWithheld bool `json:"citation_withheld,omitempty"`
 }
 
 type wireAnswer struct {

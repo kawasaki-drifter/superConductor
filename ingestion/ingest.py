@@ -589,6 +589,22 @@ def ingest_dir(corpus_dir: str, store_path: str) -> tuple[int, list[str], int]:
     docs: list[str] = []
     for n in sorted(os.listdir(corpus_dir)):
         full = os.path.join(corpus_dir, n)
+        if os.path.isdir(full):
+            # 24INGEST-P7: a tree walk is a separate, larger unit (its own doc_id/locator scheme) — this
+            # function enumerates one level only (docs/02 L2.4's flat-corpus contract). A subdirectory
+            # holding real content would otherwise vanish with no record (docs/04 #14, measured
+            # 2026-09-10: a 69-document corpus organised in subfolders silently ingested as 2 top-level
+            # PDFs). Refuse, naming the offending subdirectory, unless it holds nothing but noise — the
+            # same dotfile shape 24INGEST-P4 already treats as inert one level up.
+            nested = [e for e in sorted(os.listdir(full)) if not e.startswith(".")]
+            if nested:
+                raise IngestError(
+                    f"corpus dir '{corpus_dir}' contains subdirectory '{n}' with {len(nested)} "
+                    f"entr{'y' if len(nested) == 1 else 'ies'} (e.g. '{nested[0]}') — ingest_dir does not "
+                    f"walk subdirectories and refuses rather than silently dropping them. Flatten the "
+                    f"corpus (move its contents to the top level) and re-provision."
+                )
+            continue
         if not os.path.isfile(full):
             continue
         if n.startswith("."):

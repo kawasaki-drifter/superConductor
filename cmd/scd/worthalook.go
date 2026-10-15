@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -46,16 +45,27 @@ func (s *server) handleWorthALook(w http.ResponseWriter, r *http.Request) {
 	if st := s.store.Load(); st != nil {
 		entries, err := st.Query(r.Context(), knowledge.Query{Limit: knowledge.MaxLimit})
 		if err == nil {
-			// The SAME live corpus /v1/library reads, re-fetched THIS request — never a cached or ask-time
-			// snapshot. R3-1: a doc_id must resolve in the current corpus or it is not served at all (a
-			// document later removed from the corpus must not leave a dangling id behind).
-			docIDByChunk := chunkDocIDs(r.Context(), st)
-			// Rank ALL candidates deterministically, then take the presentation cap.
+			// Rank ALL candidates deterministically, then take the presentation cap BEFORE resolving any
+			// doc_id — only the rows actually served need a citation resolved.
 			surfaced := agent.Rank(time.Now(), entries)
-			for i, sf := range surfaced {
-				if i >= worthALookCap {
-					break
-				}
+			if len(surfaced) > worthALookCap {
+				surfaced = surfaced[:worthALookCap]
+			}
+			// Resolve doc_id with a TARGETED lookup of exactly the chunk ids these rows cite — never a
+			// corpus-wide bulk scan (24WALR-P3: a bulk scan capped at MaxLimit silently drops any citation
+			// whose chunk id sorts past the cap once the corpus exceeds it). The SAME live corpus
+			// /v1/library reads, queried THIS request — never a cached or ask-time snapshot. R3-1: a
+			// doc_id must resolve in the current corpus or it is not served at all (a document later
+			// removed from the corpus must not leave a dangling id behind).
+			var wantChunks []string
+			for _, sf := range surfaced {
+				wantChunks = append(wantChunks, measuredCitationChunkIDs(sf.Entry)...)
+			}
+			docIDByChunk, derr := st.DocIDsForChunks(r.Context(), wantChunks)
+			if derr != nil {
+				docIDByChunk = map[string]string{}
+			}
+			for _, sf := range surfaced {
 				rows = append(rows, walRow{
 					ID:    sf.Entry.ID,
 					Kind:  string(sf.Entry.Kind),
@@ -70,46 +80,54 @@ func (s *server) handleWorthALook(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(rows)
 }
 
-// chunkDocIDs maps every chunk id in the CURRENT corpus to its document id — the same read
-// handleLibrary serves, so a worth-a-look row's doc_id is only ever one that /v1/library would also
-// show this request. A Retrieve failure yields an empty map (honest absence, not a 500 — the worth-a-look
-// list itself still serves without doc_id resolution).
-func chunkDocIDs(ctx context.Context, st *knowledge.Store) map[string]string {
-	m := map[string]string{}
-	chunks, err := st.Retrieve(ctx, knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
-	if err != nil {
-		return m
+// measuredClaims returns e's own claims whose CLASS (not the envelope's) is Measured — the only claims
+// that have a surviving citation worth resolving. Only an Answer/Report envelope has claims at all; a
+// Computation envelope's Body is raw output bytes, and json.Unmarshal failing on it is exactly that case,
+// handled the same honest way as "no claims": nil, not an error anyone needs to see.
+//
+// Gating per CLAIM, not on the envelope's own e.Class (G-WALR-c, REVIEW-r199): e.Class is the lattice
+// MEET over every claim (grounding.Derive) — one downgraded sibling claim anywhere drags the whole
+// envelope below Measured even when another claim is genuinely Measured with a citation that resolves.
+// Checking e.Class first would make that sibling's downgrade hide this claim's own resolvable citation,
+// exactly the defect R3-1-LIVE found live.
+func measuredClaims(e envelope.Envelope) []grounding.Claim {
+	if e.Kind != envelope.Answer && e.Kind != envelope.Report {
+		return nil
 	}
-	for _, c := range chunks {
-		m[c.ID] = c.DocID
+	var claims []grounding.Claim
+	if err := json.Unmarshal(e.Body, &claims); err != nil {
+		return nil
 	}
-	return m
+	var out []grounding.Claim
+	for _, c := range claims {
+		if c.Class == envelope.Measured {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// measuredCitationChunkIDs lists every chunk id a Measured claim of e cites — the exact, and only, set of
+// ids a doc_id resolution for e could ever need, so a caller can look them up with a TARGETED query
+// (knowledge.Store.DocIDsForChunks) instead of a corpus-wide bulk scan (24WALR-P3).
+func measuredCitationChunkIDs(e envelope.Envelope) []string {
+	var ids []string
+	for _, c := range measuredClaims(e) {
+		ids = append(ids, c.Citations...)
+	}
+	return ids
 }
 
 // resolveWorthALookDocID resolves the document a record is actually about, from its own surviving
 // citations, never a guess (R3-1). Only a Measured (Answer/Report) envelope has anything to point at —
 // Ungrounded, Refused and Computed records carry no citation at all, and this returns "" for all of
-// them, honestly. The first citation (in claim/citation order) that resolves against the LIVE corpus
-// wins; a citation to a chunk no longer in the corpus is skipped rather than served stale (a resolver
-// that fabricates or serves a stale id is exactly what G-WALR-b's anti-vacuousness arm catches).
-//
-// Gates per CLAIM (c.Class), not on the envelope's own e.Class (G-WALR-c, REVIEW-r199). e.Class is the
-// lattice MEET over every claim (grounding.Derive) — one downgraded sibling claim anywhere drags the
-// whole envelope below Measured even when another claim is genuinely Measured with a citation that
-// resolves. Checking e.Class first would make that sibling's downgrade hide this claim's own resolvable
-// citation, exactly the defect R3-1-LIVE found live.
+// them, honestly. The first citation (in claim/citation order) that resolves against docIDByChunk wins; a
+// citation to a chunk docIDByChunk has nothing for (no longer in the corpus, or simply not looked up) is
+// skipped rather than served stale (a resolver that fabricates or serves a stale id is exactly what
+// G-WALR-b's anti-vacuousness arm catches). docIDByChunk is expected to come from a lookup scoped to
+// (at least) this envelope's own measuredCitationChunkIDs — see handleWorthALook.
 func resolveWorthALookDocID(e envelope.Envelope, docIDByChunk map[string]string) string {
-	if e.Kind != envelope.Answer && e.Kind != envelope.Report {
-		return ""
-	}
-	var claims []grounding.Claim
-	if err := json.Unmarshal(e.Body, &claims); err != nil {
-		return ""
-	}
-	for _, c := range claims {
-		if c.Class != envelope.Measured {
-			continue
-		}
+	for _, c := range measuredClaims(e) {
 		for _, chunkID := range c.Citations {
 			if docID := docIDByChunk[chunkID]; docID != "" {
 				return docID

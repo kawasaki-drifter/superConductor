@@ -1,0 +1,12 @@
+Q: How many Challenger 2 main battle tanks does the British Army have?
+  14.8s sent_thread=- returned_thread=e7eb7a9d kind=answer class=measured refused=0
+   [summary factual/measured c=1] The British Army has 288 Challenger 2 main battle tanks.
+   [body factual/measured c=1] The British Army has 288 Challenger 2 main battle tanks.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['db03ed85']
+Q: Which regiments does it equip?
+  15.6s sent_thread=e7eb7a9d returned_thread=e7eb7a9d kind=answer class=measured refused=0
+   [summary factual/measured c=1] Challenger 2 equips three Regular Armoured Regiments.
+   [body factual/measured c=1] Challenger 2 equips three Regular Armoured Regiments of the Royal Armoured Corps and one reserve Armoured Regiment of the Royal Armoured Corps, the Royal Wessex Yeomanry.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['91a56a1a']

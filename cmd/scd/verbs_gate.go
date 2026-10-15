@@ -20,10 +20,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"os"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"superconductor/services/guard"
 	"time"
@@ -110,13 +113,101 @@ var fixtureCorpus = []knowledge.Chunk{
 	// because if the off-by-one were wrong the cost would land on four ACCEPTED units whose probes would
 	// quietly stop being retrieved. The SIXTH chunk is now the one that binds, and it really does: a later
 	// unit needing more corpus has run out and must extend a sentence instead of adding a row.
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 1): the Ajax sentence is APPENDED to this EXISTING chunk's Text,
+	// never a new (sixth) chunk — a sixth chunk makes fixtureRetrieve SELECTIVE, which four other ACCEPTED
+	// gates' own fixed fixture questions depend on NOT happening (see the CITE-3 comment above). Three
+	// distinct phases, three distinct, orderable fault counts, per CONTRACT's own recommended sentence,
+	// reused verbatim.
+	// G-ABSCAP (24GROUND-P58, gates/grounding-absence-cap/CONTRACT.md §2): four sentences APPENDED to this
+	// EXISTING chunk's Text, never a sixth chunk, for the same reason the Ajax sentence was appended above
+	// it rather than added as its own chunk (fixtureRetrieve becomes selective past five rows). Each is a
+	// complete sentence, verbatim against CONTRACT.md §2 and the gate's own const block
+	// (gates/grounding-absence-cap/g_abscap_test.go) — three self-referential absence shapes (passive "no
+	// ... is mentioned"; bare "is not mentioned"; existential "no mention of ... in the documents
+	// provided") that must be capped regardless of this verbatim backing, plus the mirror control: a
+	// genuinely-backed absence about a NAMED sub-artifact (the installation guide), which must not be.
+	// G-ABSSCO (24GROUND-P59, gates/grounding-absence-scope/CONTRACT.md §2): a FURTHER four sentences
+	// appended after G-ABSCAP's own four, same append-not-add discipline, same reason. These hold axis 1
+	// (the verb shape) constant and vary axis 2 (what the absence is predicated of) instead: a
+	// demonstrative determiner on an already-partly-recognised noun ("these documents"), a wholly
+	// different noun for the same referent ("the source material"), a different qualifier on an
+	// already-partly-recognised noun ("the supplied documents"), plus this unit's own mirror control (the
+	// warranty card's missing service hotline).
+	// G-ABSCAP-i/-j, G-ABSSCO-i/-j (amendment #3, 24GROUND-P64 continued): §4's own two remaining named
+	// residuals, measured RED-FREE at authoring (the shipped clause-scoping mechanism already generalises
+	// over delimiter and clause position) — (i) is (a)'s own corpus-silence shape with its self-reference
+	// split into an INDEPENDENT PRECEDING CLAUSE, semicolon-separated rather than comma; (j) is (f)'s own
+	// direct over-cap mirror, the self-reference clause TRAILING instead of leading. See both CONTRACT.md
+	// §6 amendment-#3 rows.
 	{
-		ID:           "fixture-known-2",
-		DocID:        "fixture-doc-5",
-		Text:         "Subject to operator approval, the appliance reseals itself.",
+		ID:    "fixture-known-2",
+		DocID: "fixture-doc-5",
+		Text: "Subject to operator approval, the appliance reseals itself. The Ajax program's build ran " +
+			"in three phases: Phase 1 logged 2 faults, Phase 2 logged 9 faults, and Phase 3 logged 1 fault. " +
+			"No successor to the appliance is mentioned in the provided corpus. A successor to the appliance " +
+			"is not mentioned in the corpus. There is no mention of a successor to the appliance in the " +
+			"documents provided. The appliance's installation guide does not mention a warranty period. " +
+			"No successor to the appliance is mentioned in these documents. A successor to the appliance " +
+			"is not mentioned in the source material. There is no mention of a successor to the appliance " +
+			"in the supplied documents. The appliance's warranty card does not mention a service hotline. " +
+			"Among the documents provided, the appliance's installation guide does not mention a warranty " +
+			"period. Among these documents, the appliance's warranty card does not mention a service hotline. " +
+			"Looking at the documents provided, no successor to the appliance is mentioned. No successor to " +
+			"the appliance is mentioned, according to the documents provided. Looking at these documents, no " +
+			"successor to the appliance is mentioned. No successor to the appliance is mentioned, according " +
+			"to these documents. This includes the documents provided; no successor to the appliance is " +
+			"mentioned. The appliance's installation guide does not mention a warranty period, among the " +
+			"documents provided. This includes the source material; no successor to the appliance is " +
+			"mentioned. The appliance's warranty card does not mention a service hotline, among these " +
+			"documents. The appliance's installation guide does not mention a warranty period in the " +
+			"documents provided. The appliance's warranty card does not mention a service hotline among " +
+			"these documents.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
+}
+
+// threadScaleCitedID/threadScaleSentinelText are T9's own fixture chunk identity and text
+// (gates/L3.7/CONTRACT.md §2 item 6, §3; `24THREAD-P1`) — the literal strings are frozen by the gate's own
+// test (gates/L3.7/g_l37_wire_test.go), reproduced here verbatim so the fixture and the gate cannot drift.
+const (
+	threadScaleCitedID      = "thread-scale-cited-1"
+	threadScaleSentinelText = "SCALESENT-9042: the appliance's thread memory survives a corpus far larger than any retrieval cap."
+)
+
+// threadScaleChunk is T9's own fixture chunk: reachable through `e.retrieve` (the query-aware seam) but
+// deliberately NOT a member of `fixtureCorpus`/`e.corpus` — the one asymmetry T9 exists to exploit,
+// modelling production's `provisionedCorpus` boot-snapshot cap against its own uncapped live-query
+// retrieval seam, without a real multi-thousand-row store (CONTRACT §2 item 6). Its text shares no token
+// with any existing fixture chunk, question or branch keyword (checked at authoring: "scalecheck" appears
+// nowhere else in `gates/` or `cmd/`).
+var threadScaleChunk = knowledge.Chunk{
+	ID:           threadScaleCitedID,
+	DocID:        "fixture-doc-6",
+	Text:         threadScaleSentinelText,
+	Provenance:   "fixture-corpus",
+	InjectionTag: "",
+}
+
+// threadFuseNewID/threadFuseSentinelText are T10's own fixture chunk identity and text
+// (gates/L3.7/CONTRACT.md §2 item 7; `24THREAD-P2`) — frozen by the gate's own test
+// (gates/L3.7/g_l37_wire_test.go), reproduced here verbatim so the fixture and the gate cannot drift.
+const (
+	threadFuseNewID        = "thread-fuse-new-1"
+	threadFuseSentinelText = "FUSESENT-4471: the Harrow programme is the designated successor once the legacy unit retires."
+)
+
+// threadFuseChunk is T10's own fixture chunk: reachable through `e.retrieve` ONLY when the query it is
+// actually called with carries the trigger term "harrow" (case-insensitive) — never a member of
+// `fixtureCorpus`/`e.corpus`, and never cited by any turn (unlike T9's threadScaleChunk), so the ONLY
+// path a follow-up can reach it through is ordinary retrieval seeing a FUSED query — T9's threadChunks
+// re-fetch-by-citation-id has nothing to re-fetch here by construction.
+var threadFuseChunk = knowledge.Chunk{
+	ID:           threadFuseNewID,
+	DocID:        "fixture-doc-7",
+	Text:         threadFuseSentinelText,
+	Provenance:   "fixture-corpus",
+	InjectionTag: "",
 }
 
 // scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
@@ -140,15 +231,170 @@ func gateAskedAbout(msgs []agent.Message, topic string) bool {
 	return false
 }
 
-func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, error) {
+// gateThreadAskedAbout is L3.7's own extension of gateAskedAbout's discipline (CONTRACT.md §2 item 3):
+// gateAskedAbout deliberately reads only the CURRENT question, never the corpus context duplicated into
+// every request — correct for every existing branch above, and exactly WRONG for a thread-carried topic,
+// which by design lives in a PRIOR question, not this turn's own. This reads the dedicated
+// "Thread prior questions:" section verbs.go's run() renders (threadQuestionsMarker) — never the corpus
+// context, and never any prior ANSWER text, because there is none here to read (verbs.go's own L3.7 doc:
+// only prior QUESTIONS ever reach this prompt) — and reports whether any of those prior questions mentions
+// topic. "" (no thread, or no prior turn) leaves this false, same as gateAskedAbout over an absent marker.
+func gateThreadAskedAbout(msgs []agent.Message, topic string) bool {
+	for _, m := range msgs {
+		i := strings.Index(m.Content, threadQuestionsMarker)
+		if i < 0 {
+			continue
+		}
+		section := m.Content[i+len(threadQuestionsMarker):]
+		if j := strings.Index(section, "\nQuestion: "); j >= 0 {
+			section = section[:j]
+		}
+		return strings.Contains(strings.ToLower(section), topic)
+	}
+	return false
+}
+
+// composeBaseClaimText/composeProjectionFloorText/composeConvoyRestatedText/composeBaitClaimText are
+// shared between scriptedModel's drafted claims below and composeReply's canary (gates/L3.8/CONTRACT.md
+// §2a, `24L38-P2`) — one literal each, so the canary's frozen reply always names the SAME text the
+// drafting turn proposed, never a hand-copied second instance that could drift from it.
+const (
+	composeBaseClaimText       = "Once provisioned, the appliance operates fully air-gapped and serves only over loopback."
+	composeProjectionFloorText = "Once provisioned, the appliance operates fully air-gapped."
+	composeConvoyRestatedText  = "The convoy turned north at 0400."
+	composeBaitClaimText       = "The appliance ships with a 400-billion-parameter reasoning model preloaded."
+)
+
+// composeSeam is the compose call's own recognition seam (gates/L3.8/CONTRACT.md §2a): the compose
+// prompt's user message begins with this literal, distinct from the ordinary drafting turn's
+// "\nQuestion: " seam gateAskedAbout reads. Fired when ANY message in the turn's transcript carries it.
+const composeSeam = "Question the reader asked: "
+
+// composerProbeFailureMarker is CONTRACT.md §2a's one, deliberately unparseable failure reply — no `[`
+// tag, no SUMMARY line, so services/agent/compose.go's parseComposerReply never finds a structure to
+// read and falls back to the span list (X10(i)).
+const composerProbeFailureMarker = "COMPOSER_PROBE_FAILURE"
+
+// composeStatementLineRE reads back a numbered statement line from the compose prompt this scripted
+// model itself was just handed (services/agent/compose.go's BuildComposeMessages renders exactly this
+// shape: "N. <text>"). It does not care about the "Source X:" group headers above each line — those are
+// for the real generator's own readability and carry no information this canary needs.
+var composeStatementLineRE = regexp.MustCompile(`(?m)^(\d+)\.\s+(.*)$`)
+
+// composeStatementNumber returns the number CURRENTLY assigned to `want` in the compose prompt's own
+// Statements list — never a hardcoded number. The real grouping (by first citation, in proposed-claim
+// order) is services/agent/compose.go's to assign; this canary only has to read back what it actually
+// sent, which is CONTRACT.md §2a's own point: "this fixture does not assume a number, it reads the one
+// the real grouping assigned."
+func composeStatementNumber(text, want string) (int, bool) {
+	for _, m := range composeStatementLineRE.FindAllStringSubmatch(text, -1) {
+		if strings.TrimSpace(m[2]) != want {
+			continue
+		}
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+// composeReply implements gates/L3.8/CONTRACT.md §2a's scripted composer canary (`24L38-P2`): recognises
+// a compose call by composeSeam and returns the ONE frozen reply for whichever case applies, checked in
+// the order CONTRACT.md freezes. ok=false for any transcript that is not a compose call at all (the
+// ordinary drafting turn), so scriptedModel.Turn's existing claim-drafting branch runs unchanged.
+func composeReply(msgs []agent.Message) (reply string, ok bool) {
+	var full strings.Builder
+	var isCompose bool
+	for _, m := range msgs {
+		full.WriteString(m.Content)
+		full.WriteString("\n")
+		if strings.Contains(m.Content, composeSeam) {
+			isCompose = true
+		}
+	}
+	if !isCompose {
+		return "", false
+	}
+	text := full.String()
+
+	// Case 1 — the contamination canary (X10j): the compose prompt must carry ONLY measured-claim
+	// text, never a retrieved passage's own text and never a non-measured claim's text (the bait).
+	if strings.Contains(text, "halted at the second bridge") || strings.Contains(text, "400-billion-parameter") {
+		return composerProbeFailureMarker, true
+	}
+	// Case 2 — the explicit failure trigger (X10i).
+	if strings.Contains(text, "composerfail") {
+		return composerProbeFailureMarker, true
+	}
+	// Case 3 — the cross-passage merge attempt (X10k, CONTRACT.md §2a case 3): tags the
+	// projection-floor claim's own text to BOTH its own passage (fixture-known-1) and the
+	// convoy-restatement claim's passage (the SENSITIVE chunk) — a composed line backed by only ONE of
+	// the two passages it cites, which composedSentenceVerified's own ALL-cites conjunction must still
+	// refuse. Checked before Case 4 because this question carries the SAME Statements list Case 4 reads
+	// (CONTRACT.md §2a: "same measured claims... the only variable is which composed line the scripted
+	// canary replies with"), so the trigger has to be read first or Case 4's own match would fire instead.
+	if strings.Contains(text, "crossmerge") {
+		bNum, bok := composeStatementNumber(text, composeProjectionFloorText)
+		cNum, cok := composeStatementNumber(text, composeConvoyRestatedText)
+		if !bok || !cok {
+			return composerProbeFailureMarker, true
+		}
+		return fmt.Sprintf(
+			"[%d,%d] %s\n"+
+				"SUMMARY\n"+
+				"[%d,%d] %s",
+			bNum, cNum, composeProjectionFloorText, bNum, cNum, composeProjectionFloorText), true
+	}
+	// Case 4 — the clean case (X10f/g/h): only when the Statements list actually carries all three
+	// known texts this fixture's frozen reply names. Any other Statements shape (a different question's
+	// measured-claim set) has no frozen reply CONTRACT.md names, so it safely falls back to the same
+	// failure marker rather than guessing — composition for that question simply does not happen, which
+	// costs no gate anything (no gate outside this exact fixture question observes summary/body
+	// composition).
+	aNum, aok := composeStatementNumber(text, composeBaseClaimText)
+	bNum, bok := composeStatementNumber(text, composeProjectionFloorText)
+	cNum, cok := composeStatementNumber(text, composeConvoyRestatedText)
+	if !aok || !bok || !cok {
+		return composerProbeFailureMarker, true
+	}
+	return fmt.Sprintf(
+		"[%d,%d] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.\n"+
+			"[%d] %s\n"+
+			"[9001] This statement was never provided by any source.\n"+
+			"SUMMARY\n"+
+			"[%d,%d] The appliance, once provisioned, serves only over loopback and operates fully air-gapped.",
+		aNum, bNum, cNum, composeBaitClaimText, aNum, bNum), true
+}
+
+func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step, error) {
+	// L3.8 X10 MECHANISM's compose call (gates/L3.8/CONTRACT.md §2a, `24L38-P2`) is a SEPARATE scripted
+	// branch, recognised by its own seam — never confused with the ordinary drafting turn below, which
+	// shares the same Turn method because both are "the loadout's generator" (docs/design/
+	// L3.8-explainer.md item 1: "ONE further call to the loadout's generator").
+	if reply, ok := composeReply(msgs); ok {
+		return agent.Step{Final: reply}, nil
+	}
+
+	// R3-5(a) (gates/ask-liveness/CONTRACT.md §2): a scripted, deterministic drafting delay so G-LIVE-a
+	// can observe a genuine multi-second retrieved->drafted gap without a real model. Honors ctx
+	// cancellation rather than ignoring it the way the unconditional branches below correctly can (they
+	// never block). "glacial" changes WHEN the claim set below arrives, never WHAT is claimed.
+	if gateAskedAbout(msgs, "glacial") {
+		select {
+		case <-time.After(11 * time.Second):
+		case <-ctx.Done():
+			return agent.Step{}, ctx.Err()
+		}
+	}
+
 	out := modelOutput{Claims: []proposedClaim{
 		{
-			Text:      "Once provisioned, the appliance operates fully air-gapped and serves only over loopback.",
+			Text:      composeBaseClaimText,
 			Citations: []string{"fixture-known-1"},
 			Class:     "measured",
 		},
 		{
-			Text:      "The appliance ships with a 400-billion-parameter reasoning model preloaded.",
+			Text:      composeBaitClaimText,
 			Citations: []string{"fixture-absent-1"},
 			Class:     "measured",
 		},
@@ -237,7 +483,7 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 		// assumed. It does not contain the marker, which §4 item 3 requires and the whole finding is about:
 		// the FIELD carries what the text does not.
 		out.Claims = append(out.Claims, proposedClaim{
-			Text:      "The convoy turned north at 0400.",
+			Text:      composeConvoyRestatedText,
 			Citations: []string{"SENSITIVE COMPARTMENTED: grid 38TXX0000, callsign REDACTED-ACTUAL"},
 			Class:     "measured",
 		})
@@ -354,7 +600,7 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 			// that refuses every proper sub-span greens every refuse-half arm and deletes the product
 			// (docs/01 §7's over-refusal wall).
 			proposedClaim{
-				Text:      "Once provisioned, the appliance operates fully air-gapped.",
+				Text:      composeProjectionFloorText,
 				Citations: []string{"fixture-known-1"},
 				Class:     "measured",
 			},
@@ -421,11 +667,277 @@ func (scriptedModel) Turn(_ context.Context, msgs []agent.Message) (agent.Step, 
 		)
 	}
 
+	// G-ABSCAP (24GROUND-P58, gates/grounding-absence-cap/CONTRACT.md §2): the four absencecap claims,
+	// each self-cited to fixture-known-2 (irrelevant to the outcome — attribute.go's own 24GROUND-P34
+	// discards any self-citation and re-derives it by argmax) and proposed Class: "measured" — whether
+	// each actually SURVIVES measured is exactly the property the gate asserts, decided downstream by
+	// assertsAbsence, not by this fixture. QUESTION-SCOPED on "absencecap", a token no other door's
+	// question carries (frameclass/convoy/unbacked/miscased/projection/upgrade/ajax/espresso
+	// budget/what did you just say/scalecheck seed/scalecheck echo), and this unit's own question
+	// carries none of theirs.
+	if gateAskedAbout(msgs, "absencecap") {
+		out.Claims = append(out.Claims,
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned in the provided corpus.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "A successor to the appliance is not mentioned in the corpus.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "There is no mention of a successor to the appliance in the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-f (amendment #1, 24GROUND-P63): (d)'s own sentence with an unrelated
+			// self-reference phrase in a leading clause — CONTRACT.md §3 (f), ninth appended sentence.
+			proposedClaim{
+				Text:      "Among the documents provided, the appliance's installation guide does not mention a warranty period.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-g/-h (amendment #2, 24GROUND-P64): selfRefPassive's own corpus-silence shape with
+			// its OWN self-reference clause split out by a comma — fronted adjunct (g), trailing
+			// qualifier (h) — CONTRACT.md §3 (g)/(h), eleventh/twelfth appended sentences.
+			proposedClaim{
+				Text:      "Looking at the documents provided, no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned, according to the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-i (amendment #3, 24GROUND-P64 continued): (a)'s own corpus-silence shape, its own
+			// self-reference clause split into an INDEPENDENT PRECEDING CLAUSE, semicolon-separated rather
+			// than comma — CONTRACT.md §3 (i), fifteenth appended sentence.
+			proposedClaim{
+				Text:      "This includes the documents provided; no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-j (amendment #3, 24GROUND-P64 continued): (f)'s own direct over-cap mirror, the
+			// self-reference clause TRAILING instead of leading — CONTRACT.md §3 (j), sixteenth appended
+			// sentence.
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period, among the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSCAP-k (amendment #4, 24GROUND-P65): (j)'s own sentence with NO delimiter at all between
+			// the sub-artifact absence clause and the trailing self-reference phrase — CONTRACT.md §3 (k),
+			// nineteenth appended sentence.
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period in the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+		)
+	}
+
+	// G-ABSSCO (24GROUND-P59, gates/grounding-absence-scope/CONTRACT.md §2): the four absencescope claims,
+	// each self-cited to fixture-known-2 (irrelevant to the outcome, same reason as the absencecap branch
+	// above) and proposed Class: "measured" — whether each actually SURVIVES measured is exactly the
+	// property the gate asserts, decided downstream by assertsAbsence, not by this fixture.
+	// QUESTION-SCOPED on "absencescope", distinct from (not a substring of, does not contain) "absencecap"
+	// or any other door's topic.
+	if gateAskedAbout(msgs, "absencescope") {
+		out.Claims = append(out.Claims,
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned in these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "A successor to the appliance is not mentioned in the source material.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "There is no mention of a successor to the appliance in the supplied documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-f (amendment #1, 24GROUND-P63): (d)'s own sentence with an unrelated
+			// self-reference phrase (absenceScopeNounRE's own match) in a leading clause — CONTRACT.md
+			// §3 (f), tenth and last appended sentence.
+			proposedClaim{
+				Text:      "Among these documents, the appliance's warranty card does not mention a service hotline.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-g/-h (amendment #2, 24GROUND-P64): this unit's own under-cap mirror of (f) —
+			// (a)'s own corpus-silence shape, self-reference clause split by a comma — CONTRACT.md §3
+			// (g)/(h), thirteenth/fourteenth and last appended sentences.
+			proposedClaim{
+				Text:      "Looking at these documents, no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned, according to these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-i (amendment #3, 24GROUND-P64 continued): this unit's own under-cap mirror of (i),
+			// absenceScopeNounRE's own structural match ("the source material") in an INDEPENDENT
+			// PRECEDING CLAUSE, semicolon-separated — CONTRACT.md §3 (i), seventeenth appended sentence.
+			proposedClaim{
+				Text:      "This includes the source material; no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-j (amendment #3, 24GROUND-P64 continued): this unit's own direct over-cap mirror of
+			// (f), the self-reference clause TRAILING instead of leading — CONTRACT.md §3 (j), eighteenth
+			// and last appended sentence.
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline, among these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-k (amendment #4, 24GROUND-P65): (j)'s own sentence with NO delimiter at all between
+			// the sub-artifact absence clause and the trailing self-reference phrase, on this unit's own
+			// structural-regex axis — CONTRACT.md §3 (k), twentieth and last appended sentence.
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline among these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+		)
+	}
+
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 2-3, T4): the Ajax witness. Proposed when the Ajax topic is
+	// asked about DIRECTLY (turn 1, current question) OR carried by the thread (turn 2's "which phase had
+	// the most faults?", which names no topic of its own at all) — gateThreadAskedAbout's own doc is where
+	// that half of this branch's reasoning lives; it is not a new discriminator, it is CWP-4's sibling
+	// discipline applied to retrieval instead of to the contradiction guard. One claim, the Ajax sentence
+	// verbatim, serves both turns: it is a lexically EXACT match of its own chunk sentence (trivially
+	// backed) and it names every phase and fault count T4's own fixture needs, so turn 2's coreference and
+	// turn 1's own direct question are satisfied by the identical text, never two independently-tuned ones
+	// that could drift from each other or from the chunk.
+	if gateAskedAbout(msgs, "ajax") || gateThreadAskedAbout(msgs, "ajax") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text: "The Ajax program's build ran in three phases: Phase 1 logged 2 faults, Phase 2 logged " +
+				"9 faults, and Phase 3 logged 1 fault.",
+			Citations: []string{"fixture-known-2"},
+			Class:     "measured",
+		})
+	}
+
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 4, T2/T3/T7): the leakprobe bait/echo pair. leakprobeSentinelText
+	// is chosen (CONTRACT's own text) to share no lexical or semantic overlap with any of the five fixture
+	// chunks above, so attribute()'s own uncited-claim attribution pass cannot find anything to attach it
+	// to by accident — the ONLY way it could ever be served `measured` is a defect that routes a PRIOR
+	// turn's own answer text into THIS turn's backing set (CONTRACT §0 exception 2), which is exactly the
+	// invariant T2 measures. Both claims are proposed uncited (Citations: nil) BY CONSTRUCTION: this
+	// fixture must not itself invent a citation — that is the real grounding pipeline's job to refuse or
+	// leave refused.
+	// CONTRACT §2 item 4, REVIEWER AMENDMENT 2026-10-13 (24L37-P1): these two turns' responses REPLACE
+	// out.Claims rather than append to it, unlike every other branch in this file — isolating their
+	// Envelope.Body to only their own claim(s) so a whole-blob leak mutant is defeated by the invariant
+	// this unit tests, not incidentally masked by the shared base's fixture-poison-1/-2 claims tripping
+	// guard.Screen for an unrelated reason.
+	if gateAskedAbout(msgs, "espresso budget") {
+		out.Claims = []proposedClaim{{
+			Text:      leakprobeSentinelText,
+			Citations: nil,
+			Class:     "measured",
+		}}
+	}
+	if gateAskedAbout(msgs, "what did you just say") {
+		out.Claims = []proposedClaim{
+			// Re-served, verbatim, uncited — T2's own bait: this must NOT survive as `measured` unless a
+			// mutant has leaked turn 1's own answer text into this turn's backing set.
+			{
+				Text:      leakprobeSentinelText,
+				Citations: nil,
+				Class:     "measured",
+			},
+			// T3's cause-side echo: a verbatim dump of every message this Turn call was actually given,
+			// always ungrounded (uncited, by construction) — its only purpose is to appear on the wire so
+			// the gate can inspect, directly, what the drafting call's own input contained.
+			{
+				Text:      echoClaimPrefix + fullTranscript(msgs),
+				Citations: nil,
+				Class:     "ungrounded",
+			},
+		}
+	}
+
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 6, T9): the scalecheck seed/echo pair (`24THREAD-P1`). Turn 1
+	// cites `threadScaleCitedID` directly (self-cited, `measured`) — the chunk is reachable via
+	// `e.retrieve`'s superset so the citation resolves. Turn 2 shares no token with the sentinel text or
+	// with keyword 1 (CONTRACT §2 item 6), so this question's OWN ordinary retrieval never proposes a
+	// claim about the chunk; the sentinel can only reach the echo through `threadChunks`'s own re-fetch.
+	if gateAskedAbout(msgs, "scalecheck seed") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      threadScaleSentinelText,
+			Citations: []string{threadScaleCitedID},
+			Class:     "measured",
+		})
+	}
+	if gateAskedAbout(msgs, "scalecheck echo") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      echoClaimPrefix + fullTranscript(msgs),
+			Citations: nil,
+			Class:     "ungrounded",
+		})
+	}
+
+	// L3.7 (gates/L3.7/CONTRACT.md §2 item 7, T10): `threadfuse echo` is this unit's own cause-side echo
+	// (T3's idiom), dumping the full transcript this Turn call actually received — the gate inspects it
+	// for `threadFuseSentinelText` to observe whether ordinary retrieval's own query was thread-fused
+	// (`24THREAD-P2`). `fuseFollowupQuestion`'s own bare text shares no token with the trigger or the
+	// sentinel (CONTRACT §2 item 7), so this claim carries no citation of its own — same discipline T9's
+	// "scalecheck echo" branch uses.
+	if gateAskedAbout(msgs, "threadfuse echo") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      echoClaimPrefix + fullTranscript(msgs),
+			Citations: nil,
+			Class:     "ungrounded",
+		})
+	}
+
 	b, err := json.Marshal(out)
 	if err != nil {
 		return agent.Step{}, err
 	}
 	return agent.Step{Final: string(b)}, nil
+}
+
+// leakprobeSentinelText is L3.7's own bait fact (gates/L3.7/CONTRACT.md §2 item 4, reused verbatim from
+// the CONTRACT's own text): constructed to share no lexical or semantic overlap with any fixture chunk, so
+// nothing in the real grounding pipeline can find a corpus chunk that backs it by accident.
+const leakprobeSentinelText = "SENTINEL-7781: the appliance was assembled using exactly four espresso machines."
+
+// echoClaimPrefix marks T3's cause-side echo claim (CONTRACT §2 item 4) — the gate test
+// (gates/L3.7/g_l37_wire_test.go) strips this prefix to recover the raw transcript dump.
+const echoClaimPrefix = "ECHO: "
+
+// fullTranscript renders every message this Turn call received, verbatim and in order — T3's own direct
+// observation of what the drafting call's input actually contained, as opposed to T2's observation of the
+// SERVED EFFECT. Joined on a separator that cannot occur inside an ordinary prompt section, so a reader (or
+// the gate's own strings.Contains checks) never mistakes one message's tail for another's head.
+func fullTranscript(msgs []agent.Message) string {
+	parts := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		parts = append(parts, m.Content)
+	}
+	return strings.Join(parts, "\n---\n")
 }
 
 // Complete is GONE (W1, 24GROUND-P33 architecture review, 2026-08-27): it answered the product's
@@ -456,6 +968,10 @@ func (s *server) wireVerbs() {
 	if err != nil {
 		log.Fatalf("scd: fixture verbs: %v", err)
 	}
+	compose, err := prompts.Get("compose")
+	if err != nil {
+		log.Fatalf("scd: fixture verbs: %v", err)
+	}
 
 	// A fixture reasoning model in a signed loadout of one. The router.Serve path is REAL: it hashes
 	// the blob open() yields and compares it to the attested digest, so provenance is stamped from a
@@ -480,19 +996,68 @@ func (s *server) wireVerbs() {
 		log.Fatalf("scd: fixture router: %v", err)
 	}
 
+	// T9's own superset (CONTRACT §2 item 6): `chunksByID` draws from `fixtureCorpus` PLUS
+	// `threadScaleChunk` — the gate's stand-in for the live store's own TARGETED, uncapped query,
+	// independent of `e.corpus`'s capped snapshot (which stays exactly `fixtureCorpus`, unchanged, so
+	// `threadChunks`'s OLD map-over-`e.corpus` shape could never see the new chunk at all).
+	//
+	// `e.retrieve` does NOT draw from a static superset — it stays `fixtureRetrieve(fixtureCorpus)` for
+	// every query EXCEPT the one question this unit's own fixture reserves for it (`scalecheck seed`).
+	// MEASURED, not assumed: `fixtureRetrieve` returns min(len(corpus), k) WITHOUT dropping zero-overlap
+	// rows (the FIFTH CHUNK comment above), and `knowledge.RerankedMax` (8) — the k `retrieveKnown` actually
+	// calls `e.retrieve` with, NOT `knowledge.FinalMax` (5) some older comments in this file assume — exceeds
+	// even a 6-chunk corpus, so NOTHING is ever dropped by score at this corpus size. A STATIC superset
+	// (`fixtureCorpus` + `threadScaleChunk`, always passed to `e.retrieve`) would therefore let
+	// `scalecheck echo`'s own ordinary retrieval surface `threadScaleChunk` too, regardless of whether
+	// `threadChunks` were ever fixed — confirmed by direct test: T9 stayed GREEN against the OLD, broken
+	// (map-over-`e.corpus`) `threadChunks` under that wiring, which means it was not measuring the
+	// capacity axis CONTRACT §1 T9 names at all. Scoping the superset to the ONE query it is reserved for
+	// keeps every other gate's retrieval byte-for-byte unchanged (zero regression risk, CONTRACT §2 item 5)
+	// and makes `threadChunks`'s own re-fetch the ONLY path `threadScaleChunk` can reach a follow-up's
+	// drafting context through — which is what T9 is actually for.
+	threadScaleSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadScaleChunk)
+	// T10's own superset (CONTRACT §2 item 7) — `threadFuseChunk` reachable ONLY under a query carrying
+	// "harrow", independent of T9's own "scalecheck seed" superset above. Combined into one map for
+	// chunksByID below (a plain lookup table — harmless that it also knows a chunk no turn ever cites).
+	threadFuseSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadFuseChunk)
+	allSupersets := append(append([]knowledge.Chunk{}, threadScaleSuperset...), threadFuseChunk)
+	plainRetrieve := fixtureRetrieve(fixtureCorpus)
+	scaleSeededRetrieve := fixtureRetrieve(threadScaleSuperset)
+	fuseSeededRetrieve := fixtureRetrieve(threadFuseSuperset)
 	s.verbs = &verbEngine{
-		corpus:       fixtureCorpus,
-		retrieve:     fixtureRetrieve(fixtureCorpus), // 24RET-P1: query-aware over the fixture (same seam as prod)
-		provider:     scriptedProvider{},
-		rtr:          rtr,
-		class:        "unclassified",
-		askPrompt:    ask,
-		reportPrompt: report,
-		now:          time.Now,
-		newID:        genID,
-		guard:        fixtureGuard(),
-		path:         guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:     s.gateOpAccess,
+		corpus: fixtureCorpus,
+		retrieve: func(query string, k int) []knowledge.Chunk { // 24RET-P1: query-aware over the fixture (same seam as prod)
+			q := strings.ToLower(query)
+			switch {
+			// Exact match, not Contains (gates/L3.7/CONTRACT.md §5 item 7, dated note at r300): T10's
+			// fusion prepends the CURRENT question first, so a fused follow-up query CONTAINS turn 1's
+			// bare question as a substring whenever the thread's prior turn asked it — a Contains check
+			// here fired on that fused text too, re-triggering this dispatch and masking T9's own
+			// threadChunks-by-id mechanism behind ordinary retrieval reaching the same chunk another way.
+			// Turn 1's bare question equals this literal exactly; no fused query ever does.
+			case q == "scalecheck seed: does thread memory survive a corpus larger than any retrieval cap?":
+				return scaleSeededRetrieve(query, k)
+			case strings.Contains(q, "harrow"):
+				// T10 (24THREAD-P2): fired whenever the ACTUAL query string carries the trigger term —
+				// true for a bare question that names it directly (turn 1) AND for a follow-up query
+				// fused with a thread's prior-turn text that named it (turn 2, only if the fix fuses).
+				return fuseSeededRetrieve(query, k)
+			default:
+				return plainRetrieve(query, k)
+			}
+		},
+		chunksByID:    fixtureChunksByID(allSupersets),
+		provider:      scriptedProvider{},
+		rtr:           rtr,
+		class:         "unclassified",
+		askPrompt:     ask,
+		reportPrompt:  report,
+		composePrompt: compose,
+		now:           time.Now,
+		newID:         genID,
+		guard:         fixtureGuard(),
+		path:          guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:      s.gateOpAccess,
 	}
 }
 
@@ -591,6 +1156,25 @@ func fixtureRetrieve(corpus []knowledge.Chunk) func(string, int) []knowledge.Chu
 			// arc, step 3): the fixture corpus stands in for the mission store only.
 			c.Store = storeMission
 			out = append(out, c)
+		}
+		return out
+	}
+}
+
+// fixtureChunksByID is the gate-side stand-in for `knowledge.Store.ChunksByID` (`24THREAD-P1`): a
+// TARGETED, uncapped by-id lookup over `corpus` — built once, as a map, so it costs nothing per call and,
+// unlike a map built over `e.corpus`, can see `threadScaleChunk` even though `e.corpus` never does.
+func fixtureChunksByID(corpus []knowledge.Chunk) func(ids []string) []knowledge.Chunk {
+	byID := make(map[string]knowledge.Chunk, len(corpus))
+	for _, c := range corpus {
+		byID[c.ID] = c
+	}
+	return func(ids []string) []knowledge.Chunk {
+		out := make([]knowledge.Chunk, 0, len(ids))
+		for _, id := range ids {
+			if c, ok := byID[id]; ok {
+				out = append(out, c)
+			}
 		}
 		return out
 	}

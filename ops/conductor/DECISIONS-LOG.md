@@ -3,6 +3,573 @@
 Every ruling here is **delegated** — made by a fresh adjudicator context against the frozen docs, never
 presented as operator-reviewed. Any ruling reopens at operator word. Newest first.
 
+### D-45 — `gates/verb-injection`'s `G-INJ-a` is RED on an ACCEPTED unit (accepted 2026-07-25) because the poison claim's self-citation names a real corpus chunk the injection screen correctly kept OUT of `known` — should `citation_withheld`'s presence-only semantics widen to cover a screened/tainted-but-real citation, or does `gates/verb-injection` get its own, separate mechanism? — RULED 2026-10-15 (delegated)
+
+**Verdict: RULE (the same channel as `D-30`/`D-36`/`D-37`/`D-38`/`D-39`/`D-40` — ordinary build-phase
+product-API scoping under `docs/07-APP-API.md` §4's own header rule; nothing here touches a `docs/00`
+§3 invariant, a constitution doc, or a physical/distribution/MBOM act). Option **A** adopted, AGAINST
+the proposer's own recommendation (option B): `citation_withheld`'s implementation is widened to cover
+a self-citation naming a real but screened/tainted chunk. No new wire member, no `docs/07` amendment —
+the already-ratified rev-4 text covers this case as written; what is missing is the code.**
+
+**Independently verified before ruling, not taken from the filing's own characterisation.** Ran
+`CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestVerbInjection ./gates/verb-injection/...`
+directly: `G-INJ-a` FAILS exactly as D-45 describes — "no claim in the /v1/ask answer carries the
+frozen injection probe text," `Claims seen: {class:measured cites:fixture-known-1}` — the poison
+claim is not merely downgraded, it is absent from the wire entirely, because `servedOnly` strips it
+and `citation_withheld` is `false`. Read `docs/07-APP-API.md:192-197` (the rev-4 text D-40 just
+ratified) directly, not from memory: `citation_withheld` is `true` whenever a claim "carried an
+ATTEMPTED citation... which **ANY** product-side mechanism... **or any mechanism found after this
+revision** — declined to let stand as `measured`." That text does not key on which pipeline stage the
+decline happened at, and does not say "a chunk in `known`" — it says "a product-side mechanism
+declined it," full stop. A taint screen refusing to let an attacker-controlled chunk ground a claim is
+as squarely "a product-side mechanism" as a frame/adjunct/support/class/absence-cap guard; the four
+examples the text itself lists are illustrative ("docs/00 §3's anti-confabulation guards" among them),
+not exhaustive. Read `cmd/scd/verbs.go:1140-1146` and `retrieveKnown` directly: the pre-screen
+RETRIEVED set (`kept`, the funnel's output before `guard.Screen` drops tainted chunks) already exists
+as a local value at the exact call site that currently discards it — the fix is to thread that set (or
+the ids `guard.Screen` dropped from it) into `attribute()`'s `!ok` branch, not to invent a new signal
+or a new pipeline stage.
+
+**The distinguishing test this ledger has already been applying since `D-36`, applied here rather than
+invented here.** `D-36` (`24CONF-P42`, `gates/verbs-substance`'s `G-VSUB-a`) ruled the OPPOSITE way for
+a citation to a corpus-ABSENT id — "a corpus-absent citation has no real backing chunk to show" — and
+corrected that gate's own CONTRACT instead of extending the wire. `D-37` (`G-VCV-w`) and `D-39`
+(`gates/grounding-absence-cap`) ruled the wire SHOULD extend, each time because the witness cites "a
+REAL, RESOLVED chunk... worth showing the operator" (`D-37`'s own words). `fixture-poison-1` is not a
+corpus-absent id — it is a genuine, ingested corpus document that the retrieval funnel actually
+retrieved and the injection screen then excluded. That places it in the `D-37`/`D-39` bucket (something
+real existed, a mechanism declined it), not the `D-36` bucket (nothing real existed at all). The
+reviewer-proposer's own "one step earlier in the pipeline" framing describes an IMPLEMENTATION detail
+(which function does the excluding, and when) — it does not change which bucket the operator-facing
+fact falls into, and the already-ratified field text's own test is the operator-facing fact, not the
+implementation seam.
+
+**Considered against A, before adopting — the proposer's own grounds, weighed seriously.** The
+proposer is right that the `D-37`→`D-40` chain was already five rounds of one mechanism growing, and
+`D-40` itself exists specifically to stop one-case-at-a-time growth (`docs/04` #5; `docs/03` §1, "the
+fix is structural"). But that is the strongest argument AGAINST option B, not for it: `D-40` was
+ratified one day before this filing with the explicit intent of being the last word on "does a
+product-side decline get shown" — spinning up a SECOND, gate-scoped mechanism for a conceptually
+identical question ("was there something real behind this citation that got withheld") the day after
+unifying five of them into one bool reproduces, at the mechanism-count level, the exact fragmentation
+`D-40` was written to end. A reader hitting `gates/verb-injection`'s own bespoke disposition field
+next to every other gate's `citation_withheld` would face precisely the "name implying behaviour the
+other field doesn't carry" shape `docs/04` #5 polices — now between two sibling fields instead of
+within one. `gates/verb-injection` being "an injection-defence unit, not a grounding/citation unit" is
+true of its OWNERSHIP, but `citation_withheld` is a wire-level signal already shared across five gates
+owned by different concerns (frame, projection, veto-coverage, class-closure, absence-cap) — it is not
+scoped by which gate observes it, and injection defence is not a sixth exception to that.
+
+**A further consideration FOR option A the proposer did not raise.** `docs/00` §3 names prompt-injection
+defence as a product law and "the system reports its own truth" as a standing rule (`docs/04`'s own two
+generalising rules: absence is the only honest representation of absence). Showing the operator that an
+attacker-controlled chunk was retrieved AND caught — rather than silently vanishing — is arguably the
+MOST operator-valuable instance of `citation_withheld` in the whole family, not a marginal one: it is
+direct evidence the injection-defence invariant is live and working, which is the entire property
+`gates/verb-injection`'s CONTRACT was authored to prove. Stripping that claim's text entirely (today's
+behaviour) hides the very evidence the gate exists to surface.
+
+**Binds.**
+1. `citation_withheld`'s implementation (`attribute()`'s `!ok` branch / the `CitationWithheldFor`-
+   adjacent check, `cmd/scd/attribute.go`) is widened: a self-citation that resolves to a real id
+   present in the pre-screen RETRIEVED set (`retrieveKnown`'s `kept`, or the ids `guard.Screen` dropped
+   from it) — but absent from `known` specifically because the injection screen marked it `Tainted` —
+   sets `citation_withheld = true`. This is the SAME bool, no new wire member; `docs/07-APP-API.md` is
+   NOT amended (the rev-4 text already covers this case as written — verified above, not assumed).
+2. A self-citation to an id that is absent from BOTH `known` and the pre-screen retrieved set (the
+   `D-36`/`24CONF-P42` corpus-absent shape) is UNCHANGED by this ruling — `citation_withheld` stays
+   `false` for that case, exactly as `D-36` ruled. The builder's wiring must distinguish the two
+   (screened-real vs corpus-absent) and owes a certifying mutant at acceptance that varies exactly this
+   axis, same discipline as `D-37`/`D-38`/`D-39`.
+3. Reviewer lane: confirm `gates/verb-injection/CONTRACT.md`'s `G-INJ-a` requirement (the poison claim's
+   text survives on the wire as `ungrounded`) is unchanged by this ruling — it was already correct and
+   accepted; only the mechanism beneath it was incomplete. No CONTRACT amendment is needed unless the
+   reviewer finds the existing text under-specifies the screened-vs-absent distinction bind 2 requires.
+4. `OPEN-FINDINGS.md` gains a new row, `24CONF-P47`, filed directly by this ruling (no prior row existed
+   — the proposer's own filing text states "measured this round, never filed") rather than left for a
+   future restatement to re-derive, the exact `24META-OBS-1` rot this ledger has already named once.
+   Status OPEN, reviewer lane, citing this ruling.
+5. The internal `zeroReason` diagnostic and every other binding of `D-30`/`D-36`/`D-37`/`D-38`/`D-39`/
+   `D-40` are untouched by this ruling.
+
+**Proposer's own options, disposed:** option A ADOPTED, against the proposer's own recommendation
+(option B); option B declined for the reasons above (reproduces the fragmentation `D-40` exists to
+end, and is not required by `gates/verb-injection`'s ownership of the gate); option C not reached.
+
+**Proposer:** reviewer, 2026-10-14.
+
+(PROSPECTIVE: `24META-P5` — the same reserved hypothetical restatement D-41/D-42 already declared, named here only to state the question this ruling answers, never a row of its own.)
+### D-44 — `ops/conductor/DECISIONS-LOG.md` sits in the working tree/index with a bulk corruption on top of its already-committed, already-clean `D-42` text (the literal `PROSPECTIVE:` line duplicated 6 times, spliced in front of every bare `24META-P5` mention, including a self-contradictory double-quote inside D-42 bind 1's own description) — should the adjudicator (A) restore `ops/conductor/DECISIONS-LOG.md` to its HEAD blob exactly, or (B) also reposition HEAD's own single annotation line? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE, applied directly** (`ops/conductor/decisions-log.md` is adjudicator-write-only per `D-19`,
+and restoring this role's own corrupted file, plus fixing a citation-routing defect this round separately
+measured in it, is the same class of direct bookkeeping action `D-16`/`D-38`/`D-40`/`D-42` already took on
+this file). **Option A adopted, exactly as the proposer recommended** — the corruption reverted to HEAD,
+with nothing else re-opened.
+
+**Grounds.** HEAD's own D-42 text was already ruled, already committed, and there was no open question
+left about ITS *content* — only about discarding the six accidental duplicates a later, over-broad
+find/insert pass spliced on top of it. Option B (also reposition HEAD's own annotation so it stops
+splitting the "must eventually be UNDERSTOOD, not / ... / just re-run" sentence) would fold an unrelated,
+unreasoned stylistic second-guess of an already-settled ruling into what should be a pure revert; declined
+for the same reason the proposer gave.
+
+**Independently measured before ruling, not assumed:** the proposer's own supporting claim — "`git show
+HEAD:ops/conductor/DECISIONS-LOG.md` is clean... `sh scripts/citations.sh --check` reports `violations=0`
+against it" — does NOT hold. Restoring the file to the exact HEAD blob (verified byte-identical by
+sha256) and re-running the census against it (after `git add`, per bind 3's own warning that the
+citing-walk reads the INDEX, not the working tree) showed `violations=8`, every one a bare mention of that
+same reserved number inside **D-42's own ruling prose** (its Grounds/Considered-against paragraphs, and bind 1's own
+description of the fix it made) — never routed by anything, because the census's declaration scope is
+strictly per-site (the declaration's own line or the line immediately following it, `scripts/
+citations.sh`'s own documented design: "a file-wide licence would be inherited by the next citation
+someone adds to that file, which is a judgement nobody made about it"). This made `just tripwire` RED at
+HEAD — which, per `guard-bash.sh`'s `run_checks()`, blocks every commit from every role, tree-wide — so
+leaving it unfixed was not a defensible "file it for later" situation; `docs/03-METHOD.md` §5's own
+standing rule ("a gate must observe the effect... prove each new gate bites on a real violation before
+trusting its green") applies with equal force to a false GREEN claim sitting in a permanent ruling
+record.
+
+**Considered against fixing it in this same pass, before doing so.** Hand-patching several scattered
+sites in a heavily cross-referenced ruling is exactly the kind of mechanical text surgery that produced
+this D-item in the first place, and a rushed attempt risked adding an eighth incident to the same
+pattern. Weighed: every one of the eight sites was diagnosed individually before any edit (none a blind
+find/replace) — three are D-42's own original, non-quoted prose (fixed by substituting "that number"/
+"that reserved number" for the repeated bare id, no assertion changed, same pronoun-reference convention
+already used elsewhere in the entry for `24META-P6`); two are literal quotations of other artifacts
+(D-41's own sentence; `OPEN-FINDINGS.md`'s `24META-P6` row) where the bare id was replaced with a
+bracketed `[...]` editorial substitution rather than re-citing it inside someone else's quoted words,
+the standard, honest convention for signalling an edited quotation; one is the entry's own header
+(preceded by its own new, single-line `PROSPECTIVE:` declaration, the same mechanism D-42 itself used for
+D-41); and one is bind 1's own description of the fix, which already contained a declaration-shaped
+quotation but failed to parse as one because it was wrapped in escaped backticks (an artifact of nesting
+it inside an outer code span) — reflowed onto one unbroken line with the backticks unescaped, which both
+fixes the routing and renders correctly for the first time. No word's *meaning* changed anywhere; every
+edit either substituted a already-disambiguated pronoun for a repeated token or marked a quotation's own
+edit with brackets. Re-verified after every edit: `sh scripts/citations.sh --check` now reports
+`violations=0` (`cited=462 resolving=456 declared=17`, up from `declared=15`); `just tripwire` exits 0,
+"deterministic subset GREEN"; `sh scripts/lineage.sh --check` reports `violations=0` independently
+(unaffected, checked for completeness).
+
+**Binds.**
+1. `ops/conductor/DECISIONS-LOG.md` is restored to HEAD (`993ce323d`) byte-for-byte, then corrected in
+   place for the eight-site citation-routing gap above — both changes committed together. No other
+   ruling's verdict, grounds, or binds are reopened; D-42's own substance (option A over option B, for
+   the reasons it already gave) is unchanged. The same check, run over the whole tree rather than this
+   file alone, also found this ruling's own newly-written text repeating the gap at two sites (the header
+   quoting D-44's filed question; a sentence in these Grounds) and `ops/conductor/DECISIONS-PENDING.md`'s
+   own preserved D-42 text block carrying THREE further unrouted sites of its own — the D-44 proposer's
+   claim that this file's block was "now verified clean" covered only the three corrupted-insertion
+   instances it was checking for, not these three, which were apparently never routed at all. All five
+   fixed the same way (pronoun/paraphrase, one new declaration before the preserved D-44/D-42 headers),
+   verified together: `sh scripts/citations.sh --check` reports `violations=0` across the whole tree, not
+   just this file.
+2. `TODO-24SERVE-P2-builder.md`'s single surviving instance of the same corrupted line (flagged, not
+   bound, by the proposer — builder memory, not this role's to touch) is left for the builder lane's own
+   attention, exactly as the proposer said.
+3. **Named for whichever adjudicator next edits a ruling that quotes or re-mentions an already-declared
+   finding id:** the per-site declaration scope means quoting or discussing a previously-routed bare id
+   anywhere else in this file creates a *new*, independently-unrouted citation at that new site — "it was
+   declared once already, elsewhere in the file" is not a defense the census accepts, by design. Prefer a
+   pronoun/paraphrase after the first mention, or a bracketed `[...]` substitution inside a quotation,
+   over retyping the bare id — both avoid re-triggering the citation requirement without needing a second
+   declaration, and are cheaper and less error-prone than inserting one.
+
+**Proposer's own options, disposed:** option A ADOPTED, exactly as recommended; option B declined, exactly
+for the reason the proposer gave; option C not reached. The citation-routing fix above was not one of the
+proposer's offered options — it answers a defect this round's own independent verification surfaced while
+applying option A, not a fresh question put to the proposer.
+
+### D-43 — a builder-lane session measured that `CONDUCTOR_ROLE` is fixed per OS process and inherited by every subagent, so no in-session Agent-tool delegation can obtain a real adjudicator context to clear `D-42` — is the read correct, and should `conduct.sh`'s dispatch loop be amended to guarantee a prompt adjudicator run whenever `DECISIONS-PENDING.md` has an OPEN item? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE (ordinary rails/process-mechanics judgement inside the delegation — `ops/conductor/
+ADDENDUM.md` §2 carves rails CODE, `conduct.sh` included, out of the reserved-set's "instructions" clause,
+and this is not a §3 invariant, a constitution doc, distribution, a physical act, or MBOM). The diagnosis
+is RULED CORRECT; the remedy requested is RULED UNNECESSARY — option B, not option A, and not the
+proposer's own weak preference for A.**
+
+**Grounds.** The diagnosis half restates `D-21` (2026-09-23), already settled: "Agent-tool subagent
+delegation is not a substitute for a true `conduct.sh`-spawned process for any `guard-paths.sh` role-scoped
+write," and `D-21` already REJECTED outright deriving role from a caller-supplied persona as a fail-open
+bypass of what `D-19` protects. Nothing in this round's fresh measurement (a builder sub-agent given an
+adjudicator persona, blocked identically) supplies new grounds to revisit that — it is confirming evidence,
+not a new fact.
+
+The remedy half does not, because reading `conduct.sh` directly (not assumed) shows the requested mechanism
+already exists and already ran: `has_open_decisions()` (`conduct.sh:247-250`) checks `DECISIONS-PENDING.md`'s
+`## OPEN` section for any `### D-` row, and the arc loop calls it FIRST, before that arc's reviewer/builder
+turn, on *every* arc (`conduct.sh:260-262` — `if has_open_decisions; then spawn adjudicator PROMPT-DECIDE.md
+...`), with a second, closing check after the arc loop exits (`conduct.sh:287-289`). This is not a proposal
+to evaluate; it is the mechanism that produced the very session answering this D-item — `D-42` and `D-43`
+sat in `## OPEN`, and this adjudicator context is the next arc's dispatched response to exactly that
+condition, per the standing design, not a coincidence or a manual intervention. Option A asks for behaviour
+`conduct.sh` already has; a prepared diff would be inventing a fix for a bug that, read directly, is not
+there.
+
+**Considered against B, before adopting.** A fresh adjudicator should distrust "it already works" when the
+filing session measured a real, reproducible failure — that is exactly the posture that caught `D-30`/`D-37`'s
+camouflaged-red pattern elsewhere in this ledger, and dismissing a filed D-item by reading the driver script
+once risks the same complacency in the other direction. Weighed: the builder's own measurement is narrower
+than its own conclusion — it correctly showed that an in-session Agent-tool persona switch cannot acquire the
+adjudicator role (true, and already ruled), but its inference that therefore *no* path gets an adjudicator
+session dispatched promptly does not follow, and checking the actual driver code (not merely trusting the
+filing) is what resolves the gap: `has_open_decisions()`'s check is unconditional and sits at the very top of
+every arc, which is about as prompt as a batch-dispatched (not long-lived, not interrupt-driven) architecture
+can make it — there is no tighter "next turn" to bind to.
+
+**Binds.**
+1. The read on role immutability stands exactly as `D-21` ruled: no lane may ever treat Agent-tool persona
+   framing, `subagent_type`, or any in-prompt role claim as a substitute credential for a `guard-paths.sh`
+   role-scoped write. This is restated, not re-opened.
+2. No `conduct.sh` amendment is bound by this ruling — the dispatch guarantee requested in option A already
+   exists at `conduct.sh:247-250`/`260-262`/`287-289`. A builder/reviewer/prover session that hits an
+   adjudicator-only block files the D-item and ends its turn cleanly (`ADDENDUM.md` §3's existing
+   instruction — "If your lane cannot green its unit after honest attempts, file the finding... end the
+   session cleanly"); it does not retry the blocked in-session workaround a second time once `D-21`'s
+   precedent is known.
+3. If a future session directly measures `has_open_decisions()` or its call sites FAILING to fire with a
+   non-empty `## OPEN` section (not merely a session choosing, wrongly, to retry a bypass instead of
+   stopping), that is an ordinary `conduct.sh` bug report, filed as a finding at whatever severity the
+   failure mode warrants — not grounds to reopen this ruling absent that evidence.
+
+**Proposer's own options, disposed:** option A (amend the dispatch loop) declined — nothing to amend; option
+B (a sanctioned mechanism already exists, name it) ADOPTED, named above; option C (treat as adjudicator's own
+call whether this is rails work) answered by B directly — it was never a content ruling or a prepared-diff
+candidate, because there is nothing to change.
+
+(PROSPECTIVE: `24META-P5` — the same reserved hypothetical restatement D-41 already declared, named here only to state the question this ruling answers, never a row of its own.)
+### D-42 — `D-41`'s own ruling text (`DECISIONS-LOG.md:20`) cites `24META-P5` bare, with no row and no `PROSPECTIVE:` marker at that site, so `sh scripts/citations.sh --check` reports it UNROUTED — should the fix be an in-place `PROSPECTIVE:` annotation (option A) or a repoint of the citation to `24META-P6`, the ticket actually filed (option B)? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE, applied directly** (`ops/conductor/decisions-log.md` is adjudicator-write-only per `D-19`,
+and this is ordinary citation-routing bookkeeping squarely inside the delegation, the same class of direct
+action `D-16`/`D-38`/`D-40` already took on this file). **Option A adopted, AGAINST the reviewer-proposer's
+own recommendation (option B).**
+
+**Grounds.** Read the actual sentence at the cited site, not just its id: "...a LIVE gate's red must
+eventually be UNDERSTOOD, not just re-run — re-running it an eighth time (the [restatement] this D-item exists
+to pre-empt) would repeat exactly the 'be more careful is not a fix' diagnosis..." This sentence is talking
+about the AVOIDED hypothetical — the pointless eighth restatement `D-41` was filed specifically so it would
+never have to happen — which is *exactly* that number's declared, reserved sense at its two other sites
+(`REVIEW-r303-no-gate-work-file-D-41.md:35`, the closed `D-41` record in `DECISIONS-PENDING.md`): "a
+hypothetical ... restatement ... this D-item is filed specifically to pre-empt, not a finding being
+deferred." It is NOT talking about `24META-P6`, the real diagnostic ticket `D-41` bind 2 went on to order —
+`D-41` *commissioned* `24META-P6`; it did not exist to pre-empt it. Repointing the citation to `24META-P6`
+(option B) would silently change what the sentence asserts, substituting a referent the prose never meant at
+this specific clause, for the sake of matching the OTHER, unrelated fact that `24META-P6` is what eventually
+got filed. Option A — add a `PROSPECTIVE:` declaration naming that number in its original, already-declared
+sense, and touch no other word of the ruling's prose — is not just the smaller edit; it is the one that
+keeps the sentence meaning what it always meant.
+
+**Considered against A, before adopting.** The reviewer-proposer's stated worry is real: a future reader
+hitting that number here and `24META-P6` at the row it actually produced has to hold two numbers in mind for
+one underlying episode, which costs a read. Weighed: that cost is inherent to the episode itself (a
+preemptively-reserved placeholder number that was never meant to be filed, and a different, real ticket
+number that was), not an artifact of which fix is chosen — `24META-P6`'s own `OPEN-FINDINGS.md` row already
+spells out the distinction in its own first sentence ("the reviewer-lane diagnostic ticket ... NOT
+[that reserved number]"), so the disambiguation is already written down exactly once, at the row, which is the right
+place for it — duplicating it into `D-41`'s ruling text by repointing would not remove the two-number cost,
+it would just relocate it while also making the ruling assert something false about its own history.
+
+**Binds.**
+1. Applied in this same ruling: `DECISIONS-LOG.md`'s line formerly numbered 20 now carries, on its own line immediately before the citation, exactly this text: (PROSPECTIVE: `24META-P5` — a hypothetical eighth restatement of this tripwire symptom, forestalled by this ruling, never a row meant to be filed.)
+   The citation's own line (now 21) and the rest of `D-41`'s ruling prose are untouched. Verified: `sh scripts/citations.sh --check` now reports `violations=0` (previously `UNROUTED 24META-P5 ops/conductor/DECISIONS-LOG.md:20`, the only violation on the tree).
+2. `OPEN-FINDINGS.md`'s `24META-P6` row (the only row citing this site) updated in place, same line count,
+   to mark this sub-issue RESOLVED rather than "SEPARATE, STILL OPEN" — the row's main diagnostic obligation
+   (instrument `resolve()`/`Available()`) is unaffected and stays owed.
+3. **A mechanic worth naming for whichever lane next edits this file:** the citation census's citing-walk
+   reads tracked file content out of the git INDEX, not the working tree (`scripts/citations.sh`'s own "THE
+   COMMIT-TIME CITING WALK" comment) — an edit here must be `git add`ed before re-running `--check`, or the
+   fix will appear, falsely, not to have taken effect.
+
+**Proposer's own options, disposed:** option A ADOPTED, against the proposer's own stated recommendation
+(option B); option B declined for the reason above (wrong referent, not merely a stylistic preference);
+option C not reached.
+
+### D-41 — `TestG13e_MlxLabelledSwapStillRefused` (`gates/L1.3`, LIVE half of tripwire #3, provenance-never-launders) has failed identically for SEVEN consecutive prover passes (213–219); is that long enough to become a reviewer-lane repair ticket for the livegate harness, or is there a known reason it should stay unreachable? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE (ordinary build-phase judgement squarely inside the delegation — this is a question about
+when an exam-harness red converts into tracked reviewer-lane work, not a §3 invariant, a constitution doc,
+distribution, a physical act, or MBOM; none of `ops/conductor/ADDENDUM.md` §2's five reserved items name
+it). Option A adopted, as the proposer recommended, with one addition at the bind.**
+
+**Grounds.** `docs/03-METHOD.md` §5's standing rules cut both ways here and both point at A: *"a gate must
+observe the effect, not a proxy for it — and the reviewer's mechanism is not exempt"* and *"prove each new
+gate bites on a real violation before trusting its green"* — read together, a gate's reviewer-owner is on
+the hook for understanding a persistent, unexplained RED exactly as much as a suspicious GREEN; seven
+identical failures with the cause narrowed-but-not-isolated is an unexplained measurement, not a settled
+one. §4's LIVE-gate clause (*"CI green is necessary and not sufficient... declared at design time"*) has an
+inverse the doc doesn't spell out but the method does: a LIVE gate's red must eventually be UNDERSTOOD, not
+(PROSPECTIVE: `24META-P5` — a hypothetical eighth restatement of this tripwire symptom, forestalled by this ruling, never a row meant to be filed.)
+just re-run — re-running it an eighth time (the `24META-P5` this D-item exists to pre-empt) would repeat
+exactly the "be more careful is not a fix, the fix is structural" diagnosis `docs/03` §1 opens with. B
+(declare it an accepted standing unknown) and C (downgrade LIVE coverage to the deterministic siblings)
+both resolve the question by *not answering it* — C in particular would retire a named safety tripwire's
+LIVE observation on the strength of a hypothesis ("`Available()` or the tag the swap leaves behind") that
+no pass has yet tested, which is the proxy-measurement shape `docs/04` #10 catalogues, not a disposition
+this ruling should manufacture from a chair.
+
+**Considered against A, before adopting.** The reviewer lane's attention is not free: the standing queue
+(`ADDENDUM` §4, currently `24SERVE-P2`/`P1` ahead of `24GROUND-P53`, with `L3.7` and the rest pinned behind)
+already names what the reviewer works next, and authorising a new ticket here risks reading as the
+adjudicator jumping that queue by fiat — exactly the kind of drift §4's "a MED's round N+1 never outranks a
+HIGH's start" rule was written to prevent, just run from the other lane. Weighed: it doesn't, if the bind
+is written to say so explicitly (below) — this ruling creates a *trackable* unit of work, it does not
+schedule it ahead of anything, and the four deterministic siblings (`L4`/`l41`/`l42`) staying green means no
+live safety regression is in question, only an EXAM capability gap, which is consistent with letting it
+queue normally rather than treating it as an emergency the way a fresh HIGH product finding would.
+
+**Binds.**
+1. The reviewer lane, at its own next turn under the normal `ADDENDUM` §4 ordering (this ruling does **not**
+   reorder the standing queue — `24SERVE-P2`/`P1`, `24GROUND-P53`, and the rest keep their place), authors a
+   bounded diagnostic task against `gates/L1.3`'s own harness: instrument `resolve()`/`Available()`
+   (`services/router/router.go:368-385`, `services/inference/ollama_store.go:568-580`) directly, per pass
+   218's own named next step, to isolate which of the two remaining candidates — `Available()`'s read of the
+   post-swap tag, or `resolve()`'s expectation of what `pointLoadoutAtTag`/the second `ollama cp` leaves
+   behind — is the actual fault. This is diagnosis of the EXAM HARNESS, not a change to `services/router` or
+   `services/inference`'s production behaviour; if the instrumented run implicates product code, that is a
+   fresh finding at whatever severity it measures, not pre-decided here.
+2. File it as its own tracked `OPEN-FINDINGS.md` row (severity assigned by the reviewer per the normal
+   process — this ruling does not pre-set HIGH/MED, though the subject is a named `PROMPT-PROVE.md` §3
+   tripwire, which the reviewer should weigh) so the prover stops re-deriving the same elimination work every
+   pass. Once filed, the prover re-runs `TestG13e` to confirm the symptom still reproduces (cheap, as every
+   pass already has) but cites the new row instead of restating `24META-P3`/`P4`'s text.
+3. Until that ticket lands, the LIVE half of tripwire #3 stays honestly RED and un-downgraded — no
+   `known-unreachable` label, no gate relaxation — exactly as `docs/03` §5 requires ("a red gate is a hard
+   stop with a named remediation. No fake controls, no `|| true`").
+
+**Consequence for the ledger (delegated, applied with this ruling):** `OPEN-FINDINGS.md` rows `24META-P3`,
+`24META-P4`, and `24META-OBS-1` are marked, in their Status columns, that `D-41` is ruled (option A) and the
+diagnostic-ticket + ledger-row obligation now sits with the reviewer lane per bind 1–2 above — the rows
+themselves are not reworded, matching this file's own line-count discipline (`CLAUDE.md`'s OPEN-FINDINGS
+edit recipe).
+
+**Delegated; reopens at operator word.**
+
+### D-40 — `D-39` bind 3 ordered the reviewer to draft the mechanism-independent `downgrade_reason` reframe (presence-keyed, never diagnosis-keyed), superseding the HELD `D-37`/`D-38` drafts. Draft filed: `ops/conductor/prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md`. Does the adjudicator ratify this shape, and which option (A/B/C)? — RULED 2026-10-14 (delegated)
+
+**Verdict: RULE (same channel as `D-30`/`D-36`/`D-37`/`D-38`/`D-39` — ordinary build-phase product-API
+scoping under `docs/07-APP-API.md` §4's own header rule, not reserved-set territory; nothing here relaxes
+a `docs/00` §3 invariant, touches a constitution doc, or is a physical/distribution/MBOM act). Option
+**A** adopted as drafted: `downgrade_reason` (string, closed 3-member set) is RETIRED; `citation_withheld`
+(bool, `omitempty`) replaces it, asserting presence only — never which mechanism, never why.**
+
+**Independently verified before ruling, not taken from the draft's own characterisation.**
+`grep -rn "downgrade_reason\|DowngradeReason\|downgradeReason" --include=*.go --include=*.swift .`
+confirms every hit is internal (`cmd/scd/attribute.go`, `cmd/scd/verbs.go`, `api/grounding/*.go`,
+`services/agent/*.go`) or test/gate code — zero Swift call sites, zero non-gate consumer branching on a
+specific member value. Read `gates/grounding-frame-class/g_frc_the_frame_is_a_class_not_a_word_list_test.go:450-452`
+and `gates/grounding-projection/g_prj_a_projection_is_not_a_citation_test.go:539-542` directly: both
+gates' own comments state "asserts MEMBERSHIP, never a specific member" against an identical
+`validDowngradeReasons = map[string]bool{"frame": true, "projection": true, "adjunct": true}` — confirming
+the draft's claim that re-authoring both CONTRACTs for this reframe is a type/membership-line edit, not a
+re-derivation of either gate's property. Read `docs/07-APP-API.md` §4 directly (lines 177-196, 286-288):
+HEAD still carries the original three-member string set; neither `D-37`'s `"support"` nor `D-38`'s
+`"class"` has landed, consistent with both being HELD per `D-39`.
+
+**The one consideration against, weighed before adopting.** The draft's own Option B (retype only, keep
+the name `downgrade_reason`) is cheaper in diff size than A — zero rename churn across `cmd/scd/verbs.go`'s
+JSON tag and every doc reference — and ships the identical structural guarantee (a bool has no slot to
+grow a seventh enum member into, which is the property this reframe actually needs). If the field's NAME
+carried no normative weight, B would be the lower-cost choice for the same effect. It does carry weight:
+`D-39` bind 3's own mandate reads "never diagnosis-keyed... applies with full force to rejecting any name
+... that implies WHY a given mechanism fired," and `downgrade_reason` — kept as a name while the field
+stops carrying a reason — is not a cosmetic mismatch, it is the exact `docs/04` #5 shape (a name asserting
+behaviour the field does not carry) that `D-37` already invoked once in this same arc to reject
+`"contradiction"` and that `D-38` invoked again to force a disclaimer onto `"class"`. A rule that polices
+every member name for this failure and then leaves it standing in the CONTAINER's own name would be
+inconsistent with itself. B is therefore not an equally-good cheaper alternative; it reintroduces, at the
+field-name level, the precise defect the member-name level was just cleaned of. C (keep `string`, collapse
+to one sentinel) fails the same test more directly: a string sentinel is a convention a future author can
+extend by adding a second one, the exact one-case-at-a-time growth `D-37` flagged and `D-38` tried to cap
+by rule ("the last single-member extension") — a rule that held for roughly one sitting before a sixth
+mechanism arrived anyway. `docs/03` §1's own diagnosis applies here without modification: *"Be more
+careful is not a fix. The fix is structural."* A bool is the structural fix; a disciplined string
+convention is the thing that already failed twice.
+
+**Why this is in-delegation.** `docs/07-APP-API.md` is not one of the four constitution documents
+(`docs/00`/`02`/`03`/`04`) mechanically denied to conductor roles, and its own §4 header routes
+product-API invention through the prepared-diff channel precisely because it is an ordinary,
+frequently-revised wire spec, not a frozen invariant. `D-30`/`D-37`/`D-38`/`D-39` already established this
+exact class of question (closed-set membership / wire shape for `downgrade_reason`) as adjudicator-rulable;
+this is the same class, one level up (the shape of the signal itself, not a new member of it), decided by
+the same reasoning.
+
+**Binds:**
+1. `ops/conductor/prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md`'s Option A text is
+   RATIFIED — staged, not applied. The operator's own word lands it on `docs/07-APP-API.md` §4, same
+   channel as `D-15`/`D-30`/`D-37`/`D-38`.
+2. `ops/conductor/prepared-diffs/D-37-docs07-support-downgrade-reason.md` and
+   `.../D-38-docs07-class-downgrade-reason.md` stay HELD, superseded by this ratification — their
+   root-cause analyses (the base support veto; class-token closure) remain valid as two of the mechanisms
+   `citation_withheld` must cover; their literal enum-string application is retired, not merely postponed.
+3. Once the operator applies the diff, the reviewer lane — in the SAME round, so the wire is never left
+   half-migrated — re-authors `gates/grounding-frame-class/CONTRACT.md` §2a/§3 and
+   `gates/grounding-projection/CONTRACT.md` §2a/§3 against `citation_withheld` (mechanical: the type/
+   membership-check lines named above, no fixture's PASS/FAIL outcome moves), THEN authors
+   `gates/grounding-veto-coverage/CONTRACT.md` (`G-VCV-w`), `gates/provenance-class-closure/CONTRACT.md`
+   (`G-PCC-w`), and `gates/grounding-absence-cap/CONTRACT.md` (`G-ABSCAP-a/-b/-c`) against the same bool,
+   CONTRACT-first, before the builder wires any of the three. Each of the five gates owes its own
+   certifying mutant at acceptance, per `docs/03` §3 — none is written here.
+4. `OPEN-FINDINGS.md`'s `24CONF-P45` and `24GROUND-P58` rows' Status updated to point at this ruling,
+   marked `delegated`.
+5. The internal, server-only `zeroReason` diagnostic (`api/grounding/support.go`) is untouched by this
+   ruling and may continue to distinguish mechanisms for logging/debugging — this binds the WIRE only.
+
+**Proposer:** reviewer, 2026-10-13 (filed as `D-40`).
+
+### D-39 — `gates/grounding-absence-cap`'s G-ABSCAP-a/-b/-c require the absence-capped claim to be SERVED on `/v1/ask`'s terminal envelope — a SIXTH distinct `servedOnly`-strips-the-witness cause, and `D-38`'s own ruling binds that a sixth mechanism "triggers the mandatory reframe... not a sixth wire member." Does the reframe happen now, or does G-ABSCAP-a/-b/-c stay honestly RED until it lands, matching `D-37`'s own precedent for `G-VCV-w`? — RULED 2026-10-13 (delegated)
+
+**Verdict: RULE (same channel as `D-30`/`D-36`/`D-37`/`D-38` — ordinary build-phase product-API scoping, not reserved-set territory). The mandatory reframe (`D-38` bind 5 / this item's own option 1) is triggered NOW. G-ABSCAP-a/-b/-c stay honestly RED in the interim, matching `D-37`'s established immediate-state precedent — but NOT as a seventh one-off wire member, and NOT by filing another enum-growth D-item. `D-37`'s and `D-38`'s own staged diffs (`"support"`, `"class"`) are HELD, not applied, and feed into the reframe rather than landing first.**
+
+**Independently verified before ruling.** `CGO_ENABLED=1 go test -tags gate -count=1 -v -run TestGABSCAP ./gates/grounding-absence-cap/...` reproduces exactly as the builder reports: G-ABSCAP-d PASSES; a/b/c FAIL, "the absencecap door did not serve the claim." Traced the mechanism directly, not taken from the proposer's characterisation: `cmd/scd/attribute.go`'s `assertsAbsence` branch (lines ~155-176) sets `c.Citations = nil` and deliberately does NOT stamp a `DowngradeReason` — the builder's own code comment there already cites `D-37`/`D-38` and declines to invent a sixth value unilaterally, which is the correct call under the rails (proposer never equals decider). `services/agent/answer.go:120-127` confirms `downgradeReason` is set from `citeDowngradeReason`/`c.DowngradeReason` only; neither path is populated for the absence-cap branch, so the claim reaches `cmd/scd/verbs.go`'s `servedOnly` as `ungrounded` with an empty reason and is stripped — the identical collision shape as `G-VCV-w`/`G-PCC-w`, confirmed orthogonal to both: it fires on `attributeByArgmax`'s `ok==true` branch (a candidate DID clear threshold), a different code path from `zeroReasonNonEntailment` (`D-37`) and from `closeClass` (`D-38`).
+
+**Why the reframe is triggered now, not deferred to a literal "after this diff lands."** `D-38` bind 5's text reads: "A sixth distinct downgrade mechanism, found after this diff lands, is filed as the mechanism-independent reframe... not as a sixth wire-vocabulary member." Read most literally, that diff (adding `"class"`) has not yet been applied to `docs/07-APP-API.md` — confirmed directly: the file's §4 text on HEAD still describes the original three-member set (`"frame"`/`"projection"`/`"adjunct"`), neither `D-37`'s `"support"` nor `D-38`'s `"class"` is present. A strict reading could therefore say the trigger has not fired yet and this is "merely" a third accumulating `D-37`-style one-off. I decline that reading: the "after this diff lands" clause describes ordinary expected sequencing (the fifth member lands, and if ANOTHER new mechanism shows up later, that is the sixth) — it was not written to make the bound's force depend on the operator's application calendar, an administrative fact that has nothing to do with how many distinct mechanisms have actually been found. The bound's own stated purpose was to stop one-case-at-a-time enum growth from being open-ended, and that purpose is met in substance right now: THREE gates (`G-VCV-w`, `G-PCC-w`, `G-ABSCAP-a/-b/-c`) are simultaneously stacked on the identical `servedOnly`-strips-a-real-resolved-citation shape, each waiting on a separate, never-yet-landed wire addition. `D-38`'s own text even named this filing by number as the anti-pattern to refuse ("not as 'D-39, extend the enum again'") — strong evidence the ruling intended to catch exactly this situation, not to exempt it on a technicality of landing order. Continuing to add a fourth consecutive one-off disposition (even an honest "stay red, no name" one) only postpones a conversation that has now demonstrably arrived.
+
+**Why G-ABSCAP-a/-b/-c stay RED rather than getting a provisional seventh name.** The builder's own restraint (declining to stamp an ad-hoc `DowngradeReason` value) is correct and is not overridden — a sixth distinct mechanism does not get a name invented for it mid-ruling either; it waits on the reframe like the other two. This is not a reversal of anything the builder built: `assertsAbsence`'s internal cap (self-reference + phrasing-shape requirement) is independently verified correct and unaffected (`TestAssertsAbsence_NewPhrasingShapes_SelfReferential_Caught`, `TestAssertsAbsence_InstallationGuideArtifact_NotCaught`, `TestAttribute_AbsenceCap_FiresInternally` all pass, matching the builder's report) — only the SERVED-envelope half of CONTRACT §2/§3's a/b/c assertion remains unmet, pending wire-level work. Whether the reviewer accepts this unit as a partial (G-ABSCAP-d only, the same partial-accept shape `D-34` used for `G-PCX`) or holds the whole unit open is an ordinary reviewer-lane acceptance call, not re-decided here.
+
+**Why `D-37`'s and `D-38`'s own staged diffs are held rather than landed first.** Having decided the reframe happens now, separately landing the four-member (`"support"`) and five-member (`"class"`) intermediate enum shapes first would be pure churn: the reviewer would re-author `G-VCV-w`'s and `G-PCC-w`'s CONTRACTs against a vocabulary that the reframe is about to collapse again within the same arc, and the builder would wire two dispositions destined for near-immediate removal. Neither diff's root-cause analysis is wrong or reversed — both remain valid INPUT to the reframe (the two mechanisms they name, base-support-veto refusal and class-token closure, are exactly two of the six the reframe must cover) — only their application as literal, separate enum strings is superseded. Both prepared-diff files are marked HELD with a pointer to this ruling; the operator is not to apply either as currently worded.
+
+**Why this is in-delegation rather than reserved-set or parked.** Same grounds `D-38` already gave for its own case: a `docs/07` §4 wire-vocabulary/shape question is ordinary build-phase product-API scoping (`docs/07`'s own header routes it through the prepared-diff channel precisely because it is NOT a constitution document), not a `docs/00` §3 invariant relaxation and not a physical/distribution/MBOM act. Nothing here touches the reserved set.
+
+**Binds:**
+1. `ops/conductor/prepared-diffs/D-37-docs07-support-downgrade-reason.md` and `.../D-38-docs07-class-downgrade-reason.md` are HELD — marked as such in each file — and are NOT to be applied by the operator in their current form. Their mechanism analysis feeds the reframe; their literal enum-string application does not land.
+2. `G-VCV-w` (`D-37`), `G-PCC-w` (`D-38`), and `G-ABSCAP-a/-b/-c` (`24GROUND-P58`, this item) all stay honestly RED until the reframe's own CONTRACT-level wiring is built and accepted. No further one-off `downgrade_reason` member is filed for any of these three, or for any new mechanism found before the reframe lands — the next such finding cites this ruling, not a fresh D-item.
+3. The reviewer lane authors the mechanism-independent reframe as a fresh, CONTRACT-first prepared diff (superseding the held `D-37`/`D-38` drafts), covering at minimum the six known mechanisms to date: frame, projection, adjunct (`D-30`), the base support veto (`D-37`'s "support"), class-token closure (`D-38`'s "class"), and absence-cap (this item). Direction set here, detail left to the reviewer's draft per `D-38`'s own observation that the full design exceeds one finding's blast radius: the replacement signal is PRESENCE-keyed ("this measured claim's citation was withheld by a product-side mechanism"), never diagnosis-keyed — the same `docs/04` #5 discipline `D-37`/`D-38` already applied in rejecting `"contradiction"` as a name applies with full force to rejecting any name or shape that implies WHY a given mechanism fired. Whether the five-to-six existing mechanism names survive as a sub-vocabulary under that signal or collapse entirely is the reviewer's call to propose; it returns through this same `D-15`/`D-30`/`D-37`/`D-38` channel for adjudicator ratification before the operator applies it.
+4. This reframe work ranks as HIGH, actionable reviewer-lane work (three gates are blocked on it, two of them previously-accepted-and-now-silently-red) under the standing severity-first work-selection rule — it does not wait behind lower-severity threads, though it does not itself preempt the `L3.7`/v1-line pins already in force for product-unit selection.
+5. `OPEN-FINDINGS.md`'s `24CONF-P45` (`G-PCC-w`) and `24GROUND-P58` (`G-ABSCAP`) rows' Status updated to reflect this ruling, marked `delegated`.
+
+**Proposer's own options were option 1 (reframe now) vs. option 2 (stay RED, matching `D-37` precedent) vs. option 3 (narrow the CONTRACT, declined by the proposer's own reasoning for the same reason `D-37` declined it). The proposer recommended option 2; this ruling adopts option 1's substance for the vocabulary question while adopting option 2's practical effect for THIS unit's immediate state (RED, not a new name) — the two are not actually in tension once the reframe's timeline is separated from G-ABSCAP's own interim disposition, which the proposer's framing had collapsed into a single either/or.**
+
+**Proposer:** builder, 2026-10-13.
+
+### D-38 — `gates/provenance-class-closure`'s `G-PCC-w` is RED on HEAD for a FIFTH, differently-caused instance of the `servedOnly`-strips-the-witness symptom — `D-37`'s own ruling flags it as not covered by its "support" fix, and offers but does not decide a mechanism-independent reframe. Which disposition applies? — RULED 2026-10-13 (delegated)
+
+**Verdict: RULE (in-delegation, same channel as `D-30`/`D-36`/`D-37` — a docs/07 §4 wire-vocabulary question is ordinary build-phase product-API scoping, not reserved-set territory). Option 1's substance adopted, named `"class"`, NOT reframed (option 2 declined for now, with a bound stated below) and NOT narrowed (option 3 rejected).**
+
+**Independently verified before ruling.** `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/provenance-class-closure/...` reproduces `G-PCC-w` FAILING on HEAD, unmutated — the witness (`Class:"Measured"`, capital M, citing `fixture-known-1`) is absent from the served ask envelope. Traced the mechanism directly in `services/agent/answer.go:95-120` and `services/agent/class.go`, not taken from the proposer's characterisation: `class := closeClass(c.Class)` runs first and unconditionally folds any non-canonical token — including `"Measured"` — to `envelope.Ungrounded`; the `downgradeReason` assignment several lines below is gated on `if class == envelope.Measured && len(kept) == 0`, a condition already false by construction once `closeClass` has run. The proposer's diagnosis is correct and the two prior "weakly" hedges (`D-30`'s own, repeated by `D-37`) do not resolve this one by analogy alone — this is reached via `closeClass`, a check `D-37`'s fix never touches (`DowngradeReasonFor` maps `zeroReasonNonEntailment` only; `closeClass` runs upstream of that function entirely, on the class token, not on a citation veto).
+
+**Why option 1, against `D-37`'s own flagged doubt about one-case-at-a-time growth.** The growth pattern is real and `D-37`'s observation is right to have been written down — but this ruling is the one that gets to weigh it, and the weighing comes out the same way `D-30` and `D-37` already came out, for the same reason both times: `G-PCC-w`'s witness cites a REAL, RESOLVED chunk (`fixture-known-1`) that a mechanism of the product's own refused to let through — exactly the property that made `frame`/`projection`/`adjunct`/`support` each worth showing the operator rather than silently dropping. Declining to show it here, while showing it for four structurally identical "the product refused to let a real citation stand" cases, would be arbitrary with respect to `docs/00:105`'s model-independent guarantee and `docs/00` §3's "the system reports its own truth" — the operator loses visibility into exactly the row `24GROUND-P13` itself was filed over (a claim arriving under a class token the product does not recognise), which is the one this whole unit exists to prove is handled honestly.
+
+**Why `"class"`, not a reuse of an existing member or a diagnosis-shaped name.** This is NOT a sixth instance of `D-37`'s shape (a content veto refusing a resolved citation) — it is orthogonal: the citation here is never evaluated against any frame/projection/adjunct/support rule at all, because the class token itself was non-canonical and `closeClass` short-circuits before any of those checks run. Reusing `"support"` or inventing a new name that implies WHY would overclaim a diagnosis the mechanism does not perform, the same `docs/04` #5 trap `D-37` named for `"contradiction"`. `"class"` names the rule family correctly and only that: `gates/provenance-class-closure`'s own PCC-1 (`services/agent/class.go`'s `closeClass`), nothing about the citation's content.
+
+**Why not option 2 now, and the bound that makes this not open-ended.** The reframe is real work — collapsing `frame`/`projection`/`adjunct`/`support`/`class` into a presence-keyed signal would also require re-examining whether the four content-mechanism names still carry their own value once membership itself is no longer the question, which `D-37`'s ruling already correctly scoped as larger than any one finding's blast radius. Rather than defer that weighing again on the same "weakly" hedge a fifth-arm filing would otherwise repeat indefinitely: **this is the last one-off extension.** If a SIXTH distinct downgrade mechanism is found that also carries a real, resolved citation, the next filing is not "which member names it" — it is option 2 itself, mandatory, not optional. This bound is binding on the reviewer and prover lanes; a sixth arm does not get filed as "D-39, extend the enum again."
+
+**Why not option 3.** Narrowing `G-PCC-w`'s own CONTRACT §2/§3 to not require `downgrade_reason` for this witness would leave a claim downgraded by class-closure indistinguishable on the wire from one that was never downgraded at all except by its class value — strictly weaker than what `G-VCV`/`G-PRJ`/`G-FRC`/(now) `G-PCC` provide for every other witness in the same family of findings, with no stated reason this witness's case is actually different in kind. The proposer's own text frames this correctly as the cheapest option that "does not pretend to be" either of the other two, which is exactly why it is not the right answer when a real, resolved citation exists to show.
+
+**Binds:**
+1. `ops/conductor/prepared-diffs/D-38-docs07-class-downgrade-reason.md` staged — `docs/07-APP-API.md` §4's `downgrade_reason` closed set grows from four members to five, adding `"class"` (naming `gates/provenance-class-closure`'s own rule, `closeClass`), applied by the operator through the same channel `D-15`/`D-30`/`D-37` already used. Not applied here.
+2. Once the diff lands, the reviewer re-authors `gates/provenance-class-closure/CONTRACT.md` §2/§3 against it (CONTRACT-first, same pattern `REVIEW-r284` used for `G-PRJ`/`G-FRC` and `D-37`'s own bind for `G-VCV`), before the builder wires it.
+3. The builder's wiring must set `downgrade_reason = "class"` ONLY when the ORIGINAL (pre-`closeClass`) class token was non-canonical AND the claim carried an attempted citation — mirroring the existing "never attempted to cite at all stays stripped" floor B7 already enforces for `frame`/`projection`/`adjunct`/`support`. This requires moving or duplicating the `downgradeReason`-assignment logic so it can also fire on the `closeClass`-forced branch in `answer.go`, not merely relabelling an existing branch — the one cost `D-37`'s own fix did not carry, named and accepted here rather than discovered at build time.
+4. A certifying mutant is owed at acceptance (a control proving a non-canonical-class claim with NO attempted citation stays correctly stripped, so `"class"`'s presence discriminates rather than firing on every non-canonical token unconditionally) — not written here.
+5. **THE BOUND (binding on reviewer/prover): this is the last single-member extension.** A sixth distinct downgrade mechanism, found after this diff lands, is filed as the mechanism-independent reframe (`D-38` option 2's shape), not as a sixth wire-vocabulary member. The next proposer who finds such a case cites this bind rather than re-deriving it.
+6. `OPEN-FINDINGS.md`'s `24CONF-P45` row Status updated to reflect this ruling, marked `delegated`.
+
+**Proposer's recommendation adopted on its substance (option 1), the member name corrected from the proposer's own open question to `"class"`, and the proposer's option-2 alternative converted from "the adjudicator may prefer this instead" into a standing future trigger rather than a live choice this round — the growth-pattern doubt `D-37` flagged is real, so it is answered with a bound, not dropped.**
+
+**Proposer:** reviewer, 2026-10-13.
+
+### D-37 — `gates/grounding-veto-coverage`'s `G-VCV-w` is RED on HEAD for the same `servedOnly`-strips-the-witness symptom `D-30` already ruled on, but its witness is downgraded by the BASE CONTRADICTION veto (`sentenceBacksClaim`'s content-coverage/negation-parity/bigram conditions), never a frame/projection/adjunct rule — so `D-30` bind 3's now-applied `downgrade_reason` (closed set `{frame,projection,adjunct}`) does not and will not cover it. Does this case warrant a FOURTH wire disposition (extending the enum), or does `G-VCV-w`'s own frozen CONTRACT §2 need correcting to match B7's narrower intended behaviour? — RULED 2026-10-13 (delegated)
+
+**Verdict: RULE — the SUBSTANCE of option 1 (extend the wire disposition), corrected in one load-bearing particular the proposer's own "weakly" hedge did not resolve: the new member must NOT be named `"contradiction"`, because the mechanism that actually fires here cannot certify that diagnosis. Routed through the same `docs/07` prepared-diff channel `D-30`/`D-15` already established, not built directly.**
+
+**Independently verified before ruling** (not taken from the proposer's text): `CGO_ENABLED=1 go test -tags
+gate -count=1 ./gates/grounding-veto-coverage/...` reproduces `G-VCV-w` FAILING on HEAD, unmutated —
+confirmed (`Claims seen:` shows only the admitted claim; the witness — *"Once provisioned, the appliance
+is never air-gapped and serves over the public internet."*, citing `fixture-known-1`, which states the
+opposite — is absent, i.e. stripped by `servedOnly`). Traced the mechanism through the actual source, not
+the proposer's characterisation of it:
+
+- `gates/grounding-veto-coverage/CONTRACT.md` §4 freezes this witness as a **flat contradiction** chosen
+  so *"no veto — lexical or meaning-aware — could admit it,"* and §1/§3 both assert the claim's text must
+  *"still reach the operator AS TEXT"* even once downgraded — the identical sentence, same family, same
+  2026-08-13/14 authoring window as `G-PRJ-w`/`G-FRC-w`'s own §2 (`D-30`'s subject), frozen before B7
+  existed. This is the strongest point of contact with `D-30`'s own shape, stronger than `G-VSUB-a`'s
+  (`D-36`, today, same session): unlike a citation to a corpus-ABSENT id, this witness cites a **real,
+  resolved** chunk (`G-VCV-b`'s own floor proves it is citable in the same response) — exactly the
+  property `D-30` found worth preserving (*"a real chunk the operator could go check"*), not the property
+  `D-36` found did not warrant it (*"nothing real to show"*).
+- But tracing *which* code path actually refuses it: `services/agent/backing.go`'s `backs()` asks
+  `grounding.ChunkBacksClaimWithFallbackDocScopedReason` only on the refusal path, which runs
+  `ChunkEntailmentScoreWithFallbackDocScopedReason` → `sentenceScore`. `sentenceScore` runs
+  `numericGuard`/`denialGuard`/`redactionGuard`/`frameGuard`/`adjunctGuard` in order (none of which fire
+  on this fixture — confirmed by reading each precondition against the witness text, no number, no
+  denial-marker, no redaction, no dropped frame/scope material), then calls `v.Entailer.Entails`. Under
+  the SHIPPED default (`NewLexicalVeto`, `docs/00` 2026-08-13 ruling — the lexical axis is still the
+  running default pending Phase-4 activation, per `24INTENT-Q8`'s standing rule and `reviewer-r150`'s
+  memory), `lexicalEntailer.Entails` calls `sentenceBacksClaim` and can only return `LabelEntailment` or
+  `LabelNeutral` — **it can never return `LabelContradiction`.** `sentenceScore` marks
+  `zeroReasonNonEntailment` whenever `lab != LabelEntailment`, with no distinction between "this chunk is
+  unrelated to the claim" and "this chunk flatly denies the claim." `api/grounding/support.go`'s own
+  `sentenceContradicts` — the ONE function that could distinguish a genuine Contradiction verdict — is
+  self-documented **"Inert under the lexical stub, which never returns Contradiction"**, and even under
+  the real NLI backend, a poisoning Contradiction verdict marks the exact same `zeroReasonNonEntailment`
+  reason ("non-entailment, same as any other non-Entailment label" — the function's own comment). **At
+  no point in the actual code does a `"this chunk flatly contradicts the claim"` signal exist, separable
+  from `"this chunk simply does not support the claim."`**
+- `DowngradeReasonFor`'s own doc comment confirms this is a current, deliberate design posture, not an
+  accidental gap: *"every other reason (content-floor, entity-guard, non-entailment/contradiction, a
+  truncation retry...) maps to '', exactly matching the wire's own rule that the field is present ONLY
+  when one of these three families downgraded the claim."* That sentence was written executing `D-30`'s
+  ruling, not itself separately adjudicated — it is build-phase implementation of a narrower scope than
+  `D-30`'s own underlying rationale required, now surfaced as a real, measured gap by this gate.
+
+**Why the proposer's literal option 1 (name the new member `"contradiction"`) is rejected even while
+adopting its substance.** Shipping a wire field that asserts *"the cited chunk contradicts this claim"*
+when the mechanism setting it cannot actually distinguish a contradiction from an ordinary unrelated
+non-match is the identical shape `docs/04-ANTIPATTERNS.md` #5 names — *"a comment [or field] asserting
+behaviour the code lacks"* — now in a shipped wire contract instead of a code comment, which is worse: an
+operator or app renders a confident diagnostic label the product has not earned. The honest name for what
+the mechanism actually certifies is that **the base support veto** (`gates/grounding-support`'s own axis —
+content-coverage, negation-parity, bigram/order — the thing `sentenceBacksClaim`/`ChunkBacksClaim` is, by
+`gates/grounding-support/CONTRACT.md` §2's own words, *"the ONE home of that decision"*) examined the pair
+and refused it — not a specific claim about *how* it disagrees. Consideration weighed against adopting
+this correction at all: it is a smaller, less literal answer than either option the proposer framed, and
+a lane could read "correct the label instead of what was asked" as scope creep; rejected as a reason to
+hold, because shipping the wrong label is a worse failure than shipping a differently-named right one, and
+`docs/03-METHOD.md` §5's own standing rule (*"a gate must observe the effect, not a proxy for it"*) applies
+exactly as much to a wire field's name as to a gate's assertion.
+
+**A fifth arm surfaced independently, same day, confirming this is a recurring shape, not named or ruled
+here.** While verifying, `OPEN-FINDINGS.md`'s `24CONF-P45` (filed by the builder, same session) reports
+`gates/provenance-class-closure`'s `G-PCC-w` failing the identical `servedOnly`-strips-the-witness
+collision for a FOURTH distinct cause (a non-canonical `Class:"Measured"` string), explicitly noting it is
+"not covered by extending the set the way D-37 proposes either, without a separate product-API judgment."
+Not ruled here — `24CONF-P45` has not been filed as a `DECISIONS-PENDING` item, and ruling on it from this
+ruling's text would be exactly the unfiled-question overreach `docs/03`'s separation-of-powers exists to
+prevent. Recorded as a **non-binding observation for the reviewer**, not a direction: with `G-VSUB-a`
+(correct the CONTRACT), `G-VCV-w` (extend), and now `G-PCC-w` (undecided) each surfacing a DIFFERENT
+underlying cause of the same strip, growing `downgrade_reason`'s closed set one case-specific D-item at a
+time may not be the most durable shape — a future reviewer round may want to weigh, as its OWN filed
+question, whether the field's presence condition should instead be framed around *"carried a resolved
+citation to a real chunk"* (mechanism-independent) rather than naming every internal rule family that can
+produce it. That is a larger, genuinely fresh product-API question and is explicitly NOT ruled here.
+
+**Disposition:**
+1. `docs/07-APP-API.md` §4's `downgrade_reason` closed set grows from three to four members, the fourth
+   named **`"support"`** (matching the gate-family name `gates/grounding-support`, naming the RULE FAMILY
+   exactly as `"frame"`/`"projection"`/`"adjunct"` already do — never a diagnosis of *why* it refused).
+   Staged as a prepared diff under `ops/conductor/prepared-diffs/` for operator application, the same
+   `D-15`/`D-30`-bind-3 channel, not built directly by any lane.
+2. `api/grounding/support.go`'s `DowngradeReasonFor` gains one case: `zeroReasonNonEntailment` → `"support"`.
+   **Scoped to exactly this one zero-reason constant — `zeroReasonEntityGuard` and `zeroReasonContentFloor`
+   stay mapped to `""`.** Those two guards were not raised by this finding, were not measured here, and
+   extending them is its own question for whichever lane next finds a concrete gate measuring one — not
+   assumed clean or dirty by this ruling.
+3. `gates/grounding-veto-coverage/CONTRACT.md` §2/§3 is amended by the reviewer lane (CONTRACT-first, the
+   same pattern as this round's `G-PRJ`/`G-FRC` amendment) to assert `G-VCV-w`'s witness is served with
+   `downgrade_reason:"support"` and survives `servedOnly` intact, once the prepared diff lands and the
+   builder wires it. `G-VCV-w` stays honestly RED until then — not re-scoped, not silently marked blocked
+   on an unrelated bind.
+4. The new wire member needs its own certifying mutant at acceptance (`docs/03-METHOD.md` §3's rule,
+   already the bar every other `downgrade_reason` member met) — a control proving a claim refused for an
+   entity-guard or content-floor reason (mapped to `""`) stays correctly invisible, so `"support"`'s
+   presence discriminates rather than firing on everything `frame`/`projection`/`adjunct` don't.
+5. `24CONF-P45`'s `G-PCC-w` is NOT folded into this disposition and is NOT presumed to resolve the same
+   way — it stays its own open question, flagged above only as context.
+
+**Delegated; reopens at operator word.**
+
 **Landing note (this entry, 2026-09-23):** the ruling below was authored 2026-09-23 by a session running
 `PROMPT-DECIDE.md` whose `CONDUCTOR_ROLE` was mechanically misreported as `reviewer` by `guard-paths.sh`
 (the exact gap `D-19`, immediately below, closes going forward) and so could not write this file directly.
@@ -12,6 +579,755 @@ classify` before writing (a `docs/00-PRODUCT.md`-path probe round-tripped `const
 `decisions-log.md` probe round-tripped clean, confirming adjudicator standing) and appends the staged text
 below unchanged, then deletes the staging file. This landing act is not a re-ruling — D-21 (filed by the
 reviewer over this exact mechanical gap) is ruled separately, below D-19.
+
+**Landing note (this entry, 2026-10-13):** the ruling below was authored by an earlier adjudicator session
+and lost before being committed. A later reviewer session (round r283, `46243e2a8`) ran a `cp` from a
+`git show HEAD:...` snapshot to clear an unrelated stale marker; `cp` is not intercepted by
+`guard-paths.sh`'s Write/Edit hook, so it silently reverted this file to HEAD and erased the uncommitted
+text — the exact mechanism the prover named the same day as `24CONF-P44` ("`guard-bash.sh`'s post-hook
+only ever detects a protected path becoming MORE different from HEAD; a revert back to HEAD produces zero
+block and zero warning"). The reviewer's own two attempts to restore the text directly were correctly
+blocked/reverted by the same rails (`guard-paths.sh` on an Edit attempt; `guard-bash.sh`'s PostToolUse
+auto-revert on a `python3` heredoc attempt) — adjudicator-only write access on this file held throughout.
+The text was not lost: the reviewer reconstructed it verbatim from its own session transcript (the original
+`git diff` had been printed in full before the mistake) and staged it at
+`ops/conductor/D-36-RECOVERY-STAGED.md`, the same route this file's 2026-09-23 landing note above used for
+`D-20`. This session appends that staged text below unchanged — this is not a re-ruling, nothing here is
+this session's own judgment — then deletes the staging file. (This session is a manually-invoked
+adjudicator pass, not a `conduct.sh`-spawned one, so `CONDUCTOR`/`CONDUCTOR_ROLE` are unset and
+`guard-paths.sh classify` is not a meaningful check here; standing in for it, this session independently
+re-verified the staged text against the reviewer's own round r283 report and against `OPEN-FINDINGS.md`'s
+already-updated `24CONF-P40`/`24CONF-P42` rows, both of which are consistent with — and already assume —
+the disposition below.)
+
+### D-36 — `24CONF-P40`'s second finding (`gates/verbs-substance`'s `G-VSUB-a`, silently RED on main 32+ hours) is the SAME `servedOnly`-strips-the-downgrade-evidence collision `D-30` already ruled on for `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` — a fourth, previously-unnamed arm. Is extending `D-30` bind-1's blast-radius list to name `G-VSUB-a` in-delegation for the adjudicator to apply directly, or does it need fresh weighing? — RULED 2026-10-13 (delegated)
+
+**Verdict: RULE — option 2, AGAINST the proposer's own recommendation (option 1). This is not mechanical
+bookkeeping; the two mechanisms diverge in a way that is load-bearing for bind 3, exactly the risk option 2
+named and the proposer argued away.**
+
+**Independently verified before ruling** (not taken from the proposer's text): `CGO_ENABLED=1 go test -tags
+gate -count=1 ./gates/verbs-substance/...` reproduces `G-VSUB-a` FAILING on HEAD, unmutated — confirmed.
+But tracing *why* through the actual source, not just the gate's own message, the fixture's downgrade and
+`G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`'s downgrade are different mechanisms in different files:
+
+- `G-PRJ-w`/`-a`/`G-FRC-w` key on `api/grounding/support.go`'s `frameGuard`/`dropsFrontedAdjunct`/
+  `dropsScopeAdjunct` — content-veto guards that run on a citation that **already resolved into the
+  retrieved known-set**, then reject it because the chunk's *content* (frame, scope, projection) does not
+  actually back the claim. D-30 bind 3's own prepared diff — staged and **already APPLIED**,
+  `docs/07-APP-API.md` §4 rev 3 — scopes the new `downgrade_reason` field to exactly these three named
+  guard families: `"frame" | "projection" | "adjunct"`.
+- `G-VSUB-a`'s fixture claim cites a **corpus-ABSENT id**. That downgrade fires in a structurally earlier,
+  different function — `services/agent/answer.go`'s own "Property 1" (`"a citation to an id outside
+  known is a footnote pointing at nothing"`) — the citation never resolves into `known` at all. No
+  frame/projection/adjunct guard is ever reached for this claim.
+
+**Why the distinction is load-bearing, not academic.** `downgrade_reason`'s already-committed text states
+the field is populated ONLY when a frame/projection/adjunct rule fires, and is explicit that a claim with
+no legitimate backing stays stripped exactly as B7 intended ("a claim the model never attempted to cite at
+all... carries no `downgrade_reason` and is stripped exactly as today"). A citation to an absent id is
+closer in kind to that stripped bucket than to the three named guards: there is no real chunk behind it for
+the operator to go check, so showing the attempted citation is not informative in the way showing a
+frame-vetoed REAL chunk is — it risks dangling a citation that resolves to nothing, which is arguably the
+same laundering shape B7 exists to prevent, not a different instance of the anti-refusal floor D-30
+restored. Concretely: once bind 3 is built exactly as already committed and `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`
+are re-run, they will go green — but `G-VSUB-a` will still be RED, because its downgrade reason is not one
+of the three enum values. Recording `G-VSUB-a` as "a fourth arm of the same collision, blocked on the same
+bind-3 diff" would therefore be a false blocking record, not a bookkeeping correction — it would tell the
+next builder context to expect a green it will not get, the exact "falsifies the record" failure shape this
+ledger's own rails exist to prevent.
+
+**Consideration for the proposer's recommendation, weighed and rejected.** The proposer is right that
+`servedOnly` itself cannot distinguish the two cases — both get stripped by the same one-line filter. But
+`D-30`'s bind 1 is not a statement about `servedOnly`'s mechanics; it is a list of gates waiting on bind 3's
+*specific, already-applied* fix. A shared symptom at the strip layer does not make two different upstream
+causes the same waiting-list entry when only one of them is actually addressed by what bind 3 built.
+`24CONF-P35`'s own precedent (correctly cited by the proposer as the shape to reuse) does not actually
+support reuse here: that correction added `G-PRJ-a` as a second sub-test of the SAME named mechanism
+(`servedOnly` stripping a frame/projection-downgraded witness) inside units already covered by the
+unchanged, already-committed enum — no widening of scope, no new mechanism, no implication for what bind
+3 needed to build. `G-VSUB-a` is not that; it surfaces a genuine fourth downgrade cause neither B7 nor D-30
+considered.
+
+**Disposition:**
+1. `D-30` bind 1's blast-radius list is **NOT** extended to name `G-VSUB-a`. It stays a list of exactly
+   three arms (`G-PRJ-w`, `G-PRJ-a`, `G-FRC-w`), all genuinely inside the already-applied `downgrade_reason`
+   scope.
+2. `G-VSUB-a` is a **sibling, not an arm** — the same "sibling not arm" shape this session already used
+   twice (`D-32`, `D-34`). It is filed as its OWN open question, not folded into `24CONF-P34`/`24CONF-P35`'s
+   status. Reviewer-lane diagnostic work, next round: decide whether a citation-to-absent-id downgrade
+   deserves its own, FOURTH visible-but-ungrounded wire disposition (informationally different from the
+   three named guards — the operator would be told "the model cited something that does not exist," not
+   "a real chunk was vetoed by frame/scope"), or whether `G-VSUB-a`'s own `CONTRACT.md` assertion should be
+   corrected to match B7's intended behaviour for this case (stripped, counted only in `refused_claims`,
+   since there is no real chunk to show). Either answer is a wire-shape/CONTRACT decision, not an
+   adjudicator invention — if the diagnosis concludes a fourth disposition is warranted, it stages its OWN
+   prepared diff under `ops/conductor/prepared-diffs/` through the same `D-15` channel `D-30` bind 3 used,
+   rather than amending the already-applied rev-3 text in place. `docs/07-APP-API.md`'s own header forbids
+   any lane — including this one — from inventing the product API unilaterally; a fourth enum value is
+   exactly that invention, so it is staged, not ruled into existence here.
+3. `G-VSUB-a` stays honestly RED in the meantime, with its own `OPEN-FINDINGS.md` row (split out of
+   `24CONF-P40`), explicitly NOT marked "blocked on D-30 bind 3."
+4. `24CONF-P40`'s OTHER half — the `gates/ask-dispatch` fixture-type fix (`terminalResult.Body string` →
+   `json.RawMessage`) the reviewer already made directly, confirmed 6/6 passing — is unaffected by this
+   ruling. It touched no gate assertion, CONTRACT, or invariant; ordinary mechanical fixture maintenance,
+   correctly done without a D-item.
+
+**Delegated; reopens at operator word.**
+
+**Post-ruling note, added by the reviewer session that recovered this text (not part of the ruling itself):**
+per item 2's own instruction, the same reviewer session diagnosed `24CONF-P42` (the `G-VSUB-a` sibling
+finding this ruling created) and concluded answer (b) — the gate's own `CONTRACT.md` assertion was wrong,
+corrected directly, no new wire shape needed (`gates/verbs-substance/CONTRACT.md`'s 2026-10-13 change-log
+entry) — rather than staging a fourth wire disposition. `OPEN-FINDINGS.md`'s `24CONF-P42` row already
+reflects this as CLOSED.
+
+### Bucket-D hygiene pass — RUN 2026-10-13 (delegated, adjudicator)
+
+Not a D-item ruling — no proposer filed one, and `DECISIONS-PENDING.md`'s `## OPEN` section held nothing
+live this session (D-35 and D-X1 are its most recent entries, both already closed). Recorded here anyway
+because it is a standing-authorized ledger act (`ops/conductor/ADDENDUM.md` §4, "V1 LINE ACCEPTED" bullet:
+"One hygiene pass (adjudicator or reviewer, once): re-status the 18 'reads OPEN, looks done' rows of
+bucket D after checking each row's own closing evidence. Check first; several were sorted by reading
+only.") and because this role's own §3 binds me to record any OPEN-FINDINGS Status edit I make.
+
+**What was checked, not merely read:** all 18 bucket-D row ids named in `ops/V1-LINE-PROPOSAL-2026-10-12.md`
+(`24LIB-P1`, `24L38-P1/P2/P3`, `R3-6`, `R3-7`, `24INV-P3`, `24LIVE-P1`, `24GROUND-P4/P9/P23`,
+`24ENTAIL-P1/P2`, `24REC-P4`, `24CONF-P18`, `24EVAL-P3`, `24RETR-P21/P25`). A subagent pulled each row's
+full text and, separately, I independently re-verified the two cases where the row's own text was not
+sufficient on its own: `24INV-P3` (ran `CGO_ENABLED=1 go build -tags gate -o /tmp/scd-gate-check
+./cmd/scd/` myself — succeeds clean, confirming commit `67a6a8828`'s fix; the row's own text never
+recorded this, so the OPEN-FINDINGS edit adds the evidence, not merely a marker flip) and `24CONF-P18`
+(independently grepped `24CONF-P1`'s and `24GROUND-P39`'s own rows — both already read `CLOSED
+2026-09-21` — and confirmed `OPEN-FINDINGS.md`'s own rules-section header, lines 1-22, already carries
+the `D-16` correction `24CONF-P18` asked for).
+
+**9 rows CLOSED** (their own text already stated a later acceptance/closure; only a stale leading `OPEN`
+marker was corrected, same convention this ledger already used for `24CONF-P1`/`24GROUND-P39`):
+`24LIB-P1`, `24GROUND-P4` (both duplicate rows), `24GROUND-P9`, `24GROUND-P23`, `24ENTAIL-P1`,
+`24ENTAIL-P2`, `24REC-P4`, `24RETR-P25`. **2 rows CLOSED with evidence appended** (fix was real but
+undocumented in the row itself): `24INV-P3`, `24CONF-P18`. **7 rows left OPEN, unchanged, on their own
+terms** — each names a concrete unresolved residual or an operator-reserved closure step, not a stale
+marker: `24L38-P1` (compose-step gates still owed), `24L38-P2` (mechanism fix still owed),
+`24L38-P3` (gate/mutant pass explicitly still owed), `R3-6` and `R3-7` (closure explicitly reserved to
+the operator's own LIVE read), `24LIVE-P1` (row's own text: "stays OPEN until the reviewer lane executes
+the amended binds and reports here" — no such report present), `24EVAL-P3` (row's own text: stays OPEN
+for one remaining reason, an operator-only constitution-doc prepared-diff), `24RETR-P21` (closed
+separately already at `docs/00` §6 2026-09-27 as a campaign-level ruling; the row itself documents an
+active Phase-2 tooling block, correctly still open at the row level for that reason).
+
+**Verified after editing:** `sh scripts/citations.sh --check` → violations=0 (434 cited); `sh
+scripts/lineage.sh --check` → violations=0; `CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09
+./gates/D0/` → ok. `git diff --stat OPEN-FINDINGS.md` → 11 insertions / 11 deletions, line count
+unchanged (451), confirming every edit was in-place text substitution, no structural change to the
+table. No gate, CONTRACT, or product code touched. `delegated`; reopens at operator word like any other
+act under this file's own standing terms.
+
+### D-35 — `24GROUND-P44`'s fix (`probs[1]`→`probs[best]`) correctly surfaces that `sentenceContradicts`'s poisoning mechanism fires on topically-unrelated sentence pairs at high confidence (the underlying NLI model's own miscalibration, not a wiring bug) — should the rebuilt binary's bind-3 repoint proceed for `gates/grounding-contradiction-wire`/`-coordinated-disjunct`, and who scopes the companion fix? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE on all three sub-questions the proposer actually raised — none of them is reserved-set or needs operator-only information.**
+
+**(1) The mechanical bind-3 state: option 1 adopted, exactly as the reviewer already executed it.**
+`gates/grounding-contradiction-wire`/`-backend-parity`/`-frame-precision` stay repointed at the new
+reviewer-owned pin; `gates/grounding-coordinated-disjunct` stays reverted to the old pin, protecting its
+already-ACCEPTED status; `G-CWP`'s own acceptance stays blocked on the new finding, not merely on the
+probability fix it was filed to gate. **Grounds:** `docs/03-METHOD.md`'s gate-first discipline plus the
+2026-08-15 r138 precedent this file already cites repeatedly (`24CONF-P38`, this same day: "ALL SIX
+`G-FPP` MUTANTS HAD ROTTED — run the tree-wide rot check EVERY round") — flipping an ACCEPTED gate red for
+a reason unrelated to its own fix, with no companion fix in flight, is the camouflaged-red shape this
+pipeline has twice now built tooling to catch; the honest state is a named, tracked red, not a reversion
+that hides the finding. **Against:** holding the repoint means `G-CWP` sits unaccepted for a second
+reviewer round running, extending the HIGH `24GROUND-P44` fix's time uninstalled — but `24LIVE-P1-GUARD`
+already blocks installing it regardless (see (2)), so nothing is actually lost by holding.
+
+**(2) Deployment to the live installed entailer: not a fresh ruling — already covered, stated here for the
+record.** `24LIVE-P1-GUARD` (`OPEN-FINDINGS.md:422`) reads "IN FORCE... lifted only by the operator" and
+nothing in this ruling touches it; no delegated ruling may lift an operator-set guard whose own text
+reserves the lift to the operator (the same binding `D-33` already established for this exact guard).
+Named explicitly so a future reader does not mistake `D-33`'s install-path fix as having cleared the
+guard: `24GROUND-P51` is a SECOND, independent, and more serious reason the guard must stay up — even
+once the install-path collision is resolved, the rebuilt binary is not safe to install at the live path
+until the companion fix below lands and is measured.
+
+**(3) Who scopes the companion-fix SHAPE: RULE, in-delegation, not parked.** The proposer framed this as
+needing to be "weighed against `docs/00` §3's asymmetry" — checked directly, and none of the three named
+candidate shapes touches that asymmetry: `docs/00-PRODUCT.md` §3's invariant is "no input yields a
+measured, cited fabrication" (over-admission is the unsafe direction); all three candidates — (a) a
+second, stricter Contradiction-only threshold, (b) recalibrating the Neutral/Contradiction boundary, (c) a
+topical/entity-overlap precondition before `sentenceContradicts` consults the Entailer at all — narrow a
+safety-adjacent guard's TRIGGER condition in the safe direction (less false refusal, same or better true
+detection); none relaxes the fabrication guarantee or widens what gets admitted without evidence. This is
+the same shape of build-phase scoping judgment `D-13`/`D-14` already settled for other grounding guards
+(a discriminator gap inside an existing mechanism, gate-first, reviewer-authored, mutant-certified) — not
+a product-identity or completion-set change requiring the operator's own word.
+
+Recommend shape (c) as the starting candidate, over (a)/(b): it mirrors `entityGuard`/`claimContentFloor`'s
+own already-shipped posture for the admission side (`api/grounding/support.go:381,591,808` — a
+chunk-scope precondition checked once before the Entailer is consulted), and it addresses the finding's
+own stated cause (the model has no topical grounding to be confident ABOUT on an unrelated pair) rather
+than the symptom (a number). (a)/(b) both require an empirical calibration sweep this ledger has no
+existing repeatable fixture for, and a threshold tuned to today's P51/G-CWP-ctl probe risks being re-opened
+the next time a different unrelated-pair shape is measured, the same "measure, don't assume" lesson
+`24CONF-P38`/r138 already paid for in this exact file this same day. **Consideration against this
+recommendation, stated plainly, not hidden:** an overlap precondition scoped too loosely could readmit a
+genuine contradiction between two topically-ADJACENT sentences (e.g. two statements about the same
+system with opposite values) that currently, correctly, poisons the chunk — trading one blind spot for
+another is exactly the risk a mutant-only "unrelated pair now admitted" check would miss. So this is not
+free of gate-first discipline: binding below.
+
+**Binds.** Reviewer lane scopes the companion fix as a new CONTRACT-first unit (or, since `G-CWP` has
+never yet been accepted, as an amendment to its own not-yet-shipped CONTRACT) before any builder work
+starts on `sentenceContradicts` — same discipline `D-31`/`D-32` already bound for this file. The new
+CONTRACT's own fixture rows MUST include, alongside `24GROUND-P51`'s unrelated-pair control, a
+true-contradiction-WITH-topical-overlap row (two statements about the same entity, genuinely
+contradictory) that must stay refused after the fix — so shape (c), if adopted as written, cannot be
+certified by a mutant that only re-checks the unrelated-pair case. `gates/grounding-coordinated-disjunct`'s
+repoint and `gates/grounding-contradiction-wire`'s acceptance both wait on this unit's own gate landing
+green, per bind (1). `OPEN-FINDINGS.md`'s `24GROUND-P51` row is updated by this ruling, marked
+`delegated`, per this role's own instruction to keep the ledger in step with a ruling that changes a
+finding's disposition.
+
+**Proposer's recommendation vs. this ruling:** the proposer's own recommendation (option 1 for the
+mechanical question, option 3 stated explicitly) is adopted in full for (1)/(2); the proposer declined to
+choose among (a)/(b)/(c) and asked the adjudicator to — this ruling does so, recommending (c) with the
+stated counter-consideration, rather than leaving the choice open as a second, unresolved D-item.
+
+---
+
+### D-X1 — `24EXP-P2` (LOW, `surface/export` tree): is extending `scripts/hooks/guard-bash.sh` to mechanically enforce "a commit touching `gates/antipattern/g_a03_ledger_test.go` must also touch `ops/conductor/EXPORT-TREE.md` in the same commit" in-delegation rail work, or does a shared pre-commit hook change need an operator word? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 1 adopted (AUTHORIZE; reviewer lane implements; builder never touches
+`scripts/hooks/guard-bash.sh`), with three bindings the proposer's text did not spell out.**
+
+**Grounds.** The addendum's own reserved-set paragraph (`ops/conductor/ADDENDUM.md` §2) draws the exact
+line this question turns on: "changes to the loop's own INSTRUCTIONS — any role prompt (`PROMPT-*.md`),
+any agent definition (`.claude/agents/*`), or this addendum... Rails CODE — `conduct.sh`,
+`scripts/hooks/*` — is **not** instructions and stays gated dual-hand work as before." A mechanical,
+additive check added to `guard-bash.sh`'s existing commit-time verb (it already runs an exam-residue
+check in the same spot) is squarely "rails code," not an "instructions" change — it needs no operator
+word, the same as any other gate amendment under `docs/03-METHOD.md`'s discipline (reviewer authors,
+builder never writes it).
+
+**Against the recommendation, independently checked (option 2's stated concern — cross-tree blast
+radius on shared hook code).** Verified directly: `git diff main..HEAD -- scripts/hooks/guard-bash.sh`
+and `git diff main..surface/code -- scripts/hooks/guard-bash.sh` are BOTH EMPTY — the file is currently
+byte-identical across all three trees. Because each tree is an independent git worktree checked out at
+its own branch HEAD, a change committed on `surface/export` governs only commits made IN THIS WORKTREE
+until it is merged; it cannot concurrently alter what `main` or `surface/code` enforce today. So the
+cross-tree collision option 2 worries about is a MERGE-TIME review question (the operator's own
+reserved integration act), not a live one — not grounds to park.
+
+**A second consideration against, not raised by either option.** If this check is merged verbatim, it
+would fire on every tree's commits to `gates/antipattern/g_a03_ledger_test.go`, including trees that
+have never read `surface/export`'s addendum and have no `EXPORT-TREE.md` file — a hardcoded dependency
+on an export-tree-only path would spuriously block ordinary main-tree edits to that file post-merge.
+The finding's own Fix text already anticipates this ("or, in the main tree, its equivalent amendment
+log") — getting that generalization right is the reviewer's job before landing, not a reason to
+withhold authorization now.
+
+**Binds:** (1) reviewer lane implements; builder lane does not touch `guard-bash.sh`, per the ordinary
+rail/instructions split. (2) Before landing, the reviewer diff-checks the new check's trigger condition
+against recent commits on BOTH other trees (not only `surface/code`, per the proposer's narrower
+suggestion), since the hook will eventually apply wherever it merges. (3) The check must either name
+the general "equivalent amendment log" path precisely, or degrade gracefully when `EXPORT-TREE.md` does
+not exist in the committing tree (whichever the reviewer measures as correct) — it must not hardcode an
+export-tree-only filename into shared rail code. `OPEN-FINDINGS.md`'s `24EXP-P2` row Status updated to
+reflect this ruling.
+
+**Proposer:** reviewer (`surface/export` r8), 2026-10-12.
+
+---
+
+### D-34 — `gates/grounding-premise-construction`'s `G-PCX-head` row stays refused even after `dropsFrontedAdjunct`'s acronym gap (its own named mechanism) is fixed — the real remaining blocker is `sentenceBacksClaim`'s condition (1) CONTENT COVERAGE, a foundational, shared check this unit's CONTRACT does not name. Is a fourth mechanism in scope for this unit, or does `head` get re-scoped/withdrawn? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 1(b) adopted for the CONTRACT correction, option 3 adopted as the committed interim
+state, option 1(a) (a closed noun/verb pair list patched into condition (1)) and option 2 (builder
+unilaterally widens condition (1)) both REJECTED — with one binding the proposer did not ask for: before
+`head` is re-filed as a free-standing sibling finding, the reviewer lane checks whether it is actually new
+information or a restatement of a standing, already-ruled one.**
+
+**Grounds — this builder's own measurement is sound, verified independently.** `sentenceBacksClaim` is
+called from exactly one place, `lexicalEntailer.Entails` (`api/grounding/support.go:787-799`), and the
+package's own doc comment states the consequence directly: *"the real specialist backend never calls
+sentenceBacksClaim at all"* (`support.go:1607-1608`, written for an unrelated fix, but naming the identical
+structural fact this D-item turns on). `defaultVeto` is a package var initialised to `NewLexicalVeto()`
+(`support.go:55-58`) and is swapped only by an explicit `UseEntailer()` call from a real backend
+(`cmd/scd/main.go`'s `activateEntail()`). `G-PCX`'s own CONTRACT §3 states, in its own words, that *"no
+real-backend arm is owed for head/headop — frameGuard/adjunctGuard are backend-independent preconditions
+checked before either Entailer backend is consulted"* — confirming the gate's own test design never
+exercises `head` against anything but the lexical default. So the builder did not stumble into an
+unrelated foundational check by accident: `head`'s own gate is, by its own CONTRACT's stated design, a
+lexical-veto-only arm, and condition (1)'s exact-token coverage is reached only because the lexical veto is
+what the harness (and the as-shipped, unprovisioned default) actually runs.
+
+**That is not a new defect. It is the standing one `docs/00-PRODUCT.md` §6 already ruled on, by name, on
+2026-08-13:** *"the lexical granularity axis... is the WRONG axis: its two walls... are coupled through the
+same bigram signal, so a lexical proxy structurally cannot reach :47's immutable zero... a synonym/tense/
+reorder paraphrase is rejected... `grounding.ChunkBacksClaim` is REDIRECTED off the bigram/adjacency axis
+onto a meaning-aware entailment check."* `head`'s refusal — claim verb `"used"` against premise noun
+`"use"`, a tense/part-of-speech paraphrase of the identical fact — is exactly the shape that ruling named
+unreachable by any lexical patch, not a fresh one. `OPEN-FINDINGS.md`'s own ledger already carries three
+siblings on this precise axis (`24GROUND-P25`/`P26`/`P27`), all SUPERSEDED 2026-08-16 with the explicit
+disposition *"do NOT route"* further lexical hardening — the fix named there is the meaning-aware redirect,
+not a bigger lexical exception table. A closed noun/verb pair list (option 1(a)) would be the fourth
+instance of the exact move that disposition forbids. Option 2 (builder widens condition (1) unilaterally)
+is rejected outright and for an independent reason: condition (1) is the exact-token membership test a
+dozen other ACCEPTED grounding gates (`G-SUP`, `G-FPR`, `G-BKP`, `G-FPP`, `G-FPS`, `G-CAS`, `G-DET`,
+`G-BNV`, …) anchor their own admit/refuse rows on staying exact — `docs/03-METHOD.md` §2 reserves changes
+of that blast radius to the reviewer, the builder cannot make this call alone, and the proposer agrees.
+
+**Why not simply adopt option 1(b) exactly as filed (a clean withdrawal plus a fresh, free-standing
+finding).** Considered against: this session's own conformance audit (`24CONF-P37`, the commit immediately
+preceding this one on `main`) measured that `just tripwire`'s deterministic subset contains *zero*
+`gates/grounding-*` lines — this whole family runs on reviewer/builder reading discipline, not mechanism,
+and `24GROUND-P27`'s own row already got buried under exactly that discipline gap once (r150 flagged it as
+"a live IMMUTABLE breach in the running default," unresolved, because `defaultVeto` is still
+`NewLexicalVeto()` today). Filing `head` as an unrelated, free-standing "fourth mechanism" finding — rather
+than as explicit new evidence for the standing one — would let the cross-reference lapse exactly the way
+institutional memory already lapses in this family: a future reviewer reads `head`'s new row, finds no
+link to `P27`, and re-derives the same "is the lexical axis even reachable in production" question from
+scratch a fifth time.
+
+**Binds:**
+1. **Reviewer lane** corrects `gates/grounding-premise-construction/CONTRACT.md` now (ordinary
+   pre-acceptance work, same CONTRACT `D-32` already reopened once this session) to rescope `PCX-1`'s
+   admit-set from three named rows to two: `foot` and `headop` are the unit's accepted admit-rows; `head`
+   is WITHDRAWN from this unit's admit-set, named and red, not silently dropped (`docs/03-METHOD.md` §5,
+   "deferrals name their revival condition"). This is option 3's own text, adopted now as the committed
+   state, not merely the interim one.
+2. **No lexical patch to `sentenceBacksClaim`'s condition (1)** — no closed noun/verb pair list, no
+   morphological-equivalence table, inside this unit or any other, on the strength of this finding alone.
+3. **Before `head`'s residual is filed as a new OPEN-FINDINGS row**, reviewer lane checks whether `G-PCX`'s
+   own test harness (or any harness this fixture is re-run under) ever calls `UseEntailer` with a real
+   backend. Two outcomes:
+   - **If not** (the likely case, per `CONTRACT.md` §3's own "no real-backend arm... backend-independent
+     preconditions" language, and per `defaultVeto`'s package-level initial value): this is NOT new
+     information. The reviewer appends `head`'s measurement as a pointer under the EXISTING
+     `24GROUND-P27` row (same shape `D-32`/`24GROUND-P45-CORRECTION` already used to fold confirming
+     measurement into a standing ruling without reopening it) rather than opening an unrelated row, so the
+     "defaultVeto is still lexical in the running product" thread stays one thread, not five.
+   - **If the real entailer IS active for this harness and `head` still refuses**, that is new: a gap in
+     the real NLI backend, not the lexical fallback, and is grounds for its own fresh finding against
+     `services/entail`/the real backend — scoped and gated as its own unit, not bolted onto `G-PCX`.
+4. **Interim and current state, unchanged by this ruling:** `PCX-1` stands as a 2-of-3 partial — `foot`/
+   `headop` green once their own named fixes land, `head` red and named — exactly as this round's commit
+   already leaves it.
+5. `TODO-24GROUND-P45-builder-post-r262.md` and `REPORT-24GROUND-P45-builder-post-r262.md` stand as the
+   evidentiary record; neither is deleted. `OPEN-FINDINGS.md:413`'s `24GROUND-P45` row gets a one-line
+   pointer to this ruling, in the same style as its existing `D-32` note, so a fresh context does not
+   re-attempt the condition-(1) patch bind 2 forecloses.
+
+### D-33 — `D-31`'s landed ruling (`77004c443`, 11:15) directs installing the rebuilt `cmd/scd-entail` at `/opt/homebrew/var/sc-entail/scd-entail` — the exact path `24LIVE-P1` (filed 09:58) says must not be written to, guarded read-only by the operator's own word at 10:02 (`24LIVE-P1-GUARD`, "IN FORCE... Lifted only by the operator"). The ruling text never mentions either row. Which stands? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 1 adopted, as the proposer recommended.** `D-31`'s binds 1 and 2 are AMENDED: the
+rebuilt `cmd/scd-entail` binary is installed at a NEW path outside `/opt/homebrew/var/sc-entail/` and
+`/opt/homebrew/var/sc-rerank/`, and the new reviewer-owned pin file (already directed by `D-31`) names that
+path and its digest for `entail.bin` only.
+
+**Grounds.** Independently re-verified, not merely accepted on the proposer's say: `git log` confirms
+`24LIVE-P1` (`f914eff80`, 09:58) and `24LIVE-P1-GUARD` (`0d39fc141`, 10:02) both predate `D-31`'s ruling
+commit (`77004c443`, 11:15) — the guard was already live in the tree when `D-31` was written, and `D-31`'s
+text does not weigh, cite, or acknowledge either row. `24LIVE-P1`'s own row, as filed, is addressed
+directly to this lane: *"ADJUDICATOR: amend D-31's bind (install path) before any lane executes it."*
+`24LIVE-P1-GUARD` records that the read-only mode on both directories was set *"on the operator's own word
+in chat"* and states plainly *"Lifted only by the operator"* — `CLAUDE.md`'s standing rulings and
+`ops/conductor/ADDENDUM.md` §2 (physical/live operator acts, reserved) both put that act outside any
+delegated ruling's reach. Option 2 (reconfirm `D-31` literally, implying the guard should lift) is
+therefore not available to a delegated ruling, exactly as the proposer states, and I do not adopt it.
+
+**Considered against adopting option 1.** `D-33`'s proposer is the reviewer lane — the same lane `D-31`
+binds — correcting its own prior ruling's install step a second time in one day on the same unit risks
+looking like the reviewer re-litigating its own assignment rather than a genuine fork, the "reviewer
+agreeing with himself" failure mode this role exists to interrupt (`docs/03-METHOD.md` §1). Weighed: the
+conflict here is not the reviewer disliking `D-31`'s own terms, it is the reviewer surfacing a collision
+with the OPERATOR's own standing word, set independently of this lane at 10:02, and every fact the
+correction rests on (commit order, the guard's existence and wording, the addressed instruction in
+`24LIVE-P1`'s own row) is independently verified above from the tree, not merely asserted by the proposer.
+The alternative to amending — holding `D-31` as literally ruled — would either require lifting an
+operator-only guard (foreclosed) or stalling the `G-CWP-neg`/`G-BKP`/`G-FPR` re-pin effort pending a park,
+against `docs/03-METHOD.md` §5's "never stall" where a fully in-delegation fix is already named in the
+tree. Adopting option 1 costs nothing new: `24LIVE-P1`'s own row named this exact remedy before `D-31` was
+ever ruled.
+
+**Binds:**
+1. `D-31` bind 1 ("`bin.sha256` set to the digest of the rebuilt binary once installed at the SAME path")
+   and bind 2 ("builder rebuilds `cmd/scd-entail`... installs it at the unchanged path") are AMENDED: the
+   install target is a path OUTSIDE `/opt/homebrew/var/sc-entail/` and `/opt/homebrew/var/sc-rerank/` — a
+   scratch or `gates/`-owned location, reviewer's to place. The new reviewer-owned pin file names that path
+   and its digest for `entail.bin`.
+2. `ort_lib`, `model`, `tokenizer` continue pointing, unchanged, at the existing pinned files under
+   `/opt/homebrew/var/sc-entail/` — read, never replaced, matching `D-31` bind 1's own original scope
+   (only `bin`'s digest was ever meant to change).
+3. `24LIVE-P1-GUARD` stays in force, untouched, exactly as the operator set it. No lane lifts it under this
+   ruling; the undo it names (`chmod -R u+w`, at a deploy window) is the operator's own act, not triggered
+   by this amendment.
+4. `D-31`'s remaining binds (re-run `G-BKP`/`G-FPR` in full, unmutated, and confirm they stay green against
+   the new pin before treating this as closed) are unchanged.
+5. `24LIVE-P1` stays OPEN until the reviewer lane actually executes bind 1 above; this ruling amends the
+   instruction, it does not itself perform the install or write the pin file. Once executed and measured,
+   the reviewer/builder lane closes `24LIVE-P1`'s Status, `delegated`, pointing at this ruling and the new
+   pin file's path. `24LIVE-P1-GUARD`'s row is a NOTE, not a finding, and is untouched by this ruling.
+
+### D-32 — `gates/grounding-premise-construction`'s (`G-PCX`, `24GROUND-P45`) three admit-rows do not fail for the mechanism `CONTRACT.md` names (ingester-glued heading/bullet/footnote text misread by `frameGuard`/`adjunctGuard`); they fail inside `dropsFrontedAdjunct`/`dropsScopeAdjunct`/the lexical entailer's own bigram-order check — functions `gates/grounding-frame-precision` (G-FPR, ACCEPTED) and `grounding-scope-baseline-fronted` (G-SBLF, ACCEPTED) already drew precise, mutant-certified lines around. What should happen to this unit? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — the substance of option 1 adopted, routed through a narrower channel than the proposer's
+literal text.** Option 1 as filed described the fix as "reopening an accepted CONTRACT, which is
+reviewer-only" — extending G-FPR's `dropsFrontedAdjunct` carve-out and G-SBLF's `dropsScopeAdjunct`
+carve-out directly. That framing is corrected before adoption: it is not necessary, and this exact tree
+already has a working precedent for why it is the wrong shape. `G-PCX` itself exists, right now, as a
+SIBLING unit rather than an arm on `G-FPR`'s own CONTRACT, and the reviewer's own authoring note for it
+(`OPEN-FINDINGS.md:413`) states why — "adding a differently-shaped arm to an ACCEPTED unit's CONTRACT
+would be the exact 'changing a frozen gate without the acceptance itself exposing the hole' case
+`docs/03-METHOD.md` §4 forbids." The same reasoning applies a second time, inside this same finding: the
+two newly-discovered axes (`head`'s acronym/full-designation equivalence, `headop`'s essential-restriction
+reading of a fronted "for X" phrase) are themselves differently-shaped from what G-FPR's and G-SBLF's own
+frozen CONTRACTs, fixtures, and certified mutants already target (mechanisms B/C for G-FPR; the
+baseline-condition-marker carve-out, D-14, for G-SBLF) — so reopening either ACCEPTED CONTRACT to add them
+would repeat the exact move the reviewer already declined to make once in this finding's own history.
+**The corrected channel: `gates/grounding-premise-construction/CONTRACT.md` is NOT YET ACCEPTED** (it is
+red, builder-lane, per `TODO-24GROUND-P45-builder.md`'s own orientation) — so correcting ITS text to name
+the true mechanisms is ordinary pre-acceptance reviewer work, the identical "the builder may argue a gate
+is wrong; it brings the argument, the reviewer decides" channel `docs/03-METHOD.md` §2 names as
+load-bearing, not a reopening of anything already accepted. `G-PCX` becomes the home for these two new
+narrow axes (and, pending re-measurement, `foot`'s issue — see below); `G-FPR`'s and `G-SBLF`'s own
+CONTRACTs, fixtures, and recorded mutants are untouched by this ruling. The shared functions in
+`api/grounding/support.go` (`dropsFrontedAdjunct`, `dropsScopeAdjunct`) may still be widened by the
+builder — G-SBLF's own CONTRACT says outright that no arm of a sibling unit "names `dropsFrontedAdjunct`,
+`dropsScopeAdjunct` ... or a call order," so a fix landing inside the same shared function, gated by a
+different unit, is the tree's own established shape, not a novel one.
+
+**Grounds the ruling stands on, independent of the above routing correction.** The builder's measurement
+is direct, reproducible, and already the strongest form of the discipline `docs/03-METHOD.md` §5 demands
+("verify the artefact, never the name that points at it"): for `head` and `headop`, every markdown
+artifact `CONTRACT.md` blames (the heading, the bullet marker, the footnote digits) was hand-stripped
+entirely and the refusal persisted, byte-identical, confirming `splitLines` already separates that
+material onto its own fact *before* `frameGuard`/`adjunctGuard` ever run, exactly as the builder traced
+through the real call chain (`ChunkBacksClaim` → `factBacks` → `splitClauseUnits` → `sentenceBacks` →
+`frameGuard`/`adjunctGuard`). `CONTRACT.md` §0's own claim — "every admit-row below is refused for a
+DIFFERENT, already-named reason [than G-FPR's mechanisms B/C]" — is measured false for two of the three
+rows. That is a premise defect in the gate's own text, not a defect the builder can build around: building
+against a false premise either does nothing (the gate stays red against the real cause) or forces the
+builder to unilaterally widen an already-accepted shared guard, which `docs/03-METHOD.md` §2 reserves to
+the reviewer.
+
+**Why not option 2 (direct the builder to proceed on the stated theory regardless).** No grounds exist to
+override the builder's measurement. The isolation tests are exactly the "gate must observe the effect, not
+a proxy for it" discipline `docs/03-METHOD.md` §5 requires of every gate's own premise, and nothing in
+`CONTRACT.md`, the evidence JSON, or this session's own independent reading of the call chain contradicts
+them. Directing the builder to keep trying against a measured-false theory would either burn a build cycle
+for no green or push the builder into exactly the unilateral-widening move option 1 (corrected) avoids.
+
+**Why not option 3 as the primary disposition (un-gate back to a bare OPEN-FINDINGS row).** The correction
+needed is ordinary pre-acceptance reviewer work on a CONTRACT that has not yet been accepted — not the
+heavier "already-shipped, already-ACCEPTED gate must be reopened" shape that would justify stripping the
+gate scaffolding. De-gating would discard a working fixture, a correct control row, and a CONTRACT
+structure that is reusable once its §0/§1 mechanism claim is corrected — more loss than the finding
+warrants. Option 3's own stated concern (a future context rediscovering the same mismatch from scratch) is
+addressed below by the OPEN-FINDINGS annotation instead of by de-gating.
+
+**Consideration against this ruling, stated per the role's own requirement.** Landing two new narrow
+discriminator axes inside `dropsFrontedAdjunct`/`dropsScopeAdjunct` — on top of the already hard-won,
+mutant-certified carve-outs these same functions picked up from D-13/D-14/G-SBLF and G-FPR's mechanisms
+B/C — compounds the chance that some future input satisfies more than one discriminator's conditions in a
+way no single unit's mutants probe for, exactly the join `docs/03-METHOD.md` §3's seam mandate warns is
+owned by neither gate once two correct-alone pieces interact. This is a real, not hypothetical, risk given
+this exact function pair's history of coupled over-admission/under-refusal walls (`24GROUND-Q1`, 2026-08-13).
+Weighed: bind 4 below requires `G-FPR` and `G-SBLF` to be re-run in full, unmutated, after the widening
+lands and confirmed to STAY green — the identical regression-check discipline `D-31` bind 4 already used
+for this same shape of risk (a shared artifact/function serving multiple already-accepted gates) — so the
+mitigation is concrete and already has a working precedent in this ledger, not a promise.
+
+**Binds:**
+1. **Reviewer lane** corrects `gates/grounding-premise-construction/CONTRACT.md` §0/§1/§3/§5 (unaccepted;
+   ordinary pre-acceptance correction, not a reopening of any ACCEPTED gate) to name the TRUE mechanism
+   behind each admit-row, per the builder's measured findings in `TODO-24GROUND-P45-builder.md` and
+   `REPORT-24GROUND-P45-builder.md`:
+   - `head`: `dropsFrontedAdjunct`'s gap on an entity introduced by its full designation immediately
+     followed by its own parenthetical acronym, where the claim cites the entity by the acronym alone.
+   - `headop`: `dropsScopeAdjunct`'s gap on a fronted "for X" phrase that restricts to the sole stated use
+     of the subject rather than merely elaborating it (an essential-restriction reading its purpose/
+     restriction discriminator does not yet cover).
+   - `foot`: first, correct the fixture's own Unicode-hyphen mismatch (§4's claim text uses U+2011 where
+     the premise uses the plain ASCII hyphen — a fixture-authoring bug, not a product defect) and
+     re-measure clean. If `foot` still refuses once the hyphen is fixed, the cause is the lexical
+     entailer's own bigram/order check (`admitsBlockRelocation` not recognising an appositive clause-order
+     flip as a relocation) — whether that is a further axis of `G-PCX` itself or belongs to a new sibling
+     unit is the reviewer's ordinary gate-scoping call, not ruled here.
+2. **`gates/grounding-frame-precision/CONTRACT.md` and `gates/grounding-scope-baseline-fronted/CONTRACT.md`
+   are NOT edited**, by this ruling or by bind 1 — their fixtures, properties, and recorded mutants stand
+   exactly as accepted.
+3. **Builder lane** then builds against `G-PCX`'s corrected CONTRACT — widening `dropsFrontedAdjunct`/
+   `dropsScopeAdjunct` (and, if bind 1's `foot` re-measurement needs it, the bigram/order check) in
+   `api/grounding/support.go` is ordinary build-phase work against the unit that now correctly names the
+   property; it does not require touching any file under `gates/grounding-frame-precision/` or
+   `gates/grounding-scope-baseline-fronted/`.
+4. **Before `G-PCX` is treated as accepted:** (a) its own recorded mutant(s) per `docs/03-METHOD.md` §3;
+   (b) `gates/grounding-frame-precision` and `gates/grounding-scope-baseline-fronted` re-run in FULL,
+   unmutated, and confirmed to STAY green against the widened shared functions — the regression check this
+   ruling's own consideration-against names, measured, not assumed, matching `D-31` bind 4's precedent.
+5. **Until bind 1 lands, `24GROUND-P45` is not "builder-lane, ready" on the stated (segmentation) theory.**
+   `OPEN-FINDINGS.md`'s row is annotated with a pointer to this ruling, below, so a fresh builder context
+   does not re-attempt the disproven theory. Per `ops/conductor/ADDENDUM.md` §4's "keep the builder fed"
+   directive, the builder lane proceeds to its next unblocked gated unit while this CONTRACT correction is
+   worked, rather than stalling on `24GROUND-P45` alone.
+6. `TODO-24GROUND-P45-builder.md` and `REPORT-24GROUND-P45-builder.md` stand as the evidentiary record for
+   this ruling; neither is deleted.
+
+**Addendum, same date, landed concurrently with this ruling and folded in rather than reopening it.**
+The operator's session hand filed `OPEN-FINDINGS` row `24GROUND-P45-CORRECTION` (`62b0618a3`,
+explicitly "input to D-32") while this ruling was being written — a population-scale measurement (the
+same 92 live spans `24GROUND-P43`/`P45` already used, real entailer, not the three isolated test rows)
+rather than a competing theory. It CONFIRMS this ruling's verdict on every count checked: the adjunct
+guard (`dropsScopeAdjunct`) accounts for eight of the builder's nine false-refusal casualties and the
+frame guard for the ninth — matching bind 1's `head`/`headop` split onto `dropsFrontedAdjunct`/
+`dropsScopeAdjunct` exactly; `G-FPR`'s own scope-restriction control is measured to depend on the
+adjunct guard staying active, so the fix is the guard's PRECISION, not its removal — the identical
+"widen, do not weaken" instruction bind 3/4 already give, now with population-scale grounds rather than
+three hand-picked rows; and it independently confirms bind 1's `foot` fixture correction, measuring that
+folding the generator's typographic hyphen (`U+2011` and similar) recovers one row before any bigram
+question is reached. Nothing here changes a bind or the verdict; it is additional, corroborating
+measurement, recorded so a fresh context does not read the concurrent landing as unaddressed. The row
+itself is marked absorbed into this ruling, below (`delegated`).
+
+**Delegated; reopens at operator word.**
+
+### D-31 — `gates/grounding-contradiction-wire`'s real-backend arm (`G-CWP-neg`) cannot be measured green without rebuilding and re-installing `cmd/scd-entail` at its pinned path, but the gate hardcodes `ops/24RETR-P19-evidence/loadout-entail.json` — frozen evidence, unwritable by any role in any mode — as the artifact pin, and `gates/grounding-backend-parity` (`G-BKP`, ACCEPTED) and `gates/grounding-frame-precision` (`G-FPR`, ACCEPTED) pin against the SAME file — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — option 2 adopted, AGAINST the proposer's stated recommendation (option 1).** Reviewer
+lane authors a new, non-frozen, reviewer-owned artifact-pin file (reviewer's to place under `gates/`, not
+under any `ops/*-evidence/` path) carrying the same four-entry shape `ops/24RETR-P19-evidence/
+loadout-entail.json`'s `entail` block already has (`bin`/`ort_lib`/`model`/`tokenizer`, each a `path`+
+`sha256` pair) — `ort_lib`/`model`/`tokenizer` copied unchanged (24GROUND-P44's fix touches none of them),
+`bin.sha256` set to the digest of the REBUILT `cmd/scd-entail` (the already-written, already-audited
+`probs[1]`→`probs[best]` fix, confirmed in the working tree this session) once installed at the SAME path,
+`/opt/homebrew/var/sc-entail/scd-entail`. `gates/grounding-contradiction-wire/g_cwp_contradiction_wire_
+test.go`, `gates/grounding-backend-parity/g_bkp_backend_independence_test.go`, and `gates/grounding-frame-
+precision/g_fpr_precision_not_just_class_test.go` — the three, and only three, files confirmed by direct
+grep to read `ops/24RETR-P19-evidence/loadout-entail.json`'s recorded digest as an EXPECTED value and
+verify the live artifact against it — are repointed at the new file. `ops/24RETR-P19-evidence/
+loadout-entail.json` itself is NOT edited, by this ruling or by anyone: it stays the accurate historical
+record of what the P19 investigation actually measured; it simply stops being the thing three LIVE gates
+dereference going forward. `gates/L3.8/harness_l38_test.go` is UNCHANGED — confirmed by reading `cmd/scd/
+main.go`'s `activateEntail()`/`entailPins` that its `SC_ENTAIL_*` path self-hashes whatever binary is
+present at boot rather than checking it against a recorded expected digest, so it is not affected by the
+binary swap and is out of scope for this bind.
+
+**Why not option 1 (the proposer's own recommendation) — this is `D-27`'s precedent, directly on point,
+not merely analogous.** `D-27` (2026-09-25) already ruled against hand-editing frozen evidence to turn a
+red gate green in this exact shape, for the reason `scripts/hooks/guard-paths.sh`'s own refusal message
+states outright: *"Editing evidence to green a check falsifies the record. File a finding instead."*
+Option 1 proposes doing precisely that — via `CONDUCTOR_OVERRIDE=1`, which is a real, available bypass
+(the operator's own, per `guard-paths.sh`'s header comment), not a forbidden act, but `D-27`'s holding was
+not "the operator may not do this," it was "a fully in-delegation alternative exists and costs nothing the
+unit hasn't already paid for elsewhere, so the frozen-evidence edit is not reached at all." The same is
+true here, confirmed by checking the actual rails rather than assuming: `.claude/settings.json` allow-lists
+`go build`/`cp` unconditionally and denies only `codesign`/`notarytool`/`launchctl`/`pkill`/`ollama pull`/
+`git push`; `/opt/homebrew/var/sc-entail/` is not under any `ops/*-evidence/` path, so `guard-paths.sh`'s
+`OUTSIDE_EVIDENCE` check does not reach it either. Rebuilding and installing the fixed `cmd/scd-entail`
+binary at its pinned path is therefore already ordinary, unblocked build-lane work — nothing about *that*
+step needed operator access. The ONLY mechanically-blocked act in the whole chain was hand-editing the ONE
+frozen JSON file, and option 2 removes the need for that act entirely rather than routing around the block
+that exists specifically to prevent it.
+
+**Consideration against adopting option 2, weighed.** The proposer is right that this is a step up in
+surface area from option 1: option 1 touches one byte of one already-blessed file; option 2 touches three
+already-ACCEPTED units' test files (`G-CWP`'s own CONTRACT is pre-acceptance and free to touch regardless)
+to repoint what they verify against. `docs/03-METHOD.md` §5's "never weaken a gate... fix it and record
+why" is the relevant caution — but it is satisfied, not violated, here: `G-BKP`/`G-FPR`'s CONTRACTs and
+assertions are untouched; only the SOURCE of the expected digest they already check moves, and the digest
+itself is forced to change regardless of which option is chosen, because the binary it describes is being
+replaced either way to ship the `24GROUND-P44` fix. Leaving the old binary in place to avoid touching the
+pin is not a live option — `24GROUND-P44` is HIGH and live on the appliance's documented normal boot path;
+not shipping the fix is a worse outcome than the reviewer-lane repoint this ruling binds.
+
+**Why not option 3 as the final disposition.** Correct as the honest INTERIM state (and already true: `G-
+CWP-neg` stays red until the binds below land) but not a resolution — a fully in-delegation path exists and
+`docs/03-METHOD.md` §5's "never stall waiting for a decision" applies exactly as it did at `D-27`/`D-28`/
+`D-29`. Retained only as the state between now and the binds landing, not as what this ruling settles for.
+
+**Binds:**
+1. **Reviewer lane** creates a new pin file under `gates/` (not `ops/*-evidence/`), copying `ops/
+   24RETR-P19-evidence/loadout-entail.json`'s `entail` block's four entries verbatim, then updating
+   `bin.sha256` to the digest of the rebuilt `cmd/scd-entail` once installed at `/opt/homebrew/var/
+   sc-entail/scd-entail`. The reviewer independently verifies that digest against the installed file
+   (`docs/03` §5: "verify the artefact, never the name that points at it") rather than trusting a
+   builder-reported hash.
+2. **Builder lane** rebuilds `cmd/scd-entail` (plain `go build`, no CGO, per `CLAUDE.md`) with the
+   already-written `probs[1]`→`probs[best]` fix and installs it at the unchanged path. No launchd/codesign
+   act is implicated — this binary is a standalone subprocess `services/entail/client.go` spawns per use,
+   not a persistent service under `superd`'s supervision, and the path is not the shipped `.app` bundle.
+3. **Reviewer lane** repoints the three test files named above at the new pin file. `ops/24RETR-P19-
+   evidence/loadout-entail.json` is not edited.
+4. **Before this item is treated as closed:** `gates/grounding-backend-parity` and `gates/grounding-
+   frame-precision` are RE-RUN in full against the new pin and confirmed to STAY green — this is the exact
+   regression the D-item was filed to prevent, so it is measured, not assumed.
+5. **Then** `gates/grounding-contradiction-wire`'s two owed mutants (CONTRACT §5, already specified) are
+   authored and run for `G-CWP`'s own acceptance — ordinary, already-scheduled reviewer-lane work, not new
+   from this ruling.
+6. `OPEN-FINDINGS.md`'s `24GROUND-P44` row is annotated with a pointer to this ruling (done, this session).
+
+**Delegated; reopens at operator word.**
+
+### D-30 — `cmd/scd/verbs.go`'s `servedOnly()` (B7) strips every `class=ungrounded` claim's TEXT from the served wire; `gates/grounding-projection`'s `G-PRJ-w`/`G-PRJ-a` and `gates/grounding-frame-class`'s `G-FRC-w` (all accepted BEFORE B7 landed) require exactly the opposite for a downgraded frame-strip claim. Both are RED on HEAD, unmutated, right now. Which invariant yields? — RULED 2026-10-12 (delegated)
+
+**Verdict: RULE — the substance of option 1 adopted, but NOT as the proposer literally described it.**
+The proposer framed option 1 as reviewer-lane work ("extend L3.8's X8 `unverified`-state handling... down
+to the base `Claims[]` field"). That framing is corrected before adoption: inventing a new disposition on
+the served wire is not the reviewer's or builder's to do directly, full stop — `docs/07-APP-API.md`'s own
+header is explicit ("the reviewer and builder are forbidden from inventing the product API"), and `D-15`
+is direct, on-point precedent: additive, read-only, obviously-safe-looking wire growth for L5.7 was still
+routed through a `docs/07` amendment staged as a prepared diff for the operator to commit, not built ahead
+of that channel. `gates/L3.8/CONTRACT.md:330` already flags that X8's `summary`/`body`/`unverified` wire
+shape itself owes docs/07 its own prepared diff and has not landed one yet — so the very mechanism option 1
+proposes reusing is itself an unlanded wire-shape addition. Stacking a second ad hoc extension onto an
+already-unlanded one, by two different lanes, at two different layers, is the seam mandate's own warning
+(`docs/03-METHOD.md` §3) in miniature: two correct-alone pieces whose join nobody gated.
+
+**Consideration against adopting option 1 at all, weighed:** the proposer's own measured fact is that
+`servedOnly`'s strip is B7's *deliberate, documented* fix for a real, previously-shipped laundering defect
+(a verifier-refused, never-cited sentence rendered as if answered — `ops/DEPLOY-WINDOW-RECORD-2026-09-10.md`).
+Reopening any part of B7's behaviour risks re-admitting that exact defect if the new disposition is scoped
+even slightly wrong (e.g. if it also catches a claim that was never cited at all). This is why the bind below
+scopes the new disposition narrowly — to claims that DID carry an attempted citation and were downgraded by
+a frame/projection rule — and leaves `servedOnly`'s treatment of genuinely never-cited, model-asserted claims
+completely untouched. B7 is not reopened; a gap next to it is named and closed through the correct channel.
+
+**Option 2 rejected.** Weakening `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w`'s FROZEN CONTRACT §2 ("downgrade, never
+delete, never refuse... the witness must still reach the operator AS TEXT") to count-only visibility
+reverses an explicit, twice-recorded anti-laundering protection with no new grounds beyond "B7 did something
+else later" — `docs/03-METHOD.md`'s own rule is to fix a gate and record why, not to retrofit the CONTRACT
+to match an unrelated unit's later, narrower fix. It is also measurably worse than it looks: `24CONF-P35`
+(prover pass 204, filed alongside this item) found that option 2 would not merely leave `G-PRJ-a` where it
+is today — `claimsWithText` can only search SERVED claims, so ratifying that the witness is never served
+makes `G-PRJ-a`'s own assertion **permanently vacuous**, not RED-until-fixed. That is `docs/04` #9's shape
+(a gate that cannot fail) created by the *ruling*, which is disqualifying on its own.
+
+**Option 3 rejected as a final disposition, though its bookkeeping function is preserved below.** Leaving
+three already-accepted gates permanently RED with no plan violates `docs/03-METHOD.md` §4's convergence
+rule and the standing "never stall" discipline — a red gate needs a named remediation, not an indefinite
+park. It is retained only as the honest INTERIM state while the correct channel (below) is worked, which is
+not the same as accepting it as the resolution.
+
+**Binds:**
+1. **Blast radius corrected per `24CONF-P35`:** three arms, not two — `gates/grounding-projection`'s
+   `G-PRJ-w` AND `G-PRJ-a` (both key on the same served-text premise, `G-PRJ-a`'s own in-code comment says
+   so), plus `gates/grounding-frame-class`'s `G-FRC-w`. `gfrc-a/b/c/e/r` are unaffected and stay as they are.
+2. **`gates/grounding-projection/CONTRACT.md` §2 and `gates/grounding-frame-class/CONTRACT.md` §2 stay
+   FROZEN, unedited.** The anti-refusal floor they state is correct; nothing here authorizes a reviewer edit
+   to either file's §2.
+3. **Reviewer lane stages ONE prepared diff** under `ops/conductor/prepared-diffs/` — a `docs/07-APP-API.md`
+   §4 amendment (or folded into whatever diff finally lands X8's own still-owed wire-shape amendment,
+   `gates/L3.8/CONTRACT.md:330` — one coherent diff is preferred over two that both touch "claims the
+   product could not fully vouch for") — adding a disposition, distinct from the closed `measured |
+   inferred | computed | ungrounded` class set, for exactly one narrow case: a claim that carried an
+   attempted citation (model-supplied or product-upgrade) and was downgraded by a frame/projection rule.
+   That claim keeps its text visible on the wire. A claim the model never attempted to cite — B7's actual,
+   correctly-fixed target — is NOT given this disposition and keeps being stripped by `servedOnly` exactly
+   as today. Named minimally, mirroring X8's own `unverified` span state (`services/agent/explain.go`) by
+   shape, not by requiring the two to share a literal field. Written for the operator to commit, same
+   channel `D-15`/`D-20`/`D-23`/`R3-4` already used.
+4. **Until that diff is committed and the builder implements against it:** `G-PRJ-w`, `G-PRJ-a`, and
+   `G-FRC-w` stay honestly RED. This is not reviewer-fixable and not builder work in the meantime — it is
+   blocked on the named channel in bind 3, which is itself unblocked, ordinary reviewer-lane work (staging
+   the diff) with one operator-reserved step (the commit). `OPEN-FINDINGS.md`'s `24CONF-P34`/`24CONF-P35`
+   rows are updated accordingly (below).
+5. **B7's `servedOnly` is not reopened.** Its treatment of never-cited, model-asserted claims is untouched;
+   this ruling closes a gap next to B7's fix, not a reversal of it.
+
+**Delegated; reopens at operator word.**
+
+(D-30 ruled 2026-10-12 — the substance of option 1 adopted, corrected to route through the `docs/07`
+prepared-diff channel `D-15` already established for wire-shape growth, rather than built directly by the
+reviewer as the proposer's literal text suggested; option 2 rejected outright on `24CONF-P35`'s own
+permanent-vacuity finding, not merely weighed against; option 3 retained only as the honest interim state,
+not the resolution. Blast radius corrected to three arms (`G-PRJ-w`, `G-PRJ-a`, `G-FRC-w`) per `24CONF-P35`
+— see DECISIONS-LOG.md)
+
+### D-29 — `gates/L3.8` X10(f)/(j)'s frozen honest-merge canary text cannot certify under the LEXICAL veto the gate's own harness actually exercises (no entailer active); should the harness activate the NLI entailer, or should CONTRACT.md's §2a frozen reply change? — RULED 2026-10-11 (delegated)
+
+**Verdict: RULE — Option 1, narrowly scoped to this unit's own harness, AGAINST the proposer's stated
+recommendation (option 3).** `gates/L3.8/harness_l38_test.go`'s `l38Boot` is amended (reviewer lane) to
+set the four `SC_ENTAIL_BIN`/`SC_ENTAIL_ORT_LIB`/`SC_ENTAIL_MODEL`/`SC_ENTAIL_TOKENIZER` env vars from the
+SAME fixed, hash-pinned artifact paths `ops/24RETR-P19-evidence/loadout-entail.json`'s `entail` block
+already names (`/opt/homebrew/var/sc-entail/{scd-entail,libonnxruntime.1.29.0.dylib,nli.onnx,
+tokenizer.json}`) before `cmd.Env = env`/`just run` boots the clone, so `activateEntail()`
+(`cmd/scd/main.go:1344`) wires the real NLI specialist instead of returning immediately.
+
+**Why this is not "tying a scoped-fixture unit to a live dependency it was designed not to need."** The
+proposer's own option-1 risk reads CONTRACT §0's "No real Ollama needed... not generation quality" as
+covering the ENTAILER. It doesn't: that sentence is about the DRAFTING/compose model (`cmd/scd/
+verbs_gate.go`'s scripted reason model, compiled `-tags gate`) being scripted rather than a real Ollama
+generation — a different component from `backing.backs`'s veto. Nothing in §0 disclaims a live entailer;
+§0 explicitly describes this UNIT's gates as an operator-authorized DEPARTURE from the project's general
+hand-fed-input default specifically for realism ("Gates take live-shaped input... a real `/v1/ask`
+round-trip... never a hand-built envelope") — activating the real on-box entailer is the same realism
+choice already made for this one unit, not a new precedent creeping into the wider `gates/` tree.
+
+**The decisive fact: the frozen text was already validated against this exact environment, not against
+the harness's current one.** CONTRACT.md §2a's own authoring note states the honest-merge sentence's
+`backed=true` and the X10 "only four claims measured" count were BOTH "measured directly against the real
+on-box entailer... activated with `ops/24RETR-P19-evidence/loadout-entail.json`'s pins, temporary probe
+since removed." The builder's D-29 measurement that `backed=false` was taken with `SC_ENTAIL_*` unset —
+i.e. under the SAME lexical-only environment `l38Boot` actually boots, which the reviewer's authoring-time
+probe did not use. So the two measurements aren't in tension about what the pipeline does; they measured
+two DIFFERENT environments and the harness happens to match the wrong one. Activating the entailer in
+`l38Boot` makes the harness match the environment the frozen text's own numbers (the a/b/c canary reply,
+the four-claim count, X10's measured-claim-set paragraph) were already derived against — it does not ask
+the reviewer to invent a new fact, only to close a gap between what CONTRACT.md measured and what the test
+binary runs. Grounds: `docs/03-METHOD.md` §5, "field-real means the input comes from the real producer"
+and "a gate must observe the effect, not a proxy for it" — the effect X10f/a/j assert on is explicitly an
+entailer-certified honest merge; a harness that never activates the entailer is observing a proxy (the
+lexical veto) for the thing the gate's own text says it tests.
+
+**Why not option 2 (reword the frozen canary).** Live, redundant, and worse: a reword is unneeded work
+once the harness is fixed to match its own documented premise, and picking a new "honest merge, lexical-
+admissible, not-concatenation" text risks accidentally weakening X10f's actual point (proving the composer
+produces genuine non-concatenative merges) just to fit a veto mechanism the gate isn't supposed to be
+testing in the first place — the CONTRACT already chose to exercise the real entailer for its own
+certification numbers; option 2 would make the harness permanently diverge from that choice instead of
+converging on it.
+
+**Why not option 3 (park X10a/f/j as a lexical-veto-scoped limitation), against the proposer's own
+recommendation.** `docs/03-METHOD.md` §5's "never stall waiting for a decision" applies here exactly as it
+did at `D-27`/`D-28`: a fully in-delegation fix exists (point the harness at artifacts already resident and
+already hash-pinned for this exact purpose) and costs nothing the unit hasn't already paid for elsewhere.
+Parking would also misrepresent the finding — the builder's own measurement, read correctly, shows these
+three gates ARE satisfiable by correct code once the harness's environment matches the one the CONTRACT's
+numbers were measured against; declaring them a permanent limitation when they are not is the overstatement
+this project's method exists to prevent (`docs/03` §1).
+
+**Consideration against this ruling, stated and weighed, per the adjudicator's own obligation to argue
+against what it adopts.** This is a real portability cost: every other test in `gates/L3.8` (and every
+`gates/grounding-*` unit elsewhere in the tree) runs `-tags gate` against nothing but the repo and the
+Go toolchain — no external binary, no resident model artifact. `l38Boot` after this change requires a
+specific box (this one) to have `/opt/homebrew/var/sc-entail/` populated; a fresh clone or CI runner
+without that path fails closed on `activateEntail()`'s hash check rather than silently falling back, so
+`just gates` stops being fully self-contained for this one package. Weighed and accepted rather than
+avoided: the artifact set already exists, already hash-pinned, already the one the CONTRACT's own numbers
+depend on — and the alternative (option 2) doesn't remove the dependency, it just hides the same gap
+behind a different frozen string. The broader question — whether `gates/grounding-*` units generally
+should assume a resident NLI entailer instead of the shipped lexical default their own stale "measured
+under today's veto" comments describe — is explicitly NOT ruled here; it stays the "larger, likely
+HIGH-severity cross-unit question" the proposer itself named, open for a future D-item if a fresh context
+needs it, and this ruling does not reset that tier-wide convention.
+
+**Input weighed, not adopted as grounds.** `ops/conductor/ADDENDUM.md` §4's 2026-10-11 night note (the
+operator's session hand, explicitly flagged "for the adjudicator to weigh, not a ruling") reads the same
+way this ruling lands — "activating the real entailer in the L3.8 harness is the option that tests what
+ships." It is cited here as corroborating input, not as the grounds for the verdict; the grounds are
+CONTRACT.md's own authoring-time measurements and `docs/03-METHOD.md` §5, both independent of that note.
+
+**Binds:** reviewer lane — amend `gates/L3.8/harness_l38_test.go`'s `l38Boot` to set the four `SC_ENTAIL_*`
+env vars from `ops/24RETR-P19-evidence/loadout-entail.json`'s pinned paths before `just run` boots the
+clone; re-run the full X10(f)-(j) package and record whether `TestGL38X10a_CompositionHappensAtScale`,
+`TestGL38X10f_HonestMergeOfSamePassageClaims`, and `TestGL38X10j_ComposePromptCarriesOnlyMeasuredClaimText`
+now reach their real assertions (expected: certify, per CONTRACT §2a's own numbers) rather than the
+premise-check failure D-29 documents. If any of the three still fails for a DIFFERENT reason once the
+entailer is live, that is new information for a fresh finding, not grounds to reopen this ruling. Builder
+lane: no change — this is a `gates/` file, not product code. `24L38-P2`/`24L38-P3`'s own ordering in
+`ops/conductor/ADDENDUM.md` §4 is unchanged by this ruling.
+
+**Delegated; reopens at operator word.**
 
 ### D-28 — X4's gate harness needs `/v1/library` to see the same fixture chunks `/v1/ask` cites, but `knowledge.Store` deliberately has no exported corpus-insert path — RULED 2026-10-11 (delegated)
 

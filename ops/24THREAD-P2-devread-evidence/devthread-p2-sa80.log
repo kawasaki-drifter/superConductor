@@ -1,0 +1,26 @@
+Q: Tell me about the SA80 rifle.
+  3709.6s sent_thread=- returned_thread=533c4600 kind=answer class=ungrounded refused=5
+   [summary factual/measured c=1] The SA80 is the standard issue 5.56×45mm NATO assault rifle of the United Kingdom, with the L22A2 as a shortened carbine variant.
+   [summary factual/measured c=1] In February 2025, 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles were in inventory.
+   [summary factual/unknown c=0] Some aspects of this question could not be fully verified against the corpus; see the gaps marked below.
+   [body factual/measured c=1] The SA80 is the standard issue assault rifle of the United Kingdom, a 5.56×45mm NATO assault rifle, and the L22A2 is a shortened carbine variant of the SA80.
+   [body factual/measured c=1] As of February 2025, there were 125,276 SA80 A2 rifles and 40,144 SA80 A3 rifles in inventory.
+   [body factual/measured c=1] SA80 is known as the SA80.
+   [body factual/measured c=1] SA80 can be fitted with SUSAT sights.
+   [body factual/unverified c=1] SA80 can be fitted with ACOG sights.
+   [body factual/unverified c=1] SA80 can be fitted with Elcan SpecterOS 4X sights.
+   [body factual/unverified c=1] SA80 can be fitted with Thermal Viper 2 sights.
+   [body factual/measured c=1] SA80 can have a Laser Light Module Mk3 attached.
+   [body factual/unverified c=1] SA80 can have an L123 Underslung Grenade Launcher attached.
+   [body factual/measured c=1] L22A2 is used primarily by vehicle and helicopter crews for self-defence.
+   [body factual/unverified c=1] L22A2 is used primarily by dog handlers.
+   [body connective/measured c=2] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['46ffbb5d', 'a38f35c1']
+Q: Is there a plan to replace it?
+  17.0s sent_thread=533c4600 returned_thread=533c4600 kind=answer class=measured refused=0
+   [summary factual/measured c=1] There is a replacement project for the SA80 called Project Grayburn, expected to be delivered in 2026.
+   [summary factual/measured c=1] The SA80 is scheduled to be out of service in 2030.
+   [body factual/measured c=1] There is a replacement project for the SA80 called Project Grayburn, which is expected to be delivered in 2026.
+   [body factual/measured c=1] The current Out of Service Date for the SA80 rifle is 2030.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['bc465ac4']

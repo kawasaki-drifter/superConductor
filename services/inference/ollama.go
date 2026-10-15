@@ -224,15 +224,19 @@ type chatOptions struct {
 }
 
 type chatRequest struct {
-	Model           string         `json:"model"`
-	Messages        []chatMessage  `json:"messages"`
-	Stream          bool           `json:"stream"`
-	Temperature     float64        `json:"temperature"`
-	Seed            int            `json:"seed"`
-	MaxTokens       int            `json:"max_tokens"`
-	ReasoningEffort string         `json:"reasoning_effort"`
-	Options         chatOptions    `json:"options"`
-	ResponseFormat  map[string]any `json:"response_format,omitempty"`
+	Model          string         `json:"model"`
+	Messages       []chatMessage  `json:"messages"`
+	Stream         bool           `json:"stream"`
+	Temperature    float64        `json:"temperature"`
+	Seed           int            `json:"seed"`
+	MaxTokens      int            `json:"max_tokens"`
+	Options        chatOptions    `json:"options"`
+	ResponseFormat map[string]any `json:"response_format,omitempty"`
+	// ReasoningEffort is sent by the compose call (complete.go, ComposeText; `24L38-P3`) and by the
+	// Code-bound Turn (ollama_code.go, D-15 / G-CODEan). Empty — omitted from the request — everywhere
+	// else, so the ANSWER and attribution requests are byte-identical to what they were before this
+	// field existed.
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 }
 
 // reasoningEffort and turnContextWindow are D-15/D-C6's frozen candidate-definition constants

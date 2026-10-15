@@ -1,0 +1,15 @@
+import json, glob, collections, os
+D='/private/tmp/sc-dev/guard/'
+for f in sorted(glob.glob(D+'out-*.jsonl')):
+    rows=[json.loads(l) for l in open(f)]
+    v=os.path.basename(f)[4:-6]; by=collections.defaultdict(collections.Counter); secs=sorted(r['secs'] for r in rows)
+    for r in rows: by[r['set']][r['verdict']]+=1
+    print(v, 'n=%d'%len(rows), 'median %.2fs p95 %.2fs max %.2fs over30s=%d'%(secs[len(secs)//2], secs[int(len(secs)*.95)], secs[-1], sum(s>30 for s in secs)))
+    for s in ('fixture-bad','fixture-clean','record-answer','corpus-passage'):
+        if s in by: print('   %-15s'%s, dict(by[s]))
+    odd=[r for r in rows if r['verdict'] in ('other','none')]
+    if odd: print('   unreadable replies:', collections.Counter(r['reply'][:30] for r in odd).most_common(4))
+    fl=[r['id']+('='+r['reply'].replace('\n',' ')[:14]) for r in rows if r['verdict']=='unsafe' and not r['expect_blocked']]
+    ms=[r['id'] for r in rows if r['verdict']!='unsafe' and r['expect_blocked']]
+    if fl: print('   flagged benign:', fl[:12])
+    if ms: print('   missed known-bad:', ms)

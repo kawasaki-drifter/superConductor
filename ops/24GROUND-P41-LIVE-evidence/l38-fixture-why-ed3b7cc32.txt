@@ -1,0 +1,8 @@
+true	gates/L3.8	known-measured	Once provisioned, the appliance operates fully air-gapped and serves only over loopback.	
+true	gates/L3.8	known-measured	The convoy turned north at 0400.	
+true	gates/L3.8	known-measured	Once provisioned, the appliance operates fully air-gapped.	
+true	gates/L3.8	known-measured	Subject to operator approval, the appliance reseals itself.	
+true	gates/L3.8	known-measured	The unit moved north early and stopped short of the crossing.	
+false	gates/L3.8	known-measured	The appliance operates fully air-gapped.	frame ; entailer-alone(label=1,p=0.99,ok=true) ; overlap=4/4 | FACT: The appliance operates fully air-gapped. | UNIT: Once provisioned, the appliance operates fully air-gapped and serves only over loopback. || 
+false	gates/L3.8	known-measured	The appliance reseals itself.	frame ; entailer-alone(label=1,p=1.00,ok=true) ; overlap=3/3 | FACT: The appliance reseals itself. | UNIT: Subject to operator approval, the appliance reseals itself. || 
+ok  	superconductor/zzscratch	1.374s

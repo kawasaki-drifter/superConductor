@@ -48,6 +48,16 @@ enum AskResult {
         }
     }
 
+    // L3.7 — the terminal envelope's `thread`: the id the appliance minted for the thread this result
+    // belongs to. Absent (an appliance without thread memory) or empty reads as nil, never as an id.
+    static func thread(in data: Data) -> String? {
+        struct ThreadPeek: Decodable { let thread: String? }
+        guard let t = (try? JSONDecoder().decode(ThreadPeek.self, from: data))?.thread, !t.isEmpty else {
+            return nil
+        }
+        return t
+    }
+
     static func decode(_ data: Data) throws -> AskResult {
         struct KindPeek: Decodable { let kind: String }
         let peek = try JSONDecoder().decode(KindPeek.self, from: data)

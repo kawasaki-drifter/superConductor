@@ -1,0 +1,19 @@
+diff --git a/cmd/scd/endpoint.go b/cmd/scd/endpoint.go
+index 267eb72b7..9009ec4aa 100644
+--- a/cmd/scd/endpoint.go
++++ b/cmd/scd/endpoint.go
+@@ -6,9 +6,11 @@ import (
+ 	"strings"
+ )
+ 
+-// defaultOllamaEndpoint is Ollama's OpenAI-compatible base on loopback (docs/01 §3). Overridable via
+-// SC_OLLAMA_ENDPOINT for a non-default host/port; loopback-only by default (docs/05 §4).
+-const defaultOllamaEndpoint = "http://127.0.0.1:11434/v1"
++// defaultOllamaEndpoint is the APPLIANCE'S OWN Ollama instance on loopback (docs/01 §3;
++// gates/model-server-isolation/CONTRACT.md §1), never the host-shared default (`11434`) a foreign job on
++// the box can wedge (`24SERVE-P2`). Overridable via SC_OLLAMA_ENDPOINT for a non-default host/port;
++// loopback-only by default (docs/05 §4).
++const defaultOllamaEndpoint = "http://127.0.0.1:41434/v1"
+ 
+ // applianceEndpoint is THE APPLIANCE'S ONE ENGINE ENDPOINT, resolved ONCE, for every half of it.
+ //

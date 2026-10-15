@@ -90,7 +90,7 @@ func TestAskDispatch(t *testing.T) {
 			t.Fatalf("G-DISP-b FAILED: kind=computation but class=%q, want %q — docs/01 §8: an ad-hoc sandbox "+
 				"result is never presented as grounded evidence.", r.Class, "computed")
 		}
-		if strings.TrimSpace(r.Body) == "" {
+		if strings.TrimSpace(bodyText(t, r.Body)) == "" {
 			t.Fatalf("G-DISP-b FAILED: kind=computation but Body is empty — the fixture code model " +
 				"(compute_gate.go) always produces COMPUTE_OK output when the sandbox actually ran; an empty " +
 				"body means this branch reached the wire without reaching the real compute pipeline.")
@@ -215,11 +215,30 @@ var realisticPlainQuestions = []string{
 // terminalResult is wide enough to decode /v1/ask's, /v1/report's, and /v1/compute's terminal `result`
 // shapes at once (ops/PHASE-B-WIRE-V2-CONTRACT-2026-09-15.md + cmd/scd/compute.go's wireComputation) —
 // unused fields per kind simply decode to the zero value.
+//
+// Body is json.RawMessage, not string: the wire key `body` is NOT one shape across kinds.
+// cmd/scd/compute.go's wireComputation stamps it as a plain JSON string (the sandbox's text output);
+// cmd/scd/verbs.go's wireAnswer/wireReport (L3.8, 8e8a5951d) stamp the SAME key `body` as a []wireSpan
+// array (24CONF-P40). A `Body string` field failed json.Unmarshal outright on report/answer envelopes —
+// not a semantic check, a decode error before any assertion ran. This gate only ever reads Body's text
+// for the computation branch (G-DISP-b); see bodyText below.
 type terminalResult struct {
 	Kind  string            `json:"kind"`
 	Class string            `json:"class"`
-	Body  string            `json:"body"` // computation only
+	Body  json.RawMessage   `json:"body"`
 	Lines []json.RawMessage `json:"lines"`
+}
+
+// bodyText decodes Body as the computation kind's own shape (a plain JSON string). Only G-DISP-b calls
+// this, and only after confirming Kind == "computation" — report/answer's []wireSpan Body is out of
+// scope for this dispatch-routing unit (CONTRACT.md §0: a grounding-quality property, not a wiring one).
+func bodyText(t *testing.T, raw json.RawMessage) string {
+	t.Helper()
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatalf("computation Body is not a JSON string: %v\nraw: %s", err, raw)
+	}
+	return s
 }
 
 var closedKinds = map[string]bool{"answer": true, "report": true, "computation": true}

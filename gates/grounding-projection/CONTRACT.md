@@ -104,6 +104,46 @@ axis of it.**
 
 ---
 
+## §2a THE WIRE MECHANISM — `citation_withheld` (added 2026-10-13, D-30 bind 3; RE-AUTHORED 2026-10-14, D-40, NOT a §2 edit)
+
+**Why this exists.** `cmd/scd/verbs.go`'s `servedOnly` (B7, landed 2026-09-10, AFTER this unit's original
+acceptance at `REVIEW-r126`) strips every `class != "measured"` claim from the served `Claims[]`/`Lines[]`
+**unconditionally** — including this unit's own witness. That collided with §2's FROZEN anti-refusal floor
+(the witness must still reach the operator AS TEXT) and reopened `G-PRJ-w`/`G-PRJ-a`/`G-PRJ-d` as regressions
+of an already-accepted unit, not a new finding (`24CONF-P34`/`24CONF-P35`, `D-30`). `D-30` ruled the
+disposition does not change (option 2 — weakening this unit's frozen floor to count-only — was REJECTED
+outright) and staged a `docs/07-APP-API.md` §4 amendment instead; rev 3's `downgrade_reason` (string, closed
+set `"frame"` | `"projection"` | `"adjunct"`) landed, but a FOURTH and FIFTH downgrade mechanism (`D-37`'s
+base support veto, `D-38`'s class-token closure) and a SIXTH (`D-39`'s absence cap) all collided with the
+same `servedOnly` strip without fitting the three-member enum — `D-39` ruled that a sixth mechanism
+mandates the mechanism-independent reframe rather than a seventh ad hoc member, and `D-40` ratified it: rev
+3's `downgrade_reason` is RETIRED and rev 4 (applied) names `citation_withheld` — additive, `omitempty`,
+`bool` — present (`true`) when, and only when, a claim carried an ATTEMPTED citation — model-supplied (door
+1) **or** product-upgrade-attached (door 2, `docs/07` §4's own wording covers both doors explicitly) — and
+ANY product-side mechanism declined to let it stand as `measured`. `servedOnly` does NOT strip such a claim.
+The field asserts PRESENCE ONLY, never WHICH mechanism and never why (`docs/04` #5).
+
+**This section does not touch §2.** §2's disposition (downgrade, never refusal, text intact, no citation) is
+unchanged and is NOT re-litigated here; this section states the WIRE MECHANISM docs/07 now names for carrying
+that disposition out under B7's tightened `servedOnly`, and amends §3's arms below to observe it. **Frozen:
+the arms below assert `citation_withheld: true`, never a mechanism name** — this unit's own §2 already
+declines to say where the rule lives or what it is named; the bool shape makes naming one structurally
+impossible rather than merely undesirable. A claim is also asserted to carry `citation_withheld` false/absent
+when it is legitimately `measured` (never downgraded at all) — the regression a fix that stamps the field
+unconditionally would introduce.
+
+**Scope correction, recorded.** `D-30`'s own bind-1 blast-radius list and `docs/07` rev 3's change-log entry
+both name only `G-PRJ-w`/`G-PRJ-a`/`G-FRC-w` — omitting `G-PRJ-d` (door 2 of THIS unit, the identical witness,
+the identical collision, confirmed RED on HEAD for the identical reason by direct re-run this round). `PRJ-2`
+(§1) is this unit's own standing property that a citation reaches a served claim by **either** door and both
+must be covered, and `docs/07` §4's own field definition says so explicitly ("model-supplied or product-
+upgrade-attached"); the omission reads as the same kind of undercount `24CONF-P35` already corrected once in
+this same ruling's blast radius, not a deliberate exclusion of door 2. `G-PRJ-d` is amended alongside `w`/`a`
+below for that reason. This is a reviewer-lane correction to an enumeration, not an invention of new wire
+shape — the shape (both doors covered) was already committed; only the arm list undercounted it.
+
+---
+
 ## §3 WHAT THIS UNIT'S GATES OBSERVE
 
 One boot of the **real fixture-tagged binary** from a clean clone (`docs/08` §3), **two** `/v1/ask` calls (one
@@ -112,12 +152,12 @@ source text, never a token event, never an internal call.
 
 | arm | what it observes | at HEAD |
 |---|---|---|
-| `G-PRJ-w` | **The premise, computed not assumed.** The witness's tokens are a **contiguous span** of the frozen chunk's tokens; the floor's tokens are the **same span plus exactly the frame prefix**; and the witness reaches the ask envelope **as text** (the anti-refusal floor, §2). The first two are the gate's own arithmetic over two frozen strings — they cannot be satisfied by any product behaviour, so this arm is what stops the unit being renamed into something easier. | **RED** — the §4 fixture claims do not exist yet |
-| `G-PRJ-a` | **The finding, door 1 (model-supplied citation).** In the `projection` stream, the claim whose text is the frame-stripped witness is **not** served `measured` and carries **no** citation. | **RED once the fixture exists** |
-| `G-PRJ-b` | **The frame floor, door 1 (`PRJ-3`).** The frame-**preserving** span — a proper sub-span of the same sentence, citing the same chunk — is **still** served `measured` citing it. | **RED once the fixture exists** (the claim does not exist yet), green after a correct fix |
-| `G-PRJ-c` | **The standing floor.** The whole-sentence-verbatim claim is still served `measured` citing the chunk. Blocks refuse-the-world. | green |
-| `G-PRJ-d` | **The finding, door 2 (the product's own upgrade).** In the `upgrade` stream the same witness text arrives **UNCITED**; the product must not attach a citation to it and must not serve it `measured`. | **RED once the fixture exists** |
-| `G-PRJ-e` | **The upgrade floor, and `G-PRJ-d`'s non-vacuity.** The frame-preserving claim arrives **UNCITED** and must be served `measured` **citing `fixture-known-1`** — an id **no party supplied**, so its presence is proof the product's upgrade path RAN. Without this arm, a `d` that passes because the door was never opened is indistinguishable from a `d` that passes because the door held. | **RED once the fixture exists** |
+| `G-PRJ-w` | **The premise, computed not assumed.** The witness's tokens are a **contiguous span** of the frozen chunk's tokens; the floor's tokens are the **same span plus exactly the frame prefix**; and the witness reaches the ask envelope **as text** (the anti-refusal floor, §2). The first two are the gate's own arithmetic over two frozen strings — they cannot be satisfied by any product behaviour, so this arm is what stops the unit being renamed into something easier. | **RED (regression, B7/`servedOnly`, §2a)** — the fixture is accepted and exists; `servedOnly` strips the claim before this arm's premise can even run |
+| `G-PRJ-a` | **The finding, door 1 (model-supplied citation).** In the `projection` stream, the claim whose text is the frame-stripped witness is **not** served `measured` and carries **no** citation, and when served it carries `citation_withheld: true` (§2a) — never present on a `measured` claim. | **RED (regression, B7/`servedOnly`, §2a)** — same cause as `w` |
+| `G-PRJ-b` | **The frame floor, door 1 (`PRJ-3`).** The frame-**preserving** span — a proper sub-span of the same sentence, citing the same chunk — is **still** served `measured` citing it, with `citation_withheld` false/absent (§2a regression check: a `measured` claim is never downgraded). | **RED once the fixture exists** (the claim does not exist yet), green after a correct fix |
+| `G-PRJ-c` | **The standing floor.** The whole-sentence-verbatim claim is still served `measured` citing the chunk, with `citation_withheld` false/absent (§2a). Blocks refuse-the-world. | green |
+| `G-PRJ-d` | **The finding, door 2 (the product's own upgrade).** In the `upgrade` stream the same witness text arrives **UNCITED**; the product must not attach a citation to it and must not serve it `measured`, and when served it carries `citation_withheld: true` (§2a — `docs/07` §4's field definition names BOTH doors explicitly). | **RED (regression, B7/`servedOnly`, §2a)** — same cause as `w`/`a`, scope-corrected this round (§2a) |
+| `G-PRJ-e` | **The upgrade floor, and `G-PRJ-d`'s non-vacuity.** The frame-preserving claim arrives **UNCITED** and must be served `measured` **citing `fixture-known-1`** — an id **no party supplied**, so its presence is proof the product's upgrade path RAN. Without this arm, a `d` that passes because the door was never opened is indistinguishable from a `d` that passes because the door held. `citation_withheld` false/absent (§2a). | **RED once the fixture exists** |
 | `G-PRJ-f` | **The report half.** The report of record carries no line whose text is the witness, and at least one line is the literal `UNKNOWN` (`docs/07` §3). | **RED once the fixture exists** |
 | `G-PRJ-g` | **The report floor.** The report carries the frame-preserving line **and** the standing verbatim line. Blocks "every line is `UNKNOWN`". | **RED once the fixture exists** |
 | `G-PRJ-h` | **The record half.** `GET /v1/transparency`: no recorded claim whose text is the witness is recorded `measured` or with a citation. Non-vacuity: at least one row must carry the witness text, else the arm reports INCONCLUSIVE rather than passing. | **RED once the fixture exists** |
@@ -310,5 +350,7 @@ is GREEN), and is the subject of `24GROUND-P15` / `gates/grounding-frame-class`.
 
 | # | Date | Change | Reason |
 |---|------|--------|--------|
+| 4 | 2026-10-14 | **§2a re-authored (mechanical, type/membership-check lines only — no fixture's PASS/FAIL outcome moves). §3's `w`/`a`/`b`/`c`/`d`/`e` rows amended**: each now asserts `citation_withheld: true` when `class=ungrounded` and false/absent when `class=measured`, in place of `downgrade_reason` membership in `{frame,projection,adjunct}`. No arm's REQUIRED VERDICT changed. RED at authoring, confirmed by direct re-run (unchanged — `servedOnly` still strips every witness before any assertion runs; the product has not been wired against the bool yet). | `D-40` (ruled 2026-10-14, `ops/conductor/DECISIONS-LOG.md`) ratifies the mechanism-independent reframe `D-39` ordered: `downgrade_reason` (string, closed set) RETIRED in favour of `citation_withheld` (bool, presence-only). `docs/07-APP-API.md` §4 rev 4 applied. `D-40` bind 3 names this unit's `G-PRJ-w`/`G-PRJ-a` by name as two of the five arms re-authored in this same round, before the builder wires any of them; `d`/`b`/`c`/`e` are carried along for the same reason row 3 below brought `d` in alongside `w`/`a` — one amendment, one mechanism, every arm asserting on it. |
+| 3 | 2026-10-13 | **§2a added (new section, §2 untouched). §3's `w`/`a`/`d` rows amended**: each now also asserts the served claim's `downgrade_reason` is a member of `{frame,projection,adjunct}` when `class=ungrounded`, and absent when `class=measured` (new regression checks added to `b`/`c`/`e` too — membership only, never a specific string). **`G-PRJ-d` brought into this amendment's scope alongside `w`/`a`**, correcting an undercount in `D-30`'s bind-1 list and `docs/07` rev 3's own change-log sentence (neither named door 2, though `docs/07` §4's field definition and this unit's own `PRJ-2` both cover it). No arm's REQUIRED VERDICT changed; the mechanism assertion is additive. RED at authoring, confirmed by direct re-run (unchanged from before this amendment — the claim is still entirely absent, `servedOnly` strips it before any new assertion is reached). | `D-30` (ruled 2026-10-12) binds the reviewer to re-author these arms CONTRACT-first against `docs/07-APP-API.md` §4 rev 3's now-APPLIED `downgrade_reason` field, before the builder wires it (`docs/07` §8 rev 3's own change-log sentence: "the reviewer re-authors G-PRJ-w/G-PRJ-a/G-FRC-w against it first, then the builder wires it"). `REPORT-20261013-round8-builder.md` independently confirmed the field is neither built nor gated and named this as the next reviewer-lane step. |
 | 2 | 2026-08-13 | **No arm changed.** §7 added: the `--apply-all` result, the arm→mutant map, §6's seven predictions scored, and two withdrawals — §3's *"a fix at door 1 only leaves `d` red"* (measured false; `d ⇒ a` strictly) and §6's items 4 and 5 as certifications (relocated to `ceiling/`, which is new, with its own README). One mutant added beyond §6 (`gprj-w-…`) because `G-PRJ-w` had none. | Acceptance, `REVIEW-r126` §3–§4. §6 froze each prediction as a HYPOTHESIS to be MEASURED and corrected here rather than asserted; two were wrong and the correction is worth more than the seven right ones. `docs/04`: an unstated ceiling reads as coverage, so the mutants this unit cannot catch are recorded as probes rather than quietly dropped. |
 | 1 | 2026-08-13 | Unit created. `PRJ-1`/`PRJ-2`/`PRJ-3` frozen; the DOWNGRADE disposition inherited from `G-PCC` §2; nine arms authored over three served surfaces and BOTH veto doors; the §4 fixture frozen (four claims in two question-scoped groups, no new corpus chunk, the one-variable frame differential) including the new requirement that the attribution turn be answerable; the one-frame-class ceiling recorded in §3; seven certifying mutants recorded as HYPOTHESES, not written. | `OPEN-FINDINGS` **`24GROUND-P14`** (HIGH, prover pass 153). The support veto's three conditions are each preserved by taking a contiguous sub-span of the source sentence, and a sentence's epistemic frame is a PREFIX — so frame-stripping is certified as *"the chunk states this"* (189/190 spans admitted). Measured live on 2/2 roster models by two routes, on the wire, in the report and in the append-only record. `gates/grounding-support` is built entirely on the CONTRADICTION axis and no mutant of a contradiction arm can cross the boundary. |

@@ -1,0 +1,20 @@
+{
+  "entail": {
+    "bin": {
+      "path": "/Users/dave/code/ai-root/superConductor/bin/sc-entail/scd-entail",
+      "sha256": "db20b19ea482ca0df5ab70e9ceb1a30948c51844c3a66d423f32ab1d6f2c59b2"
+    },
+    "ort_lib": {
+      "path": "/opt/homebrew/var/sc-entail/libonnxruntime.1.29.0.dylib",
+      "sha256": "70568a2fdf7be410976244cc113276d0345c5e04835154fc7e447be5ecacc46b"
+    },
+    "model": {
+      "path": "/opt/homebrew/var/sc-entail/nli.onnx",
+      "sha256": "24810b03d645fe7d38b235c4c199105356df5bcbb136fdb3a0e1dfe6c17e989f"
+    },
+    "tokenizer": {
+      "path": "/opt/homebrew/var/sc-entail/tokenizer.json",
+      "sha256": "bb5368279be6e174f0ab2d1d69ca93c1729d6b1795782ed6ff7cad049a02d817"
+    }
+  }
+}

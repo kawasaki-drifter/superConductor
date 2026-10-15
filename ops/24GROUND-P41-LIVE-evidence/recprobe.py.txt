@@ -1,0 +1,44 @@
+"""Build a replay probe from the INSTALLED appliance's own record. Read-only GETs. Never prints the token."""
+import json, os, base64, urllib.parse, urllib.request, time
+RUN = os.path.expanduser("~/Library/Application Support/superConductor/run")
+addr = open(RUN + "/address").read().strip()
+tok = open(RUN + "/token").read().strip()
+def get(path):
+    req = urllib.request.Request(addr + path, headers={"Authorization": "Bearer " + tok})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read())
+rec = json.load(open("/private/tmp/sc-dev/record/transparency.json"))
+spans, need = [], set()
+for e in rec:
+    for s in json.loads(base64.b64decode(e["body"])):
+        cs = s.get("Citations") or []; us = s.get("UnverifiedCitations") or []
+        if not cs and not us: continue
+        spans.append({"entry": e["id"], "time": e["time"], "text": s["Text"], "state": s["Class"], "cited": cs, "attempted": us})
+        need.update(cs); need.update(us)
+print("spans with a citation or an attempted one:", len(spans), "distinct chunk ids:", len(need), flush=True)
+texts, reqs = {}, 0
+docs = get("/v1/library?view=documents")
+for row in docs:
+    doc, after = row["doc_id"], None
+    while need - set(texts):
+        q = "/v1/library?doc_id=" + urllib.parse.quote(doc, safe="") + ("&after=" + urllib.parse.quote(after, safe="") if after else "")
+        rows = get(q); reqs += 1
+        if not rows: break
+        for r in rows:
+            if r["id"] in need: texts[r["id"]] = r.get("text", "")
+        after = "%d,%s" % (rows[-1].get("loc_start", 0), rows[-1]["id"])
+        time.sleep(0.05)
+    if not (need - set(texts)): break
+print("requests:", reqs, "chunk texts found:", len(texts), "missing:", len(need - set(texts)), flush=True)
+rows, seen = [], set()
+for s in spans:
+    for kind, ids in (("cited", s["cited"]), ("attempted", s["attempted"])):
+        ch = [texts[i] for i in ids if texts.get(i)]
+        if not ch: continue
+        key = (kind, s["text"], tuple(ids))
+        if key in seen: continue
+        seen.add(key)
+        rows.append({"file": kind + ":" + s["time"][:10], "text": s["text"], "state": s["state"] if kind == "cited" else "attempted", "chunks": ch})
+json.dump(rows, open("/private/tmp/sc-dev/record/recprobe.json", "w"))
+import collections
+print("rows after de-duplication:", len(rows), collections.Counter(r["state"] for r in rows))

@@ -137,6 +137,51 @@ UI has nothing to open, reproducing R3-1-LIVE without needing the operator's own
 (§3's rule: mutants are authored at ACCEPTANCE, after the builder's fix; recording RED now is this
 session's obligation, not the mutant pass).
 
+## 2b. REOPENED 2026-10-13 — `24WALR-P3`: the §3 hole is no longer latent, it is measured dead on the glass
+
+**Recorded reason** (same precedent as §2a's own reopening, and `gates/ask-dispatch`'s `G-DISP-f`): §3's
+`24WALR-P1` hole named the shared `Retrieve{TopK: MaxLimit}` ceiling as latent, LOW-MED, "not reproduced
+live." `OPEN-FINDINGS.md` `24WALR-P3` (HIGH) now measures it live, twice, on deployed builds `9e46009ec`
+and `b7dd019df`: a `measured` answer's one citation resolves (via `/v1/ask`'s own ask-time resolver) to a
+real document, but that same chunk id never appears in `chunkDocIDs`'s map, because the live corpus is
+~43.8k chunks and `chunkDocIDs` only ever sees the lexically-first 1,000 of them — every worth-a-look row
+reads "no document to open." Confirmed by reading (`cmd/scd/worthalook.go`'s `chunkDocIDs`,
+`services/knowledge/store.go`'s `MaxLimit`/`retrieveCorpus`'s empty-text `ORDER BY c.id LIMIT ?` arm) and
+by execution (`/v1/library` returns exactly 1,000 rows sorting `000058…`–`05c836…`, the cited chunk sorts
+after). This is `24COND-GATELIVE-1`'s pattern again, SCALE rather than shape this time (`PROMPT-REVIEW.md`
+§4's own widened line, added for exactly this row): a gate exercised at fixture scale (one seeded chunk)
+is green while the live join silently drops a resolvable citation past the cap.
+
+**The property, stated without naming a fix mechanism (per §0's existing discipline):** `resolveWorthALookDocID`
+must resolve a citation's document regardless of how many chunks the corpus holds or where the cited
+chunk's id sorts among them — the RESOLVES half of §1's property has no corpus-size exception, the same
+reading `24WALR-P1` already gave it, now gated rather than merely recorded. (`24WALR-P1`'s own hole entry,
+§3, is superseded by this section for the live/measured half of its claim; the LOW-MED grading there was
+for a latent, un-reproduced case — this section gates the now-measured HIGH one.)
+
+### `//go:build gate` — `g_walr_d_scale_test.go`
+
+Same tier as `G-WALR-c` (§2a) and for the identical reason: the property under test is the resolver's own
+SCALE behaviour, not grounding quality, so the deterministic scripted-model/fixture-corpus composition
+needs no real Ollama. `24COND-GATELIVE-1`'s "never a fixture sized to dodge the cap" rule applies at full
+strength here — the seeded corpus must exceed `knowledge.MaxLimit` for real, in the REAL `corpus_chunk`
+table (direct SQL while the daemon holds the store file, same idiom G-WALR-c's `gcSeedCorpusChunk`
+established), never a hand-built response.
+
+| id | asserts |
+|---|---|
+| **G-WALR-d** | Seed the real `corpus_chunk` table with `knowledge.MaxLimit` (1,000) rows whose ids all sort LEXICALLY BEFORE `fixture-known-1`, plus `fixture-known-1` itself (`doc_id=fixture-doc-1`) — 1,001 total rows, so the cited chunk sorts strictly after the cap boundary `retrieveCorpus`'s `ORDER BY c.id LIMIT 1000` enforces. Ask a question the scripted model answers citing `fixture-known-1` (the same unconditional base claim `G-WALR-c` uses — unaffected by `corpus_chunk`'s size, since the ask-time funnel grounds against the separate in-memory `fixtureCorpus`, not the real table). The `/v1/worthalook` row for that record must still carry `doc_id=fixture-doc-1`. A resolver whose join is a capped bulk scan (`chunkDocIDs`) passes `G-WALR-a`/`G-WALR-c` (corpus far under the cap in both) and fails here, exactly because the citation this row needs is the 1,001st id in ascending order, one past what the scan ever sees. |
+
+**MEASURED (RED) at authoring, this session, against a real booted `SCD_BUILD_TAGS=gate` daemon from a
+clean clone**, before any fix exists: 1,000 filler rows (`filler-0000`…`filler-0999`, all sorting before
+`fixture-known-1` — "filler" and "fixture" share their first two characters, and `l`(0x6C) < `x`(0x78) at
+the third, so every filler id sorts first regardless of its numeric suffix) seeded alongside the
+`fixture-known-1`/`fixture-doc-1` row `G-WALR-c` already uses. The terminal `/v1/ask` answer cites
+`fixture-known-1` as `measured`, exactly as `G-WALR-c` measures with zero filler rows present. The
+subsequent `/v1/worthalook` row for that record carries `doc_id=""` — `chunkDocIDs`'s capped scan returns
+the 1,000 filler rows (all of which sort before the cap boundary) and never reaches `fixture-known-1`,
+reproducing `24WALR-P3` without the operator's own 43.8k-chunk corpus.
+
 ## 3. Holes (recorded)
 
 - **R3-1(b) — the UI navigation half** (open Library filtered+scrolled to the resolved document; a
@@ -176,7 +221,18 @@ the builder greens G-WALR-a/b, the reviewer writes at minimum:
 - **merged-shape** — add `chunk_id` to the WAL row (the wrong fix, §2) → `gates/L5.7`'s frozen G-L57-d
   reds; recorded here as a cross-unit tripwire, not duplicated as a new assertion.
 
-Until then, `mutants/` stays empty.
+(§2a's own `G-WALR-c` and this amendment's `G-WALR-d` were added after the above was written; `G-WALR-c`'s
+mutant, `g-walr-c-envelope-class-gate`, already exists in `mutants/` — the "stays empty" sentence above is
+stale prose from before that acceptance, left unedited per the frozen-gates discipline; not corrected here
+since nothing in this amendment depends on it.)
+
+**`G-WALR-d`'s own owed mutant (acceptance, not now):**
+
+- **scan-not-lookup** — once the builder's fix replaces the capped bulk scan with a targeted per-citation
+  lookup, a mutant that reverts to `chunkDocIDs`'s original `st.Retrieve(ctx, RetrieveQuery{TopK:
+  knowledge.MaxLimit})` bulk-scan join → `G-WALR-d` must go RED again (green-before) while `G-WALR-a`/
+  `G-WALR-c` (both far under the cap) stay green, proving the fix is the targeted lookup and not
+  something that happens to also pass at small scale.
 
 ## 5. Change log
 
@@ -184,3 +240,4 @@ Until then, `mutants/` stays empty.
 |---|---|---|
 | 2026-09-22 | Created. Gate-authored against `OPEN-FINDINGS.md` R3-1's wire half, before any fix exists (`TODO-L5.7-shell.md` ROUND 3 checklist unticked). Reviewer lane, per the standing L5.7-shell pin (`ops/conductor/ADDENDUM.md` §4, reaffirmed 2026-09-22): R3-1 ordered ahead of R3-2 within the pin. | Operator LIVE finding, dogfooding the deployed shell, 2026-09-22. |
 | 2026-09-22 | Accepted at `REVIEW-r194` (2/2 mutants RED). Added §3 hole recording the shared `Retrieve{TopK: MaxLimit}` ceiling. No gate, mutant, or assertion changed — the unit's own accepted property and its 2/2 mutant pass stand untouched; this is documentation only, the legitimate "gates frozen" exception for a hole the CONTRACT's own text did not anticipate at authoring time. | `24WALR-P1` (prover pass 190, LOW-MED, REVIEWER lane): the RESOLVES half's unconditional wording has an unstated corpus-scale exception this pass measured (traced, not driven at scale) — recording it here so a future reader does not read §1 as a promise with no boundary. |
+| 2026-10-13 | **§2b added. New arm `G-WALR-d` — the §3/`24WALR-P1` corpus-scale ceiling, now measured live (not latent) and gated, not merely recorded.** Measured RED at authoring (real booted `SCD_BUILD_TAGS=gate` daemon, clean clone, 1,000 filler rows + `fixture-known-1` seeded directly into the real `corpus_chunk` table): `chunkDocIDs`'s capped scan misses the cited chunk once the corpus exceeds `MaxLimit` and the citation sorts past it, reproducing `24WALR-P3` without the operator's own corpus. One mutant added to §4 (`scan-not-lookup`), owed at acceptance. No existing arm, fixture, hole or mutant changed or weakened — `G-WALR-a`/`b`/`c` are untouched. | `OPEN-FINDINGS.md` **`24WALR-P3`** (HIGH): the live, measured escalation of `24WALR-P1`'s own latent hole — worth-a-look links are dead on the glass at real corpus scale, an `L3.8` X4 prerequisite. Gated per the `24COND-GATELIVE-1` SCALE widening (`PROMPT-REVIEW.md` §4) and the pinned build order (`ops/conductor/ADDENDUM.md` §4: `24WALR-P3` first among the library-reads group). |

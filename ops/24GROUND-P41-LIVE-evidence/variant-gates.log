@@ -1,0 +1,50 @@
+== MAIN
+ok  	superconductor/gates/grounding-backend-parity	1.164s
+ok  	superconductor/gates/grounding-frame-precision	1.447s
+--- FAIL: TestGroundingPremiseConstruction (0.00s)
+FAIL
+FAIL	superconductor/gates/grounding-premise-construction	0.531s
+--- FAIL: TestGroundingContradictionWire (0.65s)
+FAIL
+FAIL	superconductor/gates/grounding-contradiction-wire	1.862s
+ok  	superconductor/gates/grounding-support	0.980s
+--- FAIL: TestGroundingFrameClass (9.90s)
+FAIL
+FAIL	superconductor/gates/grounding-frame-class	11.310s
+--- FAIL: TestGroundingProjection (10.08s)
+FAIL
+FAIL	superconductor/gates/grounding-projection	11.734s
+--- FAIL: TestGL38X10d_RefusalAccountingUnaffectedByComposition (7.33s)
+--- FAIL: TestGL38X10i_ComposerFailureFallsBackToSpanList (7.70s)
+FAIL
+FAIL	superconductor/gates/L3.8	148.633s
+FAIL
+== FRAME-ONLY
+ok  	superconductor/gates/grounding-backend-parity	1.117s
+--- FAIL: TestGroundingFramePrecision (0.73s)
+FAIL
+FAIL	superconductor/gates/grounding-frame-precision	1.206s
+--- FAIL: TestGroundingPremiseConstruction (0.00s)
+FAIL
+FAIL	superconductor/gates/grounding-premise-construction	0.703s
+--- FAIL: TestGroundingContradictionWire (0.69s)
+FAIL
+FAIL	superconductor/gates/grounding-contradiction-wire	1.631s
+ok  	superconductor/gates/grounding-support	1.180s
+--- FAIL: TestGroundingFrameClass (8.17s)
+FAIL
+FAIL	superconductor/gates/grounding-frame-class	9.708s
+--- FAIL: TestGroundingProjection (8.03s)
+FAIL
+FAIL	superconductor/gates/grounding-projection	9.313s
+--- FAIL: TestGL38X10d_RefusalAccountingUnaffectedByComposition (7.47s)
+--- FAIL: TestGL38X10i_ComposerFailureFallsBackToSpanList (7.71s)
+FAIL
+FAIL	superconductor/gates/L3.8	146.180s
+FAIL
+== FRAME-ONLY G-PCX detail
+    g_pcx_premise_construction_test.go:117: G-PCX-lex FAILED on 3/4 row(s):
+        not be refused solely because the ingester glued a heading, bullet marker or footnote marker
+        failing — a fix that admits everything cited from a chunk shaped like it, rather than
+--- FAIL: TestGroundingPremiseConstruction (0.00s)
+GATES-DONE

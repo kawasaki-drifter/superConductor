@@ -27,6 +27,7 @@
 # Compiled cmd binaries (go build -o scd / -o superd at repo root); never committed.
 /scd
 /superd
+/scd-entail
 
 # Swift app build artifacts (docs/05-REPO.md §3): swift run/build output; never committed.
 .build/

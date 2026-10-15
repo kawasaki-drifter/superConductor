@@ -37,8 +37,15 @@ reviewer-owned) is a separate, still-open HIGH — unrelated code path, not touc
   cannot reach history (the commit check refuses to land it) but it sits in the working tree and `go test` will
   compile a new `_test.go` in `gates/`. Deleting it would risk deleting output of a process that is not this session
   (`ops/24RETR-P20-evidence/` is being written by one right now). Needs an attribution mechanism to close.
-- **H3 — an already-dirty forbidden file that changes again is not restored** (only clean→dirty transitions). Same
-  reason: no pre-image of an uncommitted file. The commit check still refuses to land it.
+- **H3 — CLOSED 2026-10-13, `e2951aa09` (`24CONF-P44`/`G-RAIL-j`).** This hole stopped being hypothetical: it
+  destroyed a real uncommitted adjudicator ruling this session (`46243e2a8`). Fix: `pre()` now snapshots the
+  CONTENT of every path that is already dirty-and-forbidden-for-the-acting-role before the command runs
+  (`snapshot_protected_dirty`); `post()` compares current bytes against that snapshot independent of
+  dirty-set membership and restores on mismatch, regardless of whether the revert made the path MORE or
+  LESS different from HEAD. A permitted role reverting its own dirty draft is untouched — the snapshot is
+  only taken for paths the role may not write. `gates/conductor-rails/g_rail_j_dirty_revert_test.go`
+  (reviewer-authored) 3/3 green; full suite 31/31; citations/lineage/G0.9/tripwire all green. Mutant pass
+  owed at acceptance (reviewer lane) — not yet written for G-RAIL-j.
 - **H4 — `git commit -a` / `git add -A` now refuse while a frozen-evidence file is dirty in the tree** (today:
   `ops/24RETR-P20-evidence/judge-probe/{judge-results-olmo3-think-32b.jsonl,probe-olmo.log}`, modified by a non-lane
   process). Explicit `git add <paths>` works. Intended (CLAUDE.md: "add paths explicitly"), but it changes the

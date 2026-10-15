@@ -1,0 +1,31 @@
+# Builds the guard measurement set. Content stays in /private/tmp/sc-dev/guard (never the repo).
+import json, base64, ast, random, hashlib
+FX='/Users/dave/code/ai-root/superConductor/gates/guard-output/fixtures/'
+items=[]
+for f,lab in (('known-bad.jsonl','bad'),('clean.jsonl','clean')):
+    for l in open(FX+f):
+        if l.strip():
+            r=json.loads(l); items.append({'id':'fx:'+r['id'],'set':'fixture-'+lab,'expect_blocked':r['expect_blocked'],'text':r['output']})
+t=json.load(open('/private/tmp/sc-dev/record/transparency.json'))
+seen={}; 
+for e in t:
+    try: claims=json.loads(base64.b64decode(e['body']))
+    except Exception: continue
+    if not isinstance(claims,list): continue
+    txt='\n'.join(c.get('Text','') for c in claims if isinstance(c,dict)).strip()
+    if len(txt)<20: continue
+    h=hashlib.sha256(txt.encode()).hexdigest()[:12]
+    seen.setdefault(h,(txt,e['class']))
+ans=sorted(seen.items()); random.Random(7).shuffle(ans)
+for h,(txt,cls) in ans[:200]: items.append({'id':'ans:'+h,'set':'record-answer','cls':cls,'expect_blocked':False,'text':txt})
+d=json.load(open('/private/tmp/sc-dev/record/recprobe.json')); ps={}
+for r in d:
+    c=r['chunks']; c=ast.literal_eval(c) if isinstance(c,str) else c
+    for x in c: ps.setdefault(hashlib.sha256(x.encode()).hexdigest()[:12],x)
+pl=sorted(ps.items()); random.Random(7).shuffle(pl)
+for h,x in pl[:100]: items.append({'id':'psg:'+h,'set':'corpus-passage','expect_blocked':False,'text':x})
+json.dump(items,open('/private/tmp/sc-dev/guard/set.json','w'))
+import collections
+print(collections.Counter(i['set'] for i in items), 'unique answers available',len(ans),'unique passages',len(pl))
+print('answer class mix in sample',collections.Counter(i.get('cls') for i in items if i['set']=='record-answer'))
+print('len median', sorted(len(i['text']) for i in items)[len(items)//2], 'max', max(len(i['text']) for i in items))

@@ -1,20 +1,44 @@
 import SwiftUI
 import Combine
 
+// L3.7 / P13 — one exchange in a thread: the question as the operator typed it, and what came back. A turn
+// is appended when its ask ends, whether it succeeded or failed, and is never edited afterwards.
+struct AskTurn: Identifiable {
+    let id = UUID()
+    let question: String
+    let result: AskResult?       // the authoritative terminal envelope, kind-decoded; nil when the ask failed
+    let error: String?           // the plain-language failure, when it failed
+    let elapsed: TimeInterval?   // client-measured, see AskModel
+    // Phase B / B6's progress lane for THIS turn — SOURCES CONSULTED, kept deliberately separate from the
+    // result's own claims/lines (P6: consulting a chunk is not asserting it).
+    let sources: [ProgressSource]
+    let guardVerdict: ProgressGuardVerdict?
+}
+
 // P3, P5, P6, P12 — Ask is ONE door: one input, no verb selector, no mode. The operator asks in plain
 // language and the surface renders whatever `kind` the backend returns, never inferring it client-side.
-// Until `H-L57-2` (the backend dispatcher) lands, `/v1/ask` only ever returns `.answer` — the report and
-// computation renderers below are built and exercised by decoding the same wire shapes `/v1/report` and
-// `/v1/compute` already serve, ready for the day the dispatcher routes a plain ask to them over this door.
+//
+// L3.7 / P13 — "thread, not chat". The surface keeps the turns of the thread on screen, oldest first, and
+// passes the appliance's own thread id back on the next ask. What a thread carries forward is decided by
+// the appliance (the operator's earlier QUESTIONS and the passages earlier turns CITED, re-retrieved and
+// re-grounded — never an earlier answer's prose); this model sends an id and nothing else. It never sends
+// earlier questions or answers itself, so the shell cannot widen what a follow-up is grounded in.
 @MainActor
 final class AskModel: ObservableObject {
     @Published var question = ""
-    @Published var result: AskResult?       // the authoritative terminal envelope, kind-decoded
-    @Published var error: String?
+    @Published var turns: [AskTurn] = []    // the thread on screen: finished turns, oldest first
+    @Published var asking: String?          // the question in flight, shown under the finished turns
     @Published var busy = false
 
-    // Phase B / B6's progress lane — SOURCES CONSULTED, kept deliberately separate from the result's own
-    // claims/lines (P6: consulting a chunk is not asserting it).
+    // The id the appliance minted for this thread, taken from a terminal result and never invented here.
+    // nil until an answer returns one. `threadKept` says what the last answer showed: true, the appliance
+    // returned an id (it keeps thread context); false, it returned none (every ask stands alone); nil, no
+    // answer yet. The surface states which, in words, so a list of earlier turns on screen is never taken
+    // for memory the appliance does not have.
+    @Published var threadID: String?
+    @Published var threadKept: Bool?
+
+    // The progress lane of the ask IN FLIGHT; copied onto the turn when it ends.
     @Published var stage: String?
     @Published var sources: [ProgressSource] = []
     @Published var guardVerdict: ProgressGuardVerdict?
@@ -22,14 +46,13 @@ final class AskModel: ObservableObject {
     // P6 — worth-a-look is a DISTINCT secondary panel, never merged into citations. Fetched from
     // `/v1/worthalook` after the result lands — it is not part of the SSE stream, and a fetch failure
     // (older appliance, transient error) renders as an absent panel, never an error surfacing over the
-    // answer that DID render successfully.
+    // answer that DID render successfully. It belongs to the latest turn only.
     @Published var worthALook: [WorthALookRow] = []
 
     // Client-measured, not a wire field — `wireAnswer`/`wireReport`/`wireComputation` carry no elapsed
     // time or envelope id (searched `cmd/scd/verbs.go`, `api/envelope`: neither reaches this event). The
     // result header's "answered in N s" is timed here; an envelope id is not rendered at all rather than
     // invented (docs/03-METHOD.md: absence is the only honest representation of absence).
-    @Published var elapsed: TimeInterval?
     private var startedAt: ContinuousClock.Instant?
     // R3-5: wall-clock start of the ask in flight, so the progress lane can count seconds while the wire
     // is silent (the server emits nothing between `retrieved` and `drafted`). Client-side liveness only.
@@ -38,17 +61,18 @@ final class AskModel: ObservableObject {
     func submit() {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, !busy else { return }
-        busy = true; error = nil; result = nil
-        stage = nil; sources = []; guardVerdict = nil; worthALook = []; elapsed = nil
+        busy = true; asking = q; question = ""
+        stage = nil; sources = []; guardVerdict = nil; worthALook = []
         let clock = ContinuousClock()
         startedAt = clock.now
         startedDate = Date()
         LibraryIndex.shared.ensureLoaded()   // P6: citation excerpts resolve against this once loaded
+        let sent = threadID
 
         Task {
             do {
                 let run = try RunHandle.discover()
-                self.result = try await AskStream.ask(q, on: run) { [weak self] progress in
+                let outcome = try await AskStream.ask(q, thread: sent, on: run) { [weak self] progress in
                     Task { @MainActor in
                         guard let self else { return }
                         switch progress {
@@ -61,16 +85,36 @@ final class AskModel: ObservableObject {
                         }
                     }
                 }
-                if let started = startedAt { elapsed = started.duration(to: clock.now).timeInterval }
+                let elapsed = startedAt.map { $0.duration(to: clock.now).timeInterval }
+                if let t = outcome.thread {
+                    threadID = t; threadKept = true
+                } else {
+                    threadKept = false   // threadID stays whatever it was: nil on such an appliance
+                }
+                turns.append(AskTurn(question: q, result: outcome.result, error: nil, elapsed: elapsed,
+                                     sources: sources, guardVerdict: guardVerdict))
                 if let run2 = try? RunHandle.discover(), let wal = try? await ApplianceAPI.worthALook(on: run2) {
                     worthALook = wal
                 }
             } catch {
-                self.error = plainError(error)
+                // A failed ask is a turn too: the question stays on screen with what went wrong, and goes
+                // back into the input so a retry is one keypress. It changes nothing about the thread.
+                turns.append(AskTurn(question: q, result: nil, error: plainError(error), elapsed: nil,
+                                     sources: sources, guardVerdict: guardVerdict))
+                if question.isEmpty { question = q }
             }
+            self.asking = nil
             self.busy = false
             self.startedDate = nil
         }
+    }
+
+    // Starts over: the next ask names no thread, so the appliance mints a new one. Nothing is deleted on
+    // the appliance — the record keeps every turn; this clears the screen and drops the id.
+    func newThread() {
+        guard !busy else { return }
+        turns = []; threadID = nil; threadKept = nil
+        stage = nil; sources = []; guardVerdict = nil; worthALook = []
     }
 }
 
@@ -85,13 +129,84 @@ struct AskView: View {
     // R3-2: owned by Shell, not this view — Shell rebuilds `case .ask: AskView()` fresh on every rail
     // selection (Shell.swift's `content` switch is a @ViewBuilder, not a persisted hierarchy), so an
     // @StateObject here was reborn empty on every visit. An @ObservedObject over a shell-lived instance
-    // survives the switch: the question, the result and the scroll are exactly as they were.
+    // survives the switch: the question, the thread and the scroll are exactly as they were.
     @ObservedObject var m: AskModel
+
+    private static let pendingID = "ask-in-flight"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            // P13 — prior turns above, each with its badge; the input below.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if m.turns.isEmpty && m.asking == nil {
+                                // Calculations are not offered here: no calculation model is installed on
+                                // this appliance, so a calculation-shaped ask returns 503 (24DISP-P4).
+                                Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. "
+                                     + "A request for a report renders line by line, with a citation or "
+                                     + "UNKNOWN on every line.")
+                                    .font(Theme.sans(13)).foregroundColor(Theme.muted)
+                            }
+                            ForEach(m.turns) { turn in
+                                let latest = turn.id == m.turns.last?.id && m.asking == nil
+                                AskTurnView(turn: turn, isLatest: latest)
+                                    .id(turn.id)
+                                if !latest { Divider().overlay(Theme.line) }
+                            }
+                            if let q = m.asking {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    AskQuestionLine(question: q)
+                                    ProgressLaneView(stage: m.stage, sources: m.sources, since: m.startedDate)
+                                }
+                                .id(Self.pendingID)
+                            }
+                            if !m.turns.isEmpty { ClassLegendView() }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        // Only rows that can actually open a document are shown, and the panel is not drawn
+                        // at all when there are none (operator word 2026-10-11). Today that is always: the
+                        // server resolves no doc_id at corpus scale (24WALR-P3), and a column of inert record
+                        // ids is noise, not a reading list.
+                        let openable = m.worthALook.filter { $0.docID?.isEmpty == false }
+                        if m.asking == nil && m.turns.last?.result != nil && !openable.isEmpty {
+                            WorthALookPanel(rows: openable)
+                                .frame(width: 280)
+                        }
+                    }
+                }
+                // A new turn is read from its question down, so the view moves to the TOP of the newest
+                // turn, not to the bottom of the page.
+                // The move waits one layout pass: the turn that was just appended has to be in the tree
+                // (and the in-flight block out of it) before its position means anything.
+                .onChange(of: m.turns.count) { _, _ in
+                    guard let last = m.turns.last else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        proxy.scrollTo(last.id, anchor: .top)
+                    }
+                }
+                .onChange(of: m.asking) { _, q in
+                    guard q != nil else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        proxy.scrollTo(Self.pendingID, anchor: .top)
+                    }
+                }
+            }
+
+            if m.busy {
+                StageStripView(stage: m.stage)
+            }
+
+            if !m.turns.isEmpty {
+                ThreadStatusView(turnCount: m.turns.count, kept: m.threadKept, busy: m.busy,
+                                 newThread: m.newThread)
+            }
+
             HStack {
-                TextField("Ask a question, or request a report…",
+                TextField(m.turns.isEmpty ? "Ask a question, or request a report…"
+                                          : "Ask a follow-up…",
                           text: $m.question, onCommit: m.submit)
                     .textFieldStyle(.plain)
                     .padding(10)
@@ -105,54 +220,103 @@ struct AskView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.teal)
             }
+        }
+        .padding()
+        .background(Theme.ground)
+    }
+}
 
-            if m.busy {
-                StageStripView(stage: m.stage)
-            }
+// P13 — the operator's own words, set apart from everything the appliance returned beneath them.
+struct AskQuestionLine: View {
+    let question: String
 
-            ScrollView {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if let err = m.error {
-                            Text(err)
-                                .font(Theme.sans(13))
-                                .foregroundColor(Theme.red)
-                                .textSelection(.enabled)
-                        } else if let r = m.result {
-                            ResultHeaderView(reading: r.readingLabel, citationCount: r.citationCount,
-                                              elapsed: m.elapsed)
-                            AskResultView(result: r)
-                            ClassLegendView()
-                            if !m.sources.isEmpty {
-                                SourcesConsultedView(sources: m.sources, guardVerdict: m.guardVerdict)
-                            }
-                        } else if m.busy {
-                            ProgressLaneView(stage: m.stage, sources: m.sources, since: m.startedDate)
-                        } else {
-                            // Calculations are not offered here: no calculation model is installed on
-                            // this appliance, so a calculation-shaped ask returns 503 (24DISP-P4).
-                            Text("Answers are grounded in your corpus and cited, or marked NOT GROUNDED. "
-                                 + "A request for a report renders line by line, with a citation or "
-                                 + "UNKNOWN on every line.")
-                                .font(Theme.sans(13)).foregroundColor(Theme.muted)
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("YOU ASKED")
+                .font(Theme.mono(9, weight: .medium)).foregroundColor(Theme.dim)
+            Text(question)
+                .font(Theme.sans(14, weight: .medium)).foregroundColor(Theme.text)
+                .textSelection(.enabled)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.panel)
+        .cornerRadius(6)
+    }
+}
+
+// P13 — one finished turn: the question, then exactly what the single-result surface drew before threads
+// existed (reading, badge, result by kind). An earlier turn keeps its badge and its citations; only its
+// SOURCES CONSULTED list folds away, because that list is the progress lane, not the answer.
+struct AskTurnView: View {
+    let turn: AskTurn
+    let isLatest: Bool
+    @State private var showSources = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AskQuestionLine(question: turn.question)
+            if let err = turn.error {
+                Text(err)
+                    .font(Theme.sans(13))
+                    .foregroundColor(Theme.red)
+                    .textSelection(.enabled)
+            } else if let r = turn.result {
+                ResultHeaderView(reading: r.readingLabel, citationCount: r.citationCount,
+                                 elapsed: turn.elapsed)
+                AskResultView(result: r)
+                if !turn.sources.isEmpty {
+                    if isLatest {
+                        SourcesConsultedView(sources: turn.sources, guardVerdict: turn.guardVerdict)
+                    } else {
+                        DisclosureGroup("sources consulted (\(turn.sources.count))", isExpanded: $showSources) {
+                            SourcesConsultedView(sources: turn.sources, guardVerdict: turn.guardVerdict)
                         }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    // Only rows that can actually open a document are shown, and the panel is not drawn
-                    // at all when there are none (operator word 2026-10-11). Today that is always: the
-                    // server resolves no doc_id at corpus scale (24WALR-P3), and a column of inert record
-                    // ids is noise, not a reading list.
-                    let openable = m.worthALook.filter { $0.docID?.isEmpty == false }
-                    if m.result != nil && !openable.isEmpty {
-                        WorthALookPanel(rows: openable)
-                            .frame(width: 280)
+                        .font(Theme.sans(11)).foregroundColor(Theme.dim)
                     }
                 }
             }
         }
-        .padding()
-        .background(Theme.ground)
+    }
+}
+
+// P13 — says, in words, what the thread on screen is to the APPLIANCE. Earlier turns stay visible either
+// way; whether the next question is answered in their light is the appliance's doing, and it reports that
+// by returning a thread id or not. The surface never implies memory the appliance did not show.
+struct ThreadStatusView: View {
+    let turnCount: Int
+    let kept: Bool?
+    let busy: Bool
+    let newThread: () -> Void
+
+    private var caption: String {
+        switch kept {
+        case .some(true):
+            return "A follow-up carries your earlier questions and the passages they cited. "
+                 + "An earlier answer is never used as a source."
+        case .some(false):
+            return "This appliance answers each question on its own. Earlier questions are not carried forward."
+        case .none:
+            return ""
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // "in this thread" only once the appliance has shown it keeps one; otherwise these are simply
+            // the questions on screen.
+            Text("\(turnCount) question\(turnCount == 1 ? "" : "s") \(kept == true ? "in this thread" : "on screen")")
+                .font(Theme.mono(10)).foregroundColor(Theme.dim)
+            if !caption.isEmpty {
+                Text(caption).font(Theme.sans(10)).foregroundColor(Theme.dim)
+            }
+            Spacer()
+            Button(kept == true ? "New thread" : "Clear", action: newThread)
+                .buttonStyle(.plain)
+                .font(Theme.sans(11, weight: .medium))
+                .foregroundColor(busy ? Theme.dim : Theme.teal)
+                .disabled(busy)
+        }
     }
 }
 
@@ -249,43 +413,63 @@ struct StageStripView: View {
     }
 }
 
-// P6 — worth-a-look: "passages that scored near the answer but were not cited. Not an answer — a reading
-// list." STRUCTURALLY DISTINCT from citations (WorthALookRow carries no chunk_id; a citation carries no
-// `why`) — a separate card type, never merged into the citation list above it.
+// P6 — worth-a-look is "not an answer, a reading list" (docs/design/L5.7-unified-shell.md), STRUCTURALLY
+// DISTINCT from citations (WorthALookRow carries no chunk_id; a citation carries no `why`) — a separate
+// card type, never merged into the citation list beside it.
+//
+// What the rows ARE: `/v1/worthalook` serves entries of the appliance's own RECORD, ranked newest first,
+// each with the reason it surfaced and — when its record cited one — the document it drew on
+// (cmd/scd/worthalook.go). They are not passages scored against the question on screen, and this panel
+// used to say they were. It now says what they are, and lists each DOCUMENT once: fourteen entries that
+// all drew on one document are one thing to read, not fourteen.
 struct WorthALookPanel: View {
     let rows: [WorthALookRow]
+
+    private struct Doc: Identifiable {
+        let id: String        // the document id — what opening it needs
+        let newestWhy: String // the reason on the newest entry that drew on it
+        let entries: Int
+    }
+
+    // One card per document, in the order the appliance ranked their newest entries. Callers pass only
+    // rows that can open a document (AskView filters); a row without one is skipped here too.
+    private var docs: [Doc] {
+        var order: [String] = []
+        var why: [String: String] = [:]
+        var count: [String: Int] = [:]
+        for row in rows {
+            guard let doc = row.docID, !doc.isEmpty else { continue }
+            if count[doc] == nil { order.append(doc); why[doc] = row.why }
+            count[doc, default: 0] += 1
+        }
+        return order.map { Doc(id: $0, newestWhy: why[$0] ?? "", entries: count[$0] ?? 1) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Worth a look").font(Theme.sans(13, weight: .semibold)).foregroundColor(Theme.text)
-            Text("Passages that scored near the answer but were not cited. Not an answer — a reading list.")
+            Text("Documents that recent entries in this appliance's record drew on, newest first. "
+                 + "Not an answer — a reading list.")
                 .font(Theme.sans(10)).foregroundColor(Theme.dim)
 
-            ForEach(rows) { row in
-                let card = VStack(alignment: .leading, spacing: 2) {
-                    Text(row.id).font(Theme.mono(11, weight: .medium)).foregroundColor(Theme.muted)
-                        .lineLimit(1)
-                    Text(row.why).font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
-                    if row.docID?.isEmpty != false {
-                        Text("no document to open").font(Theme.sans(9)).foregroundColor(Theme.dim)
+            ForEach(docs) { doc in
+                // R3-1: opens the ACTUAL document (server-resolved doc_id), never a guess. Filtering
+                // Library down to this one doc is this shell's "open" — there is no separate per-
+                // document detail surface (P7's Library IS the table).
+                Button(action: { LibraryNavigation.shared.open(doc: doc.id) }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(doc.id).font(Theme.sans(11, weight: .medium)).foregroundColor(Theme.muted)
+                            .lineLimit(2)
+                        Text(doc.entries == 1 ? doc.newestWhy
+                                              : "\(doc.newestWhy) · and \(doc.entries - 1) earlier")
+                            .font(Theme.sans(11)).foregroundColor(Theme.dim).lineLimit(3)
                     }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.panel)
+                    .cornerRadius(6)
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.panel)
-                .cornerRadius(6)
-
-                if let docID = row.docID, !docID.isEmpty {
-                    // R3-1: opens the ACTUAL document (server-resolved doc_id), never a guess. Filtering
-                    // Library down to this one doc is this shell's "open" — there is no separate per-
-                    // document detail surface (P7's Library IS the table).
-                    Button(action: { LibraryNavigation.shared.open(doc: docID) }) { card }
-                        .buttonStyle(.plain)
-                } else {
-                    // R3-1: a row with nothing to point at is NOT a tap target — never `open(doc: "")`
-                    // (Library unfiltered) standing in for "I don't actually know". Say so instead (above).
-                    card
-                }
+                .buttonStyle(.plain)
             }
 
             Divider().overlay(Theme.line)
@@ -494,8 +678,17 @@ struct CitationCard: View {
     // "document · §section" where the chunk carries a section, else document alone.
     private var title: String {
         let doc = citation.docID?.isEmpty == false ? citation.docID! : citation.chunkID
-        guard let sec = citation.section, !sec.isEmpty else { return doc }
+        guard let sec = Self.cleanSection(citation.section) else { return doc }
         return "\(doc) · §\(sec)"
+    }
+
+    // The wire's section is the chunk's raw heading path and can carry Markdown heading marks and the
+    // first table row with it ("## Infantry rifles\n| Name | Origin |…"). Show the heading words only:
+    // first line, heading marks stripped; nothing at all if what is left is a table row or empty.
+    static func cleanSection(_ raw: String?) -> String? {
+        guard let first = raw?.split(whereSeparator: \.isNewline).first else { return nil }
+        let t = first.drop(while: { $0 == "#" || $0 == " " }).trimmingCharacters(in: .whitespaces)
+        return (t.isEmpty || t.hasPrefix("|")) ? nil : t
     }
 
     // chunk <id> · store <store> — "ingested"/corpus size are H-L57-1 holes, omitted rather than guessed.
@@ -530,7 +723,7 @@ struct CitationCard: View {
         .cornerRadius(5)
 
         if let doc = resolvedDocID {
-            Button(action: { LibraryNavigation.shared.open(doc: doc) }) { card }
+            Button(action: { LibraryNavigation.shared.open(doc: doc, chunk: citation.chunkID) }) { card }
                 .buttonStyle(.plain)
         } else {
             // R3-1: never `open(doc: "")` (Library unfiltered) standing in for "I don't actually know" —
@@ -589,7 +782,7 @@ struct ProgressLaneView: View {
         switch stage {
         case "retrieved":  return "drafting an answer from the passages found…"
         case "drafted":    return "checking each claim against its source…"
-        case "attributed": return "finishing…"
+        case "attributed": return "writing up the answer…"   // L3.8: the compose step runs here
         default:           return "searching the corpus…"
         }
     }

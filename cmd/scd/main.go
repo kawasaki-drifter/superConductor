@@ -27,6 +27,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -81,6 +84,11 @@ type server struct {
 	// router (verbs_prod.go) is a SEPARATE manifest, so the roster's entry name is the operator-facing
 	// loadout name, not the ollama tag that path pins for provenance.
 	loadout atomic.Pointer[router.Manifest]
+	// engine and guardModel are set once by wireVerbs, before serving, and read only by handleInventory:
+	// the ONE artefact binding (so the inventory asks the engine that answers the verbs, through the
+	// binding's own client) and the guard tag actually in use. Both zero on an unprovisioned box.
+	engine     *inference.ArtefactBinding
+	guardModel string
 	// reopenStore installs a freshly-ingested staging corpus as the served store (Q2). Set once in main
 	// to the sealed or unsealed reopen: unsealed opens the ingestion-written file directly; sealed
 	// re-seals it into the mission's at-rest store and shreds the plaintext staging. It never gives the
@@ -153,6 +161,24 @@ type server struct {
 	// IT IS SET ONCE AT BOOT AND NEVER WRITTEN AGAIN: which kind of store this box serves is decided before
 	// anything is served, so unlike `store` and `recordFault` it does not swap under a provision/ingest.
 	recordRepairStore string
+	// custody is the EXACT mechanism `main`'s boot branch chose for this process's store — one of
+	// "se", "pbkdf2", "unsealed" — read by handlePosture (H-L57-1 P2, gates/posture CONTRACT.md). Set
+	// ONCE at boot from the SAME branch that decided `recordRepairStore` (never derived separately,
+	// which is how a second vocabulary could drift from the first) and never written again: which
+	// custody this process holds is decided before anything is served, same as recordRepairStore.
+	custody string
+	// missionID is the EXACT `-mission-id` value this process sealed/opened under, or "" on the cold
+	// (unsealed) branch — `knowledge.Open` never consults `-mission-id`, so no mission is open in any
+	// sense the flag's "default" sentinel could honestly stand in for (gates/posture CONTRACT.md "What
+	// the server can actually attest today" §Mission id). Set once at boot, same seam as `custody`.
+	missionID string
+	// darkAcknowledged is the PERSISTED fact that POST /v1/provision/dark has been acknowledged
+	// (docs/02 L5.5, H-L57-1 P9's post-dark readback) — read by handlePosture as network=="dark", vs
+	// "unknown" before any dark call. It is a fact the server HOLDS, not a value echoed only to the
+	// triggering request (gates/posture G-POST-dark-readback). "online" is never a reachable value:
+	// handleProvisionDark's own doc comment states this appliance never touches, severs, blocks, or
+	// probes the network, so nothing can ever honestly measure it.
+	darkAcknowledged atomic.Bool
 	// recordFault carries the reason the SERVED store's record does not attest, or nil when it does
 	// (OPEN-FINDINGS 24REC-P5). It is written by attestRecord at every seam where a store BECOMES the
 	// served store, and read by recordBacked. Behind an atomic pointer for the same reason `store` is: a
@@ -736,6 +762,10 @@ func main() {
 	// below establishes that this mission is unsealed (24REC-P15; see the server field's own comment for
 	// why a sealed mission gets no command rather than one that cannot work).
 	recordRepairStore := ""
+	// custody/bootMissionID are handlePosture's own fields (gates/posture), set by the SAME branch
+	// below that decides recordRepairStore — one vocabulary, not two independently-derived ones.
+	custody := ""
+	bootMissionID := ""
 	storePath := filepath.Join(*runDir, "store.db")
 
 	// THE SINGLE-INSTANCE STORE LOCK (hardening arc STEP 1, the open HIGH; 24RETR-P5's own corruption
@@ -818,6 +848,14 @@ func main() {
 			log.Fatalf("scd: provision sealed store (mission %q): %v", *missionID, perr)
 		}
 		log.Printf("scd: mission %q provisioned — store SEALED at rest (24WIRE-P1)", *missionID)
+		// handlePosture's own vocabulary (gates/posture CONTRACT.md): named from effectiveSECustody,
+		// the SAME decision that chose the sealing mechanism above — never re-derived.
+		if effectiveSECustody {
+			custody = "se"
+		} else {
+			custody = "pbkdf2"
+		}
+		bootMissionID = *missionID
 		// 🚨 AND THE SEAL'S VERDICT IS NOT DISCARDED (OPEN-FINDINGS 24SPILL-P39, gates/seal-space §2 P2 and
 		// §3.5). This was `defer func() { _ = sealed.Close() }()`, and that one underscore was the whole
 		// delivery: SealedStore.Close is where the mission is sealed, shredded and torn down, and its joined
@@ -834,6 +872,9 @@ func main() {
 		}
 		log.Printf("scd: no mission key — honest COLD state (unsealed store; supply -mission-key-file to seal, 24WIRE-P1)")
 		defer func() { _ = store.Close() }()
+		// handlePosture's own vocabulary: the cold branch's custody, and no mission is open in any
+		// sense -mission-id's "default" sentinel could stand in for (gates/posture CONTRACT.md).
+		custody = "unsealed"
 		// AND ON THIS BOX THE RECORD REPAIR IS PERFORMABLE, SO THE REFUSALS BELOW MAY HAND IT OVER
 		// (24REC-P15, gates/record-fault-performable-act). It is set HERE — inside the branch that decided
 		// what kind of store this is — rather than derived later from `sealed == nil`, so that the fact the
@@ -851,9 +892,22 @@ func main() {
 		log.Fatalf("scd: writing token: %v", err)
 	}
 
-	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore}
+	s := &server{reg: reg, token: token, provisionStagingDir: *provisionStagingDir, loadoutPath: *loadoutFile, runDir: *runDir, recordRepairStore: recordRepairStore, custody: custody, missionID: bootMissionID}
 	s.store.Store(store)                // the cold served store, swappable by a provision/ingest reopen (Q2). MISSION-ONLY.
-	s.loadout.Store(&router.Manifest{}) // empty cold roster until a provision/refresh reopens it (Q2)
+	s.loadout.Store(&router.Manifest{}) // honest empty roster for an unprovisioned box (24ROSTER-P1 G-ROST-b)
+	// 24ROSTER-P1 (G-ROST-a): a box booted with SC_LOADOUT already routes every /v1/ask through that
+	// loadout (wireVerbs/wireCompute read the same env var) — the roster DISPLAY must reflect it from the
+	// first request too, not only after a later /v1/provision/refresh (Q2) reopens it. Reuses the exact
+	// validated-manifest/read seam provision_refresh_dark.go already owns (rosterManifestFromLoadout)
+	// rather than re-deriving the parse; a malformed SC_LOADOUT is left to wireVerbs's own log.Fatalf,
+	// so this never diverges from the routing boot path's own failure action (CONTRACT.md Holes).
+	if loadoutPath := os.Getenv("SC_LOADOUT"); loadoutPath != "" {
+		if served, lerr := rosterManifestFromLoadout(loadoutPath); lerr == nil {
+			s.loadout.Store(&served)
+		} else {
+			log.Printf("scd: SC_LOADOUT=%s set but could not populate served roster at boot: %v", loadoutPath, lerr)
+		}
+	}
 
 	// The appliance's own documentation (docs/00 §6, self-knowledge corpus arc, step 2). A SEPARATE,
 	// plain (non-atomic) store — never provisioned, never reopened, never a zeroize half (self_knowledge.go).
@@ -1130,7 +1184,14 @@ func main() {
 	// The authenticated product surface (docs/07 §2: every read but /v1/status requires the token).
 	mux.HandleFunc("/v1/wire", s.product(s.handleWire))
 	mux.HandleFunc("/v1/roster", requireMethod(http.MethodGet, s.product(s.handleRoster)))
+	// What this appliance is running: models with their recorded provenance, and component versions
+	// (inventory.go). Read-only, GET only, token required like every other product read.
+	mux.HandleFunc("/v1/inventory", requireMethod(http.MethodGet, s.product(s.handleInventory)))
 	mux.HandleFunc("/v1/library", requireMethod(http.MethodGet, s.product(s.handleLibrary)))
+	// /v1/posture (H-L57-1 P2/P9, gates/posture): the rail/strip's custody-network-mission-id read-model.
+	// Behind the token like every read but /v1/status (docs/07 §3: "custody posture and a mission id do
+	// not belong on an unauthenticated route") — NO liveness carve-out.
+	mux.HandleFunc("/v1/posture", requireMethod(http.MethodGet, s.product(s.handlePosture)))
 	// The two surfaces DRAWN FROM THE RECORD are behind recordBacked as well as the token (24REC-P5): a
 	// record that does not attest is not served as fact. /v1/roster and /v1/library above are not — they
 	// read the loadout and the corpus, and an operator diagnosing a tampered box still needs them.
@@ -1365,9 +1426,39 @@ type libraryRow struct {
 	// new). "The operator gets the section that entails the claim AND the row that matched" — this is
 	// the row; a client that wants the section reads this field rather than needing a second lookup.
 	ParentText string `json:"parent_text,omitempty"`
+	// LocStart surfaces Chunk.Locator.Start (R3-4, docs/07 §3) — already computed on every Retrieve
+	// call; ascending (loc_start, id) within one doc_id is that document's true store order. Added
+	// for `24LIB-P1` (gates/library-scoped-reads `G-LSR-a`), which needs it to assert page ordering on
+	// the scoped read below; carried on every row (bare and scoped alike) since it costs nothing new
+	// to compute and docs/07 does not scope it to the query-param reads.
+	LocStart int `json:"loc_start"`
+	// Classification surfaces knowledge.Chunk.Classification (L2.7, gates/L2.7/CONTRACT.md §4/§6):
+	// read-only — there is no verb anywhere that writes it (C5). "" for a chunk from a store whose
+	// corpus_chunk predates the column.
+	Classification string `json:"classification"`
+}
+
+// libraryDocRow is one row of the library's document view (`GET /v1/library?view=documents`, LSR-2,
+// docs/07 §8 rev 2): a document's identity, which store it lives in, and its TRUE total chunk count —
+// never a MaxLimit-capped sample's count (`24LIB-P1`).
+type libraryDocRow struct {
+	DocID  string `json:"doc_id"`
+	Store  string `json:"store"`
+	Chunks int    `json:"chunks"`
+	// Classification surfaces knowledge.DocSummary.Classification (L2.7, gates/L2.7/CONTRACT.md §4/§6).
+	Classification string `json:"classification"`
 }
 
 func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if q.Get("view") == "documents" {
+		s.handleLibraryDocuments(w, r)
+		return
+	}
+	if docID := q.Get("doc_id"); docID != "" {
+		s.handleLibraryDocScoped(w, r, docID)
+		return
+	}
 	// BOTH (self-knowledge corpus arc, step 2): the library lists every chunk this box could ground an
 	// answer against, mission and appliance alike, tagged so neither is mistaken for the other.
 	chunks, err := s.store.Load().Retrieve(r.Context(), knowledge.RetrieveQuery{TopK: knowledge.MaxLimit})
@@ -1392,11 +1483,122 @@ func (s *server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, rows)
 }
 
+// handleLibraryDocScoped serves `GET /v1/library?doc_id=`, LSR-1 (`24LIB-P1`,
+// gates/library-scoped-reads `G-LSR-a`): every one of the named document's rows, ascending
+// (loc_start, id), never a filter over the bare route's own MaxLimit-capped scan (CONTRACT §1's own
+// named failure mode — that scan can miss the document entirely).
+func (s *server) handleLibraryDocScoped(w http.ResponseWriter, r *http.Request, docID string) {
+	afterLoc, afterID, hasAfter, perr := parseLibraryChunkCursor(r.URL.Query().Get("after"))
+	if perr != nil {
+		http.Error(w, perr.Error(), http.StatusBadRequest)
+		return
+	}
+	q := knowledge.DocQuery{DocID: docID, Limit: knowledge.MaxLimit, HasAfter: hasAfter, AfterLocStart: afterLoc, AfterID: afterID}
+
+	rows := []libraryRow{} // non-nil → an unknown doc_id serves `[]`, not `null` (CONTRACT §1)
+	chunks, err := s.store.Load().RetrieveDoc(r.Context(), q)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for _, c := range chunks {
+		rows = append(rows, libraryRowOf(c, storeMission))
+	}
+	if s.selfStore != nil {
+		selfChunks, serr := s.selfStore.RetrieveDoc(r.Context(), q)
+		if serr != nil {
+			http.Error(w, serr.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, c := range selfChunks {
+			rows = append(rows, libraryRowOf(c, storeAppliance))
+		}
+	}
+	writeJSON(w, rows)
+}
+
+// handleLibraryDocuments serves `GET /v1/library?view=documents`, LSR-2 (`24LIB-P1`,
+// gates/library-scoped-reads `G-LSR-b`/`G-LSR-c`): one row per onboard document with its TRUE chunk
+// count, ascending by (store, doc_id) — "store" is assigned here, mission then appliance, exactly as
+// the bare route's own BOTH merge does, since it is not a column DocumentSummaries' SQL can see.
+func (s *server) handleLibraryDocuments(w http.ResponseWriter, r *http.Request) {
+	afterStore, afterDocID, hasAfter, perr := parseLibraryDocCursor(r.URL.Query().Get("after"))
+	if perr != nil {
+		http.Error(w, perr.Error(), http.StatusBadRequest)
+		return
+	}
+
+	rows := []libraryDocRow{} // non-nil → an unprovisioned corpus serves `[]`, not `null`
+	summaries, err := s.store.Load().DocumentSummaries(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for _, d := range summaries {
+		rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeMission, Chunks: d.Chunks, Classification: d.Classification})
+	}
+	if s.selfStore != nil {
+		selfSummaries, serr := s.selfStore.DocumentSummaries(r.Context())
+		if serr != nil {
+			http.Error(w, serr.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, d := range selfSummaries {
+			rows = append(rows, libraryDocRow{DocID: d.DocID, Store: storeAppliance, Chunks: d.Chunks, Classification: d.Classification})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Store != rows[j].Store {
+			return rows[i].Store < rows[j].Store
+		}
+		return rows[i].DocID < rows[j].DocID
+	})
+	if hasAfter {
+		cut := 0
+		for cut < len(rows) && !((rows[cut].Store > afterStore) || (rows[cut].Store == afterStore && rows[cut].DocID > afterDocID)) {
+			cut++
+		}
+		rows = rows[cut:]
+	}
+	if len(rows) > knowledge.MaxLimit {
+		rows = rows[:knowledge.MaxLimit]
+	}
+	writeJSON(w, rows)
+}
+
+// parseLibraryChunkCursor parses LSR-1's `&after=<loc_start>,<id>` cursor. Empty string means no cursor.
+func parseLibraryChunkCursor(raw string) (locStart int, id string, ok bool, err error) {
+	if raw == "" {
+		return 0, "", false, nil
+	}
+	locStartStr, idStr, found := strings.Cut(raw, ",")
+	if !found {
+		return 0, "", false, fmt.Errorf("invalid after cursor %q: want <loc_start>,<id>", raw)
+	}
+	n, perr := strconv.Atoi(locStartStr)
+	if perr != nil {
+		return 0, "", false, fmt.Errorf("invalid after cursor %q: loc_start must be an integer: %v", raw, perr)
+	}
+	return n, idStr, true, nil
+}
+
+// parseLibraryDocCursor parses LSR-2's `&after=<store>,<doc_id>` cursor. Empty string means no cursor.
+func parseLibraryDocCursor(raw string) (store, docID string, ok bool, err error) {
+	if raw == "" {
+		return "", "", false, nil
+	}
+	store, docID, found := strings.Cut(raw, ",")
+	if !found {
+		return "", "", false, fmt.Errorf("invalid after cursor %q: want <store>,<doc_id>", raw)
+	}
+	return store, docID, true, nil
+}
+
 // libraryRowOf omits ParentText when it equals Text — a standalone paragraph under no heading is its own
 // parent (ingest.py's own rule), and repeating the same string under a second key says nothing a client
 // does not already have.
 func libraryRowOf(c knowledge.Chunk, store string) libraryRow {
-	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store}
+	row := libraryRow{ID: c.ID, DocID: c.DocID, Provenance: c.Provenance, Text: c.Text, Store: store, LocStart: c.Locator.Start, Classification: c.Classification}
 	if c.ParentText != c.Text {
 		row.ParentText = c.ParentText
 	}
@@ -1471,10 +1673,12 @@ func activateEntail() {
 			os.Getenv("SC_ENTAIL_CHALLENGER_TOKENIZER"),
 		)
 		if perr != nil {
+			noteSpecialist(&entailActivation, "environment", false, "", "", "")
 			log.Printf("scd: CHALLENGER entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
 			return
 		}
 		if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+			noteSpecialist(&entailActivation, "environment", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 			log.Printf("scd: CHALLENGER entail activation failed (lexical fallback): %v", aerr)
 			return
 		}
@@ -1484,6 +1688,7 @@ func activateEntail() {
 		// See grounding.challengerWholeChunkMode's own doc comment for the measured cost of not doing
 		// this (207/350, 59%, silent stage-1/stage-2 disagreement).
 		grounding.SetChallengerWholeChunkMode(true)
+		noteSpecialist(&entailActivation, "environment", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 		log.Printf("scd: CHALLENGER entailment specialist active — pinned by SC_ENTAIL_CHALLENGER_* " +
 			"(24RETR-P4 Phase 1 measurement override, NOT the signed loadout, NOT SC_ENTAIL_*)")
 		return
@@ -1495,14 +1700,17 @@ func activateEntail() {
 			// The loadout named entail artifacts and the block is malformed. This is NOT silently downgraded
 			// to the environment path: the operator asked for the specialist in the signed document, and
 			// quietly answering with a different set of pins is how the attested and the actual diverge.
+			noteSpecialist(&entailActivation, "loadout", false, "", "", "")
 			log.Printf("scd: entail activation skipped — loadout entail block unusable (lexical fallback): %v", err)
 			return
 		case art != nil:
 			pinned := entailPinsFromLoadout(art)
 			if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+				noteSpecialist(&entailActivation, "loadout", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 				log.Printf("scd: entail activation failed against the signed loadout pins (lexical fallback): %v", aerr)
 				return
 			}
+			noteSpecialist(&entailActivation, "loadout", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 			log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by the signed loadout")
 			return
 		}
@@ -1519,13 +1727,16 @@ func activateEntail() {
 		os.Getenv("SC_ENTAIL_TOKENIZER"),
 	)
 	if perr != nil {
+		noteSpecialist(&entailActivation, "environment", false, "", "", "")
 		log.Printf("scd: entail activation skipped — artifact pin failed (lexical fallback): %v", perr)
 		return
 	}
 	if aerr := entail.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+		noteSpecialist(&entailActivation, "environment", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 		log.Printf("scd: entail activation failed (lexical fallback): %v", aerr)
 		return
 	}
+	noteSpecialist(&entailActivation, "environment", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 	log.Printf("scd: NLI entailment specialist active (meaning-aware veto) — pinned by SC_ENTAIL_* at boot, " +
 		"NOT by the signed loadout")
 }
@@ -1541,14 +1752,17 @@ func activateRerank() {
 		art, err := inference.LoadRerankArtifacts(loadoutPath)
 		switch {
 		case err != nil:
+			noteSpecialist(&rerankActivation, "loadout", false, "", "", "")
 			log.Printf("scd: rerank activation skipped — loadout rerank block unusable (funnel serves unreranked): %v", err)
 			return
 		case art != nil:
 			pinned := rerankPinsFromLoadout(art)
 			if aerr := rerank.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+				noteSpecialist(&rerankActivation, "loadout", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 				log.Printf("scd: rerank activation failed against the signed loadout pins (funnel serves unreranked): %v", aerr)
 				return
 			}
+			noteSpecialist(&rerankActivation, "loadout", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 			log.Printf("scd: cross-encoder reranker active (retrieval funnel) — pinned by the signed loadout")
 			return
 		}
@@ -1565,13 +1779,16 @@ func activateRerank() {
 		os.Getenv("SC_RERANK_TOKENIZER"),
 	)
 	if perr != nil {
+		noteSpecialist(&rerankActivation, "environment", false, "", "", "")
 		log.Printf("scd: rerank activation skipped — artifact pin failed (funnel serves unreranked): %v", perr)
 		return
 	}
 	if aerr := rerank.Activate(pinned[0], pinned[1], pinned[2], pinned[3]); aerr != nil {
+		noteSpecialist(&rerankActivation, "environment", false, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 		log.Printf("scd: rerank activation failed (funnel serves unreranked): %v", aerr)
 		return
 	}
+	noteSpecialist(&rerankActivation, "environment", true, pinned[2].Path, pinned[2].SHA256, pinned[1].Path)
 	log.Printf("scd: cross-encoder reranker active (retrieval funnel) — pinned by SC_RERANK_* at boot, " +
 		"NOT by the signed loadout")
 }

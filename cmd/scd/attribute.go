@@ -80,9 +80,13 @@ import (
 // SEPARATE, competing generative assertion had already picked over. After W1 there IS no competing
 // generative assertion — argmax-over-NLI is the ONE attribution mechanism, asked identically whether
 // the answer turn self-cited or not, so there is nothing here to "fall back" to instead of.
-func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string) []proposedClaim {
+// The second return value is 24PERF-P1's own (gates/perf-entail-sharing/CONTRACT.md): every stage-1
+// (premise, claim) verdict scoreCandidates computed for this call, carried forward so AssembleAnswer's
+// citation veto (services/agent/backing.go's backs()) can reuse an already-known answer instead of a
+// second, identical entailment dispatch. nil when admitted is empty — nothing was scored.
+func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string, screened grounding.KnownSet) ([]proposedClaim, agent.AttributionVerdicts) {
 	if len(admitted) == 0 {
-		return proposed
+		return proposed, nil
 	}
 	// known is exactly the admitted ids — the strict-naming resolver's own codomain (see selfCited
 	// below), computed once rather than per claim.
@@ -90,6 +94,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 	for _, c := range admitted {
 		known[c.ID] = true
 	}
+	var verdicts agent.AttributionVerdicts
 	for i := range proposed {
 		c := &proposed[i]
 		if strings.TrimSpace(c.Text) == "" {
@@ -114,7 +119,8 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 				selfCited = resolved
 			}
 		}
-		id, score, ok := attributeByArgmax(admitted, c.Text, question, selfCited)
+		id, score, ok, citationWithheld, claimVerdicts := attributeByArgmax(admitted, c.Text, question, selfCited)
+		verdicts = append(verdicts, claimVerdicts...)
 		if !ok {
 			// L3.8/X8 (gates/L3.8/CONTRACT.md §1): before discarding the self-citation (24GROUND-P34
 			// below, unchanged), preserve it as an UNVERIFIED attempt IF it named a real admitted
@@ -125,7 +131,26 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			// render layer is told was attempted.
 			if selfCited != "" {
 				c.UnverifiedCitations = []string{selfCited}
+			} else if len(c.Citations) == 1 {
+				// D-45 (24CONF-P47, DECISIONS-LOG.md): selfCited=="" here can mean two different things —
+				// the self-cited string names nothing this call ever retrieved (corpus-absent, D-36's
+				// unchanged disposition, left alone below), OR it names a chunk this call DID retrieve
+				// (`screened`, retrieveKnown's own pre-screen `kept` set minus `known`) that a product-side
+				// mechanism — guard.Screen's taint verdict, or the known-set's own collision pass — declined
+				// to admit. The second case is exactly D-40's "a product-side mechanism... declined to let
+				// stand as measured" (docs/07 §4 rev 4), one pipeline stage earlier than the mechanisms that
+				// bool already covered.
+				if resolved, ok := grounding.ResolveCitation(c.Citations[0], screened); ok {
+					c.UnverifiedCitations = []string{resolved}
+					citationWithheld = true
+				}
 			}
+			// D-40 (docs/07 §4 rev 4, gates/grounding-projection/CONTRACT.md §2a — PRJ-2, door 2): carry
+			// WHETHER no candidate cleared threshold because a product-side mechanism withheld one that
+			// came close, so AssembleAnswer can tell that from every other refusal reason when it
+			// downgrades the claim below. false is the ordinary case and sets nothing (grounding.Claim's
+			// own zero value).
+			c.CitationWithheld = citationWithheld
 			c.Citations = nil // 24GROUND-P34: discard any first-pass self-citation — argmax found no
 			// admitted chunk that backs this claim, so the answer turn's own guess does not survive
 			// either, whatever it was.
@@ -149,6 +174,13 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		// already takes for a different failure shape.
 		if assertsAbsence(c.Text) {
 			c.Citations = nil
+			// G-ABSCAP/G-ABSSCO (24GROUND-P58/P59, gates/grounding-absence-cap|scope/CONTRACT.md §2a):
+			// the cap fires only AFTER attributeByArgmax already found a candidate that cleared
+			// threshold (`ok == true`, this branch's own precondition) — a real, resolved citation
+			// attempt the absence cap itself declines to let stand, exactly the shape D-40's bool
+			// covers (docs/07 §4 rev 4). D-39/D-40 named this mechanism the sixth instance of the
+			// pattern that retired the old closed-set `downgrade_reason` in favour of this field.
+			c.CitationWithheld = true
 			logVerifierTrace(c.Text, id, score, string(envelope.Ungrounded)+"-absence-capped")
 			continue
 		}
@@ -194,7 +226,7 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 		c.Class = string(envelope.Measured)
 		logVerifierTrace(c.Text, id, score, c.Class)
 	}
-	return proposed
+	return proposed, verdicts
 }
 
 // logVerifierTrace emits one line per claim — 24RETR-P4 Phase 1 Step 1's per-claim verifier score
@@ -241,15 +273,170 @@ var absenceMarkers = []string{
 	"no direct comparison", "not explicitly state", "not explicitly provide",
 }
 
-// assertsAbsence reports whether claim asserts that the source lacks some content — see absenceMarkers.
+// absencePassiveNoMention/absenceBareNegMention/absenceExistentialNoMention (24GROUND-P58, G-ABSCAP,
+// gates/grounding-absence-cap/CONTRACT.md §3) cover three phrasing shapes absenceMarkers' plain
+// substring list cannot: the passive "No X is mentioned" (the exact LIVE-measured shape —
+// ops/24GROUND-P58-LIVE-evidence/ — "No plan to replace the SA80 is mentioned in the provided corpus."
+// scored 0.9898 and shipped `class=measured`), the present-tense bare negation "is not mentioned"
+// (absenceMarkers only had the past-tense "was not mentioned"), and the existential "no mention of".
+// Bounded span on the passive form (the negation and the verb can be separated by the claim's own
+// subject, unlike every other marker here, which is a fixed substring) so it does not reach across an
+// unrelated later negation in a long claim.
+var (
+	absencePassiveNoMention     = regexp.MustCompile(`(?i)\bno\b[^.]{0,80}\bis mentioned\b`)
+	absenceBareNegMention       = regexp.MustCompile(`(?i)\bis not mentioned\b`)
+	absenceExistentialNoMention = regexp.MustCompile(`(?i)\bno mention of\b`)
+)
+
+// absenceSelfReferenceMarkers (24GROUND-P58, G-ABSCAP) name the SEARCH SCOPE ITSELF — the corpus,
+// context, or document set handed to the appliance — as opposed to one artifact WITHIN that scope. This
+// is CONTRACT.md §0's own named, pre-existing risk, closed: `assertsAbsence` used to match the verb
+// phrase alone, with no requirement that the absence be ABOUT the corpus's own silence, so a genuinely
+// corpus-backed fact about a NAMED SUB-ARTIFACT's silence (e.g. "the installation guide does not
+// mention a warranty period") was capped to `ungrounded` even though the corpus states it verbatim —
+// measured directly against the shipped veto before this fix (CONTRACT.md §0). A claim naming the
+// corpus/context/documents themselves as what lacks something can never be verified by one matched
+// passage (the 24RETR-P3 comment above this list — a different chunk in the SAME corpus could state
+// exactly what the claim denies); a claim about one named artifact, genuinely backed, is an ordinary
+// fact like any other and must not be capped.
+var absenceSelfReferenceMarkers = []string{
+	"the corpus", "the context", "the documents provided", "the provided corpus",
+	"the provided context", "the provided documents", "documents provided",
+}
+
+// absenceScopeNounRE (24GROUND-P59, G-ABSSCO, gates/grounding-absence-scope/CONTRACT.md §0/§4) widens
+// axis 2 STRUCTURALLY rather than by enumerating every surface form absenceSelfReferenceMarkers would
+// otherwise need one literal entry per paraphrase for: a determiner (the/these/those/this), optionally
+// followed by one qualifier naming how the scope was handed over (provided/supplied/given, or "source" as
+// in "source material"), immediately before a noun that names the WHOLE search scope rather than one
+// artifact within it. "documents" is plural-only here on purpose — CONTRACT.md §0's own named over-cap
+// risk (G-ABSCAP-d's "installation guide", this unit's own control (d)'s "warranty card") is a claim about
+// ONE named sub-artifact, and "the document"/"a report"/"the strategy" (singular count nouns, bare) are
+// exactly that shape; "the documents" (plural) names the whole set the same way "the corpus" already did.
+// "material"/"information" stay singular-admitted because they are mass nouns in this sense (CONTRACT.md
+// §4's named sibling "the provided material" is singular) and carry no equivalent one-artifact reading.
+var absenceScopeNounRE = regexp.MustCompile(
+	`(?i)\b(?:the|these|those|this)\s+(?:provided\s+|supplied\s+|given\s+|source\s+)?` +
+		`(?:corpus|context|documents|materials?|sources|information)\b`)
+
+// absenceActiveTransitiveMarkers (24GROUND-P64, G-ABSCAP-g/-h / G-ABSSCO-g/-h) are absenceMarkers' own
+// ACTIVE, subject-taking phrasings — "<subject> does/did not <verb>" — which grammatically name, in the
+// SAME clause as the verb, whatever is doing the (not-)mentioning (CONTRACT.md §3 (d)/(f): "the
+// installation guide does not mention…", "the warranty card does not mention…"). For these shapes axis 2
+// stays CLAUSE-SCOPED (24GROUND-P63, unchanged below): the clause already names its own subject, so a
+// self-reference phrase split into a DIFFERENT clause is not evidence about what THIS verb's subject is —
+// it is evidence about something else entirely, exactly (f)'s own point.
+//
+// Every other absence-shape — the remaining, passive/impersonal absenceMarkers entries ("was not
+// mentioned", "no direct comparison", …) and the three regex shapes below — names no subject at all; a
+// corpus-silence claim phrased that way can split its OWN self-reference into a different clause by
+// routine paraphrase (a fronted adjunct, "Looking at the documents provided,"; a trailing qualifier,
+// "according to the documents provided") without that split meaning anything about what the absence is
+// predicated of. For these, axis 2 may be satisfied by a self-reference ANYWHERE in the claim — there is
+// no competing named subject in the governing clause for the split self-reference to be "not about".
+var absenceActiveTransitiveMarkers = []string{
+	"does not state", "does not provide", "does not mention", "does not specify", "does not give",
+	"does not characterise", "does not characterize",
+	"did not state", "did not provide", "did not mention", "did not specify", "did not give",
+	"did not characterise", "did not characterize",
+}
+
+// assertsAbsence reports whether claim asserts that the CORPUS/CONTEXT/DOCUMENTS PROVIDED — the search
+// scope itself, not some other named artifact within it — lack some content. Two independent axes, both
+// required (CONTRACT.md §0/§3): WHICH PHRASINGS count (absenceMarkers' substring list, plus the three
+// regex shapes below) and WHAT THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers, plus
+// absenceScopeNounRE's structural widening, 24GROUND-P59). Neither alone is this property — see the var
+// docs above for what each alone misses. Whether axis 2 must land in the SAME clause as the matched axis-1
+// shape, or may land in any clause of the claim, depends on the shape's own grammar — see
+// absenceActiveTransitiveMarkers' doc comment (24GROUND-P63 G-ABSCAP-f/G-ABSSCO-f vs 24GROUND-P64
+// G-ABSCAP-g/-h/G-ABSSCO-g/-h, the two directions this split protects).
 func assertsAbsence(claim string) bool {
-	lower := strings.ToLower(claim)
-	for _, m := range absenceMarkers {
-		if strings.Contains(lower, m) {
-			return true
+	clauses := absenceClauses(claim)
+	claimHasSelfReference := false
+	for _, clause := range clauses {
+		if clauseHasSelfReference(clause) {
+			claimHasSelfReference = true
+			break
+		}
+	}
+	for _, clause := range clauses {
+		switch clauseAbsenceShape(clause) {
+		case absenceShapeActiveTransitive:
+			if clauseHasSelfReference(activeTransitiveSubject(clause)) {
+				return true
+			}
+		case absenceShapeImpersonal:
+			if claimHasSelfReference {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// activeTransitiveSubject returns the portion of clause preceding the first active-transitive absence
+// marker it contains — the clause's own grammatical subject (24GROUND-P65, G-ABSCAP-k/G-ABSSCO-k). When
+// no delimiter separates an active-transitive clause from a trailing self-reference phrase ("...does not
+// mention a warranty period in the documents provided"), clauseHasSelfReference's whole-clause containment
+// test cannot tell that trailing provenance adjunct from the clause's own competing named subject; scoping
+// the check to the text before the matched verb phrase does, since the adjunct can only ever land after it.
+func activeTransitiveSubject(clause string) string {
+	lower := strings.ToLower(clause)
+	earliest := -1
+	for _, m := range absenceActiveTransitiveMarkers {
+		if idx := strings.Index(lower, m); idx != -1 && (earliest == -1 || idx < earliest) {
+			earliest = idx
+		}
+	}
+	if earliest == -1 {
+		return clause
+	}
+	return clause[:earliest]
+}
+
+// absenceClauses splits claim on commas and semicolons — the delimiter both 24GROUND-P63 fixture shapes
+// (G-ABSCAP-f/G-ABSSCO-f's leading self-reference clause) use to separate an unrelated clause from the
+// one the absence verb actually governs. A claim with no such delimiter (every (a)-(d) fixture in both
+// units) yields exactly one clause — the claim's full text — so existing behaviour is unchanged for them.
+func absenceClauses(claim string) []string {
+	return strings.FieldsFunc(claim, func(r rune) bool { return r == ',' || r == ';' })
+}
+
+// absenceShape classifies which of assertsAbsence's two clause-scoping rules a matched axis-1 phrasing
+// falls under — see absenceActiveTransitiveMarkers' doc comment.
+type absenceShape int
+
+const (
+	absenceShapeNone absenceShape = iota
+	absenceShapeActiveTransitive
+	absenceShapeImpersonal
+)
+
+// clauseAbsenceShape reports which absence-verb shape, if any, clause's text matches — axis 1 alone,
+// independent of axis 2.
+func clauseAbsenceShape(clause string) absenceShape {
+	lower := strings.ToLower(clause)
+	for _, m := range absenceActiveTransitiveMarkers {
+		if strings.Contains(lower, m) {
+			return absenceShapeActiveTransitive
+		}
+	}
+	for _, m := range absenceMarkers {
+		if strings.Contains(lower, m) {
+			return absenceShapeImpersonal
+		}
+	}
+	if absenceBareNegMention.MatchString(clause) ||
+		absenceExistentialNoMention.MatchString(clause) ||
+		absencePassiveNoMention.MatchString(clause) {
+		return absenceShapeImpersonal
+	}
+	return absenceShapeNone
+}
+
+// clauseHasSelfReference runs axis 2 alone against a single clause's text.
+func clauseHasSelfReference(clause string) bool {
+	return containsAny(strings.ToLower(clause), absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)
 }
 
 // Phase 2b's question-relevance gate (24RETR-P4): DETERMINISTIC, not the incumbent entailer — the
@@ -360,7 +547,7 @@ func containsAny(s string, substrs []string) bool {
 // or more than one (24VSUB-P1, 2026-09-15) — see the content-fallback rescue below for what it is used
 // for. It is NEVER trusted directly: the id still has to independently clear the same threshold every
 // other candidate faces, at the same Tier 3 the rest of this function already runs.
-func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool) {
+func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID string) (string, float64, bool, bool, agent.AttributionVerdicts) {
 	// 24RETR-P4 Phase 1, 2026-09-03 unblock directive Step B1: a bake-off challenger is scored with a
 	// SINGLE call per (claim, chunk) — its own frozen definition, matching exactly how it was
 	// characterized and adjudicated in the offline bake-off — not through ChunkEntailmentScore's
@@ -498,7 +685,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 	}
 	// TIER 3 (verifier score) is the pre-existing argmax below, unchanged — the certification
 	// threshold this phase never moves.
-	bestID, bestScore := scoreCandidates(scored, claim, scoreOf)
+	bestID, bestScore, citationWithheld, verdicts := scoreCandidates(scored, claim, scoreOf)
 
 	// FIRE-RATE + FLIP INSTRUMENTATION (24RETR-P4 "attribute the improvement" directive, 2026-09-08) —
 	// score-neutral, permanent: this log line changes no decision, only reports one. tier2Fired is
@@ -525,7 +712,7 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 				excluded = append(excluded, c)
 			}
 		}
-		excludedBestID, excludedBestScore := scoreCandidates(excluded, claim, scoreOf)
+		excludedBestID, excludedBestScore, _, _ := scoreCandidates(excluded, claim, scoreOf)
 		if excludedBestScore > bestScore {
 			untieredBestID = excludedBestID
 			changed = true
@@ -539,19 +726,28 @@ func attributeByArgmax(admitted []knowledge.Chunk, claim, question, selfCitedID 
 		bestScore, grounding.CalibratedThreshold)
 
 	if bestScore >= grounding.CalibratedThreshold {
-		return bestID, bestScore, true
+		return bestID, bestScore, true, false, verdicts
 	}
 	// bestScore (the nearest candidate's own score, however far under threshold) is still returned on
 	// a refusal — 24RETR-P4 Phase 1 Step 1 logs it so a refused claim's trace line says how close the
-	// nearest admitted chunk came, not just that nothing won.
-	return "", bestScore, false
+	// nearest admitted chunk came, not just that nothing won. citationWithheld (D-40) is still
+	// returned too, same posture: true iff whichever candidate's refusal was a mechanism D-40's bool
+	// covers, independent of whether that candidate was the nearest-scoring one.
+	return "", bestScore, false, citationWithheld, verdicts
 }
 
 // scoreCandidates is the argmax loop itself, factored out so the fire-rate/flip instrumentation above
 // can run it a second time — ONLY when tier2 fired — over the candidates tier2 excluded, without
 // duplicating the loop body or its own tie-breaking rule (first candidate to strictly exceed the
 // running best wins, matching attributeByArgmax's own pre-existing behaviour byte for byte).
-func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64) {
+//
+// citationWithheld (D-40, docs/07 §4 rev 4): true iff ANY candidate's zero reason maps true
+// (grounding.CitationWithheldFor), across every candidate scored here — not just the argmax winner,
+// since a refused claim HAS no winner and what is worth reporting is whether ANY candidate's refusal
+// was a mechanism D-40's bool covers, not whichever scored nearest zero. false when no candidate's
+// refusal maps (an entity-guard/content-floor refusal, or no candidates).
+func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(string, string, string, string) (float64, bool, string, float64)) (bestID string, bestScore float64, citationWithheld bool, verdicts agent.AttributionVerdicts) {
+	claimHash := agent.ClaimHash(claim)
 	for _, c := range candidates {
 		bt := backingTextOf(c)
 		score, usedFallback, zeroReason, zeroProb := scoreOf(bt.Primary, bt.Fallback, c.DocID, claim)
@@ -565,18 +761,37 @@ func scoreCandidates(candidates []knowledge.Chunk, claim string, scoreOf func(st
 		// zero_reason (24RETR-P20 Phase 0) is APPENDED, not substituted: absent (field omitted) when
 		// score > 0, exactly the docket's own "(absent when score>0)" — a nonzero score already carries
 		// its own meaning and a reason field on that line would be noise, not signal.
+		//
+		// claim_hash (24PERF-P1, gates/perf-entail-sharing/CONTRACT.md) is agent.ClaimHash, the SAME
+		// frozen fingerprint backing.backs()'s own stage-2 trace line computes — single-sourced so the
+		// two traces can be joined on this field without either side re-deriving the other's claim text.
 		if score > 0 {
-			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v", c.ID, score, usedFallback)
+			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v claim_hash=%s", c.ID, score, usedFallback, claimHash)
 		} else {
-			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v zero_reason=%s zero_prob=%.4f",
-				c.ID, score, usedFallback, zeroReason, zeroProb)
+			log.Printf("scd: attribution-candidate-trace chunk=%s score=%.4f used_fallback=%v zero_reason=%s zero_prob=%.4f claim_hash=%s",
+				c.ID, score, usedFallback, zeroReason, zeroProb, claimHash)
 		}
 		if score > bestScore {
 			bestScore = score
 			bestID = c.ID
 		}
+		if score == 0 && !citationWithheld {
+			citationWithheld = grounding.CitationWithheldFor(zeroReason)
+		}
+		// 24PERF-P1: this candidate's own (premise, claim) verdict, exactly as backing.go's backs()
+		// would compute it — ChunkBacksClaimWithFallbackDocScopedReason IS score >= CalibratedThreshold
+		// over this SAME scoreOf call (api/grounding/support.go's own invariant, ChunkBacksClaim(t,c) ==
+		// ChunkEntailmentScore(t,c) >= Threshold) — so caching it here costs nothing further and lets
+		// AssembleAnswer's citation veto skip a second, identical backend dispatch for this pair.
+		verdicts = append(verdicts, agent.AttributionVerdict{
+			ChunkID:      c.ID,
+			Claim:        claim,
+			Backed:       score >= grounding.CalibratedThreshold,
+			UsedFallback: usedFallback,
+			Reason:       zeroReason,
+		})
 	}
-	return bestID, bestScore
+	return bestID, bestScore, citationWithheld, verdicts
 }
 
 // The VETO — "does the chunk actually back this claim" — lives in api/grounding.ChunkBacksClaim /

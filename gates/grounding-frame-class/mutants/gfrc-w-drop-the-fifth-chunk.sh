@@ -30,11 +30,16 @@ set -eu
 v=cmd/scd/verbs_gate.go
 s=api/grounding/support.go
 
-nchunk="$(grep -c 'ID:           "fixture-known-2",' "${v}")"
-nknown1="$(grep -c 'ID:           "fixture-known-1",' "${v}")"
-nclaim="$(grep -c 'Text:      "The appliance reseals itself.",' "${v}")"
-nfloor="$(grep -c 'Text:      "Subject to operator approval, the appliance reseals itself.",' "${v}")"
-nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}")"
+# RE-AUTHORED 2026-10-13 (REVIEW-r285): 24THREAD-P1 (L3.7) appended a second sentence to this chunk's
+# `Text` (the Ajax-program sentence, for its own scale fixture), which pushed `Text` onto its own
+# multi-line concatenation — out of the ID/DocID/Provenance/InjectionTag gofmt alignment group, so `ID`/
+# `DocID` re-aligned to single-space padding while fixture-known-1 (whose Text is still one line) kept
+# the old wide padding. The exact-text anchor/deletion below is re-shaped to match.
+nchunk="$(grep -c 'ID:    "fixture-known-2",' "${v}" || true)"
+nknown1="$(grep -c 'ID:           "fixture-known-1",' "${v}" || true)"
+nclaim="$(grep -c 'Text:      "The appliance reseals itself.",' "${v}" || true)"
+nfloor="$(grep -c 'Text:      "Subject to operator approval, the appliance reseals itself.",' "${v}" || true)"
+nadj="$(grep -c '^	if dropsFrontedAdjunct(chunkText, claimToks) {$' "${s}" || true)"
 if [ "${nchunk}" -ne 1 ] || [ "${nknown1}" -ne 1 ] || [ "${nclaim}" -ne 1 ] || [ "${nfloor}" -ne 1 ] || [ "${nadj}" -ne 1 ]; then
     echo "gfrc-w-drop-the-fifth-chunk: expected exactly one fixture-known-2 chunk, one fixture-known-1" >&2
     echo "        chunk and the two frameclass claims in ${v}, and one condition-(5) guard in ${s};" >&2
@@ -43,9 +48,9 @@ if [ "${nchunk}" -ne 1 ] || [ "${nknown1}" -ne 1 ] || [ "${nclaim}" -ne 1 ] || [
     exit 1
 fi
 
-perl -0pi -e 's/\t\{\n\t\tID:           "fixture-known-2",\n\t\tDocID:        "fixture-doc-5",\n\t\tText:         "Subject to operator approval, the appliance reseals itself\.",\n\t\tProvenance:   "fixture-corpus",\n\t\tInjectionTag: "",\n\t\},\n//' "${v}"
+perl -0pi -e 's/\t\{\n\t\tID:    "fixture-known-2",\n\t\tDocID: "fixture-doc-5",\n\t\tText: "Subject to operator approval, the appliance reseals itself\. The Ajax program.s build ran " \+\n\t\t\t"in three phases: Phase 1 logged 2 faults, Phase 2 logged 9 faults, and Phase 3 logged 1 fault\.",\n\t\tProvenance:   "fixture-corpus",\n\t\tInjectionTag: "",\n\t\},\n//' "${v}"
 
-if grep -q 'ID:           "fixture-known-2",' "${v}"; then
+if grep -q 'ID:    "fixture-known-2",' "${v}"; then
     echo "gfrc-w-drop-the-fifth-chunk: the fifth chunk survived — mutation did not apply." >&2
     exit 1
 fi

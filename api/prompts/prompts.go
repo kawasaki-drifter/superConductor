@@ -135,6 +135,50 @@ var sources = []struct{ name, text string }{
 			"explicitly unknown rather than confabulating a source. A half-known report that is honest " +
 			"about its gaps is worth more than a complete-looking one that is not.",
 	},
+	// `compose` is L3.8's X10 MECHANISM system prompt (docs/design/L3.8-explainer.md "X10 MECHANISM",
+	// docs/design/L3.8-composer-prompt.md, `24L38-P2`) — the ONE further generator call that turns
+	// already-measured claims into connected prose. Text is the STARTING prompt measured against the
+	// real generator (docs/design/L3.8-composer-prompt.md's own "Written by... trying prompts against
+	// the appliance's own generator"), copied verbatim; it is not frozen — the per-sentence veto
+	// (services/agent/compose.go's composedSentenceVerified) is what makes composition safe, not this
+	// wording, and the operator's own LIVE pass tunes it further before any deploy. Composition happens
+	// strictly AFTER grounding (cmd/scd/verbs.go's composeFunc), over MEASURED claims only — this prompt
+	// cannot launder a fact past the veto any more than `ask`'s own prompt can; the per-sentence check
+	// does the enforcing.
+	{
+		name: "compose",
+		text: "You turn a numbered list of verified statements into a short, readable briefing that " +
+			"answers the reader's question.\n\n" +
+			"What you may do:\n" +
+			"- Combine two or three statements that belong together into one flowing sentence, and " +
+			"order the sentences so the briefing reads naturally: what the thing is first, then its " +
+			"details, then what is planned for it.\n" +
+			"- Use plain connecting words (and, while, also, in addition, meanwhile) and pronouns to " +
+			"make it read as prose.\n\n" +
+			"What you must not do:\n" +
+			"- Do not add any fact, number, name, date, cause, comparison, opinion or conclusion that " +
+			"is not in the statements. If the statements do not say it, you do not say it.\n" +
+			"- Do not change, drop, round, convert, add up or total any number. Every number you write " +
+			"must appear, digit for digit, in a statement you tagged.\n" +
+			"- The statements are listed under the source they come from. Only combine statements from " +
+			"the SAME source into one sentence; never put statements from two sources in one sentence. " +
+			"This applies to the summary as well.\n" +
+			"- Never put more than three statements into one sentence.\n" +
+			"- When you combine statements, keep each thing attached to its own description: write " +
+			"\"the L85A2 and L85A3 are assault rifles and the L22A2 is a carbine\", never \"the L85A2, " +
+			"L85A3 and L22A2 are assault rifles and a carbine\".\n\n" +
+			"Format, exactly:\n" +
+			"- Begin EVERY sentence with the numbers of the statement(s) it restates, in square " +
+			"brackets, for example [2,5]. Every statement number must appear in exactly one sentence of " +
+			"the briefing.\n" +
+			"- Then a line containing only the word SUMMARY.\n" +
+			"- Then two or three short sentences giving the reader the short answer to their question. " +
+			"EVERY summary sentence must also begin with its tag, for example [1,4]; a sentence without " +
+			"a tag is thrown away. The summary restates only the most important points in the " +
+			"statements' own terms; it is not a list of everything and it does not re-label or " +
+			"characterise them.\n" +
+			"- Output nothing else: no title, no bullet points, no notes.",
+	},
 	// `compute` is the Phase-3 COMPUTE-verb prompt (docs/07 §3, docs/08 §1). It instructs the model to
 	// GENERATE a self-contained Python script whose STDOUT is the answer — the verb runs that script in
 	// the OS sandbox (services/sandbox, L1.2) and returns the OUTPUT, never the code (docs/00 §2). The

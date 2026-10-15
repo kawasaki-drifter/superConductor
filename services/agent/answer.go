@@ -90,7 +90,7 @@ func AssembleAnswer(
 		// has a rated flow of 220 litres per minute." served `measured` citing a chunk that states no such
 		// thing. docs/00:115's shape is `model asserts / PRODUCT vetoes`; on that path nobody vetoed.
 		// keptCitations (backing.go) is now the one place both assemblers ask both questions.
-		kept, groundedChildOnly, refusedResolved := keptCitations(c, known, back)
+		kept, groundedChildOnly, refusedResolved, citeCitationWithheld := keptCitations(c, known, back)
 
 		// PCC-1 (24GROUND-P13, gates/provenance-class-closure): the class SERVED is one of docs/07 §4's
 		// four, byte for byte, whatever the model proposed — class.go carries the argument. It runs BEFORE
@@ -113,10 +113,24 @@ func AssembleAnswer(
 		if class == envelope.Measured && len(kept) == 0 {
 			class = envelope.Ungrounded
 		}
+		// citationWithheld (D-40, docs/07 §4 rev 4): true on ANY claim that ends up ungrounded — whether
+		// downgraded just above or already proposed/closed to ungrounded (class-token closure, class.go,
+		// runs BEFORE this branch and can itself be the mechanism that withheld the citation) — AND
+		// carried an attempted citation some product-side mechanism declined to let stand. citeCitation-
+		// Withheld covers door 1 (the model self-cited, keptCitations' own b.backs or class check refused
+		// it); c.CitationWithheld is attribute()'s own candidate HINT for door 2 (the claim arrived
+		// uncited and its upgrade path could not attach one, or attached one the absence cap then capped,
+		// cmd/scd/attribute.go) — the two never both fire for the same claim, since a claim with a
+		// surviving resolved citation never reaches `class == Ungrounded` and an uncited claim has
+		// nothing for keptCitations' loop to refuse.
+		citationWithheld := false
+		if class == envelope.Ungrounded {
+			citationWithheld = citeCitationWithheld || c.CitationWithheld
+		}
 
 		// GroundedChildOnly is meaningless once the claim has no surviving citation (kept == nil): there
 		// is nothing left for "child-only" to describe, so it is only set on the branch that kept one.
-		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved}
+		emitted[i] = grounding.Claim{Text: c.Text, Citations: kept, Class: class, GroundedChildOnly: len(kept) > 0 && groundedChildOnly, UnverifiedCitations: refusedResolved, CitationWithheld: citationWithheld}
 		classes[i] = class
 	}
 

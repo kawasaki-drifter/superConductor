@@ -69,6 +69,22 @@ synthetic fixtures, disjoint from the real files, to prove the logic itself, not
 Green requires: §1 (the real frozen artefact is disjoint) AND §2 (the logic is demonstrably not vacuous or
 coincidental). A fix that strips exactly the 11 contaminated rows from the original `sample4000.txt` (or,
 as landed, excludes their source chunk_ids from a regenerated corpus) and nothing else
-satisfies §1 without touching §2's synthetic fixtures. Mutants (post-fix): reintroducing any one of the 11
-stripped rows must re-red G-RCD-a; deleting the substring-containment check (replacing it with
-exact-equality) must re-red G-RCD-c.
+satisfies §1 without touching §2's synthetic fixtures. Mutant (post-fix, `mutants/grcd-a-reintroduce-
+stripped-row.sh`): reintroducing the real, historically contaminating `000e3bcec2f…` row (backs eval case
+`verif-circular-08`, verbatim-present in the original, now-superseded `ops/24RETR-P21-evidence/` file, still
+absent from the committed replacement at authoring) must re-red G-RCD-a. Measured RED, `--apply-all`
+(`REVIEW-r290`).
+
+**The §2 containment-logic mutant (deleting the substring check, replacing it with exact-equality) NAMED
+HERE IS NOT REALIZABLE under `scripts/mutants.sh`'s SELF-MUTATION rule, measured at acceptance
+(`REVIEW-r290`), not assumed.** `loadEvalPassages`/`loadTrainingPremises`/`overlappingCases` have no home
+outside `gates/retrieval-corpus-disjointness/` — CONTRACT.md §0 is explicit that this unit reads the two
+real artefacts directly and gates nothing in `eval/phase2_corpus_pairs.py` or any other product/rails file
+— so ANY mutation of that logic is necessarily a change to a file under this unit's own directory, and
+`--apply-all` correctly refuses it ("a gate made red by editing itself certifies nothing"), the same
+refusal D0's mutants avoid by targeting `scripts/check-gates-protected.sh` rather than `gates/D0/` itself.
+There is no rails- or product-code seam this logic could be moved behind without ceasing to be this unit's
+own measurement. G-RCD-b and G-RCD-c stand as POSITIVE CONTROLS, confirmed by direct execution (not a
+mutant) to be non-vacuous and genuinely bidirectional at authoring and again at acceptance — they are not
+mechanically re-provable by this runner, and this is a property of the unit's shape, not a gap left to
+fill later.

@@ -87,7 +87,7 @@ func AssembleReport(
 		// an ill-formed id but by a well-formed one pointing at a chunk that says something else. The finding
 		// names both assemblers and the report half is not decoration: a fix applied only to AssembleAnswer
 		// leaves this function lying, which is why the predicate is shared and not copied.
-		kept, groundedChildOnly, refusedResolved := keptCitations(l, known, back)
+		kept, groundedChildOnly, refusedResolved, _ := keptCitations(l, known, back)
 
 		if len(kept) == 0 {
 			// No surviving citation: the line is ungroundable. It does NOT state its drafted text (that

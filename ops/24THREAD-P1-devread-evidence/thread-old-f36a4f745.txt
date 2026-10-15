@@ -1,0 +1,10 @@
+Q: How many Challenger 2 main battle tanks does the British Army have?
+  17.3s sent_thread=- returned_thread=9c3fb3ef kind=answer class=measured refused=0
+   [summary factual/measured c=1] The British Army has 288 Challenger 2 main battle tanks.
+   [body factual/measured c=1] The British Army has 288 Challenger 2 main battle tanks.
+   [body connective/measured c=1] The measured facts above are drawn directly from the cited corpus material.
+   CITED: ['db03ed85']
+Q: Which regiments does it equip?
+  13.3s sent_thread=9c3fb3ef returned_thread=9c3fb3ef kind=answer class=ungrounded refused=1
+   [body factual/unknown c=0] The system drafted no claim for this question.
+   CITED: []

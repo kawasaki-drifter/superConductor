@@ -1,0 +1,57 @@
+package grounding
+
+// SCRATCH — development clone only, never committed. Counts, per document of the dev corpus, how many
+// premise sentences carry each non-temporal frame operator (the tokens 24GROUND-P41's frameGuard now
+// requires a claim to repeat, under every backend).
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"testing"
+)
+
+func TestZZP41Corpus(t *testing.T) {
+	raw, err := os.ReadFile("/private/tmp/sc-dev/p41corpus.json")
+	if err != nil {
+		t.Skip(err)
+	}
+	var docs map[string][]string
+	if err := json.Unmarshal(raw, &docs); err != nil {
+		t.Fatal(err)
+	}
+	for doc, chunks := range docs {
+		total, framed := 0, 0
+		ops := map[string]int{}
+		for _, c := range chunks {
+			for _, s := range splitSentences(c) {
+				total++
+				hit := false
+				for op := range frameOperatorsIn(s) {
+					if temporalRestrictionOperators[op] {
+						continue
+					}
+					ops[op]++
+					hit = true
+				}
+				if hit {
+					framed++
+				}
+			}
+		}
+		type kv struct {
+			k string
+			v int
+		}
+		var l []kv
+		for k, v := range ops {
+			l = append(l, kv{k, v})
+		}
+		sort.Slice(l, func(i, j int) bool { return l[i].v > l[j].v })
+		if len(l) > 14 {
+			l = l[:14]
+		}
+		fmt.Printf("%s: %d sentences, %d (%.0f%%) carry a non-temporal frame operator; top: %v\n", doc, total, framed, 100*float64(framed)/float64(total), l)
+	}
+}

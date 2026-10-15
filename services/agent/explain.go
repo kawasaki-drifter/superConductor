@@ -78,7 +78,20 @@ type candidateSpan struct {
 // ungroundable line's text with the literal Unknown sentinel, which is correct for REPORT's own
 // stricter disposition but is NOT what an `unverified` span renders: X8 requires the attempted claim's
 // own words, not a placeholder, alongside its preserved citation).
-func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim) Explanation {
+//
+// `back` is the SAME chunk-text map (services/agent/backing.go's Backing) already handed to
+// AssembleAnswer/AssembleReport for the citation-survival veto (24GROUND-P12) — X10(f)-(j) reuse it,
+// never a second, differently-sourced copy of the corpus text, to certify a COMPOSED sentence before it
+// replaces the claims it names (see compose.go's composedSentenceVerified).
+//
+// `question` and `compose` are X10 MECHANISM's generator-composer step (docs/design/L3.8-explainer.md,
+// `24L38-P2`): `question` is the reader's own question/request text (the SAME string the drafting call
+// already saw), carried only so the compose call's prompt can name it (CONTRACT.md §2a's seam); `compose`
+// performs the one further model call (compose.go's ComposeFunc) and may be nil to disable composition
+// entirely (every X1-X9 gate's own fixture question never reaches composeMinStatements, so passing the
+// real composer in production costs those properties nothing).
+func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim, back Backing, question string, compose ComposeFunc) Explanation {
+	bk := backing{texts: back, supplied: back != nil, memo: make(map[backingKey]backVerdict, len(back))}
 	candidates := make([]candidateSpan, 0, len(emitted)+1)
 
 	// groundedCitations is the running set of citations already carried by a MEASURED factual span —
@@ -136,6 +149,13 @@ func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim
 		candidates = append(candidates, cand)
 	}
 
+	// X10: composition happens AFTER grounding, over the measured candidates ONLY — unknown/unverified
+	// candidates are untouched (docs/design/L3.8-explainer.md X10: "unknown and unverified claims are
+	// never given to the composer"). See compose.go's composeBody for the real generator-call-and-verify
+	// mechanism (X10 MECHANISM, `24L38-P2`) — composition happens once per answer, over the candidates as
+	// grounding left them, never a second grounding pass.
+	candidates, composedSummary := composeBody(candidates, question, compose, bk)
+
 	// The ONE synthesized glue candidate — see classify's own doc for why this is the span that
 	// exercises the connective branch in practice: today's model (scripted or production) proposes
 	// flat claims, not pre-split prose, so there is no model-authored connective sentence on offer.
@@ -151,7 +171,7 @@ func AssembleExplanation(proposed []ProposedClaimLike, emitted []grounding.Claim
 		body = append(body, classify(cand, groundedCitations))
 	}
 
-	summary := assembleSummary(body)
+	summary := assembleSummary(body, composedSummary)
 	return Explanation{Summary: summary, Body: body}
 }
 
@@ -257,22 +277,58 @@ func sortStrings(s []string) {
 // the model's draft directly, without checking each summary span against body's own measured spans").
 // When body has a gap (unknown/unverified), the summary names it rather than reading as complete (X9c).
 // Empty when nothing in body is measured (X9: "when nothing grounds, there is no summary").
-func assembleSummary(body []Span) []Span {
-	var measured []Span
+//
+// `composedSummary` is X10 MECHANISM item 4: the composer's own SUMMARY-section sentences, ALREADY
+// verified by compose.go's composeBody (the same per-citation veto as body). When non-empty it is used
+// IN PLACE of restating body's measured spans one-for-one; when empty (no SUMMARY sentence survived the
+// veto, or composition never ran — every X1-X9 gate's own fixture question) the summary falls back to
+// "the first sentences of the surviving body, to the same cap" (item 4's own words) — exactly
+// assembleSummary's pre-X10(f)-(j) behaviour, so an un-composed answer is byte-identical to what
+// `348e2b2f1`/REVIEW-r247 already accepted.
+//
+// summaryFactualCap is X10(c): summary carries AT MOST THREE kind=factual spans, however many claims
+// are measured — the behaviour accepted at `348e2b2f1` (every measured claim restated verbatim) is
+// exactly what this forbids. Composition (compose.go) already keeps the common case well under this on
+// its own; the explicit cap below is the hard backstop for whatever composition did not reduce far
+// enough, composed or not.
+const summaryFactualCap = 3
+
+func assembleSummary(body []Span, composedSummary []Span) []Span {
 	var hasGap bool
 	for _, s := range body {
 		if s.Kind != Factual {
 			continue
 		}
-		switch s.State {
-		case SpanMeasured:
-			measured = append(measured, s)
-		case SpanUnknown, SpanUnverified:
+		if s.State == SpanUnknown || s.State == SpanUnverified {
 			hasGap = true
+		}
+	}
+
+	measured := composedSummary
+	if len(measured) == 0 {
+		for _, s := range body {
+			if s.Kind == Factual && s.State == SpanMeasured {
+				measured = append(measured, s)
+			}
 		}
 	}
 	if len(measured) == 0 {
 		return nil
+	}
+
+	// The gap-naming sentence below is ITSELF kind=factual (state=unknown), so it counts against the
+	// SAME cap X10(c) names ("summary carries at most three kind=factual spans") — reserve its slot
+	// before truncating the measured restatements, rather than capping them separately and smuggling
+	// the total over three.
+	measuredCap := summaryFactualCap
+	if hasGap {
+		measuredCap--
+	}
+	if measuredCap < 0 {
+		measuredCap = 0
+	}
+	if len(measured) > measuredCap {
+		measured = measured[:measuredCap]
 	}
 
 	summary := make([]Span, 0, len(measured)+1)

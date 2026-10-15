@@ -1,0 +1,45 @@
+#!/bin/sh
+# Replay the installed appliance's own record (343 measured claim/passage pairs) through the veto with the
+# real entailer: at the installed build's source, at main, and at main with typography folded.
+# Development clone only. Nothing here is committed.
+set -u
+R=/private/tmp/sc-dev/repo
+E=/Users/dave/code/ai-root/superConductor/ops/24GROUND-P41-LIVE-evidence
+cd "$R" || exit 1
+git checkout -q -- . 2>/dev/null
+mk() {
+  mkdir -p zzscratch
+  sed -e 's#^\t\t\tif grounding.ChunkBacksClaim(c, r.Text) {#\t\t\tif grounding.ChunkBacksClaim(c, norm(r.Text)) {#' \
+      -e 's#"/private/tmp/sc-dev/p41probe.json"#"/private/tmp/sc-dev/record/recprobe.json"#' "$E/p41replay_test.go.txt" > zzscratch/p41replay_test.go
+  cat >> zzscratch/p41replay_test.go <<'EOF'
+
+func norm(s string) string {
+	if os.Getenv("P41_NORM") != "1" {
+		return s
+	}
+	out := make([]rune, 0, len(s))
+	for _, r := range s {
+		switch r {
+		case '‐', '‑', '‒', '–', '−':
+			r = '-'
+		case '‘', '’':
+			r = '\''
+		case '“', '”':
+			r = '"'
+		case ' ', ' ', ' ':
+			r = ' '
+		}
+		out = append(out, r)
+	}
+	return string(out)
+}
+EOF
+}
+run() { (env $2 CGO_ENABLED=1 go test -count=1 -timeout 20m -v -run TestZZP41Replay ./zzscratch/ 2>&1 | grep -v '^=== \|^--- \|^PASS' > "/private/tmp/sc-dev/record/rec-$1.txt"); tail -1 "/private/tmp/sc-dev/record/rec-$1.txt"; }
+git cat-file -e 0f08af69e 2>/dev/null || git fetch -q /Users/dave/code/ai-root/superConductor-release release/l38-inventory-0825
+git checkout -q 0f08af69e || { echo NO-INSTALLED-COMMIT; exit 1; }
+git log --oneline -1; mk; run installed X=1; rm -rf zzscratch
+git fetch -q origin main && git checkout -q FETCH_HEAD || exit 1
+git log --oneline -1; mk; run main X=1; run main-norm P41_NORM=1; rm -rf zzscratch
+git status --short | head -3
+echo RECREPLAY-DONE

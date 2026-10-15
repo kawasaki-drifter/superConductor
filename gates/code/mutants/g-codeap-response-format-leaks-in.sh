@@ -20,7 +20,12 @@ python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
 field_anchor = '\tToolChoice      string        `json:"tool_choice"`\n}'
-literal_anchor = '\t\tToolChoice:      "auto",\n\t})'
+# Re-anchored 24CODE-P66 (reviewer round r87): D-C15 (G-CODEbk) changed the construction site from a
+# direct `json.Marshal(codeChatRequest{...})` literal to `chatReq := codeChatRequest{...}` (a plain
+# struct-literal close, "\n\t}", not the marshal call's own "\n\t})") so the noTools override below it
+# can mutate the field afterward. The mutation's own intent — a response_format field leaking into the
+# struct AND being populated at construction — is unchanged.
+literal_anchor = '\t\tToolChoice:      "auto",\n\t}\n'
 with open(path) as f:
     src = f.read()
 if src.count(field_anchor) != 1:
@@ -38,7 +43,7 @@ src = src.replace(
 src = src.replace(
     literal_anchor,
     '\t\tToolChoice:      "auto",\n'
-    '\t\tResponseFormat:  map[string]any{"type": "json_schema"}, // MUTANT g-codeap-response-format-leaks-in\n\t})',
+    '\t\tResponseFormat:  map[string]any{"type": "json_schema"}, // MUTANT g-codeap-response-format-leaks-in\n\t}\n',
     1,
 )
 with open(path, "w") as f:

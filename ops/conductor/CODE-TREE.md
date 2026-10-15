@@ -267,6 +267,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 05:08 (hand) — P54 built (b72 a581b7ff7), re-probed by hand: pairing is right, the model now diagnoses and tries to edit, but cannot see the `edit` tool's per-op contract (gpt-oss renders `ops: any[]`) and burns the cap on `replace`/`value` guesses and searches → `24CODE-P56` HIGH filed with the wire evidence and fix shape. Run-4 waits for P55 + P56. r76 live accepting P54.
 
+**2026-10-15 05:50 (hand) — P56 build (b73 717d0d22a) re-probed: still no edit lands.** The model now sends the right op/path/data but under the key `type` (the description names the ops and `data`, never the key `op`; the error names the valid values, not the key). P56 stays OPEN with the second measurement; ADDENDUM tells the reviewer to widen the gate (literal example object) before accepting. r76 accepted P54 (D-21). P55 still queued.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

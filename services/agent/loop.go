@@ -20,10 +20,23 @@ const (
 type Message struct {
 	Role    Role
 	Content string
+	// ToolCalls is non-nil only on an Assistant turn that IS itself a tool-call request — the wire
+	// layer echoes it as that turn's own "tool_calls" array (D-21, 24CODE-P54), never a plain-string
+	// stand-in. A slice rather than a single field only to avoid a second Message shape; this tree's
+	// own loop below ever populates exactly one entry.
+	ToolCalls []ToolCall
+	// ToolCallID is non-empty only on a ToolReply turn — the id of the ToolCall this result answers,
+	// echoed as the wire layer's "tool_call_id" (D-21, 24CODE-P54) so the engine can pair the two.
+	ToolCallID string
 }
 
 // ToolCall is the model's request to invoke a named tool with typed args (docs/02 L3.1).
 type ToolCall struct {
+	// ID is the engine's own identifier for this call (D-21, 24CODE-P54) — carried through verbatim,
+	// never re-derived or renamed, so the transcript can echo it back on both halves of the pairing.
+	// Empty when the driving Model never supplied one (the ask/report path's registry is always
+	// empty, so this field is reachable only through the Code-bound provider, D-16).
+	ID   string
 	Name string
 	Args []byte
 }
@@ -121,10 +134,13 @@ func (l *Loop) Run(ctx context.Context, task string) (string, error) {
 		}
 
 		// Record the model's request and the tool's result, so the next turn SEES what the tool
-		// returned. An agent blind to its tools' output is no agent at all.
+		// returned. An agent blind to its tools' output is no agent at all. The assistant turn carries
+		// the call itself (ToolCalls, not a bare string) and the reply carries the matching
+		// ToolCallID — a real engine cannot pair a result against an unanswered call otherwise, and
+		// re-issues its first call every turn until maxSteps (D-21, 24CODE-P54, measured live).
 		transcript = append(transcript,
-			Message{Role: Assistant, Content: fmt.Sprintf("tool_call:%s", tc.Name)},
-			Message{Role: ToolReply, Content: reply},
+			Message{Role: Assistant, ToolCalls: []ToolCall{*tc}},
+			Message{Role: ToolReply, Content: reply, ToolCallID: tc.ID},
 		)
 	}
 

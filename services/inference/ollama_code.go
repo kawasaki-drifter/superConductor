@@ -161,7 +161,21 @@ type ollamaCodeModel struct {
 func (m *ollamaCodeModel) Turn(ctx context.Context, transcript []agent.Message) (agent.Step, error) {
 	msgs := make([]chatMessage, 0, len(transcript))
 	for _, t := range transcript {
-		msgs = append(msgs, chatMessage{Role: openAIRole(t.Role), Content: t.Content})
+		cm := chatMessage{Role: openAIRole(t.Role), Content: t.Content, ToolCallID: t.ToolCallID}
+		if len(t.ToolCalls) > 0 {
+			// D-21 (24CODE-P54): echo the engine's own prior call back verbatim — id, name and
+			// arguments exactly as agent.Loop.Run recorded them, never re-derived — so the "tool"
+			// message that follows has an assistant "tool_calls" entry to be paired against.
+			wire := make([]chatToolCallWire, 0, len(t.ToolCalls))
+			for _, tc := range t.ToolCalls {
+				w := chatToolCallWire{ID: tc.ID, Type: "function"}
+				w.Function.Name = tc.Name
+				w.Function.Arguments = string(tc.Args)
+				wire = append(wire, w)
+			}
+			cm.ToolCalls = wire
+		}
+		msgs = append(msgs, cm)
 	}
 
 	body, err := json.Marshal(codeChatRequest{
@@ -211,7 +225,10 @@ func (m *ollamaCodeModel) Turn(ctx context.Context, transcript []agent.Message) 
 	choice := cr.Choices[0]
 	if len(choice.Message.ToolCalls) > 0 {
 		tc := choice.Message.ToolCalls[0]
-		return agent.Step{ToolCall: &agent.ToolCall{Name: tc.Function.Name, Args: []byte(tc.Function.Arguments)}}, nil
+		// tc.ID is the engine's own call identifier — carried onto agent.ToolCall.ID (D-21,
+		// 24CODE-P54) so Loop.Run can echo it back on both halves of the next request's pairing,
+		// rather than discarding it as this read used to.
+		return agent.Step{ToolCall: &agent.ToolCall{ID: tc.ID, Name: tc.Function.Name, Args: []byte(tc.Function.Arguments)}}, nil
 	}
 	switch choice.FinishReason {
 	case "length":

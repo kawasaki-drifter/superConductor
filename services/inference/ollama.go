@@ -195,6 +195,24 @@ const systemGuide = "Reply ONLY as a JSON object {\"claims\":[{\"text\":string,\
 type chatMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+	// ToolCalls and ToolCallID are D-21's wire pairing (24CODE-P54) — populated only by the Code-bound
+	// path (ollama_code.go's Turn, from an agent.Message's own ToolCalls/ToolCallID); the ask/report
+	// path's registry is always empty (cmd/scd/compute.go, cmd/scd/verbs.go), so Loop.Run never
+	// produces a transcript with either set and these stay omitted there, byte-for-byte unchanged.
+	ToolCalls  []chatToolCallWire `json:"tool_calls,omitempty"`
+	ToolCallID string             `json:"tool_call_id,omitempty"`
+}
+
+// chatToolCallWire is one entry of an assistant message's "tool_calls" array — the OpenAI/Ollama
+// wire shape docs/08 §2 names, echoed back verbatim from what the engine itself returned (D-21,
+// 24CODE-P54): never re-derived, renamed, or re-serialized from a re-parsed value.
+type chatToolCallWire struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
 }
 
 // chatOptions carries Ollama's engine-level request options. NumCtx lives here (Ollama's native

@@ -38,6 +38,16 @@ import (
 // build never compiles this file at all, so this lever can never fire outside a test binary.
 const codeGateProviderEndpointEnv = "SC_CODE_GATE_PROVIDER_ENDPOINT"
 
+// codeGateProviderModelEnv is D-21's own frozen name (gates/code/CONTRACT.md, Amendment round 75/r75,
+// `24CODE-P54`): gate-build-only, read ONLY here, and only consulted when the endpoint lever above is
+// ALSO set — this lever names a model to RESOLVE through that real endpoint, not a model to invent a
+// route for. When non-empty, the fixture router's one roster entry is named from this value instead of
+// the literal "fixture-code", so G-CODEaz can resolve a REAL, already-resident model tag (gpt-oss:20b)
+// through the same fixture-router/real-provider composition D-20 established. Absent, wireCode is
+// byte-for-byte what it is today. A real, !gate production build never compiles this file at all, so
+// this lever can never fire outside a test binary (same restriction as codeGateProviderEndpointEnv).
+const codeGateProviderModelEnv = "SC_CODE_GATE_PROVIDER_MODEL"
+
 // codePauseMarker and the two sentinel filenames are gates/code/CONTRACT.md's own names (G-CODEp,
 // Amendment round 5, 24CODE-P11) — the gate's test harness derives the same two paths from the run
 // dir it already knows (codeGatePausedSentinel/codeGateResumeSentinel). This lever is gate-build-only
@@ -500,10 +510,21 @@ func (s *server) wireCode() {
 		log.Fatalf("scd: fixture code: %v", err)
 	}
 
+	// D-21 (`24CODE-P54`): the roster entry's Name is normally the literal "fixture-code" — fine
+	// against the fake engine every other gate in this package drives, useless against a REAL one
+	// (Ollama 404s a model tag it does not have). Only when the endpoint lever below is ALSO set does
+	// a non-empty model lever rename this entry to a real, resolvable tag.
+	codeRosterName := "fixture-code"
+	if os.Getenv(codeGateProviderEndpointEnv) != "" {
+		if m := os.Getenv(codeGateProviderModelEnv); m != "" {
+			codeRosterName = m
+		}
+	}
+
 	blob := []byte("superconductor-fixture-code-weights")
 	sum := sha256.Sum256(blob)
 	loadout := router.Manifest{Entries: []router.Entry{{
-		Name:       "fixture-code",
+		Name:       codeRosterName,
 		Capability: router.Code,
 		Tier:       router.T1,
 		Origin:     "fixture",

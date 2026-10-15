@@ -1404,6 +1404,29 @@ func frameClauseSplit(s string) (lead, rest string) {
 	return lead, rest
 }
 
+// frameSentenceHasCoordinatingSo reports whether sentence contains a standalone "so" token used as a
+// coordinating connective joining two independently asserted clauses (FCB-11/FCB-12, 24GROUND-P53 group
+// A) — "it can be months before incidents are detected SO NCSC recommends storing...", as opposed to the
+// multi-word CONDITION operator "so long as" (conditionClassOperators/frameOperators), which this
+// excludes by checking the two following tokens rather than matching "so" alone.
+func frameSentenceHasCoordinatingSo(sentence string) bool {
+	fields := strings.Fields(sentence)
+	for i, f := range fields {
+		if strings.ToLower(strings.Trim(f, ".,;:!?()[]\"'")) != "so" {
+			continue
+		}
+		if i+2 < len(fields) {
+			next1 := strings.ToLower(strings.Trim(fields[i+1], ".,;:!?()[]\"'"))
+			next2 := strings.ToLower(strings.Trim(fields[i+2], ".,;:!?()[]\"'"))
+			if next1 == "long" && next2 == "as" {
+				continue
+			}
+		}
+		return true
+	}
+	return false
+}
+
 // frameClauseOverlapsClaim reports whether claim's own asserted content (assertedTokens — the same set
 // condition (5)/(6) already read as "material the claim kept") shares any token with segment. This is the
 // discriminator frameOperatorsScoped uses to decide whether a TRAILING sub-clause's own frame operator
@@ -1440,6 +1463,17 @@ func frameRestSubclauses(rest string) []string {
 // apart the way a second, independently-maintained copy of this scoping logic would risk.
 func frameOperatorsScoped(sentence, claim string) map[string]bool {
 	lead, rest := frameClauseSplit(sentence)
+	if rest == "" && frameSentenceHasCoordinatingSo(sentence) {
+		// FCB-11/FCB-12 (24GROUND-P53 group A, closing CONTRACT §5 residual 8's "so" half): a
+		// sentence with NO comma at all but a coordinating "so" joins two INDEPENDENTLY ASSERTED
+		// clauses, the same reason "and"/"but"/"or" are absent from frameOperators itself (see that
+		// map's own doc comment) — a claim stating only the clause AFTER "so" never had anything to
+		// carry an operator sitting only in the clause BEFORE it forward from, and vice versa. Neither
+		// side's operator is required of a claim about the other side. This does not re-derive the
+		// refusal FCB-12's own control needs — adjunctGuard (or another independent mechanism) is left
+		// to catch a claim that overclaims the hedged side's own fact unhedged.
+		return nil
+	}
 	required := frameOperatorsIn(lead)
 	if rest == "" {
 		return required

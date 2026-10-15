@@ -269,3 +269,14 @@ repaired): **held.** Record 10 of 46 supported admitted, 8 of 8 unsupported refu
 refusal-side narrowing, as expected. One more veto-path change has landed since (`f2d81a4c8`, D-45: the thread
 pre-screen's kept set carried into `attribute()`'s `!ok` branch so a screened-id self-citation sets
 `citation_withheld`); replayed next.
+
+## Addendum, 07:30 on 15 Oct BST: after the D-45 screened-citation fix (`f2d81a4c8`, `24CONF-P47`)
+
+Replays at `f969c7810` (includes `f2d81a4c8`, the builder's D-45 fix — the thread pre-screen's kept set is carried
+into `attribute()`'s `!ok` branch so a self-citation naming a real but SCREENED id sets `citation_withheld`
+instead of vanishing; `gates/verb-injection` G-INJ-a and `gates/perf-entail-sharing` G-PERF-verdict widened to
+match): **held.** Record 10 of 46 supported admitted, 8 of 8 unsupported refused; 205 of 343. Candidate set 2 of 38
+(rows 07, 12), 0 of 14 controls. Original set 11 of 13 and 3 of 3. `gates/L3.8` X10d/X10i red as before. Prover 224
+has since filed `24GROUND-P64` (the clause-split fix reopens an under-cap case) and `24SERVE-P4` (probe model
+choice, circumstantial). Tally for the night of 14–15 Oct: seven veto-path changes replayed, none moved the
+scores from the FCB-5/6 gain.

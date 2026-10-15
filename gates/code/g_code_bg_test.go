@@ -35,6 +35,26 @@
 //
 // No mutants written this round -- nothing built yet to mutate (D-24 item 3's fix does not exist),
 // same precedent every other pre-build amendment in this file follows.
+//
+// WIDENED round 82/r82 (`24CODE-P61`, prover pass 22, falsifying this gate's own already-ACCEPTED
+// (r81) G-CODEbg(b)): `wrapperFor`'s PythonUnittest branch takes unittest's failure text's literal
+// LAST line (`tb_text.rstrip().splitlines()[-1]`), which for any dict/list/multi-line-string
+// `assertEqual` -- i.e. any comparison on structured data, not a contrived shape -- is a
+// `difflib`-rendered diff-marker fragment (a bare `+`/`-`/`?` line), never the exception type or
+// message. `bgUnittestSource`'s own fixture only exercises a bare-SCALAR `assertEqual`, the one
+// shape with no diff block, so the original RED-to-GREEN measurement at r80/r81 never drove this
+// path. Per this role's own §4/§6 ("adding a gate at acceptance is legitimate only when the
+// acceptance itself exposed a hole in the protocol" -- and the same tree's own r77 precedent, WIDEN
+// rather than re-author when a second measurement shows the frozen bar was insufficient): widening,
+// not re-authoring, since property 2 itself ("the first failure's test name and its one-line
+// assertion message") is unchanged -- only the fixture shape it was ever measured against was too
+// narrow. New subtest below; same helpers, no new lever. Verified RED against the real, already-
+// ACCEPTED G-CODEbg build (b77's `acf322e56`/b78's `553922b5e`, neither of which touched this
+// extraction): reply's last line is a bare difflib caret-marker fragment, carrying no
+// "AssertionError" anywhere. See REVIEW-CODE-r82.md for the verbatim run. No mutant added this round
+// -- the underlying defect this widening exposes is still unfixed, so a mutant restoring today's
+// `splitlines()[-1]` would be indistinguishable from the code as it already stands; add one once the
+// extraction is fixed, same precedent as every other pre-fix amendment in this file.
 package code
 
 import (
@@ -219,6 +239,46 @@ func TestGCodebg_UnittestCountsAndFirstFailure(t *testing.T) {
 			"one-line assertion message. Reply: %q", haystack)
 	}
 	bgNoRawFrames(t, "G-CODEbg(b)", haystack, m.Root())
+}
+
+// bgDictMismatchSource (`24CODE-P61`) fails on a dict-vs-dict assertEqual -- the single most common
+// real-world test-assertion shape beyond a bare scalar, and the one unittest's own
+// assertDictEqual/_getAssertEqualityFunc machinery renders as a multi-line difflib diff block AFTER
+// the "AssertionError: ..." line, rather than one line.
+const bgDictMismatchSource = `import unittest
+
+class T(unittest.TestCase):
+    def test_dict_mismatch(self):
+        self.assertEqual({"a": 1, "b": 2, "c": 3}, {"a": 1, "b": 99, "c": 3})
+
+if __name__ == "__main__":
+    unittest.main()
+`
+
+func TestGCodebg_UnittestNonScalarAssertEqualNamesExceptionNotDiffFragment(t *testing.T) {
+	root := t.TempDir()
+	bgSeed(t, root, "test_dict.py", bgDictMismatchSource)
+	reg, m := bgRealRegistry(t, root)
+
+	outcome, haystack := bgInvoke(t, reg, "python.unittest", "test_dict.py")
+
+	if outcome != string(sandbox.Errored) {
+		t.Fatalf("G-CODEbg(b)/24CODE-P61 INCONCLUSIVE: want outcome %q for a module with one failing "+
+			"test, got %q (reply: %q)", sandbox.Errored, outcome, haystack)
+	}
+	if !strings.Contains(haystack, "AssertionError") {
+		t.Fatalf("G-CODEbg(b)/24CODE-P61 FAILED (24CODE-P61): reply does not name the exception TYPE "+
+			"(\"AssertionError\") for a dict-vs-dict assertEqual failure -- unittest's own failure text "+
+			"for any non-scalar comparison carries a multi-line difflib diff block AFTER the "+
+			"AssertionError line, so taking the LITERAL LAST line of that text (today's extraction) "+
+			"yields a bare diff-marker fragment (a lone \"+\"/\"-\"/\"?\" line) instead of the exception "+
+			"itself. Reply: %q", haystack)
+	}
+	if !strings.Contains(haystack, "test_dict_mismatch") {
+		t.Fatalf("G-CODEbg(b)/24CODE-P61 FAILED (24CODE-P61): reply does not name the FIRST FAILING "+
+			"test (\"test_dict_mismatch\"). Reply: %q", haystack)
+	}
+	bgNoRawFrames(t, "G-CODEbg(b)/24CODE-P61", haystack, m.Root())
 }
 
 // =============================================================================

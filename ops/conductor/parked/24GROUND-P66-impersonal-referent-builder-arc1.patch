@@ -1,0 +1,67 @@
+diff --git a/cmd/scd/attribute.go b/cmd/scd/attribute.go
+index e8665848e..0956ac6f6 100644
+--- a/cmd/scd/attribute.go
++++ b/cmd/scd/attribute.go
+@@ -328,12 +328,20 @@ var absenceScopeNounRE = regexp.MustCompile(
+ // it is evidence about something else entirely, exactly (f)'s own point.
+ //
+ // Every other absence-shape — the remaining, passive/impersonal absenceMarkers entries ("was not
+-// mentioned", "no direct comparison", …) and the three regex shapes below — names no subject at all; a
++// mentioned", "no direct comparison", …) and the three regex shapes below — names no grammatical subject
++// at all. When the clause ALSO names no referent of its own either (no "mentioned IN <X>" prepositional
++// object — every (a)-(c)/(g)-(i) fixture except where that object IS the self-reference itself), a
+ // corpus-silence claim phrased that way can split its OWN self-reference into a different clause by
+ // routine paraphrase (a fronted adjunct, "Looking at the documents provided,"; a trailing qualifier,
+ // "according to the documents provided") without that split meaning anything about what the absence is
+-// predicated of. For these, axis 2 may be satisfied by a self-reference ANYWHERE in the claim — there is
+-// no competing named subject in the governing clause for the split self-reference to be "not about".
++// predicated of — axis 2 may be satisfied by a self-reference ANYWHERE in the claim, since there is no
++// competing named referent in the governing clause for the split self-reference to be "not about". But
++// when the clause DOES name its own referent this way (24GROUND-P66, G-ABSCAP-n/-o/-p/-q,
++// G-ABSSCO-n/-o — "No warranty period is mentioned IN THE INSTALLATION GUIDE, which is one of the
++// documents provided."), that referent is what the absence is predicated of, exactly as a
++// grammatical subject is for the active-transitive branch — a self-reference phrase elsewhere in the
++// claim is evidence about something else, the same point (f)/(j)/(k)/(l)/(m) already established for
++// subject-bearing shapes. See impersonalReferent below.
+ var absenceActiveTransitiveMarkers = []string{
+ 	"does not state", "does not provide", "does not mention", "does not specify", "does not give",
+ 	"does not characterise", "does not characterize",
+@@ -366,7 +374,11 @@ func assertsAbsence(claim string) bool {
+ 				return true
+ 			}
+ 		case absenceShapeImpersonal:
+-			if claimHasSelfReference {
++			if referent, ok := impersonalReferent(clause); ok {
++				if clauseHasSelfReference(referent) {
++					return true
++				}
++			} else if claimHasSelfReference {
+ 				return true
+ 			}
+ 		}
+@@ -374,6 +386,25 @@ func assertsAbsence(claim string) bool {
+ 	return false
+ }
+ 
++// impersonalReferentRE finds the prepositional object an impersonal absence verb's own clause names, if
++// any — "mentioned IN the installation guide", "mention of a service hotline IN the warranty card". This
++// is the impersonal branch's own analogue of activeTransitiveSubject: a text span the matched verb
++// phrase itself governs, rather than the whole clause (clauseHasSelfReference's own default scope) or
++// the whole claim (claimHasSelfReference's OR across every clause).
++var impersonalReferentRE = regexp.MustCompile(`(?i)\bin\s+(.+)$`)
++
++// impersonalReferent reports the referent clause names via that "in <X>" object, if the clause has one.
++// A clause with no such object (every (g)/(h)/(i)-shaped fixture: "no successor to the appliance is
++// mentioned", with the self-reference split into a different clause entirely) returns ok==false, telling
++// assertsAbsence to fall back to the claim-wide check — there is nothing clause-local to scope to.
++func impersonalReferent(clause string) (string, bool) {
++	m := impersonalReferentRE.FindStringSubmatch(clause)
++	if m == nil {
++		return "", false
++	}
++	return m[1], true
++}
++
+ // activeTransitiveSubject returns the portion of clause preceding the first active-transitive absence
+ // marker it contains — the clause's own grammatical subject (24GROUND-P65, G-ABSCAP-k/G-ABSSCO-k). When
+ // no delimiter separates an active-transitive clause from a trailing self-reference phrase ("...does not

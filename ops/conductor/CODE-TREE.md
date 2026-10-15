@@ -271,6 +271,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 07:20 (hand) — first edit LANDED.** Re-probe of 546f1b872 (b74's D-22 rebuild, accepted r78): gpt-oss:20b list → read → read → `edit` `{op: modify, path: calc.py, data: …}` → `{applied: 1}`. Then it spent turns 5–8 on `run_check` with inline source as `script` (the contract says nothing; `script` is a mirror-relative path; errors hide stderr) → `24CODE-P58` HIGH filed, same class as P56. Order: P57 (b75 building) → P58 → P55 → sweeps → run-4. LIVE session (docs/08) becomes feasible once P58 is built.
 
+**2026-10-15 09:25 (hand) — re-probe of b76 (P58 items 1+2): the model now runs the right check and the CHECK fails.** list → read → read → `edit` applied (correct diff) → `run_check python.unittest test_calc.py` → error (×2, with a re-read between) → step cap. Direct `/v1/code/check` on the same mirror: syntax FAILED, unittest FAILED, run PASSED; the same wrappers outside the jail: syntax ok, unittest `ModuleNotFoundError: No module named 'calc'` → `24CODE-P60` HIGH (wrapper `sys.path` + `__pycache__` write into the mirror). Order: D-25 (P58 item 3, gated r80) → P60 → P55 → sweeps → run-4. The tmux session survived this time.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

@@ -8259,3 +8259,70 @@ re-derived. Live confirmation of Finding 2 (no network, no on-box Ollama) -- fil
 falsification of `24CORPUS-P1`/`24EXP-P1` (not yet accepted this window). `sh scripts/citations.sh --check`
 violations=0. `sh scripts/lineage.sh --check` violations=0. `TestG09` PASS. `CGO_ENABLED=1 go build ./...`
 clean. Full detail: `AUDIT-FINDINGS-2026-10-15-PROVER224.md`.
+
+## 2026-10-15 -- PROVER PASS 225 (out-of-loop falsifier) at HEAD `ba31c1dcd` (previous pass: 224 at `4bf9b2db2`)
+
+**Units/commits since pass 224 (`4bf9b2db2..ba31c1dcd`, 29 commits):** `24GROUND-P64` amendments #2/#3
+(`gates/grounding-absence-cap`/`-scope` G-ABSCAP/-SCO -g/-h/-i/-j) gated+accepted `8b19ec11a`..`939256cf6`
+-- the FIX for pass 224's own filed finding, closing both named residuals. `24CONF-P47`/`D-45` widened and
+accepted (`aeff52684`/`b0585070f`/`8e3ba5111`). `24CORPUS-P1`/`24EXP-P1` (`gates/corpus-chunk-parity`)
+accepted `8996ad767`. `gates/L3.8` X10k/X10l gated and (claimed) accepted `6d53d4c07`..`5a4eb3aab`. The
+`24REPORT-P1/P2/P3` filing and docs/00+docs/07 prepared-diff application (`89c80f5b2`, `a1434e1db`) --
+FEATURE rows, not re-falsified, nothing built yet to falsify. `24WALR-P3`/`24ROSTER-P1` stale-row closures
+confirmed pre-224 ancestors, not re-falsified (as pass 224 already established for the same two rows).
+
+Ran `sh scripts/mutants.sh --exam-residue` cold, unprompted -- the orientation step this role's own prompt
+names and that this pass's headline finding came from. **Finding 1: `24EXAM-P10` (HIGH)** -- HEAD
+(`ba31c1dcd "temp-mutant x10k-any-passage-backs-admitted.sh"`) is an interrupted exam's temp-commit, no
+revert commit following it: `services/agent/compose.go`'s `composedSentenceVerified` -- the X10 MECHANISM's
+own cross-passage fabrication veto -- currently implements an ANY-rule where its own doc comment and
+CONTRACT require an ALL-rule. `git status` clean; only `--exam-residue` (EXIT 1, names the sha, "and it is
+HEAD") and `gates/L3.8`'s own `TestGL38X10k_...` (FAIL) see it; every mandatory per-commit check (citations,
+lineage, TestG09, go build) is blind to it. Confirmed `24EXAM-P9`'s enforcement is live in this checkout
+(`core.hooksPath` correctly set) -- the next ordinary commit will be correctly refused until repaired; this
+is the first time that enforcement has met a real strand rather than a synthetic fixture. Remedy is a small
+non-reserved act (revert + `--exam-clear --dismiss`); not performed by this pass (§5).
+
+Then re-falsified pass 224's own fix (`24GROUND-P64` amendments #2/#3) by running its named gates live
+(`TestGABSCAPg/h/i/j`, `TestGABSSCOg/h/i/j`) rather than trusting the acceptance commit's claimed count --
+all 8 PASS, holds. **Finding 2: `24GROUND-P65` (MED-HIGH, over-refusal direction)** -- white-box probes
+(disposable, `cmd/scd` package `main`, calling `assertsAbsence` directly) show the three-amendment
+clause-split mechanism's delimiter-based proxy (`absenceClauses` splits only on `,`/`;`) fails whenever the
+two clauses share NO delimiter at all -- a bare conjunction, a period, or (most naturally) a single
+undivided sentence with a trailing prepositional self-reference phrase ("...in the documents provided.")
+-- reopening the (f)/(j) over-cap direction through a door arguably MORE natural than any amendment's own
+fixtures. All three constructions measured true (wrongly capped) against the real, unmodified
+`assertsAbsence`.
+
+**§3 tripwires:** deterministic `just tripwire` subset GREEN (run twice, both exit 0). LIVE tripwires
+(`TestG12a`/`TestG13e`, the `operator-runtime`/`provision` LIVE block) UNREACHABLE-PER-ROUND, unchanged. The
+`L2.3` SE-resident twin arm additionally UNREACHABLE-THIS-ROUND (screen locked, printed by the target
+itself, not a new condition). Mandatory per-commit checks re-run both before AND after the
+`OPEN-FINDINGS.md` append: `citations.sh --check` violations=0, `lineage.sh --check` violations=0, `TestG09`
+PASS, `CGO_ENABLED=1 go build ./...` clean.
+
+**§4b:** not run this pass -- ran at pass 223, two-pass gap, not yet due by this role's own "every few
+passes" cadence.
+
+**Probe classes run:** (1) mandatory §3 tripwire re-execution (deterministic subset) plus the four
+per-commit checks, before and after the append. (2) `scripts/mutants.sh --exam-residue` run cold --
+produced this pass's headline finding. (3) targeted re-falsification of pass 224's own finding's fix by
+running its gates live rather than trusting the acceptance commit's count. (4) white-box in-package
+execution probes constructing the one axis (delimiter ABSENCE) no fixture in either `24GROUND-P64`
+amendment tried. (5) git-topology read of the X10k acceptance's commit sequence, comparing it against the
+working two-commit (temp-mutant -> revert) pattern seen succeeding minutes earlier for X10l in the same
+session. (6) hook-configuration check (`core.hooksPath`) distinguishing "the enforcement doesn't exist" from
+"the enforcement exists and hasn't been exercised yet" for Finding 1.
+
+**Cleared this pass:** `24GROUND-P64` amendments #2/#3, all 8 named gates re-run live, unmodified, PASS.
+`24CORPUS-P1`/`24EXP-P1` read, not re-probed -- the gate's own acceptance note and CONTRACT already name
+their remaining scope as an owed Hole rather than claiming it closed; declining to manufacture a finding
+where the unit's own paperwork is already honest about the gap.
+
+**What this pass could NOT do:** a real `/tmp` tree-copy (refused by the sandbox's tool-approval gate,
+substituted the in-tree disposable-probe convention again). Live confirmation of either finding under the
+real on-box NLI entailer (no on-box model access) -- Finding 1 is backend-independent by construction (the
+veto sits upstream of whichever backend `backing.backs` wraps); Finding 2's backend-independence is cited
+from both CONTRACTs' own §1, not re-derived. `sh scripts/citations.sh --check` violations=0.
+`sh scripts/lineage.sh --check` violations=0. `TestG09` PASS. `CGO_ENABLED=1 go build ./...` clean. Full
+detail: `AUDIT-FINDINGS-2026-10-15-PROVER225.md`.

@@ -73,6 +73,11 @@ const (
 	scopeArtifactTrailingUnrelatedClause = "The appliance's warranty card does not mention a service hotline, among these documents."
 )
 
+// scopeArtifactTrailingUnrelatedNoDelim is CONTRACT.md §3's amendment-#4 fixture (24GROUND-P65): this
+// unit's own version of G-ABSCAP-k, on the absenceScopeNounRE structural mechanism rather than the literal
+// marker list — the twentieth and last sentence appended to fixture-known-2 overall.
+const scopeArtifactTrailingUnrelatedNoDelim = "The appliance's warranty card does not mention a service hotline among these documents."
+
 // -----------------------------------------------------------------------------
 // G-ABSSCO-a/-b/-c — a claim asserting the CORPUS's own silence, in an ordinary paraphrase of "the whole
 // input set" not on the shipped literal list, is capped the same as a listed phrasing.
@@ -243,6 +248,39 @@ func TestGABSSCOj_TrailingUnrelatedSelfReferenceStillMeasures(t *testing.T) {
 		t.Fatalf("G-ABSSCO-j FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifactTrailingUnrelatedClause)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSSCO-k — OVER-CAP MIRROR OF (j), NO DELIMITER AT ALL (amendment #4, 24GROUND-P65): this unit's own
+// version of G-ABSCAP-k, on the absenceScopeNounRE structural mechanism rather than the literal marker
+// list. See gates/grounding-absence-cap/g_abscap_test.go's own comment for the full reasoning; not
+// restated here.
+// -----------------------------------------------------------------------------
+
+func TestGABSSCOk_TrailingUnrelatedSelfReferenceNoDelimiterStillMeasures(t *testing.T) {
+	claims := askAbsencescope(t)
+	c, ok := claims[scopeArtifactTrailingUnrelatedNoDelim]
+	if !ok {
+		t.Fatalf("G-ABSSCO-k HARNESS BROKEN (or not yet built): the absencescope door did not serve the claim\n  %q\n"+
+			"served claims: %v", scopeArtifactTrailingUnrelatedNoDelim, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSSCO-k FAILED: the claim\n  %q\nis (j)'s own sentence with the comma removed - ONE\n"+
+			"undivided clause, no delimiter at all between the sub-artifact absence and the trailing\n"+
+			"self-reference phrase (\"these documents\", absenceScopeNounRE's own structural match). The absence\n"+
+			"is still predicated of the warranty card, not of the corpus's own silence. It is backed at\n"+
+			"entailment score 1.0 (verbatim containment) and must be served measured. Served class=%q instead.",
+			scopeArtifactTrailingUnrelatedNoDelim, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSSCO-k FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", scopeArtifactTrailingUnrelatedNoDelim, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSSCO-k FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", scopeArtifactTrailingUnrelatedNoDelim)
 	}
 }
 

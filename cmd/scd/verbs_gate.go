@@ -159,7 +159,9 @@ var fixtureCorpus = []knowledge.Chunk{
 			"mentioned. The appliance's installation guide does not mention a warranty period, among the " +
 			"documents provided. This includes the source material; no successor to the appliance is " +
 			"mentioned. The appliance's warranty card does not mention a service hotline, among these " +
-			"documents.",
+			"documents. The appliance's installation guide does not mention a warranty period in the " +
+			"documents provided. The appliance's warranty card does not mention a service hotline among " +
+			"these documents.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -731,6 +733,14 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-k (amendment #4, 24GROUND-P65): (j)'s own sentence with NO delimiter at all between
+			// the sub-artifact absence clause and the trailing self-reference phrase — CONTRACT.md §3 (k),
+			// nineteenth appended sentence.
+			proposedClaim{
+				Text:      "The appliance's installation guide does not mention a warranty period in the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -796,6 +806,14 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			// and last appended sentence.
 			proposedClaim{
 				Text:      "The appliance's warranty card does not mention a service hotline, among these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-k (amendment #4, 24GROUND-P65): (j)'s own sentence with NO delimiter at all between
+			// the sub-artifact absence clause and the trailing self-reference phrase, on this unit's own
+			// structural-regex axis — CONTRACT.md §3 (k), twentieth and last appended sentence.
+			proposedClaim{
+				Text:      "The appliance's warranty card does not mention a service hotline among these documents.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

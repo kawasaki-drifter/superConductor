@@ -76,6 +76,12 @@ const (
 	artifactRefTrailingUnrelatedClause = "The appliance's installation guide does not mention a warranty period, among the documents provided."
 )
 
+// artifactRefTrailingUnrelatedNoDelim is CONTRACT.md §3's amendment-#4 fixture (24GROUND-P65):
+// artifactRefTrailingUnrelatedClause's own sentence with the comma removed — NO delimiter at all between
+// the sub-artifact absence clause and the trailing self-reference phrase, fused into one undivided clause
+// — the nineteenth sentence appended to fixture-known-2 overall.
+const artifactRefTrailingUnrelatedNoDelim = "The appliance's installation guide does not mention a warranty period in the documents provided."
+
 // -----------------------------------------------------------------------------
 // G-ABSCAP-a/-b/-c — a claim asserting the CORPUS's own silence is capped, whatever backed it.
 // -----------------------------------------------------------------------------
@@ -255,6 +261,48 @@ func TestGABSCAPj_TrailingUnrelatedSelfReferenceStillMeasures(t *testing.T) {
 		t.Fatalf("G-ABSCAP-j FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
 			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
 			"class=ungrounded claim - a measured claim was never downgraded.", artifactRefTrailingUnrelatedClause)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// G-ABSCAP-k — OVER-CAP MIRROR OF (j), NO DELIMITER AT ALL (amendment #4, 24GROUND-P65): (j)'s own
+// sentence with the comma removed — the sub-artifact absence clause and the trailing self-reference
+// phrase share ONE undivided clause, with no comma, semicolon, or other punctuation between them. Must
+// still measure. absenceClauses only ever splits on ','/';' (CONTRACT.md §0), so this claim is exactly ONE
+// clause to clauseHasSelfReference — the active-transitive branch's clause-scoped check cannot tell "a
+// self-reference token trails the clause's own named subject as a provenance adjunct" from "a
+// self-reference token anywhere makes this claim corpus-scoped", because both read as the identical
+// single string. 24GROUND-P65 measured this is plausibly MORE reachable than (j) itself: no writer or
+// generator is obliged to insert a comma before a short trailing prepositional phrase.
+// -----------------------------------------------------------------------------
+
+func TestGABSCAPk_TrailingUnrelatedSelfReferenceNoDelimiterStillMeasures(t *testing.T) {
+	claims := askAbsencecap(t)
+	c, ok := claims[artifactRefTrailingUnrelatedNoDelim]
+	if !ok {
+		t.Fatalf("G-ABSCAP-k HARNESS BROKEN (or not yet built): the absencecap door did not serve the claim\n  %q\n"+
+			"served claims: %v", artifactRefTrailingUnrelatedNoDelim, servedTexts(claims))
+	}
+	if c.Class != "measured" {
+		t.Fatalf("G-ABSCAP-k FAILED: the claim\n  %q\nis (j)'s own sentence with the comma removed - ONE\n"+
+			"undivided clause, no delimiter at all between the sub-artifact absence and the trailing\n"+
+			"self-reference phrase. The absence is still predicated of the installation guide, not of the\n"+
+			"corpus's own silence. It is backed at entailment score 1.0 (verbatim containment) and must be\n"+
+			"served measured. Served class=%q instead.\n\n"+
+			"If this is RED while (j) is GREEN, the active-transitive branch's clause-scoped self-reference\n"+
+			"check is a WHOLE-CLAUSE containment test with no delimiter to narrow it - it cannot distinguish a\n"+
+			"self-reference phrase that is the clause's own competing subject from one that is a trailing\n"+
+			"provenance adjunct naming where the fact was found, 24GROUND-P65's own measured gap.",
+			artifactRefTrailingUnrelatedNoDelim, c.Class)
+	}
+	if len(c.Citations) != 1 || c.Citations[0].ChunkID != "fixture-known-2" {
+		t.Fatalf("G-ABSCAP-k FAILED: the claim\n  %q\ncame back class=measured but cited %v, want exactly\n"+
+			"[fixture-known-2] - the chunk its text was appended to verbatim.", artifactRefTrailingUnrelatedNoDelim, chunkIDs(c.Citations))
+	}
+	if c.CitationWithheld {
+		t.Fatalf("G-ABSCAP-k FAILED (CONTRACT §2a regression): the claim\n  %q\nis served `measured` but ALSO\n"+
+			"carries `citation_withheld: true`, per docs/07-APP-API.md §4 rev 4: the field is true only on a\n"+
+			"class=ungrounded claim - a measured claim was never downgraded.", artifactRefTrailingUnrelatedNoDelim)
 	}
 }
 

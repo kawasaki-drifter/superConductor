@@ -362,7 +362,7 @@ func assertsAbsence(claim string) bool {
 	for _, clause := range clauses {
 		switch clauseAbsenceShape(clause) {
 		case absenceShapeActiveTransitive:
-			if clauseHasSelfReference(clause) {
+			if clauseHasSelfReference(activeTransitiveSubject(clause)) {
 				return true
 			}
 		case absenceShapeImpersonal:
@@ -372,6 +372,26 @@ func assertsAbsence(claim string) bool {
 		}
 	}
 	return false
+}
+
+// activeTransitiveSubject returns the portion of clause preceding the first active-transitive absence
+// marker it contains — the clause's own grammatical subject (24GROUND-P65, G-ABSCAP-k/G-ABSSCO-k). When
+// no delimiter separates an active-transitive clause from a trailing self-reference phrase ("...does not
+// mention a warranty period in the documents provided"), clauseHasSelfReference's whole-clause containment
+// test cannot tell that trailing provenance adjunct from the clause's own competing named subject; scoping
+// the check to the text before the matched verb phrase does, since the adjunct can only ever land after it.
+func activeTransitiveSubject(clause string) string {
+	lower := strings.ToLower(clause)
+	earliest := -1
+	for _, m := range absenceActiveTransitiveMarkers {
+		if idx := strings.Index(lower, m); idx != -1 && (earliest == -1 || idx < earliest) {
+			earliest = idx
+		}
+	}
+	if earliest == -1 {
+		return clause
+	}
+	return clause[:earliest]
 }
 
 // absenceClauses splits claim on commas and semicolons — the delimiter both 24GROUND-P63 fixture shapes

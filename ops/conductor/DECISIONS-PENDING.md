@@ -1019,3 +1019,5 @@ OPEN-FINDINGS.md; option 2 foreclosed outright as a reserved-set collision — s
 (D-6 ruled 2026-09-19, see DECISIONS-LOG.md)
 
 (D-7 parked to AWAITING-OPERATOR.md 2026-09-19, see DECISIONS-LOG.md)
+
+### D-46 — integrate `surface/code` into `main` — RULED (operator word 2026-10-15 22:31; DECISIONS-LOG.md D-46). Executed by the operator's session hand: STOP at the arc boundary, `git merge --no-ff surface/code` (tip `e89e463e2`), green-list, relaunch.

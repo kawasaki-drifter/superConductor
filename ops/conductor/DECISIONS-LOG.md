@@ -3106,3 +3106,33 @@ The exemption does not depend on that.
 **Scope:** rules A05 only. It does not clear `TestA04_NoFakeControls` (builder-owned) or the derived G12
 red (unverified whether it clears with A04). No OPEN-FINDINGS row concerns A05; none edited.
 Predecessor rulings: none (the log was empty). `delegated`; reopens at operator word.
+
+### D-46 — integrate `surface/code` into `main` (direction `surface/code` -> `main`), operator word 2026-10-15 22:31
+
+**Verdict: RULE (operator word in chat, 22:31: "merge surface/code into main as the brief says" — the brief being
+the code-surface session hand's `MERGE-PROMPT-surface-code.md`, attached by the operator at 22:26). Written and
+executed by the operator's session hand.**
+
+- **What:** `git merge --no-ff surface/code` at its tip (`e89e463e2`) into `main`. The branch already contains
+  `main` as of `f32dfca42` (merged into it as `c3402ec77`, D-C16 in that tree); `git merge-tree` at 22:30 reported
+  a clean tree (both sides touched only `OPEN-FINDINGS.md`, appended rows — auto-merged).
+- **Conflict policy (from the brief):** ledgers keep BOTH sides, rows in their own order, no row rewritten;
+  code-surface files take `surface/code`; main's arcs' files take `main`; shared files keep both features.
+- **Green-list before relaunch:** `go build ./... && go vet ./...`; `go test ./...` (pre-existing reds on either side
+  RECORDED, not fixed in the merge); `scripts/citations.sh --check`; `scripts/lineage.sh --check`; `go test ./...
+  -run TestG09`; `just tripwire`; `go test -tags 'gate livegate' ./gates/L3.9/... ./gates/code/...
+  ./gates/code-eval/... ./gates/L5.8/... -count=1` with nothing else generating; both mutant sweeps on a clean clone
+  of the merge commit (`gates/code-eval`, then `gates/code`; >= 93/95 RED expected; INCONCLUSIVE-but-passes-alone is
+  the `24CODE-P63` class — record, don't chase); Release `xcodebuild`.
+- **Merge artefact vs pre-existing:** artefact -> hand commit on `main`; pre-existing -> `OPEN-FINDINGS.md` row.
+- **ADDENDUM §0:** the branch's §0 ("THIS TREE IS `surface/code`") and the §1 paragraph "IN THE `surface/code` TREE
+  THE PINS IN THIS SECTION DO NOT APPLY" arrive with the merge; the hand relabels both as historical
+  ("surface/code — merged into main 2026-10-15") so main's roles never read them as main's pins.
+- **Hard constraints carried:** never `tmux kill-server`; never touch `superConductor-code`, its branch, or tmux
+  `conductor-code`; no push, no notarise/install, no model pulls, no roster/MBOM change; ledger writes path-limited.
+- **Stays the operator's:** `git push`; install/notarise; L5.8 LIVE acceptance on the glass; roster changes.
+- **Routed into the loop after the merge:** `24CODE-P67` HIGH (Ollama >= 0.40 manifest wrapper breaks §2.3 artefact
+  identity for every model pulled since ~2026-10-11; `GET /v1/code` swallows the bind error), `24CODE-P65` HIGH
+  (unittest diagnosis fix `156d9e62a` built, acceptance + mutant re-anchor owed), `24CODE-P63` MED (live-gate
+  oscillation; per-gate sweep baseline is rails code, operator-reserved), the run-4 `no-change-needed` 0/10
+  observation, the BOM gap on the glass (`24MBOM-P2`).

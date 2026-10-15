@@ -23,6 +23,7 @@ anchor = '''try:
     with open(%s) as _sc_f:
         _sc_src = _sc_f.read()
     compile(_sc_src, %s, "exec")
+    print("syntax OK: no errors")
 except Exception as _sc_e:
     print(_sc_diag(_sc_e))
     sys.exit(1)
@@ -31,6 +32,7 @@ replacement = '''try:
     import py_compile
     py_compile.compile(%s, doraise=True)  # MUTANT-g-codebh-syntax-reverts-to-py-compile
     _sc_unused = %s
+    print("syntax OK: no errors")
 except Exception as _sc_e:
     print(_sc_diag(_sc_e))
     sys.exit(1)

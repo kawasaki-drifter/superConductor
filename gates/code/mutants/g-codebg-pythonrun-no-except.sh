@@ -23,13 +23,15 @@ anchor = '''try:
     with open(%s) as _sc_f:
         _sc_src = _sc_f.read()
     exec(compile(_sc_src, "<check>", "exec"))
+    print("ran to completion, exit 0")
 except Exception as _sc_e:
     print(_sc_diag(_sc_e))
     sys.exit(1)
 '''
 replacement = '''with open(%s) as _sc_f:
     _sc_src = _sc_f.read()
-exec(compile(_sc_src, "<check>", "exec"))  # MUTANT-g-codebg-pythonrun-no-except
+exec(compile(_sc_src, "<check>", "exec"))
+print("ran to completion, exit 0")  # MUTANT-g-codebg-pythonrun-no-except
 '''
 with open(path) as f:
     src = f.read()

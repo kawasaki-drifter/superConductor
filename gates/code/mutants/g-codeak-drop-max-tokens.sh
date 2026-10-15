@@ -17,7 +17,7 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-field_anchor = '\tMaxTokens       int            `json:"max_tokens"`\n'
+field_anchor = '\tMaxTokens      int            `json:"max_tokens"`\n'   # re-anchored 2026-10-15 (D-C16 merge: gofmt realigned the struct)
 literal_anchor = "\t\tMaxTokens:       maxTurnTokens,\n"
 with open(path) as f:
     src = f.read()

@@ -28,8 +28,12 @@ if src.count(field_anchor) != 1:
 if src.count(literal_anchor) != 1:
     print("g-codean-drop-reasoning-effort: literal anchor not found exactly once -- rotted", file=sys.stderr)
     sys.exit(1)
-src = src.replace(field_anchor, "\t// MUTANT g-codean-drop-reasoning-effort: ReasoningEffort field removed\n", 1)
-src = src.replace(literal_anchor, "\t\t// MUTANT g-codean-drop-reasoning-effort: ReasoningEffort literal removed\n", 1)
+# 2026-10-15 (D-C16 merge): the field is now shared with main's compose call (complete.go), so removing it
+# would not compile ("gate did not execute" is a runner error, not RED). Same mutation intent, kept compiling:
+# the field stays (marked) and the Turn literal sends "" -- with main's `omitempty` that drops
+# reasoning_effort from the Code-bound request exactly as the removal did.
+src = src.replace(field_anchor, field_anchor.rstrip("\n") + " // MUTANT g-codean-drop-reasoning-effort: field kept, Turn no longer sends it\n", 1)
+src = src.replace(literal_anchor, "\t\tReasoningEffort: \"\", // MUTANT g-codean-drop-reasoning-effort: ReasoningEffort literal emptied (omitempty drops it)\n", 1)
 with open(path, "w") as f:
     f.write(src)
 PYEOF

@@ -94,30 +94,89 @@ func mirrorFiles(mirror *Mirror) ([]string, error) {
 	return paths, err
 }
 
+// scPreamble is the sanitizing machinery every wrapper prepends (D-25, `D-C14`'s ruling,
+// `24CODE-P58` item 3): the wrapper owns the last `except`, so the interpreter's own uncaught-
+// exception path never runs and cappedWriter's stderr capture stays "NEVER surfaced" (docs/01 §8)
+// verbatim. `_sc_diag` turns an exception object into ONE LINE — type name + top-level message, no
+// frames, no file paths (a `SyntaxError`/`PyCompileError`'s own `str()` embeds the real mirror path,
+// so those two are special-cased to their structured fields instead). `_sc_cap` enforces the named
+// 512-byte cap with a `[truncated]` marker rather than a silent cut.
+const scPreamble = `import py_compile, sys
+
+
+def _sc_one_line(s):
+    for ln in s.splitlines():
+        if ln.strip():
+            return ln
+    return s
+
+
+def _sc_cap(s):
+    b = s.encode("utf-8", "replace")
+    if len(b) > 512:
+        return b[:512].decode("utf-8", "ignore") + " [truncated]"
+    return s
+
+
+def _sc_diag(exc):
+    if isinstance(exc, py_compile.PyCompileError):
+        line = "{}: {}".format(exc.exc_type_name, exc.exc_value)
+    elif isinstance(exc, SyntaxError):
+        detail = "{} (line {})".format(exc.msg, exc.lineno) if exc.lineno else exc.msg
+        line = "{}: {}".format(type(exc).__name__, detail)
+    else:
+        line = "{}: {}".format(type(exc).__name__, exc)
+    return _sc_cap(_sc_one_line(line))
+`
+
 // wrapperFor returns the FIXED Python source for id, with scriptPath embedded only as a quoted
 // string literal (strconv.Quote — never a raw concatenation that could let a crafted path spill out
-// of its string into executable text).
+// of its string into executable text). Every case runs its body inside a `try`/`except` that reports
+// through `_sc_diag` on stdout (D-25) rather than letting the interpreter print its own traceback.
 func wrapperFor(id CheckID, scriptPath string) (string, error) {
 	quoted := strconv.Quote(scriptPath)
 	switch id {
 	case PythonSyntax:
-		return fmt.Sprintf("import py_compile\npy_compile.compile(%s, doraise=True)\n", quoted), nil
+		return scPreamble + fmt.Sprintf(`
+try:
+    py_compile.compile(%s, doraise=True)
+except Exception as _sc_e:
+    print(_sc_diag(_sc_e))
+    sys.exit(1)
+`, quoted), nil
 	case PythonUnittest:
-		return fmt.Sprintf(`import importlib.util, sys, unittest
+		return scPreamble + fmt.Sprintf(`import importlib.util, unittest
 
-spec = importlib.util.spec_from_file_location("codeagent_check", %s)
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-loader = unittest.TestLoader()
-suite = loader.loadTestsFromModule(mod)
-result = unittest.TextTestRunner(verbosity=2).run(suite)
-sys.exit(0 if result.wasSuccessful() else 1)
+try:
+    spec = importlib.util.spec_from_file_location("codeagent_check", %s)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    loader = unittest.TestLoader()
+    suite = loader.loadTestsFromModule(mod)
+    result = unittest.TestResult()
+    suite.run(result)
+    if result.wasSuccessful():
+        sys.exit(0)
+    outcomes = result.failures + result.errors
+    test_case, tb_text = outcomes[0]
+    last = _sc_one_line(tb_text.rstrip().splitlines()[-1]) if tb_text.strip() else ""
+    print("ran {}, failures {}, errors {}: {} {}".format(
+        result.testsRun, len(result.failures), len(result.errors), test_case, _sc_cap(last)))
+    sys.exit(1)
+except Exception as _sc_e:
+    print(_sc_diag(_sc_e))
+    sys.exit(1)
 `, quoted), nil
 	case PythonRun:
-		return fmt.Sprintf(`with open(%s) as _f:
-    _src = _f.read()
-exec(compile(_src, %s, "exec"))
-`, quoted, quoted), nil
+		return scPreamble + fmt.Sprintf(`
+try:
+    with open(%s) as _sc_f:
+        _sc_src = _sc_f.read()
+    exec(compile(_sc_src, "<check>", "exec"))
+except Exception as _sc_e:
+    print(_sc_diag(_sc_e))
+    sys.exit(1)
+`, quoted), nil
 	default:
 		return "", fmt.Errorf("codeagent: no wrapper for check id %q", id)
 	}

@@ -269,6 +269,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 05:50 (hand) — P56 build (b73 717d0d22a) re-probed: still no edit lands.** The model now sends the right op/path/data but under the key `type` (the description names the ops and `data`, never the key `op`; the error names the valid values, not the key). P56 stays OPEN with the second measurement; ADDENDUM tells the reviewer to widen the gate (literal example object) before accepting. r76 accepted P54 (D-21). P55 still queued.
 
+**2026-10-15 07:20 (hand) — first edit LANDED.** Re-probe of 546f1b872 (b74's D-22 rebuild, accepted r78): gpt-oss:20b list → read → read → `edit` `{op: modify, path: calc.py, data: …}` → `{applied: 1}`. Then it spent turns 5–8 on `run_check` with inline source as `script` (the contract says nothing; `script` is a mirror-relative path; errors hide stderr) → `24CODE-P58` HIGH filed, same class as P56. Order: P57 (b75 building) → P58 → P55 → sweeps → run-4. LIVE session (docs/08) becomes feasible once P58 is built.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

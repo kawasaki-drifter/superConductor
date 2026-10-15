@@ -36,10 +36,47 @@ package code
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
+
+// azStreamBudget is this gate's OWN HTTP client timeout, deliberately wider than the shared
+// `streamBudget` (45s) every other gate in this package reuses via `postSSE` -- that constant was
+// calibrated for a fake engine's one scripted turn or a fast-404 RED, never for a REAL resident model
+// completing up to `codeMaxSteps` (8) full tool-calling turns. Measured directly (this round): a live
+// run against the 45s budget produced "[stage stage tool stage tool stage tool stage tool]" with no
+// `result` event at all -- the client's own Timeout fired mid-stream, not the property under test.
+// The builder's own throwaway debug harness (REPORT-CODE-b72.md §3, 180s client timeout) observed a
+// legitimate five-turn conversation reach ITS OWN terminal (an empty-content Final) well inside that
+// window. Scoped to this one file: the shared `streamBudget` stays 45s for every other (fake-engine,
+// fast) gate in this package -- this is a harness fix for the one gate whose workload is genuinely
+// different, not a widening of what any gate asserts.
+const azStreamBudget = 240 * time.Second
+
+// postSSEWithBudget is `postSSE` (g_code_test.go) with a caller-supplied client timeout instead of the
+// shared `streamBudget` -- see azStreamBudget's own comment for why this one gate needs it.
+func postSSEWithBudget(t *testing.T, base, path, token, body string, budget time.Duration) []sseEvent {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, strings.TrimRight(base, "/")+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("G-CODEaz: building POST %s: %v", path, err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{Timeout: budget}
+	resp, err := client.Do(req) //nolint:gosec // loopback address from .run/address
+	if err != nil {
+		t.Fatalf("G-CODEaz: POST %s did not stream a response within %s: %v", path, budget, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return parseSSE(string(raw))
+}
 
 // azResult is the subset of cmd/scd/code.go's wireCodeResult this gate reads.
 type azResult struct {
@@ -84,7 +121,7 @@ func TestGCodeaz_OneRealTaskConvergesOnTheResidentModel(t *testing.T) {
 	task := `{"task":"Read greeting.txt. If it does not already end with an exclamation mark, edit ` +
 		`it to add one at the end. Reply with the single word DONE once you have checked (and fixed, ` +
 		`if needed)."}`
-	events := postSSE(t, base, "/v1/code/task", token, task)
+	events := postSSEWithBudget(t, base, "/v1/code/task", token, task, azStreamBudget)
 
 	results := eventsNamed(events, "result")
 	if len(results) == 0 {

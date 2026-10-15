@@ -65,7 +65,7 @@ func RunCheck(ctx context.Context, runner sandbox.Runner, id CheckID, mirror *Mi
 		}
 		return sandbox.Result{}, fmt.Errorf("codeagent: RunCheck: script %q does not exist in the mirror; current files: %s", scriptRel, strings.Join(files, ", "))
 	}
-	wrapper, err := wrapperFor(id, scriptPath)
+	wrapper, err := wrapperFor(id, scriptPath, mirror.Root())
 	if err != nil {
 		return sandbox.Result{}, fmt.Errorf("codeagent: RunCheck: %w", err)
 	}
@@ -101,7 +101,15 @@ func mirrorFiles(mirror *Mirror) ([]string, error) {
 // frames, no file paths (a `SyntaxError`/`PyCompileError`'s own `str()` embeds the real mirror path,
 // so those two are special-cased to their structured fields instead). `_sc_cap` enforces the named
 // 512-byte cap with a `[truncated]` marker rather than a silent cut.
-const scPreamble = `import py_compile, sys
+//
+// `sys.path.insert(0, mirrorRoot)` (G-CODEbh, `24CODE-P60`) puts the mirror root — not the script's
+// own directory, which `importlib`'s by-path loader never adds — on every wrapper's import path, so
+// a checked file's `from sibling import x` resolves the same sibling module the mirror actually
+// holds, for every one of the three checks alike.
+func scPreamble(mirrorRoot string) string {
+	return fmt.Sprintf(`import sys
+
+sys.path.insert(0, %s)
 
 
 def _sc_one_line(s):
@@ -119,33 +127,39 @@ def _sc_cap(s):
 
 
 def _sc_diag(exc):
-    if isinstance(exc, py_compile.PyCompileError):
-        line = "{}: {}".format(exc.exc_type_name, exc.exc_value)
-    elif isinstance(exc, SyntaxError):
+    if isinstance(exc, SyntaxError):
         detail = "{} (line {})".format(exc.msg, exc.lineno) if exc.lineno else exc.msg
         line = "{}: {}".format(type(exc).__name__, detail)
     else:
         line = "{}: {}".format(type(exc).__name__, exc)
     return _sc_cap(_sc_one_line(line))
-`
+`, strconv.Quote(mirrorRoot))
+}
 
 // wrapperFor returns the FIXED Python source for id, with scriptPath embedded only as a quoted
 // string literal (strconv.Quote — never a raw concatenation that could let a crafted path spill out
 // of its string into executable text). Every case runs its body inside a `try`/`except` that reports
 // through `_sc_diag` on stdout (D-25) rather than letting the interpreter print its own traceback.
-func wrapperFor(id CheckID, scriptPath string) (string, error) {
+//
+// `python.syntax` validates with the `compile()` builtin, in memory, rather than `py_compile.compile`
+// (G-CODEbh, `24CODE-P60`): `py_compile` always writes a `.pyc` to a cache path it computes itself —
+// inside the mirror by default, or wherever this host's `sys.pycache_prefix` points if not — and a
+// read-only "does this parse?" check must never attempt a write at all, on any host.
+func wrapperFor(id CheckID, scriptPath, mirrorRoot string) (string, error) {
 	quoted := strconv.Quote(scriptPath)
 	switch id {
 	case PythonSyntax:
-		return scPreamble + fmt.Sprintf(`
+		return scPreamble(mirrorRoot) + fmt.Sprintf(`
 try:
-    py_compile.compile(%s, doraise=True)
+    with open(%s) as _sc_f:
+        _sc_src = _sc_f.read()
+    compile(_sc_src, %s, "exec")
 except Exception as _sc_e:
     print(_sc_diag(_sc_e))
     sys.exit(1)
-`, quoted), nil
+`, quoted, quoted), nil
 	case PythonUnittest:
-		return scPreamble + fmt.Sprintf(`import importlib.util, unittest
+		return scPreamble(mirrorRoot) + fmt.Sprintf(`import importlib.util, unittest
 
 try:
     spec = importlib.util.spec_from_file_location("codeagent_check", %s)
@@ -168,7 +182,7 @@ except Exception as _sc_e:
     sys.exit(1)
 `, quoted), nil
 	case PythonRun:
-		return scPreamble + fmt.Sprintf(`
+		return scPreamble(mirrorRoot) + fmt.Sprintf(`
 try:
     with open(%s) as _sc_f:
         _sc_src = _sc_f.read()

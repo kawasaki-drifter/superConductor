@@ -254,3 +254,41 @@ and acceptance (`ops/conductor/ADDENDUM.md` §4 step 3) is reviewer work and has
 whole reordered pin (`24LIB-P1`, `R3-4`, `24WALR-P3`, `R3-5`, `24ROSTER-P1`, `24GROUND-P41`, `24L38-P3`)
 — every row is OPEN · REVIEWER lane, gate-first, and none is gated yet. Nothing in this lane to build.
 Full account: `REPORT-post-r251-builder-no-work.md`.
+
+## X10k — green, `6e4889a6a`, this round (post-`REVIEW-r333`/`REVIEW-r334`)
+
+`REVIEW-r333` (`6d53d4c07`) authored `g_l38_x10k_cross_passage_fallback_test.go` and `CONTRACT.md` §2a
+case 3 (the `"crossmerge"` scripted-canary trigger) — confirmed RED at authoring because the fixture case
+was MISSING from `cmd/scd/verbs_gate.go`'s `composeReply`, not because any product logic was wrong.
+Verified that reading myself before touching anything: `services/agent/compose.go`'s
+`composedSentenceVerified` already requires EVERY cited passage to back the composed text (a plain `for`
+loop, `if !backed { return false }` — no OR-shortcut), so the ALL-cites conjunction X10k exists to gate
+was already correct, built for X10f/g/h. The only missing piece was the canary reply itself.
+
+Added Case 3 to `composeReply` (`cmd/scd/verbs_gate.go`, between the existing `"composerfail"` trigger and
+the clean-case match, now renumbered Case 4) — exactly `CONTRACT.md` §2a case 3's frozen reply shape:
+reads back `b`'s (projection-floor) and `c`'s (convoy-restatement) own Statement numbers from the prompt
+the real grouping assigned, replies `[b,c] <b's text>` tagged to both, so the composed line names a
+passage (the SENSITIVE chunk) that does not back it — exercising the ALL-vs-ANY distinction the CONTRACT's
+own measurement note describes. Committed first (`6e4889a6a`) before testing — `l38CloneHEAD` clones from
+`HEAD`, so a working-tree-only edit is invisible to the harness (the exact discipline `REVIEW-r334` named
+for its own X10l mutant verification).
+
+**Verified, foreground, to completion:**
+```
+CGO_ENABLED=1 go build ./...                                                   clean
+CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGL38X10k_' -v ./gates/L3.8/...   PASS
+CGO_ENABLED=1 go test -tags gate -count=1 ./gates/L3.8/...                    ok, 167s (all 20 gates)
+sh scripts/citations.sh --check                                                violations=0
+sh scripts/lineage.sh --check                                                  violations=0
+CGO_ENABLED=1 go test -tags gate -count=1 -run TestG09 ./gates/D0/             ok
+just tripwire                                                                  deterministic subset GREEN
+```
+
+No new HOLES. X10k's own mutant is reviewer work (`CONTRACT.md` §5 already records the shape — weaken
+`composedSentenceVerified`'s conjunction to ANY — deferred as a shape while the gate was red, same
+discipline X10l used); now that X10k is green on the unmutated tree, the next reviewer round can write and
+run it as a real file rather than a deferred shape.
+
+**Next unblocked work in this lane: none on L3.8.** No unit in `gates/L3.8/CONTRACT.md` is RED-and-waiting
+for the builder as of this commit.

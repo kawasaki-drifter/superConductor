@@ -84,7 +84,7 @@ import (
 // (premise, claim) verdict scoreCandidates computed for this call, carried forward so AssembleAnswer's
 // citation veto (services/agent/backing.go's backs()) can reuse an already-known answer instead of a
 // second, identical entailment dispatch. nil when admitted is empty — nothing was scored.
-func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string) ([]proposedClaim, agent.AttributionVerdicts) {
+func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed []proposedClaim, admitted []knowledge.Chunk, contextText, question string, screened grounding.KnownSet) ([]proposedClaim, agent.AttributionVerdicts) {
 	if len(admitted) == 0 {
 		return proposed, nil
 	}
@@ -131,6 +131,19 @@ func (e *verbEngine) attribute(ctx context.Context, model agent.Model, proposed 
 			// render layer is told was attempted.
 			if selfCited != "" {
 				c.UnverifiedCitations = []string{selfCited}
+			} else if len(c.Citations) == 1 {
+				// D-45 (24CONF-P47, DECISIONS-LOG.md): selfCited=="" here can mean two different things —
+				// the self-cited string names nothing this call ever retrieved (corpus-absent, D-36's
+				// unchanged disposition, left alone below), OR it names a chunk this call DID retrieve
+				// (`screened`, retrieveKnown's own pre-screen `kept` set minus `known`) that a product-side
+				// mechanism — guard.Screen's taint verdict, or the known-set's own collision pass — declined
+				// to admit. The second case is exactly D-40's "a product-side mechanism... declined to let
+				// stand as measured" (docs/07 §4 rev 4), one pipeline stage earlier than the mechanisms that
+				// bool already covered.
+				if resolved, ok := grounding.ResolveCitation(c.Citations[0], screened); ok {
+					c.UnverifiedCitations = []string{resolved}
+					citationWithheld = true
+				}
 			}
 			// D-40 (docs/07 §4 rev 4, gates/grounding-projection/CONTRACT.md §2a — PRJ-2, door 2): carry
 			// WHETHER no candidate cleared threshold because a product-side mechanism withheld one that

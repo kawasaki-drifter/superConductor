@@ -163,7 +163,7 @@ func TestAttribute_AbsenceCap_FiresInternally(t *testing.T) {
 	}
 	proposed := []proposedClaim{{Text: claim, Citations: []string{"fixture-known-2"}, Class: "measured"}}
 	e := &verbEngine{}
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "does the corpus say anything about a successor plan")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "does the corpus say anything about a successor plan", nil)
 	if len(got[0].Citations) != 0 {
 		t.Fatalf("expected the absence cap to clear the citation, got %v", got[0].Citations)
 	}

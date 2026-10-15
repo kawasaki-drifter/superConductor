@@ -46,7 +46,7 @@ func TestRetrieveKnown_AChunkWhoseIDIsNotAnIdentifierIsNeitherCitableNorFramed(t
 			{ID: blank, Text: missionText},
 			{ID: realID, Text: "an ordinary chunk with an ordinary id"},
 		})
-		known, _, ctx := e.retrieveKnown("where did the convoy go", nil)
+		known, _, ctx, _ := e.retrieveKnown("where did the convoy go", nil)
 
 		if known[blank] {
 			t.Errorf("id %q is in the citable known-set. `known[%q]` being true is the whole of 24GROUND-P1: it "+
@@ -86,7 +86,7 @@ func TestRetrieveKnown_AnOrdinaryCorpusIsUnchanged(t *testing.T) {
 		{ID: "0", Text: "a one-character id"},
 	}
 	e := knownSetEngine(chunks)
-	known, _, ctx := e.retrieveKnown("anything", nil)
+	known, _, ctx, _ := e.retrieveKnown("anything", nil)
 	for _, c := range chunks {
 		if !known[c.ID] {
 			t.Errorf("id %q was dropped from the known-set", c.ID)

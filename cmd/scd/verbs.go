@@ -861,7 +861,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// L3.7: the thread's own prior turns' CITED chunks are re-fetched BY ID (CONTRACT §0 exception 2 —
 	// never prior answer prose) and unioned into the SAME set-level admission pass as the ordinarily-
 	// retrieved chunks, so coreference through a thread is re-grounded exactly like any other evidence.
-	known, admitted, contextText := e.retrieveKnown(threadFusedRetrievalQuery(question, tc.turns), e.threadChunks(tc.turns))
+	known, admitted, contextText, screened := e.retrieveKnown(threadFusedRetrievalQuery(question, tc.turns), e.threadChunks(tc.turns))
 	sw.event("stage", wireStage{Stage: "retrieved"}) // B6: no claim/corpus content, safe to emit now
 	// Roster injection: the model knows what it is and which tier answers this question.
 	// Ten words of context; the model can cite it if the operator asks directly.
@@ -894,7 +894,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// establishes at the far end only as far as the engine's own report. docs/00 §3.
 	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
 	// 24RETR-P4 Phase 2: question passed through so attributeByArgmax's question-entity guard can run.
-	proposed, attributionVerdicts := e.attribute(ctx, model, proposed, admitted, contextText, question)
+	proposed, attributionVerdicts := e.attribute(ctx, model, proposed, admitted, contextText, question, screened)
 	sw.event("stage", wireStage{Stage: "attributed"})
 
 	// THE BACKING IS WHAT PUTS THE VETO ON THIS PATH (24GROUND-P12). `known` says which ids may be cited;
@@ -1026,7 +1026,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// L3.7 (CONTRACT §0): the report assembler's own content pipeline is untouched by this unit — no
 	// thread-chunk folding, no thread-questions prompt section, unlike streamAnswer's. T8 is a dispatch
 	// property only; `tc` is used below ONLY for this turn's own record linkage and terminal `thread` field.
-	known, admitted, contextText := e.retrieveKnown(request, nil)
+	known, admitted, contextText, screened := e.retrieveKnown(request, nil)
 	sw.event("stage", wireStage{Stage: "retrieved"})
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
@@ -1052,7 +1052,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// 24PERF-P1's sharing mechanism is NOT wired here: AssembleReport builds its own, separate `backing`
 	// (gates/perf-entail-sharing/CONTRACT.md §"Holes" — this call site is a sibling defect, not this
 	// unit). Discarding the verdicts rather than threading them keeps that scope boundary explicit.
-	proposed, _ = e.attribute(ctx, model, proposed, admitted, contextText, request)
+	proposed, _ = e.attribute(ctx, model, proposed, admitted, contextText, request, screened)
 	sw.event("stage", wireStage{Stage: "attributed"})
 
 	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
@@ -1156,7 +1156,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 // forged system directive BEFORE the genuine Spotlight header. This loop no longer renders a context
 // line; a function a gate can reach does, because the rule was unreachable from any exam while it was
 // inline in an unexported method of package main.
-func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk) (grounding.KnownSet, []knowledge.Chunk, string) {
+func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk) (grounding.KnownSet, []knowledge.Chunk, string, grounding.KnownSet) {
 	// 24RET-P1: run the QUERY-AWARE funnel. The seam returns the kept-set ranked for THIS query
 	// (store.Retrieve dense+BM25→RRF→trim in prod). Only if no seam is wired do we fall back to the
 	// query-blind snapshot fusion — the bug 24RET-P1 records; production always wires the seam.
@@ -1244,12 +1244,21 @@ func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk) (groun
 	// admitted: the kept chunks that survived screening (id in known) — the id+text the attribution
 	// turn (24GROUND-P2 F1) offers the model and vetoes against.
 	admitted := make([]knowledge.Chunk, 0, len(kept))
+	// screened (D-45, 24CONF-P47): the REAL ids this call actually retrieved (`kept`, pre-screen) that
+	// `known` does not contain — dropped either by guard.Screen (Tainted) or by the known-set's own
+	// collision pass (KnownSetForContext's pass 2). Distinct from a citation naming an id this call never
+	// retrieved at all (corpus-absent, D-36's unchanged case): that id is in neither set. attribute() uses
+	// this to tell "a product-side mechanism declined a real, retrieved chunk" from "nothing real was ever
+	// here" when a claim self-cites an id ResolveCitation(known) alone cannot place.
+	screened := make(grounding.KnownSet, len(kept))
 	for _, c := range kept {
 		if known[c.ID] {
 			admitted = append(admitted, c)
+		} else {
+			screened[c.ID] = true
 		}
 	}
-	return known, admitted, ctxText
+	return known, admitted, ctxText, screened
 }
 
 // bind resolves + ARTEFACT-VERIFIES the reasoning model (router.Serve, §2.3) and binds it to a

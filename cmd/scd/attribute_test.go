@@ -366,7 +366,7 @@ func TestAttribute_WrongSelfCitation_DiscardedAndReplacedByArgmax(t *testing.T) 
 		{Text: "Valve A opens at 300 psi.", Citations: []string{"wrong"}, Class: "measured"},
 	}
 	e := &verbEngine{}
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "", nil)
 	if len(got[0].Citations) != 1 || got[0].Citations[0] != "bbbb" {
 		t.Fatalf("expected the self-cited wrong id discarded and replaced by argmax's own winner bbbb, got %v", got[0].Citations)
 	}
@@ -381,7 +381,7 @@ func TestAttribute_SelfCitationWithNoBackingCandidate_Discarded(t *testing.T) {
 		{Text: "The sky is blue.", Citations: []string{"aaaa"}, Class: "measured"},
 	}
 	e := &verbEngine{}
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "", nil)
 	if len(got[0].Citations) != 0 {
 		t.Fatalf("no admitted chunk backs this claim — the self-cited id must not survive, got %v", got[0].Citations)
 	}
@@ -396,7 +396,7 @@ func TestAttribute_AlreadyCorrectlyCited_ReconfirmedByArgmaxNotJustTrusted(t *te
 		{Text: "Valve A opens at 300 psi.", Citations: []string{"bbbb"}, Class: "measured"},
 	}
 	e := &verbEngine{}
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "", nil)
 	if len(got[0].Citations) != 1 || got[0].Citations[0] != "bbbb" {
 		t.Fatalf("a correct self-citation should still end up cited via argmax's own verdict, got %v", got[0].Citations)
 	}
@@ -419,7 +419,7 @@ func TestAttribute_CollapseRescue_MentionMatchIsNotAName_NoRescue(t *testing.T) 
 		{Text: "Valve A opens at 300 psi.", Citations: []string{"please see targetid for details"}, Class: "measured"},
 	}
 	e := &verbEngine{}
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "how many soldiers were needed")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "how many soldiers were needed", nil)
 	// Citations only, matching TestAttribute_SelfCitationWithNoBackingCandidate_Discarded's own pattern
 	// above: Class is not attribute()'s to downgrade (AssembleAnswer is the served-class authority,
 	// per envClass's own doc comment) — this claim's proposed Class stays whatever the model said until
@@ -443,7 +443,7 @@ func TestAttribute_CollapseRescue_ExactNameIsRescued(t *testing.T) {
 		{Text: "Valve A opens at 300 psi.", Citations: []string{"targetid"}, Class: "measured"},
 	}
 	e := &verbEngine{}
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "how many soldiers were needed")
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", "how many soldiers were needed", nil)
 	if len(got[0].Citations) != 1 || got[0].Citations[0] != "targetid" {
 		t.Fatalf("an EXACT self-cited name must still be rescued from a content-fallback collapse and "+
 			"independently reconfirmed by the real Tier-3 scorer, got %v", got[0].Citations)
@@ -474,7 +474,7 @@ func TestAttribute_PremiseMismatch_WiredEndToEnd(t *testing.T) {
 	}
 	e := &verbEngine{}
 	question := "What was GCHQ's total budget outturn for 2016/17, per the ISC's expenditure annex?"
-	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", question)
+	got, _ := e.attribute(context.Background(), nil, proposed, admitted, "", question, nil)
 	if len(got[0].Citations) != 0 {
 		t.Fatalf("expected the premise-mismatch gate to drop this citation (money asked, headcount given), got %v", got[0].Citations)
 	}

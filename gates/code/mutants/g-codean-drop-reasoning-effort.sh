@@ -18,7 +18,7 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-field_anchor = '\tReasoningEffort string         `json:"reasoning_effort"`\n'
+field_anchor = '\tReasoningEffort string `json:"reasoning_effort,omitempty"`\n'   # re-anchored 2026-10-15 (D-C16 merge took main's omitempty field, 24L38-P3)
 literal_anchor = '\t\tReasoningEffort: reasoningEffort,\n'
 with open(path) as f:
     src = f.read()

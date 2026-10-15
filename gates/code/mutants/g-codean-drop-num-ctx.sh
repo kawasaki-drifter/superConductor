@@ -18,7 +18,7 @@ fi
 python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
-field_anchor = '\tOptions         chatOptions    `json:"options"`\n'
+field_anchor = '\tOptions        chatOptions    `json:"options"`\n'   # re-anchored 2026-10-15 (D-C16 merge: gofmt realigned the struct)
 literal_anchor = '\t\tOptions:         chatOptions{NumCtx: turnContextWindow},\n'
 with open(path) as f:
     src = f.read()

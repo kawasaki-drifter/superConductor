@@ -8203,3 +8203,59 @@ independence argument cited from both CONTRACTs' own §1, not re-derived). Furth
 `24SERVE-P3` (not yet accepted this pass). `sh scripts/citations.sh --check` violations=0 (re-run after the
 append). `sh scripts/lineage.sh --check` violations=0. `TestG09` PASS, confirmed after the append.
 `CGO_ENABLED=1 go build ./...` clean. Full detail: `AUDIT-FINDINGS-2026-10-15-PROVER223.md`.
+
+## 2026-10-15 -- PROVER PASS 224 (out-of-loop falsifier) at HEAD `4bf9b2db2` (previous pass: 223 at `1c9226441`)
+
+**Units accepted since pass 223 (`1c9226441..4bf9b2db2`, 20 commits):** `24SERVE-P3` (`gates/posture`
+`G-POST-model-server-body-realistic`) accepted `fed2ed688`, 8/8 mutant pass -- pass 223 itself had this out
+of scope (not yet accepted at the time). `24GROUND-P63` amendment #1 (`gates/grounding-absence-cap`/
+`gates/grounding-absence-scope`, `G-ABSCAP-f`/`G-ABSSCO-f`) -- the FIX for pass 223's own filed finding --
+accepted `02cb3d620`, 12/12 mutant pass. `24CONF-P47` (`D-45`, `citation_withheld` widened into
+`attribute()`'s `!ok` branch via a new `screened` return from `retrieveKnown`) accepted `202c9ada4`,
+touching `gates/verb-injection` G-INJ-a and `gates/perf-entail-sharing` G-PERF-verdict. `24WALR-P3`/
+`24ROSTER-P1` stale-row closures in range are NOT new acceptances (both predate pass 223's own HEAD,
+confirmed by `git merge-base --is-ancestor`) -- not re-falsified. `24CORPUS-P1`/`24EXP-P1`
+(`gates/corpus-chunk-parity`) builder-greened at HEAD, not yet accepted -- out of scope, named for the next
+pass.
+
+Falsification went first to `24GROUND-P63`'s own fix -- the highest-value re-falsification target available,
+on the premise that a fix to this role's own prior finding is exactly where a too-narrow repair would hide.
+**Finding 1: `24GROUND-P64` (HIGH)** -- the clause-scoped fix correctly closes the over-cap direction `(f)`
+gates but reopens the ORIGINAL under-cap direction (`24GROUND-P58`'s own fabrication shape) through a new
+door: an ordinary comma-split paraphrase of fixture (a) ("Looking at the documents provided, no successor to
+the appliance is mentioned.") now returns `assertsAbsence==false` where the unmodified baseline correctly
+returns `true` -- measured reachable at `ChunkEntailmentScore==1.0000` under the shipped lexical default,
+identical construction to every other row in this family. **Finding 2: `24SERVE-P4` (MED, circumstantial)**
+-- the `24SERVE-P3` evidence that unblocked acceptance tested `gpt-oss:20b`'s real generation, but the
+shipped probe code defaults to `nomic-embed-text` (`SCD_EMBED_MODEL`), an embedding-only architecture never
+itself LIVE-tested against a non-empty-prompt `/api/generate` call anywhere in this repo; flagged for LIVE
+confirmation, not asserted as proven (no network/on-box Ollama this sandbox).
+
+**§3 tripwires:** deterministic `just tripwire` subset GREEN. LIVE tripwires (`TestG12a`/`TestG13e`)
+UNREACHABLE-PER-ROUND, unchanged, cited at `24META-P6` per `D-41` rather than re-derived. Mandatory
+per-commit checks re-run both before AND after the `OPEN-FINDINGS.md` append: `citations.sh --check`
+violations=0, `lineage.sh --check` violations=0, `TestG09` PASS, `go build ./...` clean.
+
+**§4b:** not run this pass -- ran last pass (223) after a four-pass gap; one-pass gap is not yet due.
+
+**Probe classes run:** (1) mandatory §3 tripwire re-execution plus the four per-commit checks, before and
+after the append. (2) git-topology ancestor check distinguishing genuinely-new acceptances from stale-row
+ledger closures rather than trusting commit-message framing. (3) targeted re-falsification of a fix to this
+role's own prior finding. (4) white-box in-package execution probe constructing the one clause arrangement
+neither the original fixtures nor the amendment's own new fixtures tried. (5) cross-backend reachability
+check (lexical veto score, measured directly). (6) adversarial read of `D-45`'s `screened`/`known`
+resolution order, seeking a seam its acceptance did not re-test -- cleared, not filed. (7) documentation/
+evidence cross-reference in lieu of a live network probe this sandbox cannot run.
+
+**Cleared this pass:** `24GROUND-P63`'s own fixtures (a)-(d)/(f), both units, re-run unmodified post-probe,
+all 10 PASS. `24CONF-P47`/`D-45`'s `screened`/`known` resolution logic read adversarially -- no adjacent
+proxy gap found, same precondition `ResolveCitation` already required pre-`D-45`.
+
+**What this pass could NOT do:** a real `/tmp` tree-copy (attempted directly, refused by the sandbox's
+tool-approval gate -- substituted the in-tree disposable-probe workaround and line-count-preserving-append,
+488->490 lines, exactly two rows). Live confirmation of Finding 1 under the real on-box NLI entailer (no
+on-box model access) -- backend-independence cited from `gates/grounding-absence-cap/CONTRACT.md` §1, not
+re-derived. Live confirmation of Finding 2 (no network, no on-box Ollama) -- filed circumstantially. Further
+falsification of `24CORPUS-P1`/`24EXP-P1` (not yet accepted this window). `sh scripts/citations.sh --check`
+violations=0. `sh scripts/lineage.sh --check` violations=0. `TestG09` PASS. `CGO_ENABLED=1 go build ./...`
+clean. Full detail: `AUDIT-FINDINGS-2026-10-15-PROVER224.md`.

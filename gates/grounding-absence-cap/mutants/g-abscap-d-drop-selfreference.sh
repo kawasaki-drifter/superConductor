@@ -6,17 +6,22 @@
 # carrying one of axis 1's verb phrasings, whatever it is predicated of. (a)-(c) stay green under this
 # mutant -- they are already correctly capped -- which is exactly why (d) exists: it is the one direction
 # (a)-(c) cannot see.
+#
+# RE-AUTHORED (24GROUND-P64 rot repair, reviewer r329 mutant pass): axis 2 moved out of the old
+# clauseAssertsAbsence into its own clauseHasSelfReference function, and the local 'lower' variable this
+# mutant targeted was inlined into a direct strings.ToLower(clause) call at the call site.
 set -eu
 f=cmd/scd/attribute.go
 
-n="$(grep -c 'return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)' "${f}")"
+n="$(grep -c 'return containsAny(strings.ToLower(clause), absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)' "${f}")"
 if [ "${n}" -ne 1 ]; then
     echo "g-abscap-d-drop-selfreference: expected exactly one axis-2 return line in ${f}; found ${n}." >&2
-    echo "                               clauseAssertsAbsence has been reshaped -- re-author this mutant." >&2
+    echo "                               clauseHasSelfReference has been reshaped -- re-author this" >&2
+    echo "                               mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/return containsAny\(lower, absenceSelfReferenceMarkers\) \|\| absenceScopeNounRE\.MatchString\(clause\)/return true/' "${f}"
+perl -0pi -e 's/return containsAny\(strings\.ToLower\(clause\), absenceSelfReferenceMarkers\) \|\| absenceScopeNounRE\.MatchString\(clause\)/return true/' "${f}"
 
 if grep -qF 'return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)' "${f}"; then
     echo "g-abscap-d-drop-selfreference: the axis-2 return line survived -- mutation did not apply" >&2

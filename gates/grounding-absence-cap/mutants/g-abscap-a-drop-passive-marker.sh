@@ -11,6 +11,11 @@
 # THE REGEX ITSELF IS LEFT DECLARED. absencePassiveNoMention is a package-level var; removing its one
 # call site does not make the package fail to compile (Go does not flag an unused package-level var), so
 # a RED here cannot be mistaken for a compile-error red the way deleting an import would be.
+#
+# RE-AUTHORED (24GROUND-P64 rot repair, reviewer r329 mutant pass): clauseAbsenceShape's disjunct chain
+# moved one indentation level shallower (out of the old nested loop into this standalone function) when
+# the builder split axis-1 classification out for G-ABSCAP-g/-h; the pattern below now matches 2-tab
+# continuation lines, not 3, and includes the brace that now sits on the same line as the last disjunct.
 set -eu
 f=cmd/scd/attribute.go
 
@@ -24,7 +29,7 @@ if [ "${nexist}" -ne 1 ] || [ "${npassive}" -ne 1 ]; then
     exit 1
 fi
 
-perl -0pi -e 's/absenceExistentialNoMention\.MatchString\(clause\) \|\|\n\t\t\tabsencePassiveNoMention\.MatchString\(clause\)/absenceExistentialNoMention.MatchString(clause)/' "${f}"
+perl -0pi -e 's/absenceExistentialNoMention\.MatchString\(clause\) \|\|\n\t\tabsencePassiveNoMention\.MatchString\(clause\) \{/absenceExistentialNoMention.MatchString(clause) {/' "${f}"
 
 if grep -q 'absencePassiveNoMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-a-drop-passive-marker: the passive-marker call site survived -- mutation did not apply" >&2

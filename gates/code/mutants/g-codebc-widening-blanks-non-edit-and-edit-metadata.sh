@@ -47,5 +47,5 @@ with open(path, "w") as f:
     f.write(src)
 PYEOF
 
-[ "$(grep -cF 'MUTANT g-codebc-widening-blanks-non-edit-and-edit-metadata' "${target}")" = "2" ] || { echo "g-codebc-widening-blanks-non-edit-and-edit-metadata: expected 2 marker lines -- mutation did not fully apply" >&2; exit 1; }
+[ "$(grep -cF 'MUTANT g-codebc-widening-blanks-non-edit-and-edit-metadata' "${target}")" = "1" ] || { echo "g-codebc-widening-blanks-non-edit-and-edit-metadata: expected 1 marker line -- mutation did not fully apply" >&2; exit 1; }
 exit 0

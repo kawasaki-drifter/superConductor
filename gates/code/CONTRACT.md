@@ -2595,6 +2595,151 @@ widened bar — do not accept D-22 until a rebuild goes green against `G-CODEba`
   `run_check` are all flat, single-level parameter objects, so this gap may be `edit`-specific rather
   than general — not re-measured against the other four here.
 
+### D-22 — ACCEPTED round 78/r78, against builder b74's rebuild (`546f1b872`)
+
+**Verified GREEN first, directly** (not taken on the builder's word): `CGO_ENABLED=1 go test -tags gate
+-count=1 -run 'TestGCodeba_EditToolDescriptionNamesThePerOpContract|TestGCodebb_EditErrorsRestateTheContractAlone'
+-v ./gates/code/...` — both PASS, all four `G-CODEbb` subtests including `wrong_key_name_names_the_op_key_itself`.
+b74's fix: the `"edit"` description now carries a literal worked example
+(`{"op": "modify", "path": "calc.py", "data": "<full new file text>"}`) alongside the already-accepted
+op-values/data-rule prose; `editHandler`'s `default` case now distinguishes "the `op` key was never
+present at all" (the raw-JSON presence technique D-19/D-C10 already established, applied to `op`) from
+"the op key held an unrecognized value," naming the missing KEY plus the same worked example only in
+the former case — the unrecognized-value case keeps its original message unchanged.
+
+**Two acceptance mutants, each verified individually in the foreground**
+(`sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh`), both RED, GREEN before:
+`g-codeba-description-drops-literal-example` (reverts the description to b73's pre-widening text —
+names the ops and the data rule, drops the worked example); `g-codebb-wrongkey-collapses-to-generic-error`
+(collapses `editHandler`'s op-key-absent branch back into the single generic "unknown op" message,
+losing both the "the \"op\" key is missing" wording and the worked example). The first draft of the
+second mutant deleted the `opKeyPresent` branch but left `for i, op := range a.Ops` unchanged, so `i`
+became unused and the mutation failed to COMPILE — `mutants.sh` correctly reported
+"GATE DID NOT EXECUTE under the mutant," never a false green; widened the anchor to also drop the now-
+unused loop index (`for _, op := range a.Ops`), re-verified, RED.
+
+**Rot found and repaired in the same round:** `sh scripts/mutants.sh --verify-applies gates/code`
+reported `g-codeax-unknown-op-silently-applied` ROTTED — b74's split of the single `default` error into
+two branches moved the anchor's exact text. Re-anchored to just the unrecognized-value `else` branch
+(the sibling op-key-absent branch is a distinct property, the new `g-codebb-wrongkey-collapses...`
+mutant's own), same mutation intent (a genuinely unrecognized op VALUE must stay refused, not silently
+applied), verified RED, GREEN before. `--verify-applies gates/code` then reports **all 84 recorded
+mutants apply, 0 rot.**
+
+**Property 3 — live, against the resident model, run once:** `CGO_ENABLED=1 go test -tags "gate
+livegate" -count=1 -run 'TestGCodeaz_OneRealTaskConvergesOnTheResidentModel' -v ./gates/code/...` →
+**PASS (21.63s)** against `gpt-oss:20b`. This is the end-to-end witness this amendment's own Property 3
+promised: the per-op contract, carried through the tool description's worked example and the error
+replies' worked example, now actually reaches the model and the task converges within the cap.
+
+`D-22` is DONE (this role's §2/§3: gates green, `mutants/` non-empty, every mutant red, the unit's own
+live acceptance measure passed). `24CODE-P56` is accepted on this evidence; see `OPEN-FINDINGS.md` for
+the operator's hand's own status update. Per `ops/conductor/ADDENDUM.md` §0, no `--apply-all`/
+`--apply-live` sweep over the whole unit is run by this role — each mutant here was verified
+individually, and `--verify-applies` (read-only, no mutation applied) is this role's own per `24CODE-P56`'s
+reconciled rule.
+
+## Amendment (round 78/r78) — `D-C13`'s ruling (`24CODE-P57`) on the prover's pass twenty-one
+
+### D-23 — transcript windowing, and a pre-send context bound (`D-C13`'s own ruling, operator's session
+hand, 2026-10-15 06:35, `66b952658`)
+
+**The measured defect**, restated from the finding and the ruling: the prover (pass 21, fake engine,
+real `agent.Loop`→`ollamaCodeModel.Turn` chain) drove 5 successive `edit` calls, each with one `modify`
+op carrying a synthetic-but-ordinary 300-line/23,151-byte file as `data`. Request body sizes grew
+384 → 24,040 → 47,696 → 71,352 → 95,008 → 118,664 bytes — linear, ~23,656 bytes EVERY turn, confirming
+the content is retained FOREVER once sent (D-21's own echo, `loop.go`'s `Run` appending the full
+`ToolCall`/reply to the transcript every round with nothing pruning it). By turn 5 the request already
+sits at ~90% of the pinned 32,768-token `num_ctx` (D-15) at only 5 of `codeMaxSteps=8` steps, with no
+downstream check anywhere — `num_ctx` is a WIRE PARAMETER told to the engine, never measured against
+what this layer is about to send. A silent front-truncation on a real overflow would drop
+`transcript[0]`, the ORIGINAL TASK MESSAGE (the Code-bound Turn sends no system message, D-16), with no
+error signal — worse than any HIGH currently on this ledger.
+
+**Property 1 (G-CODEbc) — transcript windowing.** Once a tool call has been answered and at least one
+later model turn has been made, the echoed `tool_calls[].function.arguments` of an `edit` op is
+replaced by a reference to what was applied (never the full content again), and any `role:"tool"` result
+older than the two most recent exchanges is capped at a fixed byte budget with an explicit truncation
+marker — `tool_call_id` pairing (D-21) is never broken, only payload BODIES shrink. The most recent
+exchange is always carried whole. Property, not implementation: a loop of several `edit` calls on a
+file of size S sends O(S) bytes per request, not O(S·steps) — this CONTRACT pins the OBSERVABLE wire
+effect (growth stops tracking payload size; the final request stays within a small, fixed multiple of
+one payload), never the exact reference-string wording or the exact byte-budget constant, which are the
+builder's own choice (this role's "observe the effect, not a proxy").
+
+**Frozen constant — `oldToolResultByteBudget`.** Per the ruling ("the reviewer picks it; 4 KB is the
+hand's suggested default"): **4096 bytes.** `services/agent/loop.go` (or wherever the builder places the
+windowing step) MUST name this constant explicitly, next to `maxTurnTokens`'s own precedent
+(`services/inference/ollama.go`) — not an inlined literal. `G-CODEbc` does not assert this exact number
+(a gate asserting an exact byte count a few lines from the constant's own declaration would be the
+"regex over source text" antipattern this role's own doc warns against); it asserts the OBSERVABLE
+growth-plateau and ceiling effects the constant is meant to produce.
+
+**Property 2 (G-CODEbd) — pre-send context bound.** Before every request, the provider estimates the
+prompt and refuses to send once the estimate exceeds `turnContextWindow − maxTurnTokens` (the output
+reserve D-14/D-15 already pin — 32768 − 16384 = 16384 tokens), returning a visible Turn error containing
+the frozen phrase `"exceed the context budget"` (the ruling's own named shape: `"inference: request
+would exceed the context budget (N est. tokens > M)"`); the agent loop ends the task with that as its
+terminal error (D-C11's own `status`/`detail` plumbing reports whatever `Run` returns — no new plumbing
+needed). Never a silent truncation, never a retry with a smaller window.
+
+**Frozen derivation — the estimate divisor is 3, not 4** (per the ruling: "the prover's 4-bytes/token
+heuristic under-counts code"). `G-CODEbd` does NOT assert this divisor directly — pinning a test to the
+exact byte count at which refusal starts would couple the gate to exactly what bytes the estimate
+counts (message content alone, or the whole marshalled request, is an implementation choice this
+CONTRACT does not pin), which this role's own "never assert the arithmetic, assert the effect" rule
+(D-C6's own precedent: "the reviewer gates the SHAPE only") counsels against. Instead `G-CODEbd` uses a
+transcript comfortably over the budget under EITHER divisor (100,000 bytes vs. a 65,536-byte threshold
+at the most generous plausible divisor, 4) — a safely-over-threshold size, not a boundary-engineered
+one. The divisor-3 choice is recorded here as the builder's frozen derivation to honour in the
+implementation; it is not independently re-measured by this amendment's own gate.
+
+**New file `g_code_bc_bd_test.go`, same package, `//go:build gate`** — neither test needs a live model
+or the `livegate` tag. `G-CODEbc` reuses `awaxSeededFixture` (`g_code_aw_ax_test.go`, the real
+`codeagent` registry — so each `edit` call genuinely writes a file) and `codeApAqProvider`
+(`g_code_ap_aq_test.go`), driving a REAL `agent.Loop` through `bcRounds=6` successive `edit` calls each
+carrying a `bcPayloadSize=23000`-byte `data` (the prover's own measured order of magnitude), then a
+final answer; asserts the per-round growth between the last two requests is ≤ a quarter of one payload
+AND the final request stays under a 4×-one-payload ceiling. `G-CODEbd` drives `ollamaCodeModel.Turn`
+directly (via `codeApAqProvider`) with a `bdOverBudgetSize=100_000`-byte transcript; asserts the fake
+engine receives ZERO requests, the returned error contains `"exceed the context budget"`, and the same
+holds when driven through a real `agent.Loop.Run`.
+
+**Verified RED against the real, unfixed tree, directly:**
+```
+$ CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodebc_ToolCallEchoWindowsOldPayloadsNotLinearGrowth|TestGCodebd_OversizedRequestIsRefusedPreSendNeverSentToTheEngine' -v ./gates/code/...
+G-CODEbc FAILED: the request grew by 23894 bytes between the last two rounds
+    (all round sizes: [1954 25848 49742 73636 97530 121424 145318]) — over a quarter
+    of one payload (5750 bytes).
+G-CODEbd FAILED: a 100000-byte transcript ... was sent to the engine with no error at all.
+```
+`G-CODEbc`'s own measured per-round growth (23,894 bytes) lands almost exactly on the prover's own
+independent measurement (~23,656 bytes/turn, pass 21) — strong confirmation this harness reproduces the
+real defect, not a proxy for it. `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → only
+these two new failures; no other rot. `gofmt -l gates/code/g_code_bc_bd_test.go` clean (after one
+`gofmt -w` pass — the first draft's operator-spacing on a wrapped string-concatenation line was off).
+`CGO_ENABLED=1 go vet -tags gate ./gates/code/...` clean. `CGO_ENABLED=1 go build ./...` clean.
+
+No mutants written this round — nothing built yet to mutate (D-23's fix does not exist), same
+precedent every other pre-build amendment in this file follows. Acceptance-round work, including
+mutants, once the builder's fix lands and both gates are re-verified GREEN.
+
+### What G-CODEbc/G-CODEbd cannot see
+
+- **The exact byte-budget constant's own correctness** — `G-CODEbc` asserts the OBSERVABLE
+  growth-plateau/ceiling, never reads `oldToolResultByteBudget` by name (gates/code cannot import an
+  unexported constant from a different package either way); a builder who windows correctly but picks a
+  wildly different budget (e.g. 64 KB) could still pass this gate's generous 4x ceiling. Named, not
+  independently re-measured.
+- **The divisor-3 derivation** — `G-CODEbd` uses a size over budget under EITHER divisor 3 or 4, by
+  design (see above); it cannot distinguish "the builder used 3" from "the builder used 4" the way a
+  boundary-engineered test could. If that distinction ever needs gating, it is a future amendment's
+  narrower test at the derived byte threshold, not this one's.
+- **Whether `run-4`'s own bake-off fixtures ever reach either property in practice** — `greeting.txt`/
+  `calc.py` (the bake-off's own small fixtures) are far below `bcPayloadSize`; this amendment is on the
+  L3.9 acceptance path because the LIVE session (docs/08) edits real files, not because run-4's own
+  numbers will change.
+
 ---
 
 ## Change log
@@ -2655,3 +2800,4 @@ widened bar — do not accept D-22 until a rebuild goes green against `G-CODEba`
 | 2026-10-15 | **Acceptance (round 74/r74): five mutants for `G-CODEaw`/`G-CODEax`, closing the gap r67/r69/r71 all deferred ("gates green, zero mutants on disk for either gate id").** `g-codeax-absent-data-key-silently-applied` (the validation loop's `!present` branch turns `return error` into `continue`, so the apply loop's zero-value `EditOp.Data` stands in — the exact original `24CODE-P48` shape; broad gate, spans `modify_without_data_key`/`create_without_data_key`/`all_or_nothing_across_ops_in_one_call`, since all three exercise the same absent-key path); `g-codeax-null-data-silently-applied` (the type assertion a few lines below is dropped instead, isolating the PRESENT-but-null half `24CODE-P51` added — the mutant the ADDENDUM's own words asked for, "treat null as present → RED"; narrow gate on `modify_with_null_data_value` alone); `g-codeax-empty-string-wrongly-refused` and `g-codeax-unknown-op-silently-applied` (the inverse regressions on the two subtests asserting already-correct, unchanged behavior — an explicit `""` wrongly refused, and the switch's `default` refusal silently emptied — narrow gates on `explicit_empty_string_still_truncates`/`unknown_op_still_refused_data_irrelevant` respectively); `g-codeaw-edit-schema-placeholder-regresses` (the `edit` schema's nested item shape reverts to the bare `{"type":"object"}` placeholder D-19 replaced). Each isolated by direct code-path reasoning before writing, not assumed: deleting ONLY the `!present` branch was tried first and found VACUOUS (the downstream `json.Unmarshal(nil, ...)` call still errors with a message that happens to contain `"data"`, so the gate stays green for the wrong reason) — discarded in favor of `continue`, which skips the whole per-op validation and lets the real zero-value defect through. All five verified individually in the foreground (`sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh`): **RED, GREEN before, all five, first trial.** Tree confirmed clean before and after. `sh scripts/mutants.sh --verify-applies gates/code` → **all 78 recorded mutants apply, 0 rot.** `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → `ok` (no rot elsewhere). `citations.sh --check`/`lineage.sh --check`/`TestG09` all clean. `G-CODEaw` and `G-CODEax` are now both Phase-A-complete per this role's own §2 ("gates green, `mutants/` non-empty, every mutant red"). | Backlog named in `REVIEW-CODE-r73.md` §6/`REPORT-CODE-b71.md` §5 ("no mutant exists yet for either gate id") — this tree's protocol (`docs/03-METHOD.md` §3, this role's §2 phase A) requires the mutant pass before a unit with green gates counts as done; done in the same round the builder's `data: null` fix landed, per the ADDENDUM's own bundling of "subtest + mutant" for `24CODE-P51`. |
 | 2026-10-15 | **Acceptance (round 76/r76): `G-CODEaq`'s D-21 widening ACCEPTED — four mutants, `--verify-applies gates/code` clean at 82. `G-CODEaz`'s own harness fixed (file-scoped `azStreamBudget`, 240s, replacing the shared 45s `streamBudget` for this one live-model gate) and re-measured: still RED, for a real, newly-identified reason (an empty `"stop"` at turn 6/8), consistent with the operator's hand's own concurrent, more precise wire-level re-probe (`f5f086afc`) — gpt-oss cannot discover the `edit` tool's nested per-op contract via Ollama's harmony rendering. Property 2 resolved as "not reproduced, not gated" — neither run hit an HTTP 500, but `G-CODEaz`'s task never exercises the prompt shapes that originally produced one.** New D-22 amendment added in the same round: `G-CODEba` (the wire-rendered `function.description` must name the contract — all three ops, the data-content rule) and `G-CODEbb` (the two `editHandler` errors must each restate it alone), new file `g_code_ba_bb_test.go`, reusing `atauavRealRegistry`/`apCapture`/`codeApAqProvider`/`awaxSeededFixture`/`awaxArgs` unchanged. Verified RED against the real, unfixed `services/codeagent/tools.go` directly: `G-CODEba` fails on the data-content-rule check alone (the ops-named check already passes against today's one-sentence description, confirming the two checks are independent); both `G-CODEbb` subtests fail on the exact error strings quoted in the finding. `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → only these two new tests fail; no other rot. `gofmt -l`/`go vet -tags gate`/`go build ./...` all clean. No mutants written for D-22 — nothing built yet to mutate. | `24CODE-P54`'s Property-1 acceptance, and `24CODE-P56` (HIGH, operator's hand) — `OPEN-FINDINGS.md`'s own row: "reviewer (after P54's acceptance): a gate that the rendered tool description names every op and the data key... the error-reply gate; then the live one-task gate." Property-1 acceptance and the error/description gates are this round's; the live re-run of `G-CODEaz` (Property 3) follows the builder's D-22 fix. |
 | 2026-10-15 | **Round 77/r77: D-22's `G-CODEba`/`G-CODEbb` WIDENED, not re-authored — the operator's hand's SECOND measurement (05:50, against b73's build `717d0d22a`) shows "names the op values + the data rule" is not the same property as "names the contract": the rendered description does the former and the model still sends `{"type":"modify",...}` because the KEY NAME "op" is never spoken anywhere it can read. Added `baHasLiteralExampleObject` (quoted `"op"`→`"path"`→`"data"`, in order) as a third check on `G-CODEba`; added `wrong_key_name_names_the_op_key_itself` as a third `G-CODEbb` subtest, reproducing the exact `{"type":...}` shape and requiring the error to both name the literal key `"op"` and carry the same worked example. Verified RED against the unchanged b73 build: the two new assertions fail for the exact strings the finding quotes; all four original assertions (two per gate) still pass, confirming the widening is additive. `go test -tags gate ./gates/code/...` → only the two widened failures; no other rot. `gofmt -l`/`go vet -tags gate`/`go build ./...` clean. D-22 is NOT accepted — the builder has not rebuilt against the widened bar. | `24CODE-P56`'s own second-measurement row, and this role's §4/§6 rule that a frozen gate may be widened only when the acceptance attempt itself exposed a hole the property did not state — recorded here rather than silently re-scoped. |
+| 2026-10-15 | **Acceptance (round 78/r78): D-22 ACCEPTED against builder b74's rebuild (`546f1b872`) — `G-CODEba`/`G-CODEbb` verified GREEN directly (all four `G-CODEbb` subtests), two new acceptance mutants (`g-codeba-description-drops-literal-example`, `g-codebb-wrongkey-collapses-to-generic-error` — the second mutant's first draft failed to compile under mutation, "declared and not used: i," caught by `mutants.sh`'s own "GATE DID NOT EXECUTE" backstop rather than a false green; widened to also drop the now-unused loop index, re-verified RED), one rotted mutant (`g-codeax-unknown-op-silently-applied`, b74's split default-case moved its anchor) re-anchored to the unrecognized-value branch alone, `--verify-applies gates/code` → all 84 apply, 0 rot. `G-CODEaz` (Property 3) re-run live against the resident `gpt-oss:20b`: **PASS (21.63s)** — the end-to-end witness that the per-op contract now actually reaches the model. `D-22` is DONE.** Per the ADDENDUM's standing order (P56 accept → P56 → P57 → P55), immediately gated the next HIGH: `D-C13`'s ruling (`24CODE-P57`, operator's hand, 06:35) on the prover's pass-21 falsification of D-21's own echo (linear, unbounded transcript growth, no pre-send context check). New `D-23` section added (CONTRACT's own next number; the ruling's own id is `D-C13`), freezing two properties — transcript windowing (`G-CODEbc`) and a pre-send context bound (`G-CODEbd`) — plus two derivation values the ruling left to the reviewer: `oldToolResultByteBudget=4096` (the hand's own suggested default) and the observation (not independently gated) that the estimate divisor is 3, not 4. New file `g_code_bc_bd_test.go`, reusing `awaxSeededFixture`/`codeApAqProvider` unchanged, driving a REAL `agent.Loop` through 6 successive 23,000-byte `edit` calls (`G-CODEbc`) and `ollamaCodeModel.Turn` directly with a 100,000-byte transcript (`G-CODEbd`, a size over-budget under any plausible bytes-per-token divisor, never boundary-engineered to one specific divisor). Verified RED against the real, unfixed tree: `G-CODEbc`'s own measured per-round growth (23,894 bytes) lands almost exactly on the prover's own independent measurement (~23,656 bytes/turn) — strong cross-confirmation the harness reproduces the real defect; `G-CODEbd` shows the oversized transcript reaching the fake engine with no refusal at all. `go test -tags gate ./gates/code/...` → only these two new failures; no other rot. `gofmt`(after one `-w` pass)/`go vet -tags gate`/`go build ./...` all clean. No mutants written this round — nothing built yet to mutate. | `24CODE-P56`'s own acceptance, this round's first half; `D-C13`/`24CODE-P57` (HIGH) — `ops/conductor/ADDENDUM.md`'s own binding order: "`24CODE-P56` (b74's rebuild, accept) → this → `24CODE-P55`." This round is the reviewer's step for both halves of that order's first two items; the builder's D-23 fix is next, then `24CODE-P55`. |

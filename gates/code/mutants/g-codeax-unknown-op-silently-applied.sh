@@ -22,7 +22,7 @@ python3 - "${target}" <<'PYEOF'
 import sys
 path = sys.argv[1]
 anchor = '''			default:
-				effectErr = fmt.Errorf("codeagent: edit: unknown op %q", op.Op)
+				effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \\"create\\", \\"modify\\", \\"delete\\"", op.Op)
 			}'''
 replacement = '''			default:
 				// MUTANT g-codeax-unknown-op-silently-applied: unknown op no longer refused.

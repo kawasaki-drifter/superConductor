@@ -30,7 +30,7 @@ import sys
 path = sys.argv[1]
 anchor = '''			rawData, present := raw.Ops[i]["data"]
 			if !present {
-				return nil, fmt.Errorf("codeagent: edit(%q): op %q requires a \\"data\\" key, none was present", op.Path, op.Op)
+				return nil, fmt.Errorf("codeagent: edit(%q): op %q requires a \\"data\\" key containing the file's complete new content, none was present", op.Path, op.Op)
 			}'''
 replacement = '''			rawData, present := raw.Ops[i]["data"]
 			if !present {

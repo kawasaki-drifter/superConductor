@@ -261,6 +261,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 03:05 (hand) — halt + sweeps before run-3.** STOP 00:54 during arc 6's reviewer; loop halted 02:05 after PROVER pass 20 (clean). Hand commit 90334f20d: `24CODE-P52` closed (ADDENDUM §0 sweep rails reconciled — `--verify-applies gates/code` stays the reviewer's per P29; full `--apply-live`/`--apply-all` are the hand's), `24CODE-P51` slip noted (relaunched loop's first reviewer gates the `data: null` subtest), P50 status. Sweeps on a clean clone of 90334f20d: `gates/code-eval` PASS 13 (`SWEEP-CODEEVAL-20261015-0206.md`), `gates/code` PASS 73/73 (`SWEEP-CODE-20261015-0256.md`) — first fully green `gates/code` sweep since the D-18/D-20 rewrites. P40, P41 CLOSED. Next: run-3, loop relaunch, LIVE session after P51, integration D-C12.
 
+**2026-10-15 03:04 (hand) — run-3 started.** `eval-run.sh` STARTED 02:59:51 BST from `16891eed9` after `--selfcheck` (8/8 fixture=fail reference=pass); first entrant gpt-oss:20b loaded 03:00:05, print_timing growing, no EXIT line. Loop relaunched (`conduct-loop.sh --batch 8 --max-batches 6`) alongside it with the ADDENDUM §0 in-flight rail. Ollama runner note: `n_ctx_slot = 131072` (Ollama 0.40.3 loads at model max; request still carries `num_ctx` 32768).
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

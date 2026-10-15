@@ -3390,6 +3390,16 @@ func dropsScopeAdjunct(sentence string, claimToks []string) bool {
 		if clean[i] == "for" && i+n < len(clean) && clean[i+n] == "use" {
 			continue
 		}
+		// SPN-1 (24GROUND-P53 group C, gates/grounding-scope-purpose-noun): "self-defence" is a second
+		// member of G-PCX-head's same purpose-reading family -- "used FOR SELF-DEFENCE" names WHAT the
+		// activity is for, not a restricting condition. SPN-2's own corollary is the guard on it: this
+		// must not let a claim reassign a scalar modifier (scopeAdjunctPurposeNounExempt below) that the
+		// sentence actually places on a DIFFERENT, earlier coordinated group onto whatever group survives
+		// after dropping this phrase (G-FRA's own accepted ctl_dropped, measured, CONTRACT §0).
+		if clean[i] == "for" && i+n < len(clean) && clean[i+n] == "self-defence" &&
+			scopeAdjunctPurposeNounExempt(fields, clean, i, claimSet) {
+			continue
+		}
 		// SBL-2: only an adjunct that ITSELF names the baseline/reference condition is exempted — the
 		// word immediately after the head, checked against the closed `baselineConditionMarkers` set.
 		// A flagged value with an exceptional-condition adjunct (`G-SBL-b3`/`b4`) does not match and
@@ -3504,6 +3514,56 @@ func copulaPrecedesThroughDeterminer(fields, clean []string, forIdx int) bool {
 // caught here and would need its own measured extension, the same way this class was.
 func governsForDirectly(tok string) bool {
 	return strings.HasSuffix(tok, "ated") && len(tok) > len("ated")
+}
+
+// scopeAdjunctPurposeNounExempt reports whether dropsScopeAdjunct's purpose-noun carve-out (SPN-1,
+// 24GROUND-P53 group C, gates/grounding-scope-purpose-noun) may fire for the "for" head at clean[forIdx]
+// without licensing SPN-2's own named regression: scanning backward from forIdx through the same clause,
+// a claim that KEEPS a scalarGroupModifiers token (e.g. "primarily") must also keep some content token of
+// the group that modifier actually heads IN THE SENTENCE — the span between the modifier and this "for" —
+// or it has reassigned the sentence's own modifier onto whatever group survives after the purpose phrase
+// is dropped, exactly G-FRA's accepted `ctl_dropped` ("...is used primarily by dog handlers.", dropping
+// "vehicle and helicopter crews" too and reassigning "primarily" to "dog handlers" alone — CONTRACT §0).
+// A claim that drops the modifier entirely (G-SPN-admit-01/-13) or keeps it beside the group it actually
+// heads (G-SPN-admit-15) has reassigned nothing, so the purpose-noun carve-out may fire for either.
+func scopeAdjunctPurposeNounExempt(fields, clean []string, forIdx int, claimSet map[string]bool) bool {
+	for j := forIdx - 1; j >= 0; j-- {
+		// endsClause bounds the scan the same way copulaPrecedesThroughDeterminer's own backward scan
+		// does. clauseCoordinators is deliberately NOT a bound here: "vehicle AND helicopter crews" is a
+		// compound noun phrase, not two independent clauses, and the modifier this check looks for sits
+		// on the far side of it.
+		if endsClause(fields[j]) {
+			break
+		}
+		if !scalarGroupModifiers[clean[j]] {
+			continue
+		}
+		if !claimSet[clean[j]] {
+			return true // the claim does not keep the modifier at all: nothing to reassign
+		}
+		for k := j + 1; k < forIdx; k++ {
+			// "by" is not in structuralStopwords (contentTokenOf would call it content) but it is the
+			// bare preposition introducing EVERY coordinated "by X" group in this sentence, including
+			// the one the claim wrongly reassigns the modifier onto — matching on it alone would prove
+			// nothing about which group's own name the claim actually kept.
+			if clean[k] == "by" {
+				continue
+			}
+			if tok, isContent := contentTokenOf(fields[k]); isContent && claimSet[tok] {
+				return true // the claim keeps the modifier beside the group it actually heads
+			}
+		}
+		return false // the claim keeps the modifier but severed it from the group it heads
+	}
+	return true
+}
+
+// scalarGroupModifiers is the one word this unit's own fixture measures (SPN-2, CONTRACT §0/§1) as the
+// scalar/frequency modifier a claim can reassign onto the wrong coordinated group once a purpose phrase
+// between them is dropped. Kept to the measured word, same discipline as valueFlagWords/
+// baselineConditionMarkers above: an unlisted synonym ("mainly", "chiefly") is a hole, not a defect.
+var scalarGroupModifiers = map[string]bool{
+	"primarily": true,
 }
 
 // copulaVerbs are the finite forms of "be" that introduce a predicate nominal — the ONLY verbs this check

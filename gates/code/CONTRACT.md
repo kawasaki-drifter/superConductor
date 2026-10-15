@@ -3024,6 +3024,99 @@ run-4").
   sanitizer FROM stderr (rather than the wrapper's own stdout-side self-report, as D-C14 specifies)
   would also pass this gate without being caught as the wrong mechanism — named as a hole, not closed.
 
+### D-26 — `python.unittest`/`python.syntax` jail-internal failures, unrelated to the model's own code (`24CODE-P60`)
+
+**Numbering note:** the next number this file has not yet claimed, same "collision blocks nothing"
+precedent as `D-25`. The finding is filed directly in `OPEN-FINDINGS.md` (`24CODE-P60`, operator's
+hand, 2026-10-15 09:25) rather than through a `DECISIONS-LOG.md` `D-C` ruling — no reserved-set
+question was raised, so none was needed.
+
+The finding's own measurement, restated as two frozen properties:
+
+1. **`python.unittest` must resolve a sibling import.** A test module that does
+   `from <sibling> import <name>`, where `<sibling>.py` is a real file already present next to it in
+   the mirror, must run and report on the test's own outcome — never fail the whole check on
+   `ModuleNotFoundError` for a module that genuinely exists. `importlib.util.spec_from_file_location`
+   loads a module by absolute path and, unlike a normal `import` statement, never adds the loaded
+   file's own directory to `sys.path` — so the mirror root must be on the import path some other way.
+2. **`python.syntax` must never write.** A read-only "does this file parse?" check must not attempt
+   any filesystem write as a side effect, regardless of where this host's `sys.pycache_prefix` points
+   or whether the jail's write-confinement would allow or deny that write — the check's own verdict
+   must never depend on either.
+
+**Property (G-CODEbh), observed against a REAL jail.** Driven directly against a REAL
+`codeagent.RegisterTools` registry wired to a REAL jail (`sandbox.NewRunner()` — real
+`sandbox-exec`+`python3`, same construction as `G-CODEbg`): for property 1, `reg.Invoke(ctx,
+"run_check", {"check_id": "python.unittest", ...})` on a mirror containing both a sibling module and
+a test importing it must return `outcome == "ok"`. For property 2, the same call with
+`check_id == "python.syntax"` on syntactically valid source must return `outcome == "ok"` AND, walked
+after the call, the mirror root must contain no directory named `__pycache__` anywhere under it —
+both halves checked, since either one alone would miss one of the two measured failure shapes (denied
+write → wrong outcome; permitted write → landed `__pycache__`, outcome incidentally still "ok").
+
+New file `gates/code/g_code_bh_test.go` (authored at r81, left uncommitted that round — see
+`REPORT-CODE-b78.md` and `REVIEW-CODE-r82.md`), reusing `bgRealRegistry`/`bgSeed`/`bgInvoke` from
+`g_code_bg_test.go` unchanged — no new Go symbol in any other file, no new lever on anything this
+package does not already expose.
+
+Expected RED at authoring, verified directly against the then-current, unfixed `wrapperFor`:
+`TestGCodebh_UnittestImportsMirrorSibling` failed with `ModuleNotFoundError: No module named 'calc'`
+(visible through D-25's own sanitized diagnosis); `TestGCodebh_SyntaxCheckNeverWritesIntoTheMirror`
+failed with `PermissionError` on this box (`sys.pycache_prefix` under
+`~/Library/Caches/com.apple.python/...`, outside the jail's write scope) — a syntactically valid file
+failing the check outright. Both failure shapes are named verbatim in `REPORT-CODE-b78.md`'s own
+"Confirmed RED before the fix" block.
+
+### Acceptance (round 82/r82) — `G-CODEbh` is DONE
+
+`b78` landed `services/codeagent/check.go`'s `scPreamble(mirrorRoot string)` (the `sys.path.insert(0,
+mirrorRoot)` line, shared by all three wrappers) and replaced `python.syntax`'s `py_compile.compile`
+call with the `compile()` builtin, in memory, never touching the filesystem (`553922b5e`).
+Re-verified directly against the real jail: `CGO_ENABLED=1 go test -tags "gate livegate" -count=1
+-run 'TestGCodebh_UnittestImportsMirrorSibling|TestGCodebh_SyntaxCheckNeverWritesIntoTheMirror' -v
+./gates/code/...` — both PASS.
+
+Two mutants added, each isolating one of the two properties, neither sharing a reaching call with the
+other:
+
+- `g-codebh-no-syspath-insert.sh` — disables the `sys.path.insert(0, mirrorRoot)` line in
+  `scPreamble` (replaced with a no-op `pass` statement that still consumes the same `%s` format
+  verb, so the mutation stays syntactically valid Python), reproducing the exact pre-fix defect for
+  property 1: the mirror root is never added to the import path, so a sibling import raises
+  `ModuleNotFoundError` again. A real ship-able regression: a future edit to `scPreamble` that
+  reorders or guards the insert and accidentally short-circuits it.
+- `g-codebh-syntax-reverts-to-py-compile.sh` — reverts `python.syntax`'s in-memory `compile()` call
+  back to `py_compile.compile(path, doraise=True)`, reproducing the exact pre-fix defect for property
+  2: the read-only check attempts its own bytecode-cache write again, either denied by the jail or
+  landing a `__pycache__` directory inside the mirror. A real ship-able regression: a future
+  "simplify the syntax check" edit that reaches for the stdlib's own `py_compile` module instead of
+  the builtin, not realizing it writes.
+
+Each verified individually in the foreground (`sh scripts/mutants.sh --apply
+gates/code/mutants/<name>.sh`, own Bash call): both **RED, GREEN before** the mutation, each caught
+by exactly the subtest its own regression touches. Tree clean after each (`git status --porcelain --
+gates cmd services api core scripts superConductor` empty).
+
+Per the standing `24CODE-P29` rule (this round's own commits touch `gates/code/mutants/`, applying
+mutations to `services/codeagent/`): `sh scripts/mutants.sh --verify-applies gates/code` —
+**all 92 recorded mutants still apply, 0 rot.**
+
+`G-CODEbh` is DONE. `24CODE-P60` closes on this acceptance. `24CODE-P61` (prover pass 22,
+`python.unittest`'s diagnosis collapsing to a bare difflib fragment on any non-scalar `assertEqual`)
+is the next actionable HIGH on this same file — per its own row, it does not block `24CODE-P55`/run-4
+by itself, but should land before or alongside whoever next touches `check.go`'s diagnosis path.
+
+### What G-CODEbh cannot see
+
+- **`python.run`** also gained the mirror-root-on-`sys.path` fix for free (`scPreamble` is shared),
+  but this gate only exercises `python.unittest`'s sibling-import case. No fixture here exercises a
+  `python.run`'d script importing a mirror sibling — not a regression (`python.run` could already
+  `exec` arbitrary top-level code before this fix), just an untested path, parity with property 1.
+- **`python.syntax`'s own raise shape** — a genuinely invalid file still goes through `_sc_diag`'s
+  `SyntaxError` special case (file-path-free by construction, per D-25); this gate's own subtest uses
+  syntactically VALID source only, so it does not independently re-confirm that D-25 property still
+  holds on `python.syntax`'s new in-memory `compile()` call specifically — named, not assumed broken.
+
 ---
 
 ## Change log

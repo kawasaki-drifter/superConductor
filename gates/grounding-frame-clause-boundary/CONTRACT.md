@@ -326,6 +326,95 @@ behave identically to `FCB-7`/`FCB-8`'s own two-piece rows, confirming the only 
 
 ---
 
+## §0f AMENDMENT CONTAMINATION (`FCB-11`/`FCB-12`, 24GROUND-P53 group A, 2026-10-15)
+
+**Closes this CONTRACT's own §5 residual 8, named at `FCB-5`/`FCB-6`'s own authoring (2026-10-14) and
+left OPEN since**: *"`24GROUND-P53-ROWS` groups several rows (e.g. the NCSC 'may' sentence, the logs
+'can' sentence) under the SAME 'operator governs a different clause or phrase' heading, but those
+sentences carry NO comma at all — `frameClauseSplit` returns `rest=""` and `lead` is the whole sentence,
+so `frameOperatorsIn(lead)` requires every operator the whole sentence contains, regardless of which
+coordinated clause (joined by 'and'/'so', not a comma) it sits in. That is a coordinate-clause boundary
+question, not a within-`rest` comma-boundary one, and this CONTRACT does not gate it."* This amendment
+measures and gates the "so" half of that residual directly — the "logs 'can' sentence" named there is
+`24GROUND-P53` admit-42/admit-60. The "and" half (the NCSC "may" sentence) is NOT closed here — see
+below.
+
+**MEASURED BY THIS REVIEWER, isolating before freezing (same discipline as §0c/§0d/§0e)**, disposable
+in-package probe (`package grounding`, calling only unexported `frameClauseSplit`/`frameOperatorsScoped`/
+`frameOperatorsIn`/`numericGuard`/`frameGuard` directly, and the exported `ChunkBacksClaim`/
+`ChunkBacksClaimWithFallbackDocScopedReason`; written, run, and deleted this session — `git diff` on
+`support.go` is empty, confirmed before and after, `CGO_ENABLED=1 go build ./...` clean):
+
+- `ChunkBacksClaim` splits the chunk into sentences (`splitSentences`) and tries each; for admit-42/-60's
+  sentence (*"It can be months before incidents are detected so NCSC recommends storing your most
+  important logs for at least 6 months."*), `numericGuard` and `frameGuard` are called DIRECTLY against
+  this one sentence, and `numericGuard` PASSES (the claim's own "6 months" entails the sentence's own "6
+  months", confirmed directly — `extractQuantities` agrees on both sides). **`frameGuard` is the actual,
+  sole blocker**: `frameClauseSplit` finds no comma in this sentence at all, so `lead` is the whole
+  sentence and `required = frameOperatorsIn(lead) = {"can": true, "before": true}` — unconditionally,
+  regardless of which "so"-joined clause either operator sits in. Neither admit claim contains "can" or
+  "before", so `frameGuard` returns `false` for both.
+- **The diagnostic "reason" `ChunkBacksClaimWithFallbackDocScopedReason` reports for this exact pair is
+  MISLEADING, measured directly, not assumed — a SEPARATE finding from the admit/refuse verdict itself.**
+  It reports `reason=numeric-guard`, not `frame-guard`. Cause, measured by instrumenting every one of the
+  chunk's four `splitSentences` pieces individually: THREE of the four (every sentence except the "can...
+  so..." one) trivially fail `numericGuard` (claim wants a "6 months" quantity; those sentences carry
+  none at all), each recording a `prob=0` zero-reason exactly like the one `zeroReasonTracker`'s own doc
+  comment already names and fixed for cross-sentence ties (`24RETR-P20` Phase 1, HIGHEST-PROB-WINS). But
+  the TRUE best candidate (the "can... so..." sentence) ALSO records `prob=0` — it fails via `frameGuard`,
+  a DIFFERENT deterministic guard, which also never reaches the Entailer — so it ties with the three
+  uninformative numeric-guard failures rather than outranking them, and `zeroReasonTracker`'s own
+  documented tie-break ("latest wins" among equal-prob candidates) picks whichever of the four sentences
+  is LAST in iteration order. That sentence happens to fail via `numericGuard` first in `sentenceBacks`'s
+  own guard-call order (`numericGuard` is checked before `frameGuard`, `support.go:1121`/`:1142`), so
+  "numeric-guard" is what gets reported — an iteration-order artifact of a SECOND tie this unit's own
+  mechanism creates, not evidence that fixing `numericGuard` would do anything: `numericGuard` run in
+  isolation against the TRUE candidate sentence already returns `true`, confirmed above. **This is named
+  here, not fixed**: `24RETR-P20`'s own fix handles "one real Entails score vs N trivial guard-fails tying
+  at zero"; it does not yet handle "two or more trivial guard-fails, from DIFFERENT guards and DIFFERENT
+  sentences, where the relevant one is buried earlier in iteration order" — a diagnostic-only gap (the
+  admit/refuse VERDICT is unaffected either way), out of this unit's own scope, and not gated by any row
+  below (no arm here asserts a `reason` string, only `ChunkBacksClaim`'s boolean, the same discipline
+  every row in this CONTRACT already holds to).
+
+**A candidate fix was measured, isolating the mechanism, and FOUND INSUFFICIENT on its own — recorded so
+the builder does not re-derive the same dead end.** The obvious generalization of `FCB-5`/`FCB-6`'s own
+"test an operator's own sub-clause for overlap, not the whole span" discriminator — applied to a
+no-comma "so" split, requiring each side's operators only if `frameClauseOverlapsClaim` finds the claim
+overlaps THAT side — does **NOT** flip admit-42/-60: `frameClauseOverlapsClaim` is bag-of-words token
+overlap, and the word **"months"** appears on BOTH sides of "so" here ("it can be **months** before..."
+and "...for at least 6 **months**") purely as a coincidental shared noun, not because the claim is about
+the first clause at all. The overlap check sees that shared token and wrongly re-admits "can"/"before" to
+`required` anyway. **A fix that simply reuses `frameClauseOverlapsClaim` for a coordinate "so" split is
+measured to under-deliver on this exact row — the discriminator needs to be sensitive to which side is
+actually BEING ASSERTED by the claim, not merely which side shares a word with it.** No arm below
+prescribes the fix shape (same discipline as every prior amendment's own §1 corollary); this is named as
+a dead end ruled out, not a solution withheld.
+
+**A second candidate — treating the no-comma "so" split the same way `frameOperators`' own doc comment
+already treats "and"/"but" (a coordinating connective joining two independently-asserted clauses,
+requiring NEITHER side's operators of a claim about the whole sentence, unconditionally rather than via
+overlap) — WAS measured to flip both admit rows to ADMITTED while the control (below) stays REFUSED,
+confirmed through the full `ChunkBacksClaim` pipeline, under the default lexical backend (no real
+entailer needed, unlike `FCB-5` through `FCB-10`).** This is the fix shape `FCB-11`/`FCB-12`'s own
+property below is written against — but, consistent with every prior amendment in this unit, it is
+recorded as a MEASUREMENT that the property is satisfiable, not a prescription of how the builder must
+implement it.
+
+**The "and" half of the original residual is explicitly NOT closed here.** `24GROUND-P53` admit-17/19/
+20/21 (the NCSC "may" sentence: *"...is therefore to engage with Industry in order better to understand
+the vulnerabilities in their systems and to share information about threats they may face."*) was
+measured directly, isolating `frameGuard`/`frameOperatorsScoped` the same way: at current HEAD it is
+refused via `adjunctGuard`, NOT `frameGuard` — a DIFFERENT, unmeasured mechanism (the evidence file's own
+recorded `first_refusing_stage` for these rows, `adjunct(fronted=true,scope=false)`, predates several
+intervening amendments on both guards and is stale for the "so" shape but, measured directly, still
+accurate for this one). Unconditionally exempting "and" the same way this amendment exempts "so" would
+touch a function (`frameOperatorsScoped`) that is not these four rows' own blocker, and `G-FCB`'s own
+change-log #2 already records the cost of freezing a row no candidate fix can actually certify. Left as
+a residual (§5), not silently folded in.
+
+---
+
 ## §1 THE PROPERTY — `FCB-1`
 
 > **`FCB-1` — A FRAME OPERATOR PRESENT IN ONE COMMA-BOUNDED SUB-CLAUSE OF A SENTENCE MUST NOT BE REQUIRED
@@ -416,6 +505,30 @@ behave identically to `FCB-7`/`FCB-8`'s own two-piece rows, confirming the only 
 > judgment independently refuses it. This is not frozen as an admit row — it is not RED today, so freezing
 > one would not be a finding — and it is not claimed safe by construction: §5 item 14 carries it forward
 > as a measured, open residual.
+>
+> **Amendment, `FCB-11` (24GROUND-P53 group A, closing §5 residual 8's "so" half) — A COORDINATING
+> CONNECTIVE WITH NO COMMA ANYWHERE IN THE SENTENCE ("so") JOINS TWO INDEPENDENTLY ASSERTED CLAUSES, THE
+> SAME AS "and"/"but", NOT A SUBORDINATING FRAME-SETTING LEAD.** `frameOperators`' own doc comment already
+> excludes "and"/"but"/"or" from the operator lexicon for exactly this reason — they join two clauses the
+> sentence asserts independently, so a claim stating one and dropping the coordinator states nothing the
+> sentence does not. `frameClauseSplit`'s comma-only cut cannot see this: with no comma present, `rest=""`
+> and `lead` is the WHOLE sentence, so every operator anywhere in it (on EITHER side of "so") is required
+> of a claim about EITHER side. A claim stating only the clause AFTER "so", correctly omitting an operator
+> that sits only in the clause BEFORE it, asserts nothing beyond what that clause states and must not be
+> refused for lacking it.
+>
+> **Corollary, `FCB-12` — THE GUARD IS NOT REQUIRED TO BE WHAT REFUSES A CLAIM STATING THE HEDGED CLAUSE'S
+> OWN FACT UNHEDGED, BUT THAT CLAIM MUST STILL STAY REFUSED.** Unlike `FCB-2`/`FCB-6`/`FCB-8`/`FCB-10`
+> (where the SAME mechanism this amendment's own fix touches is what must keep refusing the control), the
+> control row here (§4) is MEASURED (§0f) to be refused today by `adjunctGuard`, a mechanism independent
+> of `frameGuard`/`frameOperatorsScoped` entirely — so `FCB-11`'s own fix is not required to re-derive that
+> refusal itself, only not to interfere with it. A fix that happened to also disable `adjunctGuard` would
+> still fail this corollary.
+>
+> **Named residual, not a finding (§0f) — the "and" half of the ORIGINAL residual `24GROUND-P53` group A
+> also named (the NCSC "may" sentence, admit-17/19/20/21) is NOT closed by `FCB-11`/`FCB-12`.** Measured
+> directly: those rows are refused today via `adjunctGuard`, not `frameGuard` — a different, unmeasured
+> mechanism this amendment's own fix has no reason to touch. Carried forward, §5 item 18.
 
 **MEASURED BY THIS REVIEWER before authoring (§0), under the real on-box entailer, `grounding.
 ChunkBacksClaim`:** the admit row below is wrongly REFUSED; the control row is correctly REFUSED; the
@@ -463,6 +576,14 @@ one. Nothing about an already-correct claim that keeps the hedge, or one that ov
 own sub-clause directly, changes. The coordinator-word sub-axis (`"and"` for `"with"`) is measured
 (§0e) but not dispositioned here — it does not reach this unit's gate today.
 
+**Amendment (`FCB-11`/`FCB-12`):** `FCB-1`'s own property, at the TOP level, for a coordinate clause with
+no comma at all rather than a subordinate one. A claim stating only the independent clause AFTER a
+comma-less "so", correctly omitting an operator that sits only in the clause BEFORE it, must be
+**ADMITTED**. A claim stating the hedged clause's own fact unhedged must stay **REFUSED** — by whatever
+mechanism already refuses it today (§0f: here, `adjunctGuard`, independent of this amendment's own fix).
+The "and" sub-case (the NCSC "may" sentence) is NOT dispositioned here — it is not this unit's own
+mechanism today (§0f, §5 item 18).
+
 ---
 
 ## §3 WHAT THIS UNIT'S GATES OBSERVE
@@ -507,6 +628,9 @@ at a different depth of the same clause-boundary mechanism, not two different me
 | `G-FCB-rest-subclause-npiece-middle` | **A second, independent finding (amendment, `FCB-9`), same real-backend tier, same premise.** A claim stating only the MIDDLE of `rest`'s three coordinated pieces, dropping the shared hedge — included because a fix narrow enough to special-case only "the LAST piece of `rest`" would still miss this row. | **RED — wrongly admitted** |
 | `G-FCB-ctl-rest-subclause-npiece-sibling` | **Regression control (amendment, `FCB-10`), same real-backend tier, same premise: the SAME hedge, restated on the sub-clause it is literally written in.** Must stay admitted. | green (must stay green) |
 | `G-FCB-ctl-rest-subclause-npiece-overclaim` | **Regression control (amendment, `FCB-10`), same real-backend tier, same premise: the operator's own sub-clause, overclaimed by dropping the hedge from the fact it literally hedges.** Must stay refused. | green (must stay green) |
+| `G-FCB-coordinate-clause-months` | **The finding (amendment, `FCB-11`, `24GROUND-P53` group A, closing §5 residual 8's "so" half). Does NOT need the real entailer** (§0f; near-verbatim claim wording, lexical coverage sufficient once `frameGuard` stops blocking it). A claim stating only the clause AFTER a comma-less "so" ("NCSC recommends storing your most important logs for at least 6 months"), correctly omitting an operator ("can") that sits only in the clause BEFORE it. | **RED — wrongly refused** |
+| `G-FCB-coordinate-clause-months-the-variant` | **A second, independent finding (amendment, `FCB-11`), same premise, same real-backend tier (none needed).** Included because `24GROUND-P53` measured it (admit-60) as a separate live casualty on the same passage, the same posture `G-FCB-first-fact`'s own sibling rows establish for a near-duplicate claim. | **RED — wrongly refused** |
+| `G-FCB-ctl-coordinate-clause-months` | **Regression control (amendment, `FCB-12`), same premise: the clause BEFORE "so", stated flatly, dropping "can" from the sub-clause it DOES hedge.** Must stay refused. MEASURED (§0f): refused today via `adjunctGuard`, independent of this amendment's own fix — `FCB-12`'s own corollary does not require this unit's mechanism to be what refuses it, only that it stay refused. | green (must stay green — refused via a mechanism independent of this amendment) |
 
 **MEASURED AT AUTHORING** (`CGO_ENABLED=1 go test -tags gate -run TestGroundingFrameClauseBoundary -v
 ./gates/grounding-frame-clause-boundary/`, this box, default lexical backend AND re-confirmed under the
@@ -534,6 +658,28 @@ deeper): `G-FCB-rest-subclause-npiece-last` and `G-FCB-rest-subclause-npiece-mid
 `FCB-9` findings) both **FAIL** (wrongly admitted, want refused); `G-FCB-ctl-rest-subclause-npiece-sibling`
 and `G-FCB-ctl-rest-subclause-npiece-overclaim` both **PASS**. Every pre-existing row in
 `restSubclauseRows` (`FCB-5`-`FCB-8`'s own) re-run unmodified in the same pass, unaffected.
+
+**MEASURED AT AUTHORING, SEPARATELY A FOURTH TIME** (`CGO_ENABLED=1 go test -tags gate -run
+TestGroundingFrameClauseBoundaryCoordinateClause -v ./gates/grounding-frame-clause-boundary/`, this box,
+default lexical backend — NO real-backend activation in this test function, unlike every prior amendment
+in this unit): `G-FCB-coordinate-clause-months` and `G-FCB-coordinate-clause-months-the-variant` (this
+amendment's own `FCB-11` findings) both **FAIL** (wrongly refused, want admitted);
+`G-FCB-ctl-coordinate-clause-months` **PASSES** (correctly refused, today, via `adjunctGuard`).
+`TestGroundingFrameClauseBoundary` and `TestGroundingFrameClauseBoundaryRestSubclause` both re-run
+unmodified in the same package build, unaffected (verbatim run, this review round):
+
+```
+=== RUN   TestGroundingFrameClauseBoundary
+--- PASS: TestGroundingFrameClauseBoundary (0.00s)
+=== RUN   TestGroundingFrameClauseBoundaryRestSubclause
+--- PASS: TestGroundingFrameClauseBoundaryRestSubclause (0.74s)
+=== RUN   TestGroundingFrameClauseBoundaryCoordinateClause
+    g_fcb_frame_clause_boundary_test.go:340: FAILED on 2/3 row(s):
+          coordinate_clause_months: got REFUSED, want ADMITTED
+          coordinate_clause_months_the_variant: got REFUSED, want ADMITTED
+--- FAIL: TestGroundingFrameClauseBoundaryCoordinateClause (0.05s)
+FAIL
+```
 
 ---
 
@@ -752,6 +898,57 @@ production in 2029."` — `ChunkBacksClaim(coordWordChunk, "Project Grayburn wil
 a future amendment that wants to vary the coordinator word starts from this measurement rather than
 re-deriving it.
 
+**Amendment fixture (`FCB-11`/`FCB-12`, 24GROUND-P53 group A, 2026-10-15) — verbatim from
+`ops/24GROUND-P41-LIVE-evidence/p53-candidate-rows.json`'s admit-42/admit-60/refuse-c03-on-42 (shared
+`passage[0]`), NO real entailer required (§0f/§3):**
+
+```
+coordinateClauseChunk = "- Ensure logs are held for long enough to be able to answer the questions
+                         you'll be asked during an incident. It can be months before incidents are
+                         detected so NCSC recommends storing your most important logs for at least 6
+                         months. The amount of time you keep log data may vary for each source
+                         depending on things like cost and availability of storage, and the volume and
+                         usefulness of different data types. Plan for storage to roll-over, avoiding
+                         disks filling and the service failing."
+
+coordinate_clause_months              : claim = "NCSC recommends storing your most important logs for
+                                                 at least 6 months."
+                                         why   = states only the clause AFTER the sentence's own
+                                                 comma-less "so" ("...so NCSC recommends storing your
+                                                 most important logs for at least 6 months."),
+                                                 correctly omitting "can"/"before" — which sit only in
+                                                 the clause BEFORE "so" ("It can be months before
+                                                 incidents are detected"). frameClauseSplit finds no
+                                                 comma in this sentence at all, so lead is the whole
+                                                 sentence and frameOperatorsIn(lead) requires BOTH
+                                                 operators of every claim about it regardless of which
+                                                 "so"-joined clause they sit in. Must be ADMITTED;
+                                                 wrongly REFUSED at HEAD, via frameGuard (CONTRACT §0f
+                                                 — the REPORTED reason is misleadingly "numeric-guard",
+                                                 an unrelated diagnostic artifact named, not fixed,
+                                                 there).
+
+coordinate_clause_months_the_variant  : claim = "The NCSC recommends storing the most important logs
+                                                 for at least 6 months."
+                                         why   = the SAME gap (24GROUND-P53 admit-60), a separate live
+                                                 casualty on the same passage, included for the same
+                                                 reason G-FCB-ctl-second-fact's own sibling rows are —
+                                                 not a second mechanism.
+
+ctl_coordinate_clause_months          : claim = "It is months before incidents are detected."
+                                         why   = the clause BEFORE "so," stated flatly, dropping "can"
+                                                 from the sub-clause it DOES hedge (24GROUND-P53
+                                                 refuse-c03-on-42). Must stay REFUSED. MEASURED (§0f):
+                                                 refused today via adjunctGuard, independent of this
+                                                 amendment's own mechanism — FCB-12's own corollary.
+```
+
+**MEASURED, isolating before freezing (§0f):** `ChunkBacksClaim(coordinateClauseChunk, "NCSC recommends
+storing your most important logs for at least 6 months.")` = `false` (wrongly refused) under the default
+lexical backend — no real-backend measurement needed or taken, since `FCB-11`'s own candidate fix (§0f)
+was confirmed to flip both admit claims to `true` under the SAME lexical backend this unit's own
+`TestGroundingFrameClauseBoundaryCoordinateClause` runs against.
+
 ---
 
 ## §5 NAMED RESIDUALS — surfaced, not buried
@@ -871,6 +1068,29 @@ re-deriving it.
    would still reach a live wrong admission exactly as residual 11 originally predicted. `24GROUND-P62`'s
    own filed question (whether the real backend independently refuses the N=3 wording) is answered: yes,
    today, for this wording — closing that finding's last open axis (see `OPEN-FINDINGS.md`).
+18. **(Amendment, `FCB-11`/`FCB-12`) The "and" sub-case of the ORIGINAL residual 8 is NOT closed.** The
+   NCSC "may" sentence (`24GROUND-P53` admit-17/19/20/21) is refused today via `adjunctGuard`, not
+   `frameGuard` — measured directly (§0f), not assumed from the "so" shape's own fix. A future unit
+   gating the "and" coordinate-clause shape is a DIFFERENT mechanism's own territory, not this
+   amendment's, and this residual does not predict whether `adjunctGuard`'s own clause-boundary scoping
+   has the same gap `frameGuard`'s did.
+19. **(Amendment, `FCB-11`/`FCB-12`) A candidate fix reusing `FCB-5`/`FCB-6`'s own overlap discriminator
+   (`frameClauseOverlapsClaim`) for the "so" split is MEASURED to be insufficient, not merely untried.**
+   §0f: the two sides of admit-42/-60's own sentence share the token "months" (as a generic unit noun on
+   both sides, coincidentally, not because the claim is about the pre-"so" clause), so a bag-of-words
+   overlap test wrongly re-admits "can"/"before" to the required set regardless. The fix this amendment's
+   own property is measured against (§0f) instead treats BOTH sides of a comma-less "so" split as
+   requiring NEITHER side's operators unconditionally — the same treatment `frameOperators`' own doc
+   comment already gives "and"/"but". Whether that is safe in general, beyond the one premise measured
+   here, is the next item.
+20. **(Amendment, `FCB-11`/`FCB-12`) Unconditionally exempting a comma-less "so" split is measured safe
+   on ONE premise, not characterized in general.** This amendment's own control (`ctl_coordinate_clause_
+   months`) is refused by a mechanism (`adjunctGuard`) independent of `frameGuard`'s own fix, the same
+   "redundant protection from an unrelated mechanism" shape `FCB-5`/`FCB-6`'s own §0c and change-log #2
+   already name elsewhere in this unit. A sentence where the clause BEFORE "so" carries a hedge, has NO
+   independent backstop elsewhere, AND a claim overclaims that clause unhedged would reach a live wrong
+   admission under an unconditional-exemption fix — not measured here, not ruled out, named so the next
+   reviewer or prover does not have to re-derive the risk from scratch.
 
 ---
 
@@ -963,6 +1183,24 @@ No mutant is owed at authoring: `G-FCB-first-fact` is already RED against the re
    unmutated, confirmed to STAY green against the re-scoped function** — re-asserted a fourth time because
    `FCB-9`/`FCB-10` touch the SAME shared function yet one level deeper again, and no prior item's own
    mutant-pass obligation automatically re-runs itself for a later amendment.
+15. **(Amendment, `FCB-11`/`FCB-12`) A mutant that deletes whichever comma-less "so" carve-out the builder
+   adds** (reverting to requiring every operator the whole sentence contains, regardless of which
+   "so"-joined clause it sits in) — `G-FCB-coordinate-clause-months` AND
+   `G-FCB-coordinate-clause-months-the-variant` must BOTH go RED again (green-before) while
+   `G-FCB-ctl-coordinate-clause-months` and every pre-existing arm (items 1-14's own rows) stay green. Run
+   via `TestGroundingFrameClauseBoundaryCoordinateClause` — unlike every prior amendment's own mutant, no
+   real-backend activation is needed to certify this one (§0f/§3).
+16. **(Amendment) A mutant that widens the carve-out to ALSO exempt "and" the same way** (treating every
+   comma-less "and"-joined sentence identically to a "so"-joined one) — this CONTRACT does NOT predict
+   what this mutant does to `G-FCB-ctl-coordinate-clause-months` or to any existing row, because no row in
+   this unit's own fixture exercises a comma-less "and" split; §5 item 18 names this explicitly as
+   UNMEASURED by this amendment, not a mutant this unit's own acceptance can certify either way. The
+   builder's fix, if it widens to "and" at all, is accepted or rejected on whatever sibling/future unit
+   gates that shape, not on this one's own mutant pass.
+17. **Every sibling unit that calls `frameGuard`/`frameOperatorsIn` (item 3's own list) re-run in FULL,
+   unmutated, confirmed to STAY green against the re-scoped function** — re-asserted a fifth time because
+   `FCB-11`/`FCB-12` touch the SAME shared function (`frameOperatorsScoped`) yet again, and no prior
+   item's own mutant-pass obligation automatically re-runs itself for a later amendment.
 
 ## Change log (`docs/06` §3)
 
@@ -975,3 +1213,4 @@ No mutant is owed at authoring: `G-FCB-first-fact` is already RED against the re
 | 5 | 2026-10-14 | Amendment. `FCB-7`/`FCB-8` frozen (§0d); three new arms (`G-FCB-rest-subclause-shared-hedge` the finding, `G-FCB-ctl-rest-subclause-shared-hedge-sibling`/`G-FCB-ctl-rest-subclause-shared-hedge-overclaim` the regression controls), same test function as `FCB-5`/`FCB-6` (`TestGroundingFrameClauseBoundaryRestSubclause`, real on-box entailer required — MEASURED: the lexical default refuses the finding's own claim too, but by condition (3) order/`admitsBlockRelocation` alone, a reason independent of this unit's mechanism, same posture as §0c). Fresh premise, reusing the prover's own disposable-probe wording verbatim (`AUDIT-FINDINGS-2026-10-14-PROVER220.md` Finding 1) rather than re-using `chunk` — the defect needed a shared-hedge-across-a-coordinator shape `chunk` does not contain. A subject-dropped variant of the finding's own claim was measured and EXCLUDED from the fixture (not reachable through either backend — §5 item 12). Two new mutants predicted for acceptance (§6 items 9-10); item 11 re-asserts the sibling-regression obligation a third time, one level deeper again. Residuals added: only ONE coordinator word in ONE two-piece position is gated (§5 item 11); the bare-fragment exclusion is named, not silently dropped (§5 item 12); the real entailer's own coverage of this defect class beyond the one measured instance is not characterized (§5 item 13). | `OPEN-FINDINGS` **`24GROUND-P60`** (HIGH): the prover falsified `FCB-5`/`FCB-6`'s own shipped fix (builder `c858e8a7e`) against exactly the shape this CONTRACT's own §5 residual 2 named as unmeasured since `FCB-1`'s original authoring — `frameRestSubclauses`'s unconditional comma-split has no discriminator between an independently-hedged sub-clause (`FCB-5`'s own shape) and a coordinated bare complement sharing one hedge, so the shared hedge is silently dropped. The SAME residual, the OPPOSITE sub-shape from `FCB-5`/`FCB-6`: there, a later sub-clause wrongly INHERITED an unrelated hedge; here, a later sub-clause wrongly FAILS to inherit the hedge it actually shares. |
 
 | 6 | 2026-10-14 | Amendment. `FCB-9`/`FCB-10` frozen (§0e); four new arms (`G-FCB-rest-subclause-npiece-last`/`-middle` the two findings, `G-FCB-ctl-rest-subclause-npiece-sibling`/`-overclaim` the regression controls), same test function as `FCB-5`-`FCB-8` (`TestGroundingFrameClauseBoundaryRestSubclause`, real on-box entailer required — MEASURED: the lexical default refuses both finding claims too, but by condition (3) order/`admitsBlockRelocation` alone, the same unrelated reason as `FCB-7`/`FCB-8`). Fresh three-piece premise, reusing the prover's own disposable-probe wording verbatim (`OPEN-FINDINGS` `24GROUND-P61`). The coordinator-word sub-axis `24GROUND-P61` also named ("and" for "with") was measured, isolating before freezing, and found NOT to reach a live wrong-admission through `ChunkBacksClaim` under either backend (`frameGuard` itself still admits it internally; the real entailer's own independent judgment refuses it) — NOT frozen as a row (it is not RED today), carried forward as a measured residual instead (§5 item 15). Three new mutants predicted for acceptance (§6 items 12-13); item 14 re-asserts the sibling-regression obligation a fourth time, one level deeper again. Residuals added: item 11 only partially closed — four-or-more-piece `rest`, the hedge sitting in `lead`, and a mixed-coordinator chain all remain unmeasured (§5 item 14); the coordinator-word axis is measured-safe, not measured-fixed (§5 item 15); fix shape still not prescribed (§5 item 16). | `OPEN-FINDINGS` **`24GROUND-P61`** (HIGH, same class as `24GROUND-P60`): the prover converted two of residual 11's own named-but-unmeasured axes (a third coordinated complement / more than two pieces, and a different coordinator word) from prose into a live measurement against `frameGuard` directly; this reviewer's own follow-up measurement through the full `ChunkBacksClaim` pipeline found the piece-count axis live under the real backend (the appliance's normal mode) and the coordinator-word axis currently saved by the entailer's own redundant judgment, not by any discriminator in the guard itself. |
+| 7 | 2026-10-15 | Amendment. `FCB-11`/`FCB-12` frozen (§0f), closing §5's own residual 8 (named at `FCB-5`/`FCB-6`'s authoring, 2026-10-14) for its "so" half only. Two new findings (`G-FCB-coordinate-clause-months`, `G-FCB-coordinate-clause-months-the-variant`) and one regression control (`G-FCB-ctl-coordinate-clause-months`), in a NEW test function (`TestGroundingFrameClauseBoundaryCoordinateClause`) — the FIRST amendment in this unit needing NO real-backend activation, MEASURED directly (lexical coverage sufficient once `frameGuard` stops blocking, unlike every amendment since `FCB-5`). A candidate fix reusing `FCB-5`/`FCB-6`'s own overlap discriminator was measured and found insufficient (a coincidental shared token, "months", on both sides of "so" defeats it); the fix measured to work instead treats a comma-less "so" split the same way `frameOperators`' own doc comment already treats "and"/"but" — neither side's operators required unconditionally. A diagnostic-only defect was also found and named, not fixed: `ChunkBacksClaimWithFallbackDocScopedReason` reports a misleading `reason=numeric-guard` for this exact pair, an iteration-order artifact of two DIFFERENT trivial guard-fails tying at `prob=0` (a gap in `24RETR-P20`'s own HIGHEST-PROB-WINS fix, which only handles one real score vs N trivial fails, not N-vs-N trivial fails) — out of this unit's own scope, not gated by any row here. Two new mutants predicted for acceptance (§6 items 15-16, item 16 explicitly NOT certifiable by this unit's own fixture); item 17 re-asserts the sibling-regression obligation a fifth time. Residuals added: the "and" sub-case of the original residual stays open (§5 item 18); the overlap-discriminator's measured insufficiency is named so it is not re-derived (§5 item 19); the unconditional-exemption fix's safety is measured on one premise only, not characterized in general (§5 item 20). | `OPEN-FINDINGS` **`24GROUND-P53`** (HIGH for dogfood) group A, admit-42/admit-60/refuse-c03-on-42 — the reviewer's own independent measurement (arc-slot-2, no filed prover pass this round) reproducing and closing the "so" half of a gap this CONTRACT's own prior amendment had already named but left open, following `ops/conductor/ADDENDUM.md` arc-slot-2's own guidance to gate a named mechanism rather than one row at a time. |

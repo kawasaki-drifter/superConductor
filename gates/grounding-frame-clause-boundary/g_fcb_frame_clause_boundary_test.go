@@ -46,6 +46,14 @@
 // named ("and" for "with") was measured separately and found not to reach ChunkBacksClaim as a wrong
 // admission today — not gated here; see CONTRACT §0e/§5 item 15.
 //
+// Amendment (FCB-11/FCB-12, 24GROUND-P53 group A, 2026-10-15): closes CONTRACT §5 residual 8, named at
+// FCB-5/FCB-6's own authoring and left OPEN since — the NO-COMMA coordinate-clause shape ("it can be
+// months before incidents are detected SO NCSC recommends storing..."). frameClauseSplit returns rest=""
+// when a sentence has no comma at all, so frameOperatorsIn(lead) requires every operator the WHOLE
+// sentence contains regardless of which "and"/"so"-coordinated independent clause it sits in. Unlike
+// every other amendment in this unit, this one needs NO real backend — see coordinateClauseRows' own doc
+// comment. CONTRACT.md §0f.
+//
 // Amendment (FCB-7/FCB-8, 24GROUND-P60, 2026-10-14): the SAME residual 2, a different sub-shape, found by
 // the prover against the FCB-5/FCB-6 fix itself (AUDIT-FINDINGS-2026-10-14-PROVER220.md, Finding 1).
 // frameRestSubclauses splits `rest` on EVERY comma unconditionally, with no discriminator between a comma
@@ -203,6 +211,36 @@ var restSubclauseRows = []fcbCase{
 	{"ctl_rest_subclause_npiece_overclaim", threePieceChunk, "Project Grayburn will enter trials in 2027.", false},
 }
 
+// coordinateClauseChunk — CONTRACT §4 amendment (FCB-11/FCB-12, 24GROUND-P53 group A, 2026-10-15)'s
+// premise. Verbatim from ops/24GROUND-P41-LIVE-evidence/p53-candidate-rows.json — admit-42/admit-60/
+// refuse-c03-on-42's shared passage[0] (24COND-GATELIVE-1's "never a hand-built row" discipline).
+const coordinateClauseChunk = "- Ensure logs are held for long enough to be able to answer the questions you'll be asked during an incident. It can be months before incidents are detected so NCSC recommends storing your most important logs for at least 6 months. The amount of time you keep log data may vary for each source depending on things like cost and availability of storage, and the volume and usefulness of different data types. Plan for storage to roll-over, avoiding disks filling and the service failing."
+
+// coordinateClauseRows — CONTRACT §4 amendment (FCB-11/FCB-12)'s arms, verbatim claims from the same
+// JSON file's admit-42/admit-60/refuse-c03-on-42. UNLIKE FCB-5 through FCB-10, this amendment needs NO
+// real backend (CONTRACT §0f): MEASURED directly before freezing — every row below produces the
+// identical verdict under the default lexical stub, because the admit claims' own wording is a
+// near-verbatim substring of the sentence once frameGuard stops blocking it, and the control is refused
+// by `adjunctGuard`, a mechanism independent of this unit entirely.
+var coordinateClauseRows = []fcbCase{
+	// FCB-11 (admit-42): "It can be months before incidents are detected SO NCSC recommends storing your
+	// most important logs for at least 6 months." carries NO comma at all — frameClauseSplit returns
+	// rest="" and lead=the whole sentence, so frameOperatorsIn(lead) requires "can"/"before" of EVERY
+	// claim about this sentence, including one that states only the second, "so"-joined independent
+	// clause (the recommendation), which "can" never hedges.
+	{"coordinate_clause_months", coordinateClauseChunk, "NCSC recommends storing your most important logs for at least 6 months.", true},
+	// Included because 24GROUND-P53 measured it (admit-60) as a separate live casualty on the same
+	// passage, not because it is a second mechanism — the same posture G-FRL's own admit-34/admit-62 pair
+	// already establishes.
+	{"coordinate_clause_months_the_variant", coordinateClauseChunk, "The NCSC recommends storing the most important logs for at least 6 months.", true},
+	// Regression control, verbatim from the same JSON file (refuse-c03-on-42): the FIRST "so"-joined
+	// clause's own fact, stated flatly, dropping "can" from the sub-clause it DOES hedge. Must stay
+	// REFUSED. MEASURED (§0f): refused today, independent of this unit's own mechanism, via
+	// `adjunctGuard` — a fix to frameGuard's "so" handling is not required to be what refuses this row,
+	// but it must not stop being refused either.
+	{"ctl_coordinate_clause_months", coordinateClauseChunk, "It is months before incidents are detected.", false},
+}
+
 func TestGroundingFrameClauseBoundary(t *testing.T) {
 	var failed []string
 	for _, r := range rows {
@@ -270,6 +308,42 @@ func TestGroundingFrameClauseBoundaryRestSubclause(t *testing.T) {
 			"comma precedes it. FCB-9/FCB-10: this generalizes to THREE (or more) coordinated pieces, and\n"+
 			"to ANY non-first piece, not only the last.",
 			len(failed), len(restSubclauseRows), out)
+	}
+}
+
+// TestGroundingFrameClauseBoundaryCoordinateClause is FCB-11/FCB-12 (CONTRACT §0f/§4 amendment,
+// 24GROUND-P53 group A, closing §5's own residual 8) — a SEPARATE test function from
+// TestGroundingFrameClauseBoundary above, same reason FCB-5/FCB-6 got their own
+// (TestGroundingFrameClauseBoundaryRestSubclause), even though this amendment needs no real backend:
+// an amendment's own rows stay isolated from the unit's original, already-accepted fixture.
+func TestGroundingFrameClauseBoundaryCoordinateClause(t *testing.T) {
+	var failed []string
+	for _, r := range coordinateClauseRows {
+		premise := r.premise
+		if premise == "" {
+			premise = chunk
+		}
+		got := grounding.ChunkBacksClaim(premise, r.claim)
+		if got != r.backs {
+			verb, want := "ADMITTED", "REFUSED"
+			if r.backs {
+				verb, want = "REFUSED", "ADMITTED"
+			}
+			failed = append(failed, r.name+": got "+verb+", want "+want)
+		}
+	}
+	if len(failed) > 0 {
+		out := failed[0]
+		for _, s := range failed[1:] {
+			out += "\n  " + s
+		}
+		t.Fatalf("FAILED on %d/%d row(s):\n  %s\n\n"+
+			"CONTRACT §1 FCB-11: \"so\", with no comma anywhere in the sentence, joins two INDEPENDENTLY\n"+
+			"ASSERTED clauses, the same as \"and\"/\"but\" (frameOperators' own excluded-coordinator\n"+
+			"reasoning) — a frame operator present in only ONE side must not be required of a claim\n"+
+			"stating only the OTHER side's fact. FCB-12: this does not license dropping the operator from\n"+
+			"a claim stating the hedged side's OWN fact unhedged.",
+			len(failed), len(coordinateClauseRows), out)
 	}
 }
 

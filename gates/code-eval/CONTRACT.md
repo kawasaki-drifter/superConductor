@@ -341,8 +341,15 @@ property:
    first task's session was actually closed before the second task's own `/v1/code/workspace` POST,
    rather than left open behind it. **Measured against the real, unmodified driver before writing
    this gate** (recorded in the test file's own header): today this is `"refused"`, the exact run-2
-   shape. Mutant: skip the close (or close only on the `result.get("session")` path, leaving the
-   no-result case unclosed, which is the status quo) → the follow-up row stays `"refused"` → RED.
+   shape. **Mutant, corrected at acceptance (round r72) after measurement:** reverting ONLY the close
+   condition (`if workspace_opened:` back to the pre-fix `if session_id:`) measured **VACUOUS** — the
+   SAME commit's belt-and-suspenders `supersedes` retry (the §1/§5 HOLE, believed unreachable through
+   this driver's own normal flow) turns out to be reachable precisely when the close is defeated, and
+   silently repairs the follow-up POST. Reverting ONLY the retry, with the close fix intact, measured
+   **GREEN** as expected (the primary fix alone is sufficient; the retry is a genuine backstop, not a
+   crutch for a hole in it). The recorded mutant (`g-ceval-g-close-only-if-session-id.sh`) reverts
+   BOTH halves together — the whole of this round's fix absent, reproducing run-2's actual historical
+   state — and that is what goes RED. See `REVIEW-CODE-r72.md` for the full measurement.
 2. **The schema.** Both rows carry `status`/`detail` as present keys (a `*int`/`*string` pointer
    distinguishes an absent key from a zero/empty value, this gate's own local `cevalGRow`, never
    touching `G-CEVAL-c`'s/`G-CEVAL-f`'s already-frozen row structs for fields only this gate reads).
@@ -389,7 +396,14 @@ sandbox (no filesystem access to a real `~/.ollama` or a running Ollama outside 
   deliberately NOT independently gated: once the close above is unconditional, nothing in this
   driver's own normal flow can reach the fallback without first defeating the close it exists to back
   up, so a scripted shape exercising it would have to inject a fault the driver itself never produces.
-  Named as a HOLE rather than fabricated.
+  Named as a HOLE rather than fabricated. **Confirmed at acceptance (round r72):** this is exactly what
+  `G-CEVAL-g`'s own acceptance mutant measured — reverting only the close condition DOES reach and
+  reactivate this fallback (it is not unreachable in the absolute sense, only unreachable under this
+  driver's own *normal* operation), which is why that single-mechanism mutant came back vacuous and the
+  recorded mutant reverts both halves together. The fallback itself stayed uncovered by any NEW gate
+  this round — doing so would mean authoring a scripted shape whose only path to the 422-no-refusal-code
+  branch is a fault the driver itself never produces, same reasoning as before, just measured instead of
+  assumed.
 - **`24CODE-P50`'s own live-box discrepancy between `scripts/provision-loadout.sh`'s digest and what
   the real Ollama daemon reports as `gemma4:31b-it-qat`'s own "id"** (`D-C11` item 3). `G-CEVAL-h`
   proves the script and `inference.VerifyArtefact` agree with EACH OTHER for a multi-layer manifest;
@@ -409,4 +423,5 @@ sandbox (no filesystem access to a real `~/.ollama` or a running Ollama outside 
 | 2026-10-14 | §0a added (new `--task-timeout` flag), §2 gains `reset_after_timeout`, §4 gains `G-CEVAL-f` | `24CODE-P40` (HIGH) / D-14 item 3, `TODO-CODE-EVAL.md`'s 2026-10-14 09:23 amendment — run-1's remaining 39 rows were lost to a dead generation holding the inference slot after a task timeout, with no reset between tasks. `G-CEVAL-f` verified RED for the correct reason (`--task-timeout` does not parse yet); the gate's own satisfiability verified with a temporary, reverted patch (both the fix and the "skip the reset" mutant shape measured, not assumed). No mutant committed this round — nothing built yet. |
 | 2026-10-14 | §4 gains `G-CEVAL-h`, §5 gains the live-box HOLE note | `24CODE-P50` (HIGH) / `D-C11` item 3, reviewer round r71 — the provisioning digest for `gemma4:31b-it-qat` (a multi-layer manifest, `model`+`projector`). MEASURED GREEN at authoring (a disposable, pre-commit probe found the real script and the real Go verifier already agree end to end for a multi-layer manifest); committed as a frozen CONTROL with a real non-vacuity mutant (an old-convention per-layer digest is rejected), not a RED-then-fixed unit — `24CODE-P50`'s own live-daemon-vs-file-hash discrepancy is named as a HOLE this sandbox cannot reach, not fabricated as a reproduced defect. |
 | 2026-10-14 | §1 gains the unconditional-close amendment + the `supersedes` fallback note, §2 gains `status`/`detail`, §4 gains `G-CEVAL-g` | `24CODE-P50` (HIGH) / `D-C11` item 2, reviewer round r71 — run-2 was 0/8 for both served entrants with nothing in the row saying why, and (independently of the 503 run-2 hit) the driver only closes a task's session via its own terminal `result`, so any task whose result never arrives leaves that session open and the NEXT task's workspace POST `refused`. `G-CEVAL-g` verified RED for the correct reason (measured against the real, unmodified driver via `G-CEVAL-f`'s own two-task shape: the follow-up row is `"refused"` today, `status`/`detail` keys are absent). No mutant committed this round — nothing built yet. |
+| 2026-10-15 | **Acceptance mutant pass for `G-CEVAL-g` (round r72), after `8965f9c6a` (BUILDER b70) landed `D-C11` item 2.** Verified GREEN first: `CGO_ENABLED=1 go test -tags gate -count=1 -run TestGCevalG -v ./gates/code-eval/...` PASS (12.1s). **Measured before committing a mutant, not assumed:** reverting only the close condition (`if workspace_opened:` → `if session_id:`) came back VACUOUS — the same commit's `supersedes` retry (§1/§5's own HOLE) is reachable exactly when the close is defeated, and silently repairs the follow-up row. Reverting only the retry, close fix intact, came back GREEN (the retry is a genuine backstop, not a crutch). One mutant committed (`g-ceval-g-close-only-if-session-id.sh`), reverting BOTH halves together — the whole of this round's fix absent: `sh scripts/mutants.sh --apply gates/code-eval/mutants/g-ceval-g-close-only-if-session-id.sh` → RED (caught, the follow-up row stays `"refused"`), GREEN before; tree confirmed clean after restore. §4's G-CEVAL-g entry and §5's HOLE note both amended to record the measurement. `G-CEVAL-g` is DONE. | `24CODE-P50` (HIGH) / `D-C11` item 2 — acceptance step named in `REPORT-CODE-b70.md` §4 / `REVIEW-CODE-r71.md` §6. |
 | 2026-10-14 | **Acceptance mutant pass for `G-CEVAL-f` (round 26/r57), after `814e0829b` (BUILDER b55: `--task-timeout` CLI flag, `reset_engine_after_timeout`, `reset_after_timeout` row field) landed D-14 item 3.** Verified GREEN first, against the real fix: `CGO_ENABLED=1 go test -tags gate -count=1 -run TestGCevalF_TimedOutTaskResetsBeforeTheNextOne -v ./gates/code-eval/...` PASS (12.3s). One mutant added: `g-ceval-f-skip-reset.sh` (removes the `reset_engine_after_timeout(model)` call from `run_one_task`'s `if timed_out:` branch, replacing it with `pass` — the dead generation then keeps holding the inference slot, nothing issues `ollama stop <tag>`, exactly run-1's own measured gap). Verified: `sh scripts/mutants.sh --apply gates/code-eval/mutants/g-ceval-f-skip-reset.sh` → RED (caught, the PATH-shimmed `ollama` log stayed empty), GREEN before; tree confirmed clean after restore. `G-CEVAL-f` is DONE. Per `ops/conductor/ADDENDUM.md` §0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code-eval` is run by this role — the operator's hand's next sweep covers it. | `24CODE-P40` (HIGH) — acceptance step named in `REPORT-CODE-b55.md` §6 / `REVIEW-CODE-r56.md` §6: "verify `G-CEVAL-f` GREEN and author its 'skip the reset' mutant." |

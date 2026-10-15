@@ -2724,6 +2724,26 @@ No mutants written this round — nothing built yet to mutate (D-23's fix does n
 precedent every other pre-build amendment in this file follows. Acceptance-round work, including
 mutants, once the builder's fix lands and both gates are re-verified GREEN.
 
+**Acceptance (round 79/r79):** builder b75 (`9f91e87c6`) greened both gates — `windowTranscript`
+wired into `Loop.Run`'s one call site, `estimateTranscriptTokens`/`contextBudgetTokens` wired into
+`ollamaCodeModel.Turn`'s opening lines. Verified GREEN directly (not taken on the builder's report):
+`TestGCodebc_ToolCallEchoWindowsOldPayloadsNotLinearGrowth` and
+`TestGCodebd_OversizedRequestIsRefusedPreSendNeverSentToTheEngine` both PASS. Two acceptance mutants
+written, each verified individually in the foreground (`sh scripts/mutants.sh --apply
+gates/code/mutants/<name>.sh`):
+
+- `g-codebc-windowing-call-dropped` — reverts `Loop.Run`'s one call site from
+  `windowTranscript(transcript)` back to the raw `transcript`, leaving `windowTranscript` itself
+  intact but never invoked (the "future simplification drops the one wire-in" shape). RED, GREEN
+  before.
+- `g-codebd-presend-check-removed` — deletes `Turn`'s pre-send guard clause while leaving
+  `estimateTranscriptTokens`/`contextBudgetTokens` intact and still compiling. RED, GREEN before.
+
+`sh scripts/mutants.sh --verify-applies gates/code` → all 86 recorded mutants apply, 0 rot.
+`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → full package green, no regressions.
+`CGO_ENABLED=1 go build ./...` clean. Post-commit checks (`citations.sh --check`,
+`lineage.sh --check`, `TestG09`) all pass, violations=0. **`D-23` is DONE.**
+
 ### What G-CODEbc/G-CODEbd cannot see
 
 - **The exact byte-budget constant's own correctness** — `G-CODEbc` asserts the OBSERVABLE
@@ -2739,6 +2759,102 @@ mutants, once the builder's fix lands and both gates are re-verified GREEN.
   `calc.py` (the bake-off's own small fixtures) are far below `bcPayloadSize`; this amendment is on the
   L3.9 acceptance path because the LIVE session (docs/08) edits real files, not because run-4's own
   numbers will change.
+
+### D-24 — `run_check`'s own contract made visible, and a named refusal on a missing script
+
+(round 79/r79, reviewer-authored BEFORE any of this amendment's product change exists.)
+`OPEN-FINDINGS.md` `24CODE-P58` (HIGH, operator's hand, 2026-10-15 07:20, hand-booted re-probe of
+`546f1b872`/D-22's rebuild): with `24CODE-P54`/`P56` both fixed, gpt-oss:20b reads the files, diagnoses
+the bug, lands the first real edit this tree has ever seen (`{"applied":1}`) — then tries to verify it
+with `run_check` and cannot discover ITS contract the same way `edit`'s was invisible before D-22:
+`run_check`'s wire-rendered description names neither the three check ids nor what `script` means
+(today, literally `"run a closed-enum check (e.g. python.run) inside the jail"`, with the schema's
+`script` property carrying no description and not `required`); the model sends inline Python SOURCE as
+`script` (it is actually a mirror-relative PATH, `services/codeagent/check.go`'s `RunCheck`), every call
+answers generically, and the cap is spent on four fruitless retries.
+
+The finding's own "fix shape" names three items. This amendment freezes TWO of them as gated properties
+below. The third — whether sandbox stderr should be surfaced to the model — is **not gated**: `services/
+sandbox/sandbox.go`'s own stderr capture is commented, in the product today, "captured for outcome
+classification; NEVER surfaced", and `docs/01-ARCHITECTURE.md` §8 freezes exactly this as an invariant
+("never a raw traceback — a stack trace is a terminal leaking through 'no terminal, ever'"). Surfacing
+Python's own stderr on an uncaught exception IS a raw traceback under any ordinary reading, so gating
+that half of the finding's suggested fix would gate a product change that directly contradicts a frozen
+`docs/01` invariant — this role may not relax one on its own read of a HIGH finding's prose, and `docs/01`
+is operator-pen-only (`CLAUDE.md`, `ops/conductor/ADDENDUM.md` §2). Filed as `ops/conductor/
+DECISIONS-PENDING.md` `D-C14` (this round) rather than gated, so a fresh adjudicator rules whether a
+SANITIZED summary (exception type + message, no frames — richer than today's one-size Notice, short of a
+raw traceback) satisfies both the finding and the invariant, or whether the finding's item 2 is wrong as
+written. The third item (the agent's own task-framing prompt naming the available checks) the finding's
+own words call optional ("the hand does not rank these") — not gated this round either; it does not block
+items 1/2 and is additive prompt text, not a tool contract.
+
+**Property 1 (G-CODEbe) — the WIRE-RENDERED `run_check` contract.** The real `/v1/code/task` request's
+`tools[]` entry for `"run_check"` must carry, in `function.description` (the one channel a real engine
+actually renders — `G-CODEba`'s own precedent), text that names all three check ids (`python.syntax`,
+`python.unittest`, `python.run`) and states that `script` is the MIRROR-RELATIVE PATH of the file the
+check runs against (not source code, not an absolute path), with a literal worked example object
+containing the quoted keys `"check_id"` and `"script"` together (same literal-example bar `G-CODEba`'s
+own second-measurement widening established for `edit`, applied here from the start since `run_check`'s
+finding already shows the generic version is not enough). Additionally, `toolSchema["run_check"]`'s
+`script` property must carry a `description` string and `script` must be in the schema's own
+`"required"` array (today: absent from `required`; every one of the three checks needs it, so there is
+no case where it is optional). Observed over the real wire via `apCapture`/`codeApAqProvider`
+(`G-CODEba`'s own technique, unchanged) — a deterministic, no-live-model gate.
+
+**Property 2 (G-CODEbf) — a `script` that does not resolve to a real file inside the mirror is refused,
+by name, BEFORE the jail ever runs, and the refusal lists the mirror's actual files.** Today, `confine`
+(`services/codeagent/codeagent.go`) accepts a reference to a path that does not yet exist (by design —
+`edit`'s `create` op needs exactly that), so `RunCheck` proceeds to build and execute a Python wrapper
+that `open()`s a path that is not there; the resulting `FileNotFoundError` surfaces only as the sandbox's
+generic `Errored`/"the generated code raised an error and produced no result" — indistinguishable from
+any other runtime failure, and the model never learns the path itself was the problem (the same "generic
+message, no room to self-correct" shape `24CODE-P56` named for `edit`). `RunCheck` must check the
+resolved path's existence inside the mirror BEFORE calling `wrapperFor`/`runner.Run` at all, and on a
+miss return an error that names the requested `script` value AND enumerates the mirror's own current
+file paths (the same relative paths `list` already returns), so a model that guessed wrong has enough
+information to try again without spending a step on `list` first. Driven directly against a real
+Workspace+Mirror+ChangeSet+`RegisterTools` registry (the same real shape `awaxSeededFixture` builds)
+with a COUNTING `sandbox.Runner` fixture (`bfCountingRunner`, new, this amendment's own file) proving
+the refusal happens pre-execution, never post-hoc — a counting fixture rather than `awaxSeededFixture`'s
+own `atauavNoRunRunner` (which PANICS on `Run`): this gate's own RED state against today's unfixed
+`RunCheck` is exactly a call reaching `Run`, and an unrecovered panic there crashes the whole test
+BINARY (`go test`'s own documented behavior), which would take every other gate in the package's
+verification run down with it rather than failing only this one test. No live model needed.
+
+Neither property needs a live model or the `livegate` tag — deterministic fake-engine/direct-registry
+gates, same family as every other logic-only amendment in this package.
+
+New file `gates/code/g_code_be_bf_test.go`, reusing `atauavRealRegistry`/`apCapture`/`codeApAqProvider`/
+`awaxArgs`/`codeagent.NewWorkspace`/`NewMirror`/`NewChangeSet`/`RegisterTools` unchanged — no new Go
+symbol in any OTHER file, no new lever on anything this package does not already expose.
+
+Expected RED at authoring, verified directly: neither test introduces a new Go symbol only this package
+can resolve, so both compile clean today against the current, unfixed `services/codeagent/tools.go`/
+`check.go`. They fail at runtime, cleanly, without crashing the test binary: `G-CODEbe` because today's
+`run_check` description is the bare one-line string named above (no check ids, no path-vs-source
+distinction, no worked example) and the schema's `script` is neither described nor required;
+`G-CODEbf` reports INCONCLUSIVE because `RunCheck` has no existence check at all — a missing script
+reaches the counting fixture, which reports `OK` (it never actually runs anything), so the handler
+returns no error at all, which the gate correctly refuses to call a pass.
+
+No mutants written this round — nothing built yet to mutate (D-24's fix does not exist), same precedent
+every other pre-build amendment in this file follows. Acceptance-round work, including mutants, once the
+builder's fix lands and both gates are re-verified GREEN.
+
+### What G-CODEbe/G-CODEbf cannot see
+
+- **Whether the model actually self-corrects against gpt-oss:20b** — same class of gap `G-CODEba`/`bb`
+  had before `G-CODEaz`'s live re-run; this amendment names no new live gate of its own. The existing
+  `G-CODEaz` task (a one-`modify`-op edit, no `run_check` call) does not exercise this unit at all, so
+  acceptance here is schema/effect-only unless a future round adds a live task that calls `run_check` —
+  named, not gated, consistent with `24CODE-P54`'s row being the place end-to-end convergence is tracked.
+- **The sanitized-Notice question (`D-C14`, `DECISIONS-PENDING.md`)** — until that is ruled, a model that
+  guesses the right path but writes code the jail cannot run still gets today's one generic `Errored`
+  message; `G-CODEbf` only closes the "wrong path" half of `24CODE-P58`, not the "wrong code" half.
+- **The worked-example's exact wording** — `G-CODEbe` pins the literal keys `"check_id"`/`"script"`
+  appearing together and the three check-id strings appearing somewhere in the description; it does not
+  pin example VALUES (e.g. which check id the worked example uses), the builder's own free choice.
 
 ---
 

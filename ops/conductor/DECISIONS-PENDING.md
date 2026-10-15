@@ -5,7 +5,49 @@ Proposer never equals decider. Reserved-set items still get filed here; the adju
 
 ## OPEN
 
-(none)
+### D-C14 [`surface/code`, `24CODE-P58`] — does the `run_check` fix surface sandbox stderr to the model, given `docs/01-ARCHITECTURE.md` §8's frozen "never a raw traceback" invariant?
+
+`24CODE-P58`'s own "fix shape" (operator's hand, 2026-10-15 07:20) names, as item 2, that `run_check`'s
+error reply should carry "the sandbox's stderr (fenced as untrusted like stdout)" so a model that wrote
+code the jail cannot run learns WHY, instead of the one generic `Notice` every failure gets today
+("the generated code raised an error and produced no result", `services/sandbox/sandbox.go`). That same
+file's own comment on the capture itself reads: `stderr := &cappedWriter{max: 8 * 1024} // captured for
+outcome classification; NEVER surfaced`. `docs/01-ARCHITECTURE.md` §8 independently freezes this as a
+named invariant: *"never a raw traceback (a stack trace is a terminal leaking through 'no terminal,
+ever')."* Python's own stderr on an uncaught exception IS a traceback under any ordinary reading, so
+surfacing it as written would directly contradict a frozen, operator-pen-only architecture doc — this
+role may not relax that on its own reading of one finding's prose (`ops/conductor/ADDENDUM.md` §2: the
+constitution docs are reserved). This round (`r79`) gated `24CODE-P58`'s other two items (G-CODEbe:
+wire-rendered check-id/script-path contract; G-CODEbf: named pre-jail refusal + mirror file listing for
+a missing script) without touching this one.
+
+**Options:**
+1. **Sanitize, don't surface raw.** `RunCheck`/the sandbox classify the exception's TYPE and top-level
+   message (e.g. `"AssertionError: expected 7, got 5"`, no frames, no file paths, no surrounding
+   context lines) and carry THAT in the tool's error reply/Notice — richer than today's one-size
+   message, short of anything `docs/01` §8 would call a traceback. Requires the sandbox wrapper
+   (`wrapperFor`'s generated Python, `services/codeagent/check.go`) to catch and classify rather than
+   let the interpreter's own uncaught-exception path print a full traceback to stderr at all.
+2. **Surface stderr verbatim, fenced as untrusted, as `24CODE-P58` originally names it.** Treat
+   `docs/01` §8's invariant as about citations/evidentiary leakage (the sandbox's OWN surrounding
+   section is about generated-code RESULTS never being laundered into facts), not about a tool's
+   own diagnostic channel back to the model that is driving it — i.e. read "terminal" narrowly as
+   "a human-facing transcript," not "any text a model ever sees." Risks: this reading is not
+   obviously the one `docs/01` §8 intends, and once stderr is surfaced anywhere it is very easy for
+   a later caller to also show it to a human, at which point the invariant has been relaxed in fact
+   even if not in the letter of this one call site.
+3. **Leave `run_check`'s error at today's one generic message permanently** (close this half of
+   `24CODE-P58` as "won't fix, by design") — the model learns the check FAILED but never why beyond
+   that, relying on the model re-reading its own edit and reasoning about it rather than reading a
+   diagnosis. Cheapest, but leaves the finding's own measured failure mode (four fruitless identical
+   retries) only partly addressed even after G-CODEbe/bf land.
+
+**Recommendation:** option 1 — it is the only one of the three that both gives the model something to
+act on beyond "it failed" and does not require relaxing or reinterpreting a named `docs/01` invariant;
+option 2's reinterpretation is plausible but is exactly the kind of reading this role should not adopt
+unilaterally, and option 3 leaves real step-budget waste on the table once G-CODEbe/bf are built.
+
+**Proposer:** reviewer, round r79, 2026-10-15.
 
 (D-C12 [`surface/code`, `24CODE-P51`] proposed by the reviewer, round r70, 2026-10-14, then found
 ALREADY RULED by a concurrent operator's-hand session that landed mid-round (`6cbc58323`, 22:30:08 —

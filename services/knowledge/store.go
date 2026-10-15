@@ -894,7 +894,10 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 	if s.classCol {
 		classSelect = ", c.classification"
 	}
+	scopeClause, scopeArgs := docIDsInClause("c.doc_id", q.DocIDs)
 	if strings.TrimSpace(q.Text) != "" {
+		args := append([]any{ftsQuery(q.Text)}, scopeArgs...)
+		args = append(args, q.TopK)
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
@@ -902,10 +905,11 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 			        c.ingest_id, c.ingest_time`+classSelect+`
 			   FROM corpus_fts f JOIN corpus_chunk c ON c.rowid = f.rowid
 			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
-			  WHERE corpus_fts MATCH ? AND c.provenance <> ''
+			  WHERE corpus_fts MATCH ? AND c.provenance <> ''`+scopeClause+`
 			  ORDER BY bm25(corpus_fts) LIMIT ?`,
-			ftsQuery(q.Text), q.TopK)
+			args...)
 	} else {
+		args := append(append([]any{}, scopeArgs...), q.TopK)
 		rows, err = s.db.QueryContext(ctx,
 			`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
 			        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
@@ -913,8 +917,8 @@ func (s *Store) retrieveCorpus(ctx context.Context, q RetrieveQuery) ([]Chunk, e
 			        c.ingest_id, c.ingest_time`+classSelect+`
 			   FROM corpus_chunk c
 			   LEFT JOIN corpus_parent p ON p.id = c.parent_id
-			  WHERE c.provenance <> '' ORDER BY c.id LIMIT ?`,
-			q.TopK)
+			  WHERE c.provenance <> ''`+scopeClause+` ORDER BY c.id LIMIT ?`,
+			args...)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("knowledge: retrieve: %w", err)
@@ -1376,6 +1380,30 @@ func (s *Store) chunkSources(ctx context.Context, chunkID string) ([]SourceRef, 
 type RetrieveQuery struct {
 	Text string
 	TopK int // REQUIRED, > 0. Refused if <= 0; capped at MaxLimit.
+	// DocIDs, when non-empty, restricts the candidate set to these document ids BEFORE the
+	// ORDER BY/LIMIT cut (a SQL WHERE, never a Go-side filter on an already-capped result) — a
+	// post-filter starves a genuinely-matching document whose chunk does not survive the unscoped
+	// wideK cut (24REPORT-P1, gates/report-scoped-retrieval CONTRACT.md §2). Nil or empty is
+	// unscoped: byte-identical to today's behaviour (G-RSR-c). An id matching no chunk returns zero
+	// rows, never a fallback to the unscoped result (G-RSR-d).
+	DocIDs []string
+}
+
+// docIDsInClause builds "AND <col> IN (?, ?, ...)" plus its positional args for a non-empty DocIDs
+// scope, or ("", nil) when ids is empty — the unscoped case must add nothing to the query at all, so
+// an empty/nil scope is byte-identical to a query with no scoping concept (gates/report-scoped-retrieval
+// RSR-3). Shared between the BM25 arm (retrieveCorpus) and the dense arm (RetrieveDenseScoped).
+func docIDsInClause(col string, ids []string) (string, []any) {
+	if len(ids) == 0 {
+		return "", nil
+	}
+	args := make([]any, len(ids))
+	placeholders := make([]string, len(ids))
+	for i, id := range ids {
+		args[i] = id
+		placeholders[i] = "?"
+	}
+	return fmt.Sprintf(" AND %s IN (%s)", col, strings.Join(placeholders, ",")), args
 }
 
 // Chunk is a corpus chunk with its mandatory citation. Provenance is never empty on a Chunk that

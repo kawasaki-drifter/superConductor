@@ -133,6 +133,116 @@ func (s *Store) retrieveDense(ctx context.Context, queryVec []float32, topK int)
 	return out, nil
 }
 
+// RetrieveDenseScoped is RetrieveDense's scoped sibling (24REPORT-P1, gates/report-scoped-retrieval
+// CONTRACT.md §2): identical cosine ranking, restricted to docIDs' candidates — via the SQL WHERE,
+// before the score/sort/topK cut, never a Go-side filter applied to an already-capped result (the same
+// starvation shape CONTRACT.md §4's G-RSR-b names). RetrieveDense itself is left untouched — a new
+// function, not a changed signature on the 3-argument form three existing call sites and one FROZEN gate
+// (gates/engine-words-seam) call today.
+//
+// docIDs is REQUIRED non-empty: this function has no "unscoped" meaning (callers wanting the unscoped
+// arm call RetrieveDense). An empty/nil scope returns zero rows and no error — "scoped to nothing"
+// refuses by absence, the same posture RSR-4 requires of the BM25 arm for an unknown id, rather than
+// silently widening to every candidate.
+func (s *Store) RetrieveDenseScoped(ctx context.Context, queryVec []float32, topK int, docIDs []string) ([]Chunk, error) {
+	out, err := s.retrieveDenseScoped(ctx, queryVec, topK, docIDs)
+	return out, withheldEngineWords(roleCorpus, err)
+}
+
+func (s *Store) retrieveDenseScoped(ctx context.Context, queryVec []float32, topK int, docIDs []string) ([]Chunk, error) {
+	if topK <= 0 {
+		return nil, fmt.Errorf("knowledge: RetrieveDenseScoped needs topK > 0; got %d", topK)
+	}
+	if topK > MaxLimit {
+		topK = MaxLimit
+	}
+	if len(queryVec) == 0 {
+		return nil, fmt.Errorf("knowledge: RetrieveDenseScoped needs a non-empty query vector")
+	}
+	if len(docIDs) == 0 {
+		// Scoped to nothing: refuse by absence, never fall back to the unscoped arm (same posture as
+		// RSR-4's unknown-id case — see the doc comment above).
+		return nil, nil
+	}
+
+	// Same seam, same reason as retrieveDense's own call: both arms are forged by this custody check.
+	if err := s.takeCorpusInventoryCustodyAtRead(ctx); err != nil {
+		return nil, err
+	}
+
+	scopeClause, scopeArgs := docIDsInClause("c.doc_id", docIDs)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT c.id, c.doc_id, c.text, c.retrieval_text, c.provenance, c.injection_tag,
+		        c.loc_start, c.loc_end, c.loc_page, c.parent_id,
+		        coalesce(p.text, ''), coalesce(p.loc_start, 0), coalesce(p.loc_end, 0),
+		        c.ingest_id, c.ingest_time, e.dim, e.embedding
+		   FROM corpus_chunk c
+		   JOIN corpus_embedding e ON e.chunk_id = c.id
+		   LEFT JOIN corpus_parent p ON p.id = c.parent_id
+		  WHERE c.provenance <> ''`+scopeClause,
+		scopeArgs...)
+	if err != nil {
+		if isNoSuchTable(err) {
+			return nil, nil // no corpus_embedding at all — an absent dense arm, not a failed one
+		}
+		return nil, fmt.Errorf("knowledge: retrieve dense scoped: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	type scored struct {
+		c     Chunk
+		score float64
+	}
+	var candidates []scored
+	for rows.Next() {
+		var c Chunk
+		var start, end, page, parentStart, parentEnd, dim intCell
+		var blob blobCell
+		if err := rows.Scan(&c.ID, &c.DocID, &c.Text, &c.RetrievalText, &c.Provenance, &c.InjectionTag,
+			&start, &end, &page, &c.ParentID, &c.ParentText, &parentStart, &parentEnd,
+			&c.IngestID, &c.IngestTime, &dim, &blob); err != nil {
+			return nil, fmt.Errorf("knowledge: retrieve dense scoped scan: %w", err)
+		}
+		if c.Provenance == "" {
+			continue // unreachable given the SQL filter; the invariant is too important to leave implicit
+		}
+		vec, ok := unpackFloat32LE(blob, int(dim))
+		if !ok || len(vec) != len(queryVec) {
+			continue
+		}
+		sim := cosineSimilarity(queryVec, vec)
+		c.Locator.Start, c.Locator.End, c.Locator.Page = int(start), int(end), int(page)
+		c.ParentLocator.Start, c.ParentLocator.End = int(parentStart), int(parentEnd)
+		candidates = append(candidates, scored{c: c, score: sim})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].score != candidates[j].score {
+			return candidates[i].score > candidates[j].score
+		}
+		return candidates[i].c.ID < candidates[j].c.ID
+	})
+	if len(candidates) > topK {
+		candidates = candidates[:topK]
+	}
+
+	out := make([]Chunk, len(candidates))
+	for i, cs := range candidates {
+		out[i] = cs.c
+	}
+	for i := range out {
+		srcs, err := s.chunkSources(ctx, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Sources = srcs
+	}
+	return out, nil
+}
+
 // unpackFloat32LE decodes a little-endian float32 BLOB (ingestion/embed.py's pack(): "struct.pack('<%df'
 // ...)") into a []float32 of the stated dimension. ok is false when the blob's length does not match dim
 // exactly — a row this arm must not silently trust as a vector of the claimed size.

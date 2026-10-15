@@ -324,7 +324,26 @@ func composeReply(msgs []agent.Message) (reply string, ok bool) {
 	if strings.Contains(text, "composerfail") {
 		return composerProbeFailureMarker, true
 	}
-	// Case 3 — the clean case (X10f/g/h): only when the Statements list actually carries all three
+	// Case 3 — the cross-passage merge attempt (X10k, CONTRACT.md §2a case 3): tags the
+	// projection-floor claim's own text to BOTH its own passage (fixture-known-1) and the
+	// convoy-restatement claim's passage (the SENSITIVE chunk) — a composed line backed by only ONE of
+	// the two passages it cites, which composedSentenceVerified's own ALL-cites conjunction must still
+	// refuse. Checked before Case 4 because this question carries the SAME Statements list Case 4 reads
+	// (CONTRACT.md §2a: "same measured claims... the only variable is which composed line the scripted
+	// canary replies with"), so the trigger has to be read first or Case 4's own match would fire instead.
+	if strings.Contains(text, "crossmerge") {
+		bNum, bok := composeStatementNumber(text, composeProjectionFloorText)
+		cNum, cok := composeStatementNumber(text, composeConvoyRestatedText)
+		if !bok || !cok {
+			return composerProbeFailureMarker, true
+		}
+		return fmt.Sprintf(
+			"[%d,%d] %s\n"+
+				"SUMMARY\n"+
+				"[%d,%d] %s",
+			bNum, cNum, composeProjectionFloorText, bNum, cNum, composeProjectionFloorText), true
+	}
+	// Case 4 — the clean case (X10f/g/h): only when the Statements list actually carries all three
 	// known texts this fixture's frozen reply names. Any other Statements shape (a different question's
 	// measured-claim set) has no frozen reply CONTRACT.md names, so it safely falls back to the same
 	// failure marker rather than guessing — composition for that question simply does not happen, which

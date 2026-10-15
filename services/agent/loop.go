@@ -28,6 +28,11 @@ type Message struct {
 	// ToolCallID is non-empty only on a ToolReply turn — the id of the ToolCall this result answers,
 	// echoed as the wire layer's "tool_call_id" (D-21, 24CODE-P54) so the engine can pair the two.
 	ToolCallID string
+	// NoTools marks a User turn the Model must answer WITHOUT being offered any tool to call (D-C15,
+	// G-CODEbk) — the loop's own step-cap closing turn. A Model implementation that offers tools reads
+	// this and omits them (and sends "tool_choice":"none") instead; a Model with no concept of tools
+	// (every fake in this tree's other gates) simply never inspects it.
+	NoTools bool
 }
 
 // ToolCall is the model's request to invoke a named tool with typed args (docs/02 L3.1).
@@ -96,8 +101,12 @@ const oldToolResultByteBudget = 4096
 // every later round is what made growth linear (D-21's echo, 24CODE-P54/24CODE-P57). D-C13's own ruling
 // names only "data" as shrinking ("ids and names stay, only payload bodies shrink") — everything else in
 // the args, and every non-"edit" tool's args, is left untouched.
-func editDataWindowRef(toolCallID string, opIndex int) string {
-	return fmt.Sprintf("[omitted: data applied earlier, tool_call_id %q op %d]", toolCallID, opIndex)
+//
+// `D-C15`'s own fix: the text must be a positive-fact VALUE, nothing a reader could parse as a
+// negation — measured live, the prior "[omitted: ... earlier ...]" shape made the model conclude the
+// edit had NOT happened and re-issue it. No "omitted", "tool_call_id", or "earlier" appears here.
+func editDataWindowRef(path string, byteLen int) string {
+	return fmt.Sprintf("<applied: %d bytes to %s>", byteLen, path)
 }
 
 // windowEditArgs returns tc.Args with every ops[].data field (and only that field) replaced by a short
@@ -111,11 +120,18 @@ func windowEditArgs(tc ToolCall) []byte {
 	if err := json.Unmarshal(tc.Args, &parsed); err != nil || parsed.Ops == nil {
 		return tc.Args
 	}
-	for i, op := range parsed.Ops {
-		if _, hasData := op["data"]; !hasData {
+	for _, op := range parsed.Ops {
+		data, hasData := op["data"]
+		if !hasData {
 			continue
 		}
-		ref, err := json.Marshal(editDataWindowRef(tc.ID, i))
+		var path string
+		if rawPath, hasPath := op["path"]; hasPath {
+			_ = json.Unmarshal(rawPath, &path)
+		}
+		var dataStr string
+		_ = json.Unmarshal(data, &dataStr)
+		ref, err := json.Marshal(editDataWindowRef(path, len(dataStr)))
 		if err != nil {
 			continue
 		}
@@ -238,5 +254,20 @@ func (l *Loop) Run(ctx context.Context, task string) (string, error) {
 		)
 	}
 
+	// maxSteps is exhausted. D-C15's own measured defect: a task whose real work is already done gets
+	// swallowed by the cap anyway, because every ordinary turn still offers the model a tool to call and
+	// it spends its last turns re-checking rather than answering. One more turn, with NO tool offered
+	// (so the model cannot itself extend the loop) and a closing user turn asking for a plain-text
+	// summary — a real finish there is the task's final answer, never an error; getting nothing back
+	// leaves the terminal exactly the step-cap shape it is today.
+	capTranscript := append(transcript, Message{Role: User, Content: stepCapSummaryPrompt, NoTools: true})
+	if s, err := l.model.Turn(ctx, windowTranscript(capTranscript)); err == nil && s.Final != "" {
+		return s.Final, nil
+	}
+
 	return "", fmt.Errorf("agent: reached maxSteps=%d without a final answer", l.maxSteps)
 }
+
+// stepCapSummaryPrompt is the frozen closing turn's own text (D-C15's own ruling, quoted verbatim —
+// `gates/code/g_code_bj_bk_test.go`'s bkCapSummaryPrompt must match this exactly).
+const stepCapSummaryPrompt = "You have used all tool steps. Write the plain-text summary of what you did and why now."

@@ -192,6 +192,11 @@ func (m *ollamaCodeModel) Turn(ctx context.Context, transcript []agent.Message) 
 		return agent.Step{}, fmt.Errorf("inference: request would exceed the context budget (%d est. tokens > %d)", est, contextBudgetTokens)
 	}
 
+	// D-C15 (G-CODEbk): the loop's own step-cap closing turn is the LAST message in transcript and
+	// carries NoTools — this Turn must not offer the engine anything to call on that one request, so it
+	// cannot itself extend the loop. No other turn in this tree ever sets it.
+	noTools := len(transcript) > 0 && transcript[len(transcript)-1].NoTools
+
 	msgs := make([]chatMessage, 0, len(transcript))
 	for _, t := range transcript {
 		cm := chatMessage{Role: openAIRole(t.Role), Content: t.Content, ToolCallID: t.ToolCallID}
@@ -211,7 +216,7 @@ func (m *ollamaCodeModel) Turn(ctx context.Context, transcript []agent.Message) 
 		msgs = append(msgs, cm)
 	}
 
-	body, err := json.Marshal(codeChatRequest{
+	chatReq := codeChatRequest{
 		Model:           m.tag,
 		Messages:        msgs,
 		Stream:          false,
@@ -222,7 +227,13 @@ func (m *ollamaCodeModel) Turn(ctx context.Context, transcript []agent.Message) 
 		Options:         chatOptions{NumCtx: turnContextWindow},
 		Tools:           m.provider.tools,
 		ToolChoice:      "auto",
-	})
+	}
+	if noTools {
+		chatReq.Tools = nil
+		chatReq.ToolChoice = "none"
+	}
+
+	body, err := json.Marshal(chatReq)
 	if err != nil {
 		return agent.Step{}, fmt.Errorf("inference: marshalling code chat request: %w", err)
 	}

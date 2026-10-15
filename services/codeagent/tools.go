@@ -89,7 +89,7 @@ var toolSchema = map[string]string{
 	"read":      `{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}`,
 	"search":    `{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}`,
 	"edit":      `{"type":"object","properties":{"ops":{"type":"array","items":{"type":"object","properties":{"op":{"type":"string","enum":["create","modify","delete"]},"path":{"type":"string"},"data":{"type":"string"}},"required":["op","path"],"description":"data is required for create/modify; omit only for delete. An absent data key is refused as an error; an explicit empty string truncates the file."}}},"required":["ops"]}`,
-	"run_check": `{"type":"object","properties":{"check_id":{"type":"string"},"script":{"type":"string"}},"required":["check_id"]}`,
+	"run_check": `{"type":"object","properties":{"check_id":{"type":"string"},"script":{"type":"string","description":"a mirror-relative PATH to the file the check runs against -- not inline source code, not an absolute path. Worked example: {\"check_id\": \"python.unittest\", \"script\": \"test_calc.py\"}"}},"required":["check_id","script"]}`,
 }
 
 // RegisterTools builds and registers the CLOSED v1 tool set — list, read, search, edit, run_check
@@ -105,7 +105,7 @@ func RegisterTools(reg *agent.ToolRegistry, ws Workspace, m *Mirror, cs *ChangeS
 		{"read", "read a file's contents, spotlighted as untrusted data", readHandler(m, emit)},
 		{"search", "search for a literal substring across the mirror", searchHandler(m, emit)},
 		{"edit", "apply create/modify/delete operations to the mirror; each op is an object with the exact keys \"op\", \"path\", \"data\" -- op is one of \"create\", \"modify\", \"delete\"; each create/modify op's \"data\" key must carry the file's complete new content (not a diff/patch fragment). Worked example: {\"op\": \"modify\", \"path\": \"calc.py\", \"data\": \"<full new file text>\"}", editHandler(m, cs, emit)},
-		{"run_check", "run a closed-enum check (e.g. python.run) inside the jail", runCheckHandler(runner, m, lim, emit)},
+		{"run_check", "run one of three checks -- \"python.syntax\", \"python.unittest\", \"python.run\" -- inside the jail against a file already in the mirror. \"script\" is a mirror-relative PATH to that file (not inline source code, not an absolute path). Worked example: {\"check_id\": \"python.unittest\", \"script\": \"test_calc.py\"}", runCheckHandler(runner, m, lim, emit)},
 	}
 	for _, r := range regs {
 		tool, err := agent.NewTool(r.name, r.desc, r.h)

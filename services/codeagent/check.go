@@ -3,7 +3,11 @@ package codeagent
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"superconductor/services/sandbox"
 )
@@ -49,11 +53,45 @@ func RunCheck(ctx context.Context, runner sandbox.Runner, id CheckID, mirror *Mi
 	if err != nil {
 		return sandbox.Result{}, fmt.Errorf("codeagent: RunCheck: %w", err)
 	}
+	// A script that does not exist inside the mirror must be refused BEFORE wrapperFor/runner.Run
+	// ever run, not discovered later as the sandbox's generic "Errored" (D-24, 24CODE-P58): the
+	// model never learns the path itself was the problem. Name the requested path AND enumerate the
+	// mirror's own current files, the same relative paths `list` already returns, so a model that
+	// guessed wrong has enough information to retry without spending a step on `list` first.
+	if _, statErr := os.Stat(scriptPath); statErr != nil {
+		files, listErr := mirrorFiles(mirror)
+		if listErr != nil {
+			return sandbox.Result{}, fmt.Errorf("codeagent: RunCheck: script %q does not exist in the mirror", scriptRel)
+		}
+		return sandbox.Result{}, fmt.Errorf("codeagent: RunCheck: script %q does not exist in the mirror; current files: %s", scriptRel, strings.Join(files, ", "))
+	}
 	wrapper, err := wrapperFor(id, scriptPath)
 	if err != nil {
 		return sandbox.Result{}, fmt.Errorf("codeagent: RunCheck: %w", err)
 	}
 	return runner.Run(ctx, wrapper, mirror.Root(), mirror.Root(), lim)
+}
+
+// mirrorFiles returns every file path in mirror, relative to its root — the same walk listHandler
+// (tools.go) performs, duplicated here rather than shared so this package-internal error path has
+// no dependency on the agent-facing handler layer.
+func mirrorFiles(mirror *Mirror) ([]string, error) {
+	var paths []string
+	err := filepath.WalkDir(mirror.Root(), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(mirror.Root(), path)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, rel)
+		return nil
+	})
+	return paths, err
 }
 
 // wrapperFor returns the FIXED Python source for id, with scriptPath embedded only as a quoted

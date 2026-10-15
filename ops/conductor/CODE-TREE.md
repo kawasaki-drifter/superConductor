@@ -265,6 +265,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 03:45 (hand) — run-3 ended 03:27 BST, 28 min, EXIT 0, 0/120.** Record committed unread (caeeb2ef2), then read: `SUMMARY-run-3.md`. The run-2 instrument faults are gone (D-C11 items 1–2 measured live). The product does not converge: every served task step-caps at 8 with repeated tool calls (`24CODE-P54` HIGH); deterministic turn-1 engine 500 on two-file-consistency (gpt-oss) and no-content on bug-symptom-elsewhere (gemma 26b); 31b never bound because the driver's serving check does not wait (`24CODE-P55` HIGH). Loop continues (r74 accepting P51); LIVE session + D-C12 held for P54. Timeline to Dave revised: no numbers that mean anything until P54 is fixed and run-4 runs.
 
+**2026-10-15 05:08 (hand) — P54 built (b72 a581b7ff7), re-probed by hand: pairing is right, the model now diagnoses and tries to edit, but cannot see the `edit` tool's per-op contract (gpt-oss renders `ops: any[]`) and burns the cap on `replace`/`value` guesses and searches → `24CODE-P56` HIGH filed with the wire evidence and fix shape. Run-4 waits for P55 + P56. r76 live accepting P54.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

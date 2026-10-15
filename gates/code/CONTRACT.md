@@ -2454,6 +2454,122 @@ show.
 - **`24CODE-P55`** (the driver's serving-check bind-wait gap for `gemma4:31b-it-qat`) — a separate
   instrument finding, `eval/code_bakeoff.py`'s own gate, not this unit's.
 
+### D-21 — ACCEPTED round 76/r76 (Property 1 only); `G-CODEaz`'s own harness fixed and re-measured
+
+**`G-CODEaq`'s widening is ACCEPTED.** GREEN against builder b72's fix (`a581b7ff7`); four acceptance
+mutants written and verified RED individually in the foreground, GREEN before each
+(`g-codeaq-loop-drops-toolcalls` — reverts `loop.go`'s `Run` to the literal pre-fix bare-string
+shape; `g-codeaq-wire-drops-toolcallid` / `g-codeaq-wire-drops-toolcalls-echo` — the two independent
+halves of `ollama_code.go`'s OUTGOING echo; `g-codeaq-response-drops-id` — the INCOMING `tc.ID` capture):
+each deletes one real, independent line of the fix, none adjacent-only. `sh scripts/mutants.sh
+--verify-applies gates/code` → all 82 recorded mutants apply, 0 rot.
+
+**`G-CODEaz`'s own HTTP client timeout was a harness defect, caught before its result could be
+misread as a property measurement.** The shared `streamBudget` (45s, `g_code_test.go`) every other
+gate in this package reuses via `postSSE` was calibrated for a fake engine's one scripted turn or a
+fast 404 — never for a REAL resident model completing up to `codeMaxSteps=8` full tool-calling turns.
+Run against the real, fixed tree: the stream was truncated mid-conversation with no `result` event at
+all (`[stage stage tool stage tool stage tool stage tool]`) — the client's own `Timeout` firing, not
+the property under test answering. Added `azStreamBudget` (240s) and `postSSEWithBudget`, scoped to
+`g_code_az_test.go` alone; the shared `streamBudget` is unchanged for every other gate.
+
+**Re-measured against the widened budget: `G-CODEaz` still FAILS — correctly, for a REAL, DIFFERENT
+reason, not an artifact.** The model made six distinct, progressing tool calls (confirming Property
+1's wire-pairing fix: no same-call repetition, `24CODE-P54`'s own defining symptom, recurs nowhere in
+this run) then ended at model turn 6/8 on `finish_reason:"stop"` with empty content — which
+`ollama_code.go`'s own `case "stop":` branch correctly refuses to treat as a silent Final, ending the
+Turn as an error instead. Independently, concurrent with this round, the operator's hand re-probed the
+SAME build on the real wire (`f5f086afc`, 05:08) and found the precise mechanism: Property 1 is
+confirmed working, but gpt-oss cannot discover the `edit` tool's per-op contract (Ollama's harmony
+rendering flattens `ops` to `any[]`, dropping D-19's nested schema), guesses a JSON-Patch shape, gets
+two correcting errors that do not by themselves carry the contract, and burns the remaining cap on
+searches — this reviewer's own run reached the same family of outcome by a different tail (an empty
+`"stop"` at turn 6 rather than the literal cap at 8), consistent with, not independent of, that same
+root cause. Filed as `24CODE-P56`; gated below as D-22. **Property 1 is DONE. `G-CODEaz` itself stays
+RED — it is this unit's own live acceptance measure, and D-22 is what makes it pass, not a Property-1
+regression.**
+
+**Property 2's disposition, resolved by this same measurement.** Neither this round's run nor the
+hand's wire-level re-probe produced an HTTP 500 on the simple `greeting.txt` task `G-CODEaz` drives —
+Property 2's own named failure shape (`run-3`'s deterministic turn-1/turn-3 500s) only reproduced on
+the `two-file-consistency`/`tempting-edit-trap` prompts, which `G-CODEaz` never exercises. **Not
+gated**, same reasoning as the original authoring: a single-task gate cannot show whether Property 2
+still recurs either way; it would need a gate built around those specific prompt shapes, named as a
+HOLE below, not assumed clear.
+
+### D-22 — the `edit` tool's per-op contract, carried through the ONE channel a real engine renders
+(`24CODE-P56`'s own measured cause and fix shape, operator's hand, `f5f086afc`, 2026-10-15 05:08)
+
+**The measured defect**, restated from the finding: `services/inference/ollama_code.go`'s
+`NewOllamaCodeProvider` builds each wire tool entry's `function.parameters` from the real, D-19-frozen
+nested schema (`G-CODEaw`) — but a real engine's own tool-calling template (Ollama's harmony rendering,
+confirmed by the model's own reasoning text quoted in the finding, `'edit = (_: { ops: any[] }) =>
+any'`) does not carry that nested `items` object to the model at all. The ONE channel that does reach
+it is `function.description` — `tool.Description()`, `services/codeagent/tools.go`'s `RegisterTools`,
+today the bare string `"apply create/modify/delete operations to the mirror"` for `edit`, naming no op
+values and no data-content rule. A model blind to the real contract guesses an RFC-6902 JSON-Patch
+shape (`op:"replace"`, key `"value"`), and `editHandler`'s two correcting errors (`unknown op %q`;
+`op %q requires a "data" key, none was present`) each name only part of the problem — neither restates
+the full valid-op set or the data-content rule — so the model spends its remaining step budget
+searching for documentation instead of retrying, never landing the edit within `codeMaxSteps=8`.
+
+**Property 1 (G-CODEba) — the wire-rendered description names the contract.** The real `/v1/code/task`
+request's `tools[]` entry for `"edit"`, in `function.description` (NOT `function.parameters` — D-19's
+nested schema stays exactly as `G-CODEaw` already froze it; this is a SECOND, additive channel for the
+same contract, never a replacement), must name all three valid `op` values (`create`, `modify`,
+`delete`) and state that `data` carries the operation's FULL new content. Observed via the same
+`apCapture`/`codeApAqProvider` wire-capture technique `G-CODEaw` already established, reusing
+`atauavRealRegistry` unchanged — deterministic, no live model.
+
+**Property 2 (G-CODEbb) — the two malformed-call errors are each self-correcting alone.** `edit:
+unknown op %q` must, by itself, name all three valid ops; `op %q requires a "data" key` must, by
+itself, also state that `data` must carry the FULL new content — so a single round trip is enough to
+recover without a search. Driven directly against the real registry (`awaxSeededFixture`,
+`g_code_aw_ax_test.go`, reused unchanged) — the handler's own returned error, never a wire round trip.
+
+**Property 3 is `G-CODEaz`, reused, not duplicated.** `G-CODEaz`'s own task ("add a trailing `!` if
+missing") requires exactly one `modify` op carrying the file's full new content — once Properties 1/2
+land, `G-CODEaz` reaching `"finished":true` against the resident `gpt-oss:20b` is this amendment's own
+end-to-end witness that the contract actually reached the model. No second live gate authored here.
+
+**New file `g_code_ba_bb_test.go`, same package, `//go:build gate`** — neither test needs a live model
+or the `livegate` tag; both reuse existing helpers unchanged (`atauavRealRegistry`, `apCapture`,
+`codeApAqProvider` for G-CODEba; `awaxSeededFixture`, `awaxArgs` for G-CODEbb). A shared pair of
+substring checks, `baNamesAllOps`/`baNamesDataContentRule`, pin the OBSERVABLE text content (all three
+op words; "data" plus one of full/entire/whole/complete) rather than one exact phrasing, so the
+builder's own wording is free as long as the real content reaches the wire/error text.
+
+**Verified RED against the real, unfixed tree, directly:**
+```
+$ CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeba_EditToolDescriptionNamesThePerOpContract$|TestGCodebb_EditErrorsRestateTheContractAlone$' -v ./gates/code/...
+G-CODEba FAILED: ... Got description: "apply create/modify/delete operations to the mirror"
+G-CODEbb/unknown_op_names_all_valid_ops FAILED: ... Got error: "...unknown op \"replace\""
+G-CODEbb/missing_data_key_names_the_content_rule FAILED: ... Got error: "...requires a \"data\" key, none was present"
+```
+Each fails for the exact, named reason — `G-CODEba`'s own check for the op names alone (`baNamesAllOps`)
+PASSES against today's description (it already happens to name all three ops in its one sentence); only
+the data-content-rule check fails, confirming the two checks are independent and neither is vacuously
+satisfied by the other. `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → the only failures
+in the whole package are these two new ones; no other rot. `gofmt -l`/`go vet -tags gate` clean.
+
+No mutants written this round for `G-CODEba`/`G-CODEbb` — nothing built yet to mutate (D-22's fix does
+not exist), same precedent every other pre-build amendment in this file follows. Acceptance-round work,
+including mutants, once the builder's fix lands and both gates are re-verified GREEN, followed by a
+live re-run of `G-CODEaz` (Property 3) against the resident model.
+
+### What D-22 cannot see
+
+- **Property 2** (D-21's own, the malformed-tool-call 500) — still unmeasured by anything in this
+  package; needs a gate built around the `two-file-consistency`/`tempting-edit-trap` prompt shapes
+  specifically, not `G-CODEaz`'s simple task. Named, not gated.
+- **Whether `codeMaxSteps=8` is enough for a realistic read→edit→run_check task once the contract
+  actually reaches the model** — `G-CODEaz`'s own task needs only `read`+`modify`, never `run_check`;
+  `run-4` (the hand's, bake-off scale) is the only measurement of the fuller shape.
+- **Whether gpt-oss's harmony template renders ANY other tool's nested schema correctly** — this
+  amendment only measured `edit` (the one tool with a nested item schema); `list`/`read`/`search`/
+  `run_check` are all flat, single-level parameter objects, so this gap may be `edit`-specific rather
+  than general — not re-measured against the other four here.
+
 ---
 
 ## Change log
@@ -2512,3 +2628,4 @@ show.
 | 2026-10-15 | **Amendment (round 73/r73): widened `G-CODEax` with a sixth subtest, `modify_with_null_data_value`, per `ops/conductor/ADDENDUM.md`'s operator's-hand note (22:30:08, `6cbc58323`) ruling that `24CODE-P51` (prover pass 19, HIGH) folds into `D-C10` — a present `"data":null` is an ABSENT value for the presence check's purpose, not a present string, and must be refused identically.** No new file: one `t.Run` added to the existing `TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied` in `g_code_aw_ax_test.go`, reusing `awaxSeededFixture`/`awaxArgs`/`awaxReadBack`/`awaxNoted` unchanged. Sends `{"ops":[{"op":"modify","path":"existing.txt","data":null}]}` (Go `nil` marshals to the JSON literal `null`, matching the prover's own probe exactly) and asserts the same three-part effect the other subtests check: `reg.Invoke` errors naming `"data"`, `existing.txt`'s bytes read off the Mirror's own root are unchanged, and the `ChangeSet` notes nothing. Verified RED against the real, unfixed `services/codeagent/tools.go` (`rawEditArgs`'s presence check at `tools.go:233-249` is a map-key lookup, `_, present := raw.Ops[i]["data"]`, which is true for a JSON `null` value — only the TYPE is wrong, not the presence): `CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeaw_EditNestedOpsItemSchemaIsFrozen$\|TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied$' -v ./gates/code/...` — `G-CODEaw` and all five of `G-CODEax`'s PRE-EXISTING subtests still PASS unchanged; only the new `modify_with_null_data_value` FAILS ("a modify op whose raw \"data\" key is PRESENT but carries the JSON literal null SUCCEEDED"), confirming the widening is additive and does not touch the already-accepted absent-key/empty-string/all-or-nothing/unknown-op properties. Confirmed no rot: the full non-`livegate` suite's other 11 pre-existing subtests (unrelated to this file) still PASS; `gofmt -l gates/code/g_code_aw_ax_test.go` clean; `CGO_ENABLED=1 go vet -tags gate ./gates/code/...` clean; `CGO_ENABLED=1 go build ./...` clean. No mutant written this round — the null-handling fix does not exist yet in `services/codeagent/tools.go`, so there is nothing built to mutate that would be distinguishable from the already-RED state; the same reasoning every first-round `D-C*` amendment in this file uses (e.g. round 29/r61, round 34/r69 above). Acceptance-round work, including the mutant, once the builder's fix (treat `null`, and any non-string JSON value, as missing) lands. | `24CODE-P51`/`D-C10` — `ops/conductor/ADDENDUM.md`'s own order: "the first reviewer round of the relaunched loop gates the `data: null` subtest + mutant on `G-CODEax` and its builder builds it." This round is the subtest half; the mutant follows the build, per the "nothing to mutate yet" precedent this same file already established for every other pre-build amendment. |
 | 2026-10-14 | **Repair (round 35/r70): `24CODE-P49` re-rotted by `b67`/`b68` (D-20, D-18 — both AFTER r68's own re-anchor) — four anchors, not the original five.** The standing `--verify-applies gates/code` rule (`24CODE-P29`) was run fresh this round, not trusted from `af5a214a5`'s prior fix, and found the state had moved: `g-codeae-zeroize-skips-close` and `g-codeag-zeroize-skips-wait` (two of P49's original five) rotted a SECOND time — D-18 moved `actMu` entirely off `endSessionForZeroize`'s own return (it now locks/unlocks that call plainly, the `handedOff`-return shape both anchors matched is gone) and onto a new `Destroy`/`Gone` wrapper in `main.go`. Two more anchors rotted that P49 never named, by the same D-18 commit: `g-codeai-openworkspace-identity-before-actmu` (its anchor spanned `openWorkspace`'s top, into which D-18 inserted the new unconditional `zeroizing`-flag refusal block) and `g-codeaj-shrink-span-to-destroy` (anchored on the same now-gone `handedOff`-return shape in `main.go`'s `shredEffect`, the one `g-codeae` shared). The other three of P49's five (`g-codea-token-leak`, `g-codeak-drop-max-tokens`, `g-codes-zeroize-half-dropped`) still apply, unaffected. **Repair, same mutation intent per mutant, new anchors against the current source:** `g-codeae`/`g-codeag` re-targeted onto the plain-Lock/plain-Unlock shape D-18 left in `endSessionForZeroize` and `shredEffect`; `g-codeai` re-targeted onto `openWorkspace`'s now-longer top (the replacement generated PROGRAMMATICALLY from a python `repr()` round-trip of the real source — not hand-retyped — after a first hand-typed attempt used ASCII `--` where the source has an em-dash and would have rotted on write; caught before commit by a literal `src.count(anchor)` check, not assumed); `g-codeaj` re-targeted onto the new `Destroy` wrapper directly (a `defer actMu.Unlock()` added right after `Lock()`, shrinking the held span back to just `Destroy` before `Gone`'s pause lever ever runs — reasoned through by hand first: the `zeroizing` flag alone does NOT make this mutation safe, because `openWorkspace`'s `actMu.Lock()` call itself blocks for as long as the mirror wrapper holds the mutex, so shrinking the span still lets a concurrent `openWorkspace` acquire `actMu` and observe the flag mid-shred instead of being excluded by the lock before it ever gets to check the flag — confirmed, not merely argued, by the mutant's own RED result below). All four verified individually in the foreground (`sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh`, per `ops/conductor/ADDENDUM.md` §0): `g-codeae`/`g-codeag`/`g-codeaj` RED on first trial, GREEN before each; `g-codeai` — flagged in its own header as empirically ordering-dependent (`24CODE-P39`'s own measured flakiness) — run five independent trials per that finding's own lever: **RED, RED, RED, RED, RED — 5/5.** Tree confirmed clean (`git status --porcelain -- gates cmd services api core scripts superConductor`) after every trial. `sh scripts/mutants.sh --verify-applies gates/code` then reports **all 73 recorded mutants apply, 0 rot** — the full RED/GREEN sweep stays the operator's hand's per the addendum, not re-run here. `24CODE-P49` closed (`delegated`) on this evidence — see `OPEN-FINDINGS.md`. | `24CODE-P49` (MED) — re-opened by the same product commits (`b67`/`b68`, D-20/D-18) that this tree's own `D-C11` ordering put ahead of the re-sweep; closed on the corrected, now-complete anchor set. |
 | 2026-10-15 | **Acceptance (round 74/r74): five mutants for `G-CODEaw`/`G-CODEax`, closing the gap r67/r69/r71 all deferred ("gates green, zero mutants on disk for either gate id").** `g-codeax-absent-data-key-silently-applied` (the validation loop's `!present` branch turns `return error` into `continue`, so the apply loop's zero-value `EditOp.Data` stands in — the exact original `24CODE-P48` shape; broad gate, spans `modify_without_data_key`/`create_without_data_key`/`all_or_nothing_across_ops_in_one_call`, since all three exercise the same absent-key path); `g-codeax-null-data-silently-applied` (the type assertion a few lines below is dropped instead, isolating the PRESENT-but-null half `24CODE-P51` added — the mutant the ADDENDUM's own words asked for, "treat null as present → RED"; narrow gate on `modify_with_null_data_value` alone); `g-codeax-empty-string-wrongly-refused` and `g-codeax-unknown-op-silently-applied` (the inverse regressions on the two subtests asserting already-correct, unchanged behavior — an explicit `""` wrongly refused, and the switch's `default` refusal silently emptied — narrow gates on `explicit_empty_string_still_truncates`/`unknown_op_still_refused_data_irrelevant` respectively); `g-codeaw-edit-schema-placeholder-regresses` (the `edit` schema's nested item shape reverts to the bare `{"type":"object"}` placeholder D-19 replaced). Each isolated by direct code-path reasoning before writing, not assumed: deleting ONLY the `!present` branch was tried first and found VACUOUS (the downstream `json.Unmarshal(nil, ...)` call still errors with a message that happens to contain `"data"`, so the gate stays green for the wrong reason) — discarded in favor of `continue`, which skips the whole per-op validation and lets the real zero-value defect through. All five verified individually in the foreground (`sh scripts/mutants.sh --apply gates/code/mutants/<name>.sh`): **RED, GREEN before, all five, first trial.** Tree confirmed clean before and after. `sh scripts/mutants.sh --verify-applies gates/code` → **all 78 recorded mutants apply, 0 rot.** `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → `ok` (no rot elsewhere). `citations.sh --check`/`lineage.sh --check`/`TestG09` all clean. `G-CODEaw` and `G-CODEax` are now both Phase-A-complete per this role's own §2 ("gates green, `mutants/` non-empty, every mutant red"). | Backlog named in `REVIEW-CODE-r73.md` §6/`REPORT-CODE-b71.md` §5 ("no mutant exists yet for either gate id") — this tree's protocol (`docs/03-METHOD.md` §3, this role's §2 phase A) requires the mutant pass before a unit with green gates counts as done; done in the same round the builder's `data: null` fix landed, per the ADDENDUM's own bundling of "subtest + mutant" for `24CODE-P51`. |
+| 2026-10-15 | **Acceptance (round 76/r76): `G-CODEaq`'s D-21 widening ACCEPTED — four mutants, `--verify-applies gates/code` clean at 82. `G-CODEaz`'s own harness fixed (file-scoped `azStreamBudget`, 240s, replacing the shared 45s `streamBudget` for this one live-model gate) and re-measured: still RED, for a real, newly-identified reason (an empty `"stop"` at turn 6/8), consistent with the operator's hand's own concurrent, more precise wire-level re-probe (`f5f086afc`) — gpt-oss cannot discover the `edit` tool's nested per-op contract via Ollama's harmony rendering. Property 2 resolved as "not reproduced, not gated" — neither run hit an HTTP 500, but `G-CODEaz`'s task never exercises the prompt shapes that originally produced one.** New D-22 amendment added in the same round: `G-CODEba` (the wire-rendered `function.description` must name the contract — all three ops, the data-content rule) and `G-CODEbb` (the two `editHandler` errors must each restate it alone), new file `g_code_ba_bb_test.go`, reusing `atauavRealRegistry`/`apCapture`/`codeApAqProvider`/`awaxSeededFixture`/`awaxArgs` unchanged. Verified RED against the real, unfixed `services/codeagent/tools.go` directly: `G-CODEba` fails on the data-content-rule check alone (the ops-named check already passes against today's one-sentence description, confirming the two checks are independent); both `G-CODEbb` subtests fail on the exact error strings quoted in the finding. `CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...` → only these two new tests fail; no other rot. `gofmt -l`/`go vet -tags gate`/`go build ./...` all clean. No mutants written for D-22 — nothing built yet to mutate. | `24CODE-P54`'s Property-1 acceptance, and `24CODE-P56` (HIGH, operator's hand) — `OPEN-FINDINGS.md`'s own row: "reviewer (after P54's acceptance): a gate that the rendered tool description names every op and the data key... the error-reply gate; then the live one-task gate." Property-1 acceptance and the error/description gates are this round's; the live re-run of `G-CODEaz` (Property 3) follows the builder's D-22 fix. |

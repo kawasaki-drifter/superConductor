@@ -101,6 +101,31 @@ block matched this round's own independent re-derivation of the two failure shap
 its note that `python.run` got the `sys.path` fix for free but has no dedicated fixture — recorded
 as a named hole in `G-CODEbh`'s own "What it cannot see" section rather than silently assumed clean.
 
+## New finding landed mid-round: `24CODE-P62` (HIGH) — not worked this round
+
+While this round was in progress, a concurrent operator's-hand session committed `62059618a`,
+filed from a hand-booted re-probe of `b78`'s own build (`553922b5e`): `python.unittest` now PASSES
+in the real jail (the first time on this tree), but the model still cannot finish — D-23's
+transcript windowing (`services/agent/loop.go:99`) replaces EVERY earlier tool call's arguments with
+a placeholder sentence, not only `edit`'s `data` as `D-C13` item 1 actually scoped it (`list`/`read`/
+`run_check` arguments are tens of bytes and were never meant to be windowed), so the model loses
+track of what it already did, re-derives the task from a stale pre-edit `read` result, and copies
+the placeholder back as a tool call. Separately, a passing `python.unittest`/`python.syntax`/
+`python.run` reply carries no success text (the interpreter's own "OK" goes to stderr, never
+surfaced) — the mirror image of D-25's failure-diagnosis work, unaddressed on the success path.
+
+The finding names explicit reviewer work: widen `G-CODEbc` to assert non-`edit` arguments and
+`edit`'s own `op`/`path` survive windowing byte-for-byte and the placeholder is a value, not a
+sentence addressed to the model; add a success-path diagnosis gate on the `check.go` wrapper
+(mirroring D-25/D-26's failure-path shape); then the live one-task gate asserting `finished: true`.
+The ADDENDUM's own order is now **P62 → P55 → sweeps → run-4**; `24CODE-P61` "rides the same wrapper
+change" per the filing commit, since both touch `wrapperFor`'s success/failure reporting.
+
+**Not started this round.** It landed after this round's own work was already committed and
+verified; it is a multi-part gate (a widened `G-CODEbc`, a new success-path diagnosis gate, and a
+live-gate change) that deserves its own round rather than a rushed addition under this round's
+remaining effort. It is the clear top priority for the next reviewer round, ahead of `24CODE-P55`.
+
 ## HOLES carried forward
 
 - **`24CODE-P61`'s fix is still owed.** The builder's next unit: fix `wrapperFor`'s `PythonUnittest`
@@ -110,7 +135,6 @@ as a named hole in `G-CODEbh`'s own "What it cannot see" section rather than sil
 - **`python.syntax`'s own raise shape under D-25's sanitizer** — not independently re-confirmed this
   round; named in `G-CODEbh`'s "What it cannot see" section, unchanged from D-25's own equivalent
   note.
-- Per `OPEN-FINDINGS.md`'s own ordering, `24CODE-P55` (gemma4 bind-check) is next in the named queue
-  after `24CODE-P60`; `24CODE-P61`'s fix does not block it, per the finding's own row, but should
-  land before or alongside whoever next touches `check.go`'s diagnosis path — this round chose to
-  gate it now rather than defer, since both are HIGH and actionable and the file was already open.
+- **`24CODE-P62` is the next reviewer round's own first obligation** (see above) — it supersedes the
+  order this round started with ("`24CODE-P55` next after `P60`"); the ADDENDUM's own order is now
+  P62 → P55 → sweeps → run-4. `24CODE-P61`'s fix may ride the same wrapper change P62 names.

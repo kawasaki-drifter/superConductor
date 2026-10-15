@@ -39,3 +39,7 @@
 
 ## Not changed by this run
 Roster, MBOM, loadout, model set, `codeMaxSteps`, decode settings. No re-run is scheduled until P54 is understood — a run-4 with the same product would print the same 120 rows.
+
+## Addendum 2026-10-15 03:50 — cause measured by the hand
+
+A hand-booted scd (clone of caeeb2ef2, Ollama behind a logging proxy via `OLLAMA_HOST`) replayed fix-failing-test and two-file-consistency. The loop's transcript (`services/agent/loop.go:124-128`) replays an assistant turn as the text `tool_call:<name>` with no `tool_calls`/id and a tool turn with no `tool_call_id`, so the model never sees a paired tool result and repeats its first call; the two-file-consistency 500 is Ollama refusing to parse a malformed model tool call (`run_check` with a `script` containing `\'`) that the blind model emitted. Both faces are one defect — `24CODE-P54`'s Finding column carries the wire excerpt. gemma4:26b loops for the same reason.

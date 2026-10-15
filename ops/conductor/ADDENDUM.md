@@ -3,7 +3,7 @@
 *You are running under the standing build-autonomy delegation (docs/00 §6, 2026-09-19, operator-decided).
 Your role prompt stands unchanged; this addendum adds the decision protocol it used to lack.*
 
-## 0. THIS TREE IS `surface/code` — read this before anything else (operator word, 2026-10-11)
+## 0. HISTORICAL — the `surface/code` tree's own pins (merged into main 2026-10-15, D-46; NOT main's pins)
 
 You are in the worktree `/Users/dave/code/ai-root/superConductor-code`, on branch `surface/code`. It exists
 to build ONE thing in parallel with the main tree: the CODE verb (L3.9) and the Code surface (L5.8),
@@ -173,7 +173,7 @@ operator's, `D-7`.)
 
 ## 4. Work selection — severity first, threads don't outrank findings (reviewer)
 
-**IN THE `surface/code` TREE THE PINS IN THIS SECTION DO NOT APPLY (operator word, 2026-10-11).** The pin
+**HISTORICAL (surface/code, merged 2026-10-15 — this paragraph no longer applies to any live tree): IN THE `surface/code` TREE THE PINS IN THIS SECTION DO NOT APPLY (operator word, 2026-10-11).** The pin
 here is §0's: `Q-L3.9` → `Q-L5.8` → `Q-CODE-EVAL`, in the order `docs/design/L3.9-L5.8-code-surface.md`
 gives under "Units and order in this tree". The L3.8 pin and the suspended shell pin below are the MAIN
 tree's, kept only so this file merges cleanly. The severity rule at the end of this section selects among

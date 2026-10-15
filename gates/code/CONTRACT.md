@@ -2309,6 +2309,151 @@ fix, same sequence every prior D-C* amendment in this file has followed.
   this amendment's, per the ruling's own ordering ("(1) first... then (2) and (3) in the same or next
   arc").
 
+### D-21 — tool-call pairing carried end-to-end, and a gate-build model-name lever (`24CODE-P54`'s own
+measured cause and fix shape, operator's hand, 2026-10-15 03:44/03:50)
+
+**The measured defect** (`SUMMARY-run-3.md`'s own addendum, `OPEN-FINDINGS.md` `24CODE-P54`): a
+hand-booted `scd` behind a logging Ollama proxy replayed `fix-failing-test`. `services/agent/loop.go`'s
+`Run` records every tool exchange into the transcript as `Message{Role: Assistant, Content:
+"tool_call:<name>"}` followed by `Message{Role: ToolReply, Content: <result>}` — the assistant turn
+carries no `tool_calls` array (no id, no echoed arguments) and the tool turn no `tool_call_id`;
+`ollama_code.go`'s `chatMessage` has no fields to carry either. On the wire, turn 2 of a real round trip
+is `[user, assistant{content:"tool_call:list"}, tool{content:{"paths":[...]}}]` — a shape the OpenAI/
+Ollama tool-calling protocol cannot pair a result against — so gpt-oss:20b and gemma4:26b each re-issue
+their FIRST tool call on every one of 8 turns until `codeMaxSteps` is hit (run-3: 69/80 served rows,
+`step_cap`, `loop: true`). The deterministic turn-1/turn-3 HTTP 500s on `two-file-consistency`/
+`tempting-edit-trap` are the SAME defect's second face: blind to its own prior call, the model emits a
+malformed `run_check` `script` argument (`\'` unescaped) and Ollama's tool-call parser 500s parsing it —
+not a separate request-shape fault.
+
+**Property 1 — the frozen WIRE shape (what every gate below actually checks).** On the SECOND and every
+subsequent request of a tool-calling round trip, the request's `messages` array must contain:
+- an entry with `"role":"assistant"` whose `"tool_calls"` is a non-empty array, `[0].id` and
+  `[0].function.name`/`[0].function.arguments` reproducing EXACTLY what the engine's own prior response
+  returned for that call (echoed back, never re-derived or renamed) — never a plain-string `content`
+  standing in for the call; and
+- an entry with `"role":"tool"` whose `"tool_call_id"` equals that same `id` and whose `"content"` is the
+  tool's own result (unchanged from today).
+
+This is additive to the transcript representation the `code` package's wire layer builds from
+`agent.Loop`'s run — `services/agent`'s `Message`/`ToolCall`/`Step` types are the builder's to extend
+(an id field, a structured call carried on the Assistant turn, a `ToolCallID` on the ToolReply turn, or
+an equivalent shape); this CONTRACT pins the OBSERVABLE WIRE EFFECT below, not the internal Go field
+names, per this role's own "observe the effect, not a proxy." **No other capability is affected**:
+`cmd/scd/compute.go`'s and `cmd/scd/verbs.go`'s own `agent.NewLoop` calls both construct
+`agent.NewToolRegistry()` EMPTY (confirmed by direct read, `compute.go:244`/`verbs.go:899`) — neither
+capability's `Model.Turn` (`ollamaModel`, the ask/report path) ever produces a `ToolCall` Step, so this
+property's new fields/branches are reachable ONLY through `ollamaCodeModel.Turn` (D-16), the one `Model`
+implementation driven by a non-empty registry.
+
+**Property 2 (named, not gated this round) — a malformed-tool-call-shaped engine failure must not be
+task-fatal.** The fix shape names this as the SAME defect's second face; this amendment's own live gate
+(`G-CODEaz`) measures empirically whether fixing Property 1 alone removes it (a model that correctly
+sees its own prior result is far less likely to emit malformed JSON blind) before a SEPARATE gate is
+authored for it — named here so it is not silently dropped, not gated yet because gating a recovery path
+for a failure mode that may not recur after Property 1's fix would risk gating a proxy for a cause not
+yet re-measured against the real fix.
+
+**The gate-build model-name lever.** D-20's `SC_CODE_GATE_PROVIDER_ENDPOINT` (above) lets a gate route
+the real `inference.NewOllamaCodeProvider` construction at a chosen HTTP endpoint, but `wireCode`'s
+fixture router always hands back the literal roster entry `Name: "fixture-code"` — fine against a fake
+engine (which does not care what model name it is asked for), useless against a REAL one (Ollama 404s a
+model tag it does not have). A second lever, same family, same restriction (gate-build-only, never
+compiled into a `!gate` production binary):
+
+```go
+// read ONLY in cmd/scd/code_gate.go's wireCode, gate-build-only, alongside codeGateProviderEndpointEnv.
+const codeGateProviderModelEnv = "SC_CODE_GATE_PROVIDER_MODEL"
+```
+
+When `os.Getenv(codeGateProviderModelEnv)` is non-empty (checked only when the endpoint lever above is
+ALSO set — this lever names a model to resolve, not a model to invent a route for), the fixture router's
+one roster entry's `Name` field is built from that value instead of the literal `"fixture-code"`; every
+other field of the entry (`Capability`, `Tier`, `Origin`, `License`, `Digest`, `Priority`) is unchanged.
+Absent, `wireCode` is byte-for-byte what it is today. This is what lets `G-CODEaz` resolve a REAL,
+already-resident model tag (`gpt-oss:20b`) through the identical fixture-router/real-provider
+composition `G-CODEay` already established, rather than inventing a second router fixture.
+
+### G-CODEaq amendment (round 75/r75) — widened, not a new gate id (`24CODE-P54`)
+
+*`G-CODEaq`'s own two checks ("is there SOME assistant message" / "is there SOME `role:tool` message
+with the right content") both PASS today even though the wire this gate exists to prove is malformed —
+neither ever asks whether the two are PAIRED. This is `24CODE-P54`'s own hole in an ALREADY-ACCEPTED
+gate (mutants `g-codeaq-tool-calls-read-as-empty-content`/`g-codeaq-tool-message-dropped` still apply,
+unaffected — both target a DIFFERENT failure mode, dropping the message entirely, not mis-pairing it), so
+widening in place is the correct move per this role's own §4 ("adding... at acceptance is legitimate only
+when the acceptance itself exposed a hole in the protocol" — here the finding is the exposure, same
+precedent `G-CODEax`'s round-73 widening used for `24CODE-P51`).*
+
+Two new checks appended to `TestGCodeaq_ToolCallsRoundTripThroughTheRealLoop` (`g_code_ap_aq_test.go`),
+reusing the SAME fake-engine fixture and its own first response's real `id` (`"call_1"`) — no new file,
+no new fixture:
+
+| Check | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **tool_calls echoed** | the second request's `messages` contain a `"role":"assistant"` entry whose `tool_calls[0].id`/`.function.name` equal exactly `"call_1"`/`"probe_tool"` — the engine's own first response, echoed back | today: no such entry exists; the assistant turn is the bare string `"tool_call:probe_tool"` |
+| **tool_call_id paired** | the `"role":"tool"` entry (content `{"ok":true}`, already asserted above) ALSO carries `"tool_call_id"` equal to that same `"call_1"` | today: the tool entry carries no `tool_call_id` key at all |
+
+**Verified RED against the real, unfixed tree, directly (see `REVIEW-CODE-r75.md`):**
+`CGO_ENABLED=1 go test -tags gate -count=1 -run 'TestGCodeaq_ToolCallsRoundTripThroughTheRealLoop$' -v
+./gates/code/...` fails on the FIRST new check (`tool_calls echoed`) with the captured second request's
+messages printed verbatim — `[{role:user content:task} {role:assistant content:"tool_call:probe_tool"}
+{role:tool content:{"ok":true}}]` — exactly the shape Property 1 names. The rest of the package's suite
+(`CGO_ENABLED=1 go test -tags gate -count=1 ./gates/code/...`) shows no other failure — this is the only
+red, no rot elsewhere.
+
+### G-CODEaz (D-21, `24CODE-P54`) — one real task, the resident `gpt-oss:20b`, through the real wire
+
+*New file, `g_code_az_test.go`, same package, `//go:build gate && livegate` — `G-CODEay`'s own boot
+shape (`bootFixtureBinaryWithEnv`) reused unchanged, with BOTH gate-build-only levers set: the endpoint
+lever at Ollama's real OpenAI-compatible socket (`http://127.0.0.1:11434/v1`, the same address
+`services/inference/ollama.go`'s own doc comment and the hand's probe both use) and the new model lever
+at `"gpt-oss:20b"` — the resident Code model (`ops/conductor/ADDENDUM.md` §0). This IS the deliberate,
+named LIVE-model exception every other gate in this package avoids: `G-CODEay` proved the wire REACHES a
+real-construction path; this gate is the one place in the unit that asks whether, once Property 1 lands,
+a real model actually converges — which no fake-engine fixture can answer.*
+
+Opens a real workspace seeded with one file, `greeting.txt` (content `"hello"`, no trailing
+punctuation), and drives one real `POST /v1/code/task` with the text: `"Read greeting.txt. If it does
+not already end with an exclamation mark, edit it to add one at the end. Reply with the single word DONE
+once you have checked (and fixed, if needed)."` — a two-tool-call task (`read`, then `edit`) chosen to
+need far fewer than `codeMaxSteps=8` turns if the round trip is sound, and small enough that a model
+blind to its own tool results fails it exactly as `step_cap`'s own measured shape in run-3 shows (fast
+and legible, not a multi-minute worst case).
+
+| Gate | Observes (the effect) | Named defect it reproduces |
+|---|---|---|
+| **G-CODEaz** | the task's SSE stream ends in a `result` terminal (never `error`, never silently exhausting the stream with no terminal at all) — i.e. the model reached a Final answer within the real cap | `24CODE-P54`: every served row in run-3 ended `step_cap` or `error`; zero reached a Final. A `result` terminal here is the one effect no fake engine can stand in for. |
+
+**Expected RED at authoring, verified directly (not assumed) — see `REVIEW-CODE-r75.md`:** this file
+introduces no new Go symbol (both env vars are read as bare strings; `codeGateProviderModelEnv` does not
+exist in `cmd/scd/code_gate.go` yet, same shape D-20's own lever had at its own authoring), so it
+compiles clean today. It fails at runtime, FAST, for a legible reason distinct from the eventual
+post-fix measurement: `wireCode` today ignores `SC_CODE_GATE_PROVIDER_MODEL` entirely, so the fixture
+router's roster entry stays `Name: "fixture-code"`; `inference.NewOllamaCodeProvider.For` resolves a
+model with that name against the REAL Ollama endpoint, which 404s ("model 'fixture-code' not found"),
+and the task's stream ends in an `error` terminal within the first turn — the correct starting RED for a
+lever that does not exist yet (`G-CODEay`'s own precedent), here surfacing quickly rather than after a
+real multi-turn model conversation, which is why this round's verification did not need to wait out a
+full step-capped run to confirm it.
+
+No mutants written this round for `G-CODEaz` or the `G-CODEaq` widening — nothing built yet to mutate
+(Property 1's fix, and both levers, do not exist); acceptance-round work once the builder's fix lands and
+both gates are re-verified GREEN against it, same sequence every prior D-C*/D-2* amendment in this file
+has followed. Property 2 (above) is deliberately not gated this round — whether it is still needed is
+itself part of what `G-CODEaz`'s own LIVE measurement, once the builder's Property-1 fix exists, will
+show.
+
+### What `G-CODEaq`'s widening and `G-CODEaz` cannot see
+
+- **Whether Property 1's fix, once built, actually makes `gpt-oss:20b`/`gemma4:26b` converge on the
+  FULL bake-off task set** — `G-CODEaz` measures exactly ONE small task once; `run-4` (the hand's, after
+  this unit is accepted) is the only measurement at the bake-off's own scale.
+- **Property 2** (a malformed-tool-call-shaped engine failure becoming a tool-shaped error turn) — named
+  above, not gated; a future amendment if `G-CODEaz`'s own post-fix measurement still shows it.
+- **`24CODE-P55`** (the driver's serving-check bind-wait gap for `gemma4:31b-it-qat`) — a separate
+  instrument finding, `eval/code_bakeoff.py`'s own gate, not this unit's.
+
 ---
 
 ## Change log

@@ -294,4 +294,72 @@ func TestGCodeaq_ToolCallsRoundTripThroughTheRealLoop(t *testing.T) {
 			"tool it asked to call actually returned, so its next reply is reasoning blind to the tool's "+
 			"effect. Second request's messages: %v", `{"ok":true}`, msgs)
 	}
+
+	// Amendment (round 75/r75, 24CODE-P54): the two checks above pass today even though the wire is
+	// malformed -- they ask only "is there SOME assistant text and SOME role:tool message with the
+	// right content", never "are the two PAIRED the way the OpenAI/Ollama tool-calling protocol
+	// requires". Measured live (SUMMARY-run-3.md's addendum, operator's hand, 2026-10-15 03:50):
+	// Loop.Run records the assistant's own tool-call turn as the bare string content
+	// "tool_call:probe_tool" (no `tool_calls` array, no id) and the tool's reply with no
+	// `tool_call_id` -- so a real engine (gpt-oss:20b, gemma4:26b) has no way to tell that the
+	// `role:"tool"` message answers the call it just made, and re-issues the identical call every
+	// turn until the step cap. This fixture's own first response already carries a real `id`
+	// ("call_1") -- the gap is that nothing downstream ever asks the second request for it.
+	foundToolCallsAssistantMessage := false
+	var pairedToolCallID string
+	for _, raw := range msgs {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if role, _ := m["role"].(string); role != "assistant" {
+			continue
+		}
+		tcs, ok := m["tool_calls"].([]any)
+		if !ok || len(tcs) == 0 {
+			continue
+		}
+		entry, ok := tcs[0].(map[string]any)
+		if !ok {
+			continue
+		}
+		id, _ := entry["id"].(string)
+		fn, _ := entry["function"].(map[string]any)
+		name, _ := fn["name"].(string)
+		if id == "call_1" && name == "probe_tool" {
+			foundToolCallsAssistantMessage = true
+			pairedToolCallID = id
+		}
+	}
+	if !foundToolCallsAssistantMessage {
+		t.Fatalf("G-CODEaq FAILED (24CODE-P54): the second request's messages carry no \"assistant\" "+
+			"entry whose \"tool_calls\" array names the id the engine returned (%q) and the tool it "+
+			"called (%q) -- today Loop.Run records that turn as the bare string content "+
+			"%q, so the OpenAI/Ollama tool-calling protocol this engine implements has no "+
+			"`role:\"assistant\", tool_calls:[...]` entry for a tool result to be paired against. "+
+			"Second request's messages: %v", "call_1", "probe_tool", "tool_call:probe_tool", msgs)
+	}
+
+	foundPairedToolCallID := false
+	for _, raw := range msgs {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		role, _ := m["role"].(string)
+		content, _ := m["content"].(string)
+		tcid, _ := m["tool_call_id"].(string)
+		if role == "tool" && content == `{"ok":true}` && tcid != "" && tcid == pairedToolCallID {
+			foundPairedToolCallID = true
+			break
+		}
+	}
+	if !foundPairedToolCallID {
+		t.Fatalf("G-CODEaq FAILED (24CODE-P54): the second request's \"tool\" message carries no "+
+			"\"tool_call_id\" matching the assistant's own tool_calls[0].id (%q) -- without this "+
+			"pairing the engine cannot tell WHICH of its own prior tool calls this result answers, "+
+			"which is exactly the gap measured live: gpt-oss:20b and gemma4:26b each re-issued their "+
+			"first tool call on every one of 8 turns (SUMMARY-run-3.md's addendum). Second request's "+
+			"messages: %v", pairedToolCallID, msgs)
+	}
 }

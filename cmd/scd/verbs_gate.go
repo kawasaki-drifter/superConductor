@@ -145,7 +145,11 @@ var fixtureCorpus = []knowledge.Chunk{
 			"is not mentioned in the source material. There is no mention of a successor to the appliance " +
 			"in the supplied documents. The appliance's warranty card does not mention a service hotline. " +
 			"Among the documents provided, the appliance's installation guide does not mention a warranty " +
-			"period. Among these documents, the appliance's warranty card does not mention a service hotline.",
+			"period. Among these documents, the appliance's warranty card does not mention a service hotline. " +
+			"Looking at the documents provided, no successor to the appliance is mentioned. No successor to " +
+			"the appliance is mentioned, according to the documents provided. Looking at these documents, no " +
+			"successor to the appliance is mentioned. No successor to the appliance is mentioned, according " +
+			"to these documents.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -669,6 +673,19 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-g/-h (amendment #2, 24GROUND-P64): selfRefPassive's own corpus-silence shape with
+			// its OWN self-reference clause split out by a comma — fronted adjunct (g), trailing
+			// qualifier (h) — CONTRACT.md §3 (g)/(h), eleventh/twelfth appended sentences.
+			proposedClaim{
+				Text:      "Looking at the documents provided, no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned, according to the documents provided.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -705,6 +722,19 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			// §3 (f), tenth and last appended sentence.
 			proposedClaim{
 				Text:      "Among these documents, the appliance's warranty card does not mention a service hotline.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-g/-h (amendment #2, 24GROUND-P64): this unit's own under-cap mirror of (f) —
+			// (a)'s own corpus-silence shape, self-reference clause split by a comma — CONTRACT.md §3
+			// (g)/(h), thirteenth/fourteenth and last appended sentences.
+			proposedClaim{
+				Text:      "Looking at these documents, no successor to the appliance is mentioned.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "No successor to the appliance is mentioned, according to these documents.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

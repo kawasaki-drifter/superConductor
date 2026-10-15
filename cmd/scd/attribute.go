@@ -319,21 +319,56 @@ var absenceScopeNounRE = regexp.MustCompile(
 	`(?i)\b(?:the|these|those|this)\s+(?:provided\s+|supplied\s+|given\s+|source\s+)?` +
 		`(?:corpus|context|documents|materials?|sources|information)\b`)
 
+// absenceActiveTransitiveMarkers (24GROUND-P64, G-ABSCAP-g/-h / G-ABSSCO-g/-h) are absenceMarkers' own
+// ACTIVE, subject-taking phrasings — "<subject> does/did not <verb>" — which grammatically name, in the
+// SAME clause as the verb, whatever is doing the (not-)mentioning (CONTRACT.md §3 (d)/(f): "the
+// installation guide does not mention…", "the warranty card does not mention…"). For these shapes axis 2
+// stays CLAUSE-SCOPED (24GROUND-P63, unchanged below): the clause already names its own subject, so a
+// self-reference phrase split into a DIFFERENT clause is not evidence about what THIS verb's subject is —
+// it is evidence about something else entirely, exactly (f)'s own point.
+//
+// Every other absence-shape — the remaining, passive/impersonal absenceMarkers entries ("was not
+// mentioned", "no direct comparison", …) and the three regex shapes below — names no subject at all; a
+// corpus-silence claim phrased that way can split its OWN self-reference into a different clause by
+// routine paraphrase (a fronted adjunct, "Looking at the documents provided,"; a trailing qualifier,
+// "according to the documents provided") without that split meaning anything about what the absence is
+// predicated of. For these, axis 2 may be satisfied by a self-reference ANYWHERE in the claim — there is
+// no competing named subject in the governing clause for the split self-reference to be "not about".
+var absenceActiveTransitiveMarkers = []string{
+	"does not state", "does not provide", "does not mention", "does not specify", "does not give",
+	"does not characterise", "does not characterize",
+	"did not state", "did not provide", "did not mention", "did not specify", "did not give",
+	"did not characterise", "did not characterize",
+}
+
 // assertsAbsence reports whether claim asserts that the CORPUS/CONTEXT/DOCUMENTS PROVIDED — the search
 // scope itself, not some other named artifact within it — lack some content. Two independent axes, both
-// required (CONTRACT.md §0/§3), evaluated against THE SAME CLAUSE (24GROUND-P63, G-ABSCAP-f/G-ABSSCO-f):
-// WHICH PHRASINGS count (absenceMarkers' substring list, plus the three regex shapes above it) and WHAT
-// THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers, plus absenceScopeNounRE's structural
-// widening, 24GROUND-P59). Neither alone is this property — see the var docs above for what each alone
-// misses. Clause-scoped, not whole-claim: a self-reference phrase in one clause (e.g. a leading "Among
-// the documents provided,") must not cap an absence verb in a DIFFERENT clause that is genuinely
-// predicated of some other named sub-artifact (CONTRACT.md §3 (f)) — the prior whole-claim containment
-// check could not tell "mentioned anywhere in this string" apart from "governs the same absence this
-// verb asserts", which is exactly the proxy gap 24GROUND-P63 measured against both accepted controls (d).
+// required (CONTRACT.md §0/§3): WHICH PHRASINGS count (absenceMarkers' substring list, plus the three
+// regex shapes below) and WHAT THE PHRASING IS PREDICATED OF (absenceSelfReferenceMarkers, plus
+// absenceScopeNounRE's structural widening, 24GROUND-P59). Neither alone is this property — see the var
+// docs above for what each alone misses. Whether axis 2 must land in the SAME clause as the matched axis-1
+// shape, or may land in any clause of the claim, depends on the shape's own grammar — see
+// absenceActiveTransitiveMarkers' doc comment (24GROUND-P63 G-ABSCAP-f/G-ABSSCO-f vs 24GROUND-P64
+// G-ABSCAP-g/-h/G-ABSSCO-g/-h, the two directions this split protects).
 func assertsAbsence(claim string) bool {
-	for _, clause := range absenceClauses(claim) {
-		if clauseAssertsAbsence(clause) {
-			return true
+	clauses := absenceClauses(claim)
+	claimHasSelfReference := false
+	for _, clause := range clauses {
+		if clauseHasSelfReference(clause) {
+			claimHasSelfReference = true
+			break
+		}
+	}
+	for _, clause := range clauses {
+		switch clauseAbsenceShape(clause) {
+		case absenceShapeActiveTransitive:
+			if clauseHasSelfReference(clause) {
+				return true
+			}
+		case absenceShapeImpersonal:
+			if claimHasSelfReference {
+				return true
+			}
 		}
 	}
 	return false
@@ -347,25 +382,41 @@ func absenceClauses(claim string) []string {
 	return strings.FieldsFunc(claim, func(r rune) bool { return r == ',' || r == ';' })
 }
 
-// clauseAssertsAbsence runs assertsAbsence's own two-axis check against a single clause's text.
-func clauseAssertsAbsence(clause string) bool {
+// absenceShape classifies which of assertsAbsence's two clause-scoping rules a matched axis-1 phrasing
+// falls under — see absenceActiveTransitiveMarkers' doc comment.
+type absenceShape int
+
+const (
+	absenceShapeNone absenceShape = iota
+	absenceShapeActiveTransitive
+	absenceShapeImpersonal
+)
+
+// clauseAbsenceShape reports which absence-verb shape, if any, clause's text matches — axis 1 alone,
+// independent of axis 2.
+func clauseAbsenceShape(clause string) absenceShape {
 	lower := strings.ToLower(clause)
-	hasAbsenceShape := false
-	for _, m := range absenceMarkers {
+	for _, m := range absenceActiveTransitiveMarkers {
 		if strings.Contains(lower, m) {
-			hasAbsenceShape = true
-			break
+			return absenceShapeActiveTransitive
 		}
 	}
-	if !hasAbsenceShape {
-		hasAbsenceShape = absenceBareNegMention.MatchString(clause) ||
-			absenceExistentialNoMention.MatchString(clause) ||
-			absencePassiveNoMention.MatchString(clause)
+	for _, m := range absenceMarkers {
+		if strings.Contains(lower, m) {
+			return absenceShapeImpersonal
+		}
 	}
-	if !hasAbsenceShape {
-		return false
+	if absenceBareNegMention.MatchString(clause) ||
+		absenceExistentialNoMention.MatchString(clause) ||
+		absencePassiveNoMention.MatchString(clause) {
+		return absenceShapeImpersonal
 	}
-	return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)
+	return absenceShapeNone
+}
+
+// clauseHasSelfReference runs axis 2 alone against a single clause's text.
+func clauseHasSelfReference(clause string) bool {
+	return containsAny(strings.ToLower(clause), absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)
 }
 
 // Phase 2b's question-relevance gate (24RETR-P4): DETERMINISTIC, not the incumbent entailer — the

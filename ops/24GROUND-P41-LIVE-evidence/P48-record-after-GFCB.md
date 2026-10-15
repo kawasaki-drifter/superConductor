@@ -291,3 +291,14 @@ controls. Original set 11 of 13 and 3 of 3. `gates/L3.8` X10d/X10i red as before
 gate's own fixture bookkeeping (wantRefused 3 → 5), so the next replay may read it differently. The installed
 appliance moved to `efee5c603` (l38e) at 09:36 today; none of the changes replayed since the 00:12 addendum are in
 it.
+
+## Addendum, 17:30 on 15 Oct BST: after the fronted-lead concessive carve-out (`1b4af9eac`, `24GROUND-P53` group D)
+
+Replays at `bcb3aeab9` (includes `1b4af9eac`, the builder's FRL-1 concessive fronted-lead carve-out in
+`gates/grounding-fronted-lead` — "Despite/in spite of/notwithstanding X, Y" no longer refused for dropping X;
+gated r336, accepted r338 `3b2a1f7b2`): **moved.** Record **12 of 46** supported admitted (was 10), 8 of 8
+unsupported refused; 207 of 343. Candidate set **4 of 38** — rows 07, 12 (group A, FCB-5/6) and now **34, 62**
+(group D, exactly the two the gate named) — and **0 of 14 controls**. Original set 11 of 13 and 3 of 3.
+`gates/L3.8` X10d/X10i red as before. Two more group fixes landed after this replay's commit and are replayed in
+the next addendum: `e2168f9c2` (FCB-11/12, group A "so" coordinate clause) and `957bf0c48` (SPN-1/2, group C
+purpose-noun, rows 1/13/15).

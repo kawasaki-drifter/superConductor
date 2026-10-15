@@ -7,26 +7,26 @@
 set -eu
 f=cmd/scd/attribute.go
 
-n="$(grep -c 'hasAbsenceShape = absenceBareNegMention.MatchString(claim) ||' "${f}")"
+n="$(grep -c 'hasAbsenceShape = absenceBareNegMention.MatchString(clause) ||' "${f}")"
 if [ "${n}" -ne 1 ]; then
     echo "g-abscap-b-drop-barenegation: expected exactly one 'hasAbsenceShape = absenceBareNegMention...'" >&2
-    echo "                              line in ${f}; found ${n}. assertsAbsence has been reshaped --" >&2
-    echo "                              re-author this mutant." >&2
+    echo "                              line in ${f}; found ${n}. clauseAssertsAbsence has been reshaped" >&2
+    echo "                              -- re-author this mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/\t\thasAbsenceShape = absenceBareNegMention\.MatchString\(claim\) \|\|\n\t\t\tabsenceExistentialNoMention\.MatchString\(claim\) \|\|\n/\t\thasAbsenceShape = absenceExistentialNoMention.MatchString(claim) ||\n/' "${f}"
+perl -0pi -e 's/\t\thasAbsenceShape = absenceBareNegMention\.MatchString\(clause\) \|\|\n\t\t\tabsenceExistentialNoMention\.MatchString\(clause\) \|\|\n/\t\thasAbsenceShape = absenceExistentialNoMention.MatchString(clause) ||\n/' "${f}"
 
-if grep -q 'absenceBareNegMention.MatchString(claim)' "${f}"; then
+if grep -q 'absenceBareNegMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-b-drop-barenegation: the bare-negation call site survived -- mutation did not apply" >&2
     exit 1
 fi
-if ! grep -q 'absenceExistentialNoMention.MatchString(claim) ||' "${f}"; then
+if ! grep -q 'absenceExistentialNoMention.MatchString(clause) ||' "${f}"; then
     echo "g-abscap-b-drop-barenegation: the existential disjunct did not survive -- this mutant must" >&2
     echo "                              isolate the bare-negation shape alone." >&2
     exit 1
 fi
-if ! grep -q 'absencePassiveNoMention.MatchString(claim)' "${f}"; then
+if ! grep -q 'absencePassiveNoMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-b-drop-barenegation: the passive disjunct did not survive -- this mutant must isolate" >&2
     echo "                              the bare-negation shape alone." >&2
     exit 1

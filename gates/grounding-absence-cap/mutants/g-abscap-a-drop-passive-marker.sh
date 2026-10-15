@@ -14,28 +14,28 @@
 set -eu
 f=cmd/scd/attribute.go
 
-nexist="$(grep -c 'absenceExistentialNoMention.MatchString(claim) ||' "${f}")"
-npassive="$(grep -c 'absencePassiveNoMention.MatchString(claim)' "${f}")"
+nexist="$(grep -c 'absenceExistentialNoMention.MatchString(clause) ||' "${f}")"
+npassive="$(grep -c 'absencePassiveNoMention.MatchString(clause)' "${f}")"
 if [ "${nexist}" -ne 1 ] || [ "${npassive}" -ne 1 ]; then
     echo "g-abscap-a-drop-passive-marker: expected exactly one 'absenceExistentialNoMention...||' line" >&2
     echo "                                and one absencePassiveNoMention call site in ${f}; found" >&2
-    echo "                                ${nexist} and ${npassive}. assertsAbsence has been reshaped --" >&2
-    echo "                                re-author this mutant." >&2
+    echo "                                ${nexist} and ${npassive}. clauseAssertsAbsence has been" >&2
+    echo "                                reshaped -- re-author this mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/absenceExistentialNoMention\.MatchString\(claim\) \|\|\n\t\t\tabsencePassiveNoMention\.MatchString\(claim\)/absenceExistentialNoMention.MatchString(claim)/' "${f}"
+perl -0pi -e 's/absenceExistentialNoMention\.MatchString\(clause\) \|\|\n\t\t\tabsencePassiveNoMention\.MatchString\(clause\)/absenceExistentialNoMention.MatchString(clause)/' "${f}"
 
-if grep -q 'absencePassiveNoMention.MatchString(claim)' "${f}"; then
+if grep -q 'absencePassiveNoMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-a-drop-passive-marker: the passive-marker call site survived -- mutation did not apply" >&2
     exit 1
 fi
-if ! grep -q 'absenceExistentialNoMention.MatchString(claim)' "${f}"; then
+if ! grep -q 'absenceExistentialNoMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-a-drop-passive-marker: the existential disjunct was removed too -- this mutant must" >&2
     echo "                                isolate the passive shape alone." >&2
     exit 1
 fi
-if ! grep -q 'absenceBareNegMention.MatchString(claim)' "${f}"; then
+if ! grep -q 'absenceBareNegMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-a-drop-passive-marker: the bare-negation disjunct was removed too -- this mutant must" >&2
     echo "                                isolate the passive shape alone." >&2
     exit 1

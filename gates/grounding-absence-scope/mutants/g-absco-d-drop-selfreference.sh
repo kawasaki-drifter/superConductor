@@ -9,16 +9,16 @@
 set -eu
 f=cmd/scd/attribute.go
 
-n="$(grep -c 'return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(claim)' "${f}")"
+n="$(grep -c 'return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)' "${f}")"
 if [ "${n}" -ne 1 ]; then
     echo "g-absco-d-drop-selfreference: expected exactly one axis-2 return line in ${f}; found ${n}." >&2
-    echo "                              assertsAbsence has been reshaped -- re-author this mutant." >&2
+    echo "                              clauseAssertsAbsence has been reshaped -- re-author this mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/return containsAny\(lower, absenceSelfReferenceMarkers\) \|\| absenceScopeNounRE\.MatchString\(claim\)/return true/' "${f}"
+perl -0pi -e 's/return containsAny\(lower, absenceSelfReferenceMarkers\) \|\| absenceScopeNounRE\.MatchString\(clause\)/return true/' "${f}"
 
-if grep -qF 'return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(claim)' "${f}"; then
+if grep -qF 'return containsAny(lower, absenceSelfReferenceMarkers) || absenceScopeNounRE.MatchString(clause)' "${f}"; then
     echo "g-absco-d-drop-selfreference: the axis-2 return line survived -- mutation did not apply" >&2
     exit 1
 fi

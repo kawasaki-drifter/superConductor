@@ -6,26 +6,26 @@
 set -eu
 f=cmd/scd/attribute.go
 
-n="$(grep -c 'absenceExistentialNoMention.MatchString(claim) ||' "${f}")"
+n="$(grep -c 'absenceExistentialNoMention.MatchString(clause) ||' "${f}")"
 if [ "${n}" -ne 1 ]; then
     echo "g-abscap-c-drop-existential: expected exactly one 'absenceExistentialNoMention...||' line in" >&2
-    echo "                             ${f}; found ${n}. assertsAbsence has been reshaped -- re-author" >&2
-    echo "                             this mutant." >&2
+    echo "                             ${f}; found ${n}. clauseAssertsAbsence has been reshaped --" >&2
+    echo "                             re-author this mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/\t\t\tabsenceExistentialNoMention\.MatchString\(claim\) \|\|\n\t\t\tabsencePassiveNoMention\.MatchString\(claim\)/\t\t\tabsencePassiveNoMention.MatchString(claim)/' "${f}"
+perl -0pi -e 's/\t\t\tabsenceExistentialNoMention\.MatchString\(clause\) \|\|\n\t\t\tabsencePassiveNoMention\.MatchString\(clause\)/\t\t\tabsencePassiveNoMention.MatchString(clause)/' "${f}"
 
-if grep -q 'absenceExistentialNoMention.MatchString(claim)' "${f}"; then
+if grep -q 'absenceExistentialNoMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-c-drop-existential: the existential call site survived -- mutation did not apply" >&2
     exit 1
 fi
-if ! grep -q 'absenceBareNegMention.MatchString(claim)' "${f}"; then
+if ! grep -q 'absenceBareNegMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-c-drop-existential: the bare-negation disjunct did not survive -- this mutant must" >&2
     echo "                             isolate the existential shape alone." >&2
     exit 1
 fi
-if ! grep -q 'absencePassiveNoMention.MatchString(claim)' "${f}"; then
+if ! grep -q 'absencePassiveNoMention.MatchString(clause)' "${f}"; then
     echo "g-abscap-c-drop-existential: the passive disjunct did not survive -- this mutant must isolate" >&2
     echo "                             the existential shape alone." >&2
     exit 1

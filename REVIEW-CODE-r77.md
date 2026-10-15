@@ -95,6 +95,25 @@ to speak the literal key `"op"` (plus a worked example) in both places, reviewer
 (Property 3, unchanged). Only after that does `24CODE-P55` (the resident-model boot-wait fix) become
 this tree's next unworked HIGH, per the standing order (P54 → P56 → P55).
 
+## `--verify-applies gates/code` (standing tree rule, §0)
+
+Run after committing the gate widening above: two rotted mutants reported —
+`g-codeax-absent-data-key-silently-applied` and `g-codeax-unknown-op-silently-applied` — both
+anchored against the exact error strings b73 (`717d0d22a`) rewrote while fixing D-22 (the
+missing-data-key message now names the content rule; the unknown-op message now lists the three
+valid values). Re-anchored each to the current exact string, same mutation intent, verified
+individually in the foreground after committing the fix (self-mutation guard fired once, correctly,
+before the commit — restored cleanly, no stray edit to product code):
+
+```
+$ sh scripts/mutants.sh --apply gates/code/mutants/g-codeax-absent-data-key-silently-applied.sh
+  RED (gate ^TestGCodeax_MissingDataKeyIsRefusedNeverSilentlyEmptied$; GREEN before)
+$ sh scripts/mutants.sh --apply gates/code/mutants/g-codeax-unknown-op-silently-applied.sh
+  RED (gate .../^unknown_op_still_refused_data_irrelevant$; GREEN before)
+$ sh scripts/mutants.sh --verify-applies gates/code
+  all 82 recorded mutant(s) in gates/code still apply
+```
+
 ## Builder credit
 
 Nothing to credit or fault this round — b73 built the property as r76 actually stated it, correctly.

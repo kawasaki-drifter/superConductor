@@ -3197,6 +3197,87 @@ precedent every other pre-build amendment in this file follows.
 
 ---
 
+## Amendment (round 86/r86) — `D-C15`'s ruling (`24CODE-P62` third measurement) on the hand's own
+re-probe of b81/b82's build (items 1+2 accepted this same round, above)
+
+### D-28 — the windowed `edit` reference is a positive-fact VALUE, never a word read as a negation
+
+`ops/conductor/DECISIONS-LOG.md` `D-C15` item 1: with D-23/items 1+2 built and accepted, the hand's
+re-probe measured turn 6 reasoning on seeing `editDataWindowRef`'s own text —
+`"[omitted: data applied earlier, tool_call_id %q op %d]"` — as *"That seems wrong. We didn't actually
+modify the file,"* and re-editing a file that was already correct. The word "omitted" (and, to a lesser
+degree, "earlier") reads as a negation to the model even though the windowing itself is correct. The
+property: the reference is a VALUE stating the fact plainly — `"<applied: N bytes to <path>>"` — and
+carries nothing else: no `tool_call_id`, no "earlier", no "omitted", no sentence addressed to the
+model.
+
+### G-CODEbj (D-28)
+
+Drives a REAL `agent.Loop` + the REAL `codeagent` tool registry (`awaxSeededFixture`, reused unchanged)
+through three successive `edit` calls on three distinct paths/sizes, then inspects the final wire
+request's two OLDER edits' own windowed `data` field: it must equal
+`fmt.Sprintf("<applied: %d bytes to %s>", originalByteLen, path)` exactly, and must not contain
+`"omitted"`, `"tool_call_id"`, or `"earlier"` (case-insensitive) anywhere. No new Go symbol — this
+drives the EXISTING `windowEditArgs`/`editDataWindowRef` machinery and only checks its output text.
+
+Expected RED at authoring, verified directly against the real, unfixed `editDataWindowRef`: the
+windowed data for both older edits is the literal old-format string, carrying all three forbidden
+substrings — see `REVIEW-CODE-r86.md` for the verbatim run.
+
+No mutant written this round — nothing built yet to mutate.
+
+### D-29 — the step cap gets one tool-less, forced-answer turn before giving up
+
+`D-C15` item 2: with the reference text and the argument-survival fix in place, the hand's same
+re-probe measured turn 7 reasoning *"We need to produce final answer: summary of what we did and
+why"* — and then turns 7–8 spent re-reading and re-checking instead of answering, because every turn
+still offers a tool to call; the task hits `maxSteps=8` with `finished: false` even though the model's
+own real work was already done. The property: once `maxSteps` is exhausted without a Final, `Loop.Run`
+makes exactly ONE more model turn — the same (windowed) transcript, no tools offered (so it cannot
+itself call one — this turn can never loop), and a closing user turn asking, verbatim, for a plain-text
+summary: `"You have used all tool steps. Write the plain-text summary of what you did and why now."`
+This extra turn is never counted against `maxSteps`. If the model answers with content, the task
+finishes successfully with that content — a real finish, not an error. If it does not, the terminal
+stays EXACTLY as honest as today: `Loop.Run`'s existing "reached maxSteps" error, unchanged, since
+`eval/code_bakeoff.py`'s own `STEP_CAP_MARKER = "reached maxSteps"` is what classifies a row
+`terminal=="step_cap"` — losing that substring would silently reclassify every step-capped row as
+`terminal=="error"` in the bake-off. This CONTRACT does NOT freeze a mechanism (a new `Message` field,
+a second `Model` capability, or something else) for how the builder signals "this is the tool-less
+closing turn" to the wire layer — only the WIRE EFFECT a real engine must observe and what `Loop.Run`
+must return, per this role's own "observe the effect, not a proxy" discipline. Not a change to
+`codeMaxSteps` (D-C15's own closing line).
+
+### G-CODEbk (D-29)
+
+Drives a REAL `agent.Loop` (bound at a small `bkMaxSteps=3`, not `codeMaxSteps`) through the REAL
+`ollamaCodeModel` (`codeApAqProvider`) against a fake HTTP engine that always answers a `list` tool
+call for the first `bkMaxSteps` requests, then scripts the request AFTER that (the one and only extra
+turn, if the product makes it) with either real content or empty content:
+
+- **content case:** exactly `bkMaxSteps+1` requests total; the cap request's own wire body carries no
+  `"tools"` key at all, `"tool_choice":"none"`, and its own last message is `role:"user"` with content
+  exactly the frozen closing sentence; `loop.Run` returns the cap turn's own content with a nil error.
+- **no-content case:** still exactly `bkMaxSteps+1` requests (the cap turn is ATTEMPTED regardless of
+  what it gets back); `loop.Run` returns an error containing `"reached maxSteps"` (`STEP_CAP_MARKER`
+  preserved) and an empty result.
+- Both cases also confirm the first `bkMaxSteps` (ordinary) requests DO carry `"tools"` and do NOT
+  carry `tool_choice:"none"` — the baseline the cap turn's own property is isolated against.
+
+No new Go symbol referenced anywhere in this gate — it compiles today against the existing
+single-method `agent.Model` interface and the existing `ollamaCodeModel`/`codeApAqProvider`.
+
+Expected RED at authoring, verified directly against the real, unfixed `Loop.Run`: both subtests
+observe exactly `bkMaxSteps` requests, never `bkMaxSteps+1` — `Loop.Run` returns its ordinary "reached
+maxSteps" error immediately once the `for` loop is exhausted, so no extra request is ever made and the
+fake engine never sees one. Confirmed no rot elsewhere: `CGO_ENABLED=1 go test -tags gate -count=1
+./gates/code/...` → only these three new subtests (`G-CODEbj`'s one test, `G-CODEbk`'s two) FAIL;
+`gofmt -l gates/code/g_code_bj_bk_test.go` clean; `CGO_ENABLED=1 go vet -tags gate ./gates/code/...`
+clean; `CGO_ENABLED=1 go build ./...` clean.
+
+No mutant written this round — nothing built yet to mutate.
+
+---
+
 ## Change log
 
 *Created 2026-10-11 (empty where nothing has changed yet).*
@@ -3263,3 +3344,4 @@ precedent every other pre-build amendment in this file follows.
 | 2026-10-15 | **Round 84: `24CODE-P62` item 1 — `G-CODEbc` WIDENED** (new subtest `TestGCodebc_NonEditArgumentsAndEditOpPathSurviveWindowingByteForByte`, `g_code_bc_bd_test.go`): proves a `list`/`run_check` call's arguments and an `edit` call's own `op`/`path` survive `windowTranscript` byte-for-byte; only `edit`'s `data` may shrink. Verified RED against the real, unfixed `windowTranscript` (`services/agent/loop.go`) — today's `toolCallArgsReference` has no tool-name branch, so EVERY older call's arguments (not only `edit`'s `data`) come back as the bare reference note. Pre-existing `G-CODEbc`/`G-CODEbd` subtests re-verified still PASS, no rot. **`24CODE-P62` item 2 — new gate `G-CODEbi`/D-27** (`g_code_bi_test.go`): a PASSING check's reply must carry real, non-empty diagnosis, not silence. The first draft was itself vacuous — see `G-CODEbi`'s own section above for the measured `guard.Spotlight("")`-is-never-empty trap and the `Unspotlight`-based fix — corrected before being recorded here. Verified RED against the real, unfixed `wrapperFor`. Neither widening/gate has a mutant yet (nothing built against either bar). `gofmt -l`/`go vet -tags "gate livegate"`/`go build ./...` all clean. | `ops/conductor/ADDENDUM.md`'s hand note at r83: "the next reviewer round gates P62 items 1 AND 2 ... in the SAME round." Item 3 (the live one-task gate) and `24CODE-P55` (this round's own separate obligation, `gates/code-eval/CONTRACT.md`) follow. |
 | 2026-10-15 | **Round 85/r85: `G-CODEbg(b)` WIDENED AGAIN, not re-authored (`24CODE-P65`, prover pass 23, falsifying the r83 ACCEPTED fix `a1e85cf35` that closed `24CODE-P61`).** That fix's reverse-scan skip-set (`" +-?"` leading characters) recovers `AssertionError:` only when every trailing line after it is diff-marker-prefixed — true for the dict fixture r82/r83 measured, false for a set mismatch (`assertSetEqual` emits no diff block at all, just bare mismatched elements on trailing lines) and a plain short list mismatch (`assertSequenceEqual`'s "First differing element N:" report puts bare values on trailing lines BEFORE its own, correctly-skipped diff block). Two new subtests in `g_code_bg_test.go`: `TestGCodebg_UnittestSetMismatchNamesExceptionNotBareValue` (`bgSetMismatchSource`) and `TestGCodebg_UnittestShortListMismatchNamesExceptionNotBareValue` (`bgShortListMismatchSource`), same helpers (`bgSeed`/`bgRealRegistry`/`bgInvoke`/`bgNoRawFrames`), no new lever. Measured first in plain CPython via a disposable scratch repro outside `gates/**` (`.review-scratch/`, deleted before this commit — `git status --porcelain -- gates cmd services api core scripts superConductor` clean before and after, modulo the pre-existing untracked `b81` builder WIP this round did not touch, confirmed unaffected since that WIP only adds success-path `print` statements to `wrapperFor`, never touching the failure-extraction branch this gate drives). Verified RED against the real, already-ACCEPTED (r83) build: extraction yields the bare values `4` and `9`, matching `24CODE-P65`'s own measured examples exactly. All four pre-existing `G-CODEbg` subtests re-verified still PASS, confirming the widening is additive, no rot. `gofmt -l`/`go vet -tags "gate livegate"`/`go build ./...` all clean; `citations.sh --check` violations=0; `lineage.sh --check` violations=0; `TestG09` ok; `just tripwire` deterministic subset GREEN. No mutant added this round — the underlying defect is still unfixed, same precedent as every other pre-fix widening in this file. | `24CODE-P65`'s own recommendation (verify against a set fixture, a short plain-list fixture, and the already-covered dict fixture) and this role's §4/§6 rule, same precedent as r82's widening of this same gate. Next: builder fixes the extraction per the finding's own named shape of the fix (scan for the actual `^\w+(Error|Exception):` line from the end, falling back to the full first-standardMsg-line only if none is found), then this subtest's own mutant. |
 | 2026-10-15 | **Round 86/r86: `24CODE-P62` ACCEPTED, both items, against builder b82's commit (`ef023218d`).** Item 1 (`G-CODEbc` widening): b82's own report correctly flagged the widening subtest's verification switch as a GATE bug, not a product defect — `TestGCodebc_NonEditArgumentsAndEditOpPathSurviveWindowingByteForByte`'s `switch` had an explicit `case` only for the newest and the very oldest of three edit paths, so the correctly-windowed MIDDLE edit (`ncEditPath[1]`) fell to `default` and failed even though `windowEditArgs` handles it correctly (confirmed independently: b82's own disposable scratch test, and this round's own re-run after the fix). Fixed by widening the `case` to `ncEditPath[0], ncEditPath[1]` (either older edit, same check) — this role's own gate, this role's own fix, recorded per §6. Item 2 (`G-CODEbi`/D-27): re-verified GREEN directly, all three subtests, against `wrapperFor`'s new success-path `print` calls. Two acceptance mutants added: `g-codebc-widening-blanks-non-edit-and-edit-metadata` (reverts `windowTranscript`'s edit-only scoping back to blanking every older tool call's entire `Args` — the exact pre-widening regression the widening itself fixed) and `g-codebi-success-print-removed` (reverts all three of `wrapperFor`'s success branches to a bare `sys.exit(0)`, reproducing D-27's silent-success defect exactly). Both verified individually in the foreground: **RED, GREEN before.** `--verify-applies gates/code` surfaced two ROT casualties of b82's own diff (unrelated to this round's new work): `g-codebg-pythonrun-no-except` and `g-codebh-syntax-reverts-to-py-compile` both anchor `wrapperFor`'s `python.run`/`python.syntax` try/except bodies, and b82's new success-`print` lines shifted both anchors out from under them. Re-anchored both to include the new `print` line (keeping it in the mutated replacement too — the mutation's own intent, dropping `try`/`except` or reverting to `py_compile`, is orthogonal to D-27's unrelated success-diagnosis fix), re-verified individually: **RED, GREEN before**, same as before the rot. `sh scripts/mutants.sh --verify-applies gates/code` → **all 95 recorded mutants apply, 0 rot.** `24CODE-P62` is DONE, both items. | b82's own report (`REPORT-CODE-b82.md`) named the switch bug as "not routed around" and handed it to this round by name; the operator's hand's own ordering (`37ae70e4c`/`06f367d7c`) put this acceptance first, ahead of `D-C15`'s new gates. |
+| 2026-10-15 | **Round 86/r86: `D-C15` GATED — new file `g_code_bj_bk_test.go`, `G-CODEbj` (D-28, the windowed reference text) and `G-CODEbk` (D-29, the step-cap summary turn).** Neither gate references a new Go symbol — both compile today and fail at runtime for the honest reason (see the amendment above for the full design and the verbatim RED). No mutants written — nothing built yet to mutate. | `ops/conductor/DECISIONS-LOG.md` `D-C15` (operator's session hand, 2026-10-15 14:10) — the hand's own ordering: "Reviewer r85/r86: gate both (fake engine) right after accepting b82's commit; builder next; THEN the live end-to-end gate." This round did both: accepted `24CODE-P62` items 1+2/`24CODE-P55`, then gated `D-C15`. |

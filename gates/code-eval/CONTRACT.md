@@ -66,6 +66,38 @@ provision-refresh path (`cmd/scd/provision_refresh_dark.go`) and otherwise an EM
 (`cmd/scd/main.go:856`) with no relationship to the `code` capability's own router at all — it cannot
 answer "what is `code` actually bound to right now."
 
+## §0b The model-bind wait — frozen (`24CODE-P55`)
+
+**Amended 2026-10-15 (`24CODE-P55`, filed by the operator's hand 2026-10-15 03:45 from run-3).** §1's
+real-run boot path (`wait_for_scd_boot` + the `GET /v1/code` confirmation in `run_entrant`) is named
+in §5 as NOT frozen — how a real run boots/tears down its three entrants is the builder's own
+structure. This amendment freezes one narrow seam inside that structure, because run-3 measured a
+real defect in it: `run_entrant` asks `GET /v1/code` — the SAME §0 confirmation check — exactly ONCE,
+immediately after `wait_for_scd_boot` returns (which itself only waits for the LISTENER to come up —
+`run_dir/{address,token}` — never for the bound model to finish loading). `gemma4:31b-it-qat`'s only
+row in run-3 was `_boot_failure`: `GET /v1/code` answered 200 `{"serving": false, "model": ""}`
+immediately after the listener came up, because a cold 31b QAT load takes longer than the listener
+does to bind, and nothing retries. The 20b/26b entrants happened to bind in time because they were
+warm/smaller — run-3's 2-of-3 coverage was luck, not design.
+
+**The frozen seam:** `eval/code_bakeoff.py` gains a standalone function
+
+```python
+def wait_for_code_serving(base, token, tag, budget_s, poll_interval_s=1.0):
+    """Polls GET /v1/code until it reports {"serving": true, "model": tag} or budget_s elapses.
+    Returns (ok, elapsed_s, last_body)."""
+```
+
+`run_entrant` calls it exactly once, between `wait_for_scd_boot` succeeding and the task loop
+starting, in place of today's single `http_json(base, "/v1/code", token, method="GET")` call. `ok`
+true proceeds exactly as before; `ok` false writes a `_boot_failure` row (§2) whose `note` names BOTH
+the elapsed seconds actually waited and the last body actually observed — not merely "did not come up
+within Ns" with no indication whether that is because nothing ever answered or because it kept
+answering `serving: false` right up to the deadline. This function is the only piece of the real-run
+boot path this amendment freezes; `budget_s`'s own real-run value, `run_entrant`'s overall structure,
+and how (or whether) `wait_for_scd_boot`'s existing timeout composes with this new one are left to the
+builder (§5), same discipline as every other not-frozen-here item.
+
 ## §1 The driver — frozen CLI surface
 
 `eval/code_bakeoff.py`, the script `eval/registry.json`'s `code-bakeoff-v1` entry names. Three frozen
@@ -385,6 +417,36 @@ discrepancy (the script's digest vs. what the real Ollama daemon reports as `gem
 own "id") is resolved — see §5's HOLE note below, which this round could not reach from inside the
 sandbox (no filesystem access to a real `~/.ollama` or a running Ollama outside this repo).
 
+**G-CEVAL-i — the model-bind wait polls, honours a budget, and never matches the wrong model (§0b,
+`24CODE-P55`).** `gates/code-eval/g_ceval_i_boot_wait_test.go`. Needs no live model, no real `scd` — a
+deterministic fake `GET /v1/code` endpoint, driving `wait_for_code_serving` directly by loading
+`eval/code_bakeoff.py` via `importlib` (this function is not part of any of §1's three frozen entry
+points, so there is no CLI surface to drive it through). Three scripted shapes:
+
+1. the endpoint answers `serving:false` for the first few polls, then flips to `serving:true,
+   model:<tag>` — `ok=true` well inside the budget, and the endpoint must have received MORE THAN ONE
+   request (proof of polling, not a single lucky query).
+2. the endpoint always answers `serving:false` — `ok=false` only once `budget_s` elapses, having
+   polled more than once, and `last_body` carries what was actually last observed (so a
+   `_boot_failure` row's own `note` can name it).
+3. the endpoint always answers `serving:true` but names a DIFFERENT model than `tag` — `ok=false` for
+   the full budget: "something is serving" alone must never be read as a match.
+
+**Measured while authoring, not assumed — the `G-CEVAL-f`/`G-CEVAL-h` precedent for this shape.** A
+temporary, never-committed patch to `eval/code_bakeoff.py` (reverted before this commit; `git status
+--porcelain -- eval/code_bakeoff.py` confirmed clean before and after, `git diff` empty) implemented
+exactly §0b's contract: verified GREEN on all three subtests. Then, with only `wait_for_code_serving`
+replaced by a one-shot query (the EXACT `24CODE-P55` regression — ask once, return immediately)
+confirmed RED on all three, each for the specific reason its own assertion names (shape 1: `ok=false`
+despite the endpoint having already flipped; shapes 2/3: exactly one request received) — not a
+different, accidental failure. The real patch was then discarded, never committed.
+
+**RED at authoring, for the correct reason:** `eval/code_bakeoff.py` defines no `wait_for_code_serving`
+at all today — the driver script's own call raises `AttributeError:
+module 'code_bakeoff' has no attribute 'wait_for_code_serving'` before any HTTP request is made. No
+mutant written this round — nothing built yet to mutate (same precedent every other pre-build
+amendment in this file follows).
+
 ## §5 Not frozen here (left to the builder, or future amendments)
 
 - How a real (non-gate) run boots/tears down three `codeeval`-tagged `scd` processes in sequence
@@ -425,3 +487,4 @@ sandbox (no filesystem access to a real `~/.ollama` or a running Ollama outside 
 | 2026-10-14 | §1 gains the unconditional-close amendment + the `supersedes` fallback note, §2 gains `status`/`detail`, §4 gains `G-CEVAL-g` | `24CODE-P50` (HIGH) / `D-C11` item 2, reviewer round r71 — run-2 was 0/8 for both served entrants with nothing in the row saying why, and (independently of the 503 run-2 hit) the driver only closes a task's session via its own terminal `result`, so any task whose result never arrives leaves that session open and the NEXT task's workspace POST `refused`. `G-CEVAL-g` verified RED for the correct reason (measured against the real, unmodified driver via `G-CEVAL-f`'s own two-task shape: the follow-up row is `"refused"` today, `status`/`detail` keys are absent). No mutant committed this round — nothing built yet. |
 | 2026-10-15 | **Acceptance mutant pass for `G-CEVAL-g` (round r72), after `8965f9c6a` (BUILDER b70) landed `D-C11` item 2.** Verified GREEN first: `CGO_ENABLED=1 go test -tags gate -count=1 -run TestGCevalG -v ./gates/code-eval/...` PASS (12.1s). **Measured before committing a mutant, not assumed:** reverting only the close condition (`if workspace_opened:` → `if session_id:`) came back VACUOUS — the same commit's `supersedes` retry (§1/§5's own HOLE) is reachable exactly when the close is defeated, and silently repairs the follow-up row. Reverting only the retry, close fix intact, came back GREEN (the retry is a genuine backstop, not a crutch). One mutant committed (`g-ceval-g-close-only-if-session-id.sh`), reverting BOTH halves together — the whole of this round's fix absent: `sh scripts/mutants.sh --apply gates/code-eval/mutants/g-ceval-g-close-only-if-session-id.sh` → RED (caught, the follow-up row stays `"refused"`), GREEN before; tree confirmed clean after restore. §4's G-CEVAL-g entry and §5's HOLE note both amended to record the measurement. `G-CEVAL-g` is DONE. | `24CODE-P50` (HIGH) / `D-C11` item 2 — acceptance step named in `REPORT-CODE-b70.md` §4 / `REVIEW-CODE-r71.md` §6. |
 | 2026-10-14 | **Acceptance mutant pass for `G-CEVAL-f` (round 26/r57), after `814e0829b` (BUILDER b55: `--task-timeout` CLI flag, `reset_engine_after_timeout`, `reset_after_timeout` row field) landed D-14 item 3.** Verified GREEN first, against the real fix: `CGO_ENABLED=1 go test -tags gate -count=1 -run TestGCevalF_TimedOutTaskResetsBeforeTheNextOne -v ./gates/code-eval/...` PASS (12.3s). One mutant added: `g-ceval-f-skip-reset.sh` (removes the `reset_engine_after_timeout(model)` call from `run_one_task`'s `if timed_out:` branch, replacing it with `pass` — the dead generation then keeps holding the inference slot, nothing issues `ollama stop <tag>`, exactly run-1's own measured gap). Verified: `sh scripts/mutants.sh --apply gates/code-eval/mutants/g-ceval-f-skip-reset.sh` → RED (caught, the PATH-shimmed `ollama` log stayed empty), GREEN before; tree confirmed clean after restore. `G-CEVAL-f` is DONE. Per `ops/conductor/ADDENDUM.md` §0, no `--verify-applies`/`--apply-all`/`--apply-live` sweep over `gates/code-eval` is run by this role — the operator's hand's next sweep covers it. | `24CODE-P40` (HIGH) — acceptance step named in `REPORT-CODE-b55.md` §6 / `REVIEW-CODE-r56.md` §6: "verify `G-CEVAL-f` GREEN and author its 'skip the reset' mutant." |
+| 2026-10-15 | **Round 84: §0b added (new `wait_for_code_serving` function), §4 gains `G-CEVAL-i`.** `24CODE-P55` (HIGH, run-3's `gemma4:31b-it-qat` never served — a single `GET /v1/code` query right after the listener bound, asked before the model finished loading). New file `gates/code-eval/g_ceval_i_boot_wait_test.go`, three subtests (flips-within-budget, never-serving-exhausts-budget, wrong-model-never-matches), driving the new function directly via `importlib` (not part of §1's three frozen CLI entry points). Satisfiability measured with a temporary, never-committed patch (`git status --porcelain -- eval/code_bakeoff.py` clean before and after): the real polling shape went GREEN on all three; replacing it with a one-shot query (the exact `24CODE-P55` regression) went RED on all three, each for its own named reason. RED at authoring for the honest reason: `AttributeError: module 'code_bakeoff' has no attribute 'wait_for_code_serving'`. No mutant committed — nothing built yet. | `ops/conductor/ADDENDUM.md`'s hand note at r83: this round gates `24CODE-P55`'s driver bind-wait gate alongside `24CODE-P62` items 1+2 (`gates/code/CONTRACT.md`'s own round-84 entry), in the SAME round. |

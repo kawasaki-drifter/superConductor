@@ -3143,6 +3143,58 @@ by itself, but should land before or alongside whoever next touches `check.go`'s
   syntactically VALID source only, so it does not independently re-confirm that D-25 property still
   holds on `python.syntax`'s new in-memory `compile()` call specifically — named, not assumed broken.
 
+## Amendment (round 84/r84) — `24CODE-P62` item 2, the success-path diagnosis gap
+
+### D-27 — a PASSING check reports success, not silence (`24CODE-P62` item 2)
+
+Filed by the operator's hand 2026-10-15 11:25, from the same 8-request live probe that found item 1
+(windowing, `G-CODEbc` above): `D-25`/`D-26` (`G-CODEbg`/`G-CODEbh`) made a FAILING check's reply carry
+a sanitized diagnosis; nothing made a PASSING check's reply carry anything at all.
+`wrapperFor`'s three branches (`services/codeagent/check.go`) all share one shape on success —
+`sys.exit(0)` with no `print` call of any kind — so `runCheckResult.Stdout` comes back empty and
+`Notice` is never set by the success path either. The measured consequence (`24CODE-P62`'s own
+probe): the model ran `python.unittest` against its own fix, the suite passed for the first time on
+this tree, and the model's NEXT turn still could not tell the suite had passed — nothing in the reply
+said so.
+
+The property, restated as what a reply must carry on each check id's own PASSING run (the builder's
+own choice of exact field and wording, this CONTRACT does not freeze either, same "observe the effect"
+discipline D-25/D-26 already set): `python.unittest` names the counts actually run (e.g. "ran 2 tests:
+OK" or equivalent, matching the SAME "ran N ... OK/0 failures" shape a reader of D-25's own failure
+format would expect as its mirror image); `python.syntax` says the file compiled/parsed cleanly;
+`python.run` says the script exited zero (and still carries whatever ordinary stdout the script itself
+printed — this property adds a success SIGNAL, it does not suppress real output). None of the three
+may answer success with an empty string.
+
+### G-CODEbi (D-27, `24CODE-P62` item 2)
+
+Drives `RunCheck` through the same real-jail harness `G-CODEbg`/`G-CODEbh` already use
+(`bgRealRegistry`/`bgSeed`, `g_code_bg_test.go`, reused unchanged — no new lever), one subtest per
+check id, each seeded with a script that PASSES outright:
+
+- `python.unittest` against a module with one passing test — the reply must carry non-empty REAL
+  diagnosis and name the run count ("1" somewhere in it).
+- `python.syntax` against syntactically valid source — the reply must carry non-empty real diagnosis.
+- `python.run` against a script that exits cleanly with no output of its own — the reply must still
+  carry non-empty real diagnosis (a success signal, not merely "whatever stdout happened to exist").
+
+**Measured while authoring, not assumed — a first draft was itself vacuous (docs/04 #9).** `bgInvoke`
+(`g_code_bg_test.go`) concatenates `Notice`+`Stdout` raw off the wire; `runCheckHandler`
+(`services/codeagent/tools.go`) passes `Stdout` through `guard.Spotlight` UNCONDITIONALLY, and
+`Spotlight("")` still returns a several-line, non-empty `[SYSTEM: ... UNTRUSTED-<token> ...]` fence —
+so a "is `bgInvoke`'s reply non-empty" check PASSED even against the real, unfixed, truly-silent
+success path (confirmed by running the draft and reading its own unexpected PASS, not by inspection
+alone). `G-CODEbi` therefore does NOT reuse `bgInvoke`; its own `biInvoke` (`g_code_bi_test.go`) calls
+`guard.Unspotlight` on the wire `Stdout` field FIRST and asserts against the recovered text, so an
+empty-but-framed reply reads as empty, as it must.
+
+Expected RED at authoring, verified directly against the current, unfixed `wrapperFor` with the
+corrected `biInvoke`: every branch's `sys.exit(0)` case has no `print` before it, so the recovered text
+is empty for all three ids — see `REVIEW-CODE-r84.md` for the verbatim run.
+
+No mutants written this round — nothing built yet to mutate (D-27's fix does not exist), same
+precedent every other pre-build amendment in this file follows.
+
 ---
 
 ## Change log
@@ -3208,3 +3260,4 @@ by itself, but should land before or alongside whoever next touches `check.go`'s
 | 2026-10-15 | **Round 82/r82: `G-CODEbg(b)` WIDENED, not re-authored (`24CODE-P61`, prover pass 22, falsifying this gate's own already-ACCEPTED (r81) unit).** The prover measured that `wrapperFor`'s `PythonUnittest` branch takes unittest's failure text's literal LAST line, which for any dict/list/multi-line-string `assertEqual` is a `difflib` diff-marker fragment, not the exception; `bgUnittestSource`'s own fixture only exercised a bare-scalar comparison, the one shape with no diff block. Added `TestGCodebg_UnittestNonScalarAssertEqualNamesExceptionNotDiffFragment` to `g_code_bg_test.go` (new fixture `bgDictMismatchSource`, same helpers, no new lever), asserting the reply names the exception TYPE (`"AssertionError"`) and the failing test's name for a dict-vs-dict comparison. Verified RED against the real, already-accepted build: reply's last line is a bare difflib caret-marker fragment (`"? ^^"`), carrying no `"AssertionError"` anywhere — matches the finding's own measured example exactly. All three pre-existing `G-CODEbg` subtests still PASS, confirming the widening is additive, no rot. `go test -tags gate ./gates/code/...` clean (the new subtest needs `livegate`, excluded from that run, same as its siblings). `gofmt -l`/`go vet -tags "gate livegate"`/`go build ./...` all clean. No mutant added — the defect this widening exposes is still unfixed; a mutant restoring today's `splitlines()[-1]` would be indistinguishable from the code as it stands. `G-CODEbg` is NOT re-accepted — the builder has not yet fixed the non-scalar extraction. | `24CODE-P61`'s own recommendation ("widen `G-CODEbg(b)` or add a sibling gate... a mutant restoring today's bare `splitlines()[-1]`") and this role's §4/§6 rule, same precedent as r77's widening of `G-CODEba`/`G-CODEbb`: a frozen gate may be widened when a later measurement exposes a fixture shape the original property statement never excluded. Next: builder fixes the extraction (locate the actual exception line, not assume it is always literally last), then this subtest's own mutant. |
 
 | 2026-10-15 | **Round 83: `24CODE-P61` closes.** `b79`'s fix (`a1e85cf35`, reverse-scan skipping diff-marker/continuation lines) re-verified GREEN against all four `G-CODEbg` subtests. One mutant added, `g-codebg-unittest-last-line-not-scanned.sh` (reverts to the bare `splitlines()[-1]` the fix replaced) — RED, GREEN before. `G-CODEbg` is DONE, including the widening. | The builder's own report (`REPORT-CODE-b79.md`) correctly named the mutant as reviewer work and declined to add it itself, per `gates/` discipline. |
+| 2026-10-15 | **Round 84: `24CODE-P62` item 1 — `G-CODEbc` WIDENED** (new subtest `TestGCodebc_NonEditArgumentsAndEditOpPathSurviveWindowingByteForByte`, `g_code_bc_bd_test.go`): proves a `list`/`run_check` call's arguments and an `edit` call's own `op`/`path` survive `windowTranscript` byte-for-byte; only `edit`'s `data` may shrink. Verified RED against the real, unfixed `windowTranscript` (`services/agent/loop.go`) — today's `toolCallArgsReference` has no tool-name branch, so EVERY older call's arguments (not only `edit`'s `data`) come back as the bare reference note. Pre-existing `G-CODEbc`/`G-CODEbd` subtests re-verified still PASS, no rot. **`24CODE-P62` item 2 — new gate `G-CODEbi`/D-27** (`g_code_bi_test.go`): a PASSING check's reply must carry real, non-empty diagnosis, not silence. The first draft was itself vacuous — see `G-CODEbi`'s own section above for the measured `guard.Spotlight("")`-is-never-empty trap and the `Unspotlight`-based fix — corrected before being recorded here. Verified RED against the real, unfixed `wrapperFor`. Neither widening/gate has a mutant yet (nothing built against either bar). `gofmt -l`/`go vet -tags "gate livegate"`/`go build ./...` all clean. | `ops/conductor/ADDENDUM.md`'s hand note at r83: "the next reviewer round gates P62 items 1 AND 2 ... in the SAME round." Item 3 (the live one-task gate) and `24CODE-P55` (this round's own separate obligation, `gates/code-eval/CONTRACT.md`) follow. |

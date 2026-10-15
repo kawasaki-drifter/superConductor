@@ -44,6 +44,24 @@
 // final request is far over the 4x-one-payload ceiling); G-CODEbd because nothing estimates or bounds
 // the outgoing request pre-send (the fake engine receives the oversized request and answers normally,
 // Turn returns no error at all).
+//
+// WIDENED round 84/r84 (`24CODE-P62` item 1, hand 2026-10-15 11:25, split and deferred at r83): the
+// built `windowTranscript` (`services/agent/loop.go`, b75's `9f91e87c6`) replaces an older exchange's
+// ENTIRE `ToolCall.Args` with `toolCallArgsReference` — every tool, not only `edit`'s own `data` —
+// which both (a) blanks `list`/`read`/`run_check`'s small, already-cheap arguments the model needs to
+// remember which file it last touched or which check it last ran (measured live, `24CODE-P62`'s own
+// 8-request probe: the model re-derived the task from a stale pre-edit `read` result because the
+// `edit` it had already issued was blanked into an unrelated sentence), and (b) replaces `edit`'s own
+// `op`/`path` along with `data`, though D-C13's own ruling text (quoted above, item 1) names only
+// `data` as the thing that shrinks — "ids and names stay, only payload bodies shrink." Per this role's
+// §4/§6 (widen rather than re-author when a second measurement shows the frozen bar was insufficient,
+// the r77/r82 precedent): one new subtest below, same helpers, no new lever. Verified RED against the
+// real, unfixed `windowTranscript` (see `REVIEW-CODE-r84.md` for the verbatim run): today's
+// `toolCallArgsReference` call in `windowTranscript` has no tool-name branch at all, so an older
+// `list`/`run_check` call's arguments come back as the literal reference-note JSON, not the original
+// bytes, and an older `edit` call's `op`/`path` are gone along with `data`. No mutant added this round
+// — nothing built yet against this widened bar, same precedent every other pre-fix amendment in this
+// file follows.
 package code
 
 import (
@@ -187,6 +205,210 @@ func TestGCodebc_ToolCallEchoWindowsOldPayloadsNotLinearGrowth(t *testing.T) {
 		t.Fatalf("G-CODEbc FAILED (D-C13/24CODE-P57): the final request is %d bytes, over the %d-byte "+
 			"ceiling (4x one payload) — %d rounds of a %d-byte edit have not been windowed at all. "+
 			"Sizes across all rounds: %v", last, ceiling, bcRounds, bcPayloadSize, got)
+	}
+}
+
+// =============================================================================
+// G-CODEbc widening (24CODE-P62 item 1) — windowing touches ONLY an older edit's own "data"; a
+// non-edit tool's arguments and an edit's own "op"/"path" survive byte-for-byte.
+// =============================================================================
+
+// ncListArgs/ncRunCheckArgs are small, ordinary, already-cheap arguments — exactly the shape D-C13's
+// own ruling text says windowing was never meant to touch ("edit op's echoed data", nothing else).
+// Each carries a distinctive marker so a mutated/blanked copy cannot be confused with a fresh one.
+const ncListArgs = `{"filter":"zz-nc-list-marker-8f2a91"}`
+const ncRunCheckArgs = `{"check_id":"python.syntax","script":"zz-nc-runcheck-marker-5d1e73.py"}`
+
+// ncEditPath names the three `edit` rounds' own paths — distinct from `bcEditPayload`'s round-marker
+// convention, used here to identify WHICH edit call a parsed arguments object belongs to once its
+// "data" has (correctly) been windowed away.
+var ncEditPath = [3]string{"nc-file-a.txt", "nc-file-b.txt", "nc-file-c.txt"}
+
+type ncEditOp struct {
+	Op   string `json:"op"`
+	Path string `json:"path"`
+	Data string `json:"data"`
+}
+type ncEditArgs struct {
+	Ops []ncEditOp `json:"ops"`
+}
+
+func TestGCodebc_NonEditArgumentsAndEditOpPathSurviveWindowingByteForByte(t *testing.T) {
+	reg, _, _ := awaxSeededFixture(t)
+
+	var mu sync.Mutex
+	var bodies [][]byte
+	call := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		bodies = append(bodies, raw)
+		n := call
+		call++
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+
+		var toolName, argsJSON string
+		switch n {
+		case 0:
+			toolName, argsJSON = "list", ncListArgs
+		case 1:
+			toolName, argsJSON = "run_check", ncRunCheckArgs
+		case 2, 3, 4:
+			editJSON, err := json.Marshal(ncEditArgs{Ops: []ncEditOp{{
+				Op: "create", Path: ncEditPath[n-2], Data: bcEditPayload(n, bcPayloadSize),
+			}}})
+			if err != nil {
+				t.Errorf("marshal edit args: %v", err)
+				return
+			}
+			toolName, argsJSON = "edit", string(editJSON)
+		default:
+			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"done"},"finish_reason":"stop"}]}`)
+			return
+		}
+
+		resp, err := json.Marshal(map[string]any{
+			"choices": []map[string]any{{
+				"message": map[string]any{
+					"content": "",
+					"tool_calls": []map[string]any{{
+						"id":       fmt.Sprintf("call_nc_%d", n),
+						"type":     "function",
+						"function": map[string]any{"name": toolName, "arguments": argsJSON},
+					}},
+				},
+				"finish_reason": "tool_calls",
+			}},
+		})
+		if err != nil {
+			t.Errorf("marshal response: %v", err)
+			return
+		}
+		_, _ = w.Write(resp)
+	}))
+	t.Cleanup(srv.Close)
+
+	model := codeApAqProvider(t, context.Background(), srv.URL, "gate-codebc-nc:fixture", reg)
+	loop, err := agent.NewLoop(model, reg, 8)
+	if err != nil {
+		t.Fatalf("agent.NewLoop: %v", err)
+	}
+
+	result, err := loop.Run(context.Background(), "list, check, then edit three files")
+	if err != nil {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: loop.Run: %v", err)
+	}
+	if result != "done" {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: want \"done\", got %q", result)
+	}
+
+	mu.Lock()
+	if len(bodies) == 0 {
+		mu.Unlock()
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: no requests captured")
+	}
+	last := bodies[len(bodies)-1]
+	mu.Unlock()
+
+	var wire struct {
+		Messages []struct {
+			Role      string `json:"role"`
+			ToolCalls []struct {
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(last, &wire); err != nil {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: final request is not valid JSON: %v (%s)", err, last)
+	}
+
+	var sawList, sawRunCheck, sawOldEdit, sawNewestEdit bool
+	for _, m := range wire.Messages {
+		for _, tc := range m.ToolCalls {
+			switch tc.Function.Name {
+			case "list":
+				sawList = true
+				if tc.Function.Arguments != ncListArgs {
+					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): the \"list\" call's arguments were "+
+						"altered by windowing even though D-C13's own ruling scopes windowing to an "+
+						"edit's own \"data\" field — want %q, got %q", ncListArgs, tc.Function.Arguments)
+				}
+			case "run_check":
+				sawRunCheck = true
+				if tc.Function.Arguments != ncRunCheckArgs {
+					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): the \"run_check\" call's arguments "+
+						"were altered by windowing even though D-C13's own ruling scopes windowing to "+
+						"an edit's own \"data\" field — want %q, got %q", ncRunCheckArgs, tc.Function.Arguments)
+				}
+			case "edit":
+				var parsed ncEditArgs
+				if err := json.Unmarshal([]byte(tc.Function.Arguments), &parsed); err != nil {
+					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): an \"edit\" call's arguments are not "+
+						"valid JSON after windowing (op/path must survive even once data is windowed): "+
+						"%v (%q)", err, tc.Function.Arguments)
+					continue
+				}
+				if len(parsed.Ops) != 1 {
+					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): an \"edit\" call's windowed "+
+						"arguments carry %d ops, want 1 — the \"ops\" array shape itself must survive, "+
+						"only \"data\" may shrink: %q", len(parsed.Ops), tc.Function.Arguments)
+					continue
+				}
+				op := parsed.Ops[0]
+				if op.Op != "create" {
+					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): windowing changed an edit op's own "+
+						"\"op\" field from %q to %q — D-C13's ruling names only \"data\" as shrinking "+
+						"(\"ids and names stay, only payload bodies shrink\")", "create", op.Op)
+				}
+				switch op.Path {
+				case ncEditPath[2]: // the newest edit — carried whole, data untouched
+					sawNewestEdit = true
+					want := bcEditPayload(4, bcPayloadSize)
+					if op.Data != want {
+						t.Errorf("G-CODEbc widening INCONCLUSIVE: the MOST RECENT edit exchange's own "+
+							"data was altered — this subtest only tests OLDER exchanges' survival; "+
+							"got %d bytes, want the full %d-byte payload", len(op.Data), len(want))
+					}
+				case ncEditPath[0]: // the oldest edit — op/path intact, data must have been windowed
+					sawOldEdit = true
+					if op.Path != ncEditPath[0] {
+						t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): windowing changed an older "+
+							"edit's own \"path\" from %q to %q — D-C13's ruling names only \"data\" as "+
+							"shrinking", ncEditPath[0], op.Path)
+					}
+					if len(op.Data) >= bcPayloadSize/2 {
+						t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): the OLDEST edit exchange's "+
+							"\"data\" is still %d bytes (full payload %d) — windowing is not shrinking "+
+							"an old edit's own data at all, only the surrounding op/path", len(op.Data), bcPayloadSize)
+					}
+				default:
+					t.Errorf("G-CODEbc FAILED (24CODE-P62 item 1): windowing changed an edit's own "+
+						"\"path\" to an unrecognized value %q — D-C13's ruling names only \"data\" as "+
+						"shrinking, \"path\" must survive verbatim", op.Path)
+				}
+			}
+		}
+	}
+	if !sawList {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: no \"list\" tool call found in the final request's " +
+			"message history at all")
+	}
+	if !sawRunCheck {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: no \"run_check\" tool call found in the final " +
+			"request's message history at all")
+	}
+	if !sawOldEdit {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: the oldest edit call's own path %q never appeared "+
+			"in the final request — cannot assess whether op/path survived windowing", ncEditPath[0])
+	}
+	if !sawNewestEdit {
+		t.Fatalf("G-CODEbc widening INCONCLUSIVE: the newest edit call's own path %q never appeared "+
+			"in the final request", ncEditPath[2])
 	}
 }
 

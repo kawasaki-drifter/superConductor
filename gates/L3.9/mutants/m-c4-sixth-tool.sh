@@ -23,7 +23,8 @@ if [ ! -f "${target}" ]; then
     exit 1
 fi
 
-if [ "$(grep -c '{"run_check", "run one of three checks -- \\"python.syntax\\", \\"python.unittest\\", \\"python.run\\" -- inside the jail against a file already in the mirror. \\"script\\" is a mirror-relative PATH to that file (not inline source code, not an absolute path). Worked example: {\\"check_id\\": \\"python.unittest\\", \\"script\\": \\"test_calc.py\\"}", runCheckHandler(runner, m, lim, emit)},' "${target}")" != "1" ]; then
+anchor='	{"run_check", "run one of three checks -- \"python.syntax\", \"python.unittest\", \"python.run\" -- inside the jail against a file already in the mirror. \"script\" is a mirror-relative PATH to that file (not inline source code, not an absolute path). Worked example: {\"check_id\": \"python.unittest\", \"script\": \"test_calc.py\"}", runCheckHandler(runner, m, lim, emit)},'
+if [ "$(grep -cF "${anchor}" "${target}")" != "1" ]; then
     echo "m-c4-sixth-tool: the run_check registration line is not where this mutant expects it —" >&2
     echo "  it has ROTTED against the source it targets; re-author it" >&2
     exit 1

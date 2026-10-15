@@ -235,7 +235,8 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 			return nil, fmt.Errorf("codeagent: edit: %w", err)
 		}
 		// All-or-nothing: refuse the WHOLE call before applying anything if any create/modify op's
-		// raw "data" key is absent (D-19, D-C10, 24CODE-P48) — never conflate absent with "".
+		// raw "data" key is absent, OR present with a non-string JSON value such as `null` (D-19,
+		// D-C10, 24CODE-P48, 24CODE-P51) — never conflate absent/null/non-string with "".
 		for i, op := range a.Ops {
 			if op.Op != OpCreate && op.Op != OpModify {
 				continue
@@ -243,8 +244,16 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 			if i >= len(raw.Ops) {
 				continue
 			}
-			if _, present := raw.Ops[i]["data"]; !present {
+			rawData, present := raw.Ops[i]["data"]
+			if !present {
 				return nil, fmt.Errorf("codeagent: edit(%q): op %q requires a \"data\" key, none was present", op.Path, op.Op)
+			}
+			var decoded any
+			if err := json.Unmarshal(rawData, &decoded); err != nil {
+				return nil, fmt.Errorf("codeagent: edit(%q): op %q \"data\" is not valid JSON: %w", op.Path, op.Op, err)
+			}
+			if _, isString := decoded.(string); !isString {
+				return nil, fmt.Errorf("codeagent: edit(%q): op %q \"data\" must be a JSON string, not %s", op.Path, op.Op, string(rawData))
 			}
 		}
 		applied := 0

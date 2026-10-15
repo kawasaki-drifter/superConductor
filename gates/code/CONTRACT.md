@@ -2866,12 +2866,126 @@ builder's fix lands and both gates are re-verified GREEN.
   `G-CODEaz` task (a one-`modify`-op edit, no `run_check` call) does not exercise this unit at all, so
   acceptance here is schema/effect-only unless a future round adds a live task that calls `run_check` —
   named, not gated, consistent with `24CODE-P54`'s row being the place end-to-end convergence is tracked.
-- **The sanitized-Notice question (`D-C14`, `DECISIONS-PENDING.md`)** — until that is ruled, a model that
-  guesses the right path but writes code the jail cannot run still gets today's one generic `Errored`
-  message; `G-CODEbf` only closes the "wrong path" half of `24CODE-P58`, not the "wrong code" half.
+- **The sanitized-Notice question** — RULED `D-C14` (2026-10-15 08:40) and gated below as `D-25`/
+  `G-CODEbg`, this same round: until the builder's fix lands, a model that guesses the right path but
+  writes code the jail cannot run still gets today's one generic `Errored` message; `G-CODEbf` only
+  ever closed the "wrong path" half of `24CODE-P58`, not the "wrong code" half.
 - **The worked-example's exact wording** — `G-CODEbe` pins the literal keys `"check_id"`/`"script"`
   appearing together and the three check-id strings appearing somewhere in the description; it does not
   pin example VALUES (e.g. which check id the worked example uses), the builder's own free choice.
+
+---
+
+## Amendment (round 80/r80) — `D-C14`'s ruling (`24CODE-P58` item 3) on the sanitized diagnosis
+
+*Written against the CURRENT, unfixed `services/sandbox/sandbox.go`/`services/codeagent/check.go` —
+every non-OK, non-timeout/OOM/denied outcome collapses `Result.Notice` to the single hardcoded
+sentence `"the generated code raised an error and produced no result"` (`sandbox.go:405`), regardless
+of what actually raised or why. D-24's own text (above) left item 3 UNGATED at r79: surfacing
+`cappedWriter`'s swallowed stderr would contradict `docs/01-ARCHITECTURE.md` §8's frozen "never a raw
+traceback" invariant, and this role may not relax a `docs/` invariant on its own read of a HIGH
+finding's prose. `D-C14` (`ops/conductor/DECISIONS-LOG.md`, operator's session hand, 2026-10-15
+08:40, delegated) resolves it: RULE, option 1 — sanitize, never surface raw. `docs/01` §8 stands
+exactly as written; the fix is a DIAGNOSIS the wrapper itself produces and reports on the stdout
+side, never a read-back of stderr.*
+
+### D-25 — the sanitized check diagnosis (`D-C14`'s own ruling, `24CODE-P58` item 3)
+
+**Numbering note:** the next number this file has not yet claimed, per the same "collision blocks
+nothing" precedent `D-17`/`D-18` already recorded (the ruling text itself does not claim a `D-`
+number — it is filed under its decision id, `D-C14` — so there is no collision to reconcile here,
+unlike `D-17`/`D-18`'s).
+
+D-C14's ruling, restated as the frozen property: `wrapperFor`'s own generated Python (`services/
+codeagent/check.go`) must catch its own uncaught exception — the interpreter's own uncaught-exception
+path must never be the thing that writes stderr; the wrapper owns the last `except` — and report, on
+stdout-side JSON (never read back from `cappedWriter`'s stderr capture, which stays "NEVER surfaced"
+verbatim, satisfying `docs/01` §8 unchanged because the diagnosis is produced by the wrapper, not
+read from stderr):
+
+1. the exception TYPE and its top-level message, ONE LINE, no frames, no file paths, no source
+   lines (a line NUMBER within the checked file is allowed; a path is not) — e.g.
+   `AssertionError: 5 != -1`, `ImportError: No module named 'calc'`;
+2. for `python.unittest`, the counts `ran N, failures F, errors E` plus the first failure's test
+   name and its one-line assertion message;
+3. a `truncated` marker when the one line exceeds a named cap — **this amendment picks 512 bytes**,
+   the ruling's own suggested value, since the ruling left the exact number to the reviewer.
+
+**Property (G-CODEbg) — all three, observed at the one channel the model actually reads.** Driven
+directly against a REAL `codeagent.RegisterTools` registry wired to a REAL jail (`sandbox.NewRunner()`
+— real `sandbox-exec`+`python3`, the same construction `gates/L1.2`'s own live test uses, never a
+fake/counting stand-in): `reg.Invoke(ctx, "run_check", ...)`'s returned JSON reply (the `runCheckResult`
+wire shape `runCheckHandler` marshals) must, for a script that raises an uncaught exception, contain
+the exception's type and message and must NOT contain the literal word `"Traceback"`, a Python frame
+line (`` File "..." ``), or the mirror's own absolute filesystem path; for a `python.unittest` module
+with one passing and one failing test, the reply must additionally carry the run counts and the first
+failure's test name and message; for a message longer than 512 bytes, the reply must carry a
+`"truncated"` marker and must NOT carry the message whole. This gate deliberately checks the
+COMBINED `notice`+`stdout` wire fields (concatenated), never one specific internal Go field inside
+`sandbox.Result` or `codeagent`'s plumbing — which of those the fix's diagnosis lands in is the
+builder's own choice, not this CONTRACT's to prescribe; the model reads the wire reply, not the Go
+struct.
+
+A REAL jail is required (`//go:build gate && livegate`, deferred by `--apply-all`, certified on the
+box by `--apply-live` — `gates/L1.2`'s own precedent for exactly this reason) because the property
+under test is what the INTERPRETER's own uncaught exception produces; a hand-faked traceback string
+would not prove the wrapper's `except` actually intercepts a genuine one.
+
+New file `gates/code/g_code_bg_test.go`, reusing `agent.NewToolRegistry`/`codeagent.NewWorkspace`/
+`NewMirror`/`NewChangeSet`/`RegisterTools`/`sandbox.NewRunner` unchanged — no new Go symbol in any
+OTHER file, no new lever on anything this package does not already expose.
+
+Expected RED at authoring, verified directly against the current, unfixed tree:
+
+```
+CGO_ENABLED=1 go test -tags "gate livegate" -count=1 -run \
+  'TestGCodebg_SanitizedTypeAndMessageNoFrames|TestGCodebg_UnittestCountsAndFirstFailure|TestGCodebg_LongMessageTruncated' \
+  -v ./gates/code/...
+
+--- FAIL: TestGCodebg_SanitizedTypeAndMessageNoFrames
+    reply does not name the exception TYPE ("ValueError") at all -- today's one-size-fits-all
+    sentence carries no diagnosis. Reply: "the generated code raised an error and produced no
+    result\n..."
+--- FAIL: TestGCodebg_UnittestCountsAndFirstFailure
+    reply does not carry the run counts ("ran N, failures F, errors E" ...) in that relative order.
+--- FAIL: TestGCodebg_LongMessageTruncated
+    the over-cap message was cut (good) but the reply carries no "truncated" marker.
+FAIL
+```
+
+— the correct starting RED (`gates/README.md`): all three fail because today's `sandbox.go` collapses
+every raise to the same hardcoded sentence, never because of a compile failure (no signature drift;
+every symbol used already exists). `CGO_ENABLED=1 go vet -tags "gate livegate" ./gates/code/...`
+clean. Confirmed no rot: the full `-tags "gate livegate"` suite shows exactly these three new failures,
+every pre-existing subtest (including the live `G-CODEaz` model task) unchanged — see
+`REVIEW-CODE-r80.md` for the verbatim run.
+
+No mutants written this round — nothing built yet to mutate (D-25's fix does not exist), same
+precedent every other pre-build amendment in this file follows. Acceptance-round work, including
+mutants, once the builder's `wrapperFor`/`RunCheck` fix lands and `G-CODEbg` is re-verified GREEN.
+
+### What G-CODEbg cannot see
+
+- **The exact wording of the diagnosis** — `G-CODEbg` pins CONTENT (type, message, counts, test
+  name, truncation marker), substring-matched, never one exact sentence; the builder's own prose
+  around those facts is free, the same bar `G-CODEbe`'s content-presence helpers already use.
+- **A `python.syntax` check's own raise shape** — `py_compile.compile(..., doraise=True)` raises a
+  `SyntaxError` carrying its OWN file-path-bearing message by construction (`doraise`'s own
+  documented behavior quotes the file); this amendment's subtests use `python.run`/`python.unittest`
+  only. Whether the fix's sanitizer also strips `python.syntax`'s own embedded path, or whether that
+  path is the allowed "line number within the checked file" (not a full filesystem path) D-C14's
+  ruling names as acceptable, is a hole this amendment does not probe — named, not assumed clean.
+- **Which exact cap value ships** — 512 bytes is this amendment's own pick, per the ruling's
+  suggestion; a builder that frames the diagnosis differently (e.g. truncates the WHOLE reply rather
+  than just the message line) still passes this gate as long as the three content facts and the
+  truncation marker survive, which may be looser than the ruling's intent — named as a judgment call.
+- **`docs/01` §8's own stderr invariant holding at the SOURCE** — this gate observes the WIRE reply
+  only; it does not independently assert `cappedWriter`'s stderr buffer is never read by the fix (that
+  would require a white-box check inside `services/sandbox`, a different unit's own surface). A fix
+  that happens to read stderr internally but never lets ANY of its bytes escape the sanitizer would
+  still pass this gate and arguably still honor the invariant in spirit; a fix that patches the
+  sanitizer FROM stderr (rather than the wrapper's own stdout-side self-report, as D-C14 specifies)
+  would also pass this gate without being caught as the wrong mechanism — named as a hole, not closed.
 
 ---
 

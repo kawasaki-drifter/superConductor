@@ -1,3 +1,5 @@
+> **APPLIED 2026-10-15 12:2x BST — operator word in chat 12:17 ("Sort … for me please"); landed by the operator's session hand** (docs/00 §6 row; docs/07 rev 5).
+
 # Prepared docs/00 §6 decision row — a template SHAPES a report and never SOURCES it (24REPORT-P2)
 
 Operator's to apply (ADDENDUM §2 reserved set). Written by the operator's session hand from his chat words of

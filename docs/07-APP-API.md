@@ -110,6 +110,9 @@ against the real symbol.
 
 **`POST /v1/ask`** — the ANSWER verb (L5.2).
 - Request: `{ "question": string, "voice"?: bool }`.
+- `documents` — optional, `[]string` of library `doc_id`s (as `GET /v1/library` serves them). When present, the
+  retrieval funnel's candidate set is restricted to passages of those documents BEFORE fusion (`24REPORT-P1`). An
+  unknown id is a 4xx naming it; the scope is never silently widened. Absent or empty = the whole corpus.
 - Pipeline the handler wires (all frozen): retrieve → **`funnel.FuseRRF(lists…)` then `funnel.Trim`** to
   the keep-3–5 candidate set → **`router.Serve(ctx, "reason", class)`** to get the verified model
   session → model produces proposed claims → **`agent.AssembleAnswer(id, t, model, tier, promptText,
@@ -129,12 +132,23 @@ against the real symbol.
 
 **`POST /v1/report`** — the REPORT verb.
 - Request: `{ "request": string }` (the report to draft).
+- `documents` — optional, as on `/v1/ask` (`24REPORT-P1`).
+- `template` — optional, `{ "name": string, "text": string }`: an attached document's extracted text, supplied by
+  the app (the daemon opens no files). `docs/00` §6 2026-10-15: a template SHAPES and never SOURCES — it yields an
+  ordered outline (headings + what belongs under each) and nothing else from it reaches a section's generation;
+  its text is never a retrieval candidate, never citable, never in the known set; instruction-shaped content in
+  it has no effect (`24REPORT-P2`).
 - Pipeline: same retrieval + serve, then **`agent.AssembleReport(id, t, model, tier, promptText, lines,
   known)`**.
 - Response: **streamed** (same SSE pattern and terminal-envelope rule as `/v1/ask`). The terminal
   `result` event carries the **`Report` envelope**: `kind: "report"`, `lines[]` where each line is
   **either cited or the literal `UNKNOWN`** — never its drafted text uncited, never dropped (`docs/00`
   §2, the confabulated-report failure).
+- `sections[]` — when a template or default outline was used (`24REPORT-P3`): `{ "heading": string, "lines": [...] }`
+  with the same per-line rule as `lines[]` (cited or the literal `UNKNOWN`); a section whose retrieval admitted
+  nothing carries exactly one `UNKNOWN` line. Each citation additionally carries `doc_id`.
+- `template` — `{ "name": string, "sha256": string }` when one was applied; absent otherwise. The text is never
+  re-served.
 
 **`POST /v1/compute`** — the COMPUTE verb (the escape hatch). **DECIDED — full substance in scope.**
 - Request: `{ "question": string }`.
@@ -288,6 +302,14 @@ builder builds each — the method's order is unchanged.
 
 ## 8. Change log
 
+- *(rev 5 — 2026-10-15, operator word in chat, 12:17: "Sort `prepared-diffs/REPORT-docs00-template-shapes-never-sources.md`
+  (the §6 row) and `REPORT-docs07-scoped-and-templated-report.md` for me please")* Applies
+  `prepared-diffs/REPORT-docs07-scoped-and-templated-report.md` as written (24REPORT-P1/P2/P3; decision row
+  `docs/00` §6 2026-10-15 applied the same minute). All additive, optional: `documents: [doc_id…]` on `/v1/ask` and
+  `/v1/report` (scope before fusion; unknown id → 4xx; absent = whole corpus); `template: {name, text}` on
+  `/v1/report` — a template SHAPES and never SOURCES; `Report` envelope gains `sections[]` (per heading, cited-or-
+  `UNKNOWN` per line, `doc_id` on each citation) and `template: {name, sha256}`. Not ruled: cross-document
+  inference, unchanged (refused). No code changed by this revision.
 - *(rev 4 — 2026-10-14, operator word in chat, 20:41: "Sort the docs/07 diff please")* Applies
   `prepared-diffs/D-40-docs07-downgrade-reason-presence-reframe.md` as written (D-40, ruled 2026-10-14, option A;
   ordered by D-39 bind 3). §4's `downgrade_reason` (string, closed set `frame`/`projection`/`adjunct`, rev 3) is

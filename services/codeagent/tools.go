@@ -104,7 +104,7 @@ func RegisterTools(reg *agent.ToolRegistry, ws Workspace, m *Mirror, cs *ChangeS
 		{"list", "list every file path in the workspace mirror", listHandler(m, emit)},
 		{"read", "read a file's contents, spotlighted as untrusted data", readHandler(m, emit)},
 		{"search", "search for a literal substring across the mirror", searchHandler(m, emit)},
-		{"edit", "apply create/modify/delete operations to the mirror", editHandler(m, cs, emit)},
+		{"edit", "apply create/modify/delete operations to the mirror; each create/modify op's \"data\" key must carry the file's complete new content (not a diff/patch fragment)", editHandler(m, cs, emit)},
 		{"run_check", "run a closed-enum check (e.g. python.run) inside the jail", runCheckHandler(runner, m, lim, emit)},
 	}
 	for _, r := range regs {
@@ -246,7 +246,7 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 			}
 			rawData, present := raw.Ops[i]["data"]
 			if !present {
-				return nil, fmt.Errorf("codeagent: edit(%q): op %q requires a \"data\" key, none was present", op.Path, op.Op)
+				return nil, fmt.Errorf("codeagent: edit(%q): op %q requires a \"data\" key containing the file's complete new content, none was present", op.Path, op.Op)
 			}
 			var decoded any
 			if err := json.Unmarshal(rawData, &decoded); err != nil {
@@ -265,7 +265,7 @@ func editHandler(m *Mirror, cs *ChangeSet, emit func(ToolEvent)) agent.ToolHandl
 			case OpDelete:
 				effectErr = m.Remove(op.Path)
 			default:
-				effectErr = fmt.Errorf("codeagent: edit: unknown op %q", op.Op)
+				effectErr = fmt.Errorf("codeagent: edit: unknown op %q, valid ops are \"create\", \"modify\", \"delete\"", op.Op)
 			}
 			if effectErr != nil {
 				emit(ToolEvent{Tool: "edit", Path: op.Path, Outcome: effectErr.Error()})

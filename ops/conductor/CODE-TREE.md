@@ -281,6 +281,8 @@ for the repair and re-sweep. Loop relaunched.
 
 **2026-10-15 17:40 (hand) — RUN-4 STARTED from 15c798447.** Citations census re-run clean (461 cited / 456 resolving / 0 violations — the 17:36 run had raced the P66 row write and reported 1). Selfcheck 8/8. `EVAL-RUN: STARTED run=20261015T164019Z-39801`, gpt-oss:20b loaded 100% GPU. Loop relaunched with the RUN-4 rails in ADDENDUM §0 (reviewer: D-C15 + P62 item 3 live gate first, then P66, P65, P63). The hand ends the run, writes `SUMMARY-run-4.md`, then integration D-C12.
 
+**2026-10-15 19:30 (hand) — RUN-4 ENDED (87 min): gpt-oss:20b 32/40, gemma4:26b 35/40, 31b-it-qat never served.** `run-4.txt` committed unread, then `SUMMARY-run-4.md`. The 31b failure reproduced by hand on a clean clone: §2.3 refuses because Ollama ≥ 0.40 manifests wrap the registry manifest as a `manifest.v2+json` layer and report THAT digest, while the appliance hashes the manifest file — filed `24CODE-P67` HIGH for the main tree (gpt-oss-safeguard:20b, pulled Oct 13, has the same shape). Next: halt the loop at a reviewer/builder arc, integration D-C12.
+
 Refused by the permission system and NOT done: raising the Bash tool timeout in this tree's
 `.claude/settings.local.json` (classified as self-modification). It turned out not to be needed.
 

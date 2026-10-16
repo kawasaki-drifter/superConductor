@@ -14,29 +14,33 @@
 # the mutated line cannot see either way, so one fix repairs both and one reversion breaks both; this
 # mutant exists to certify (h)'s own fixture independently of (g)'s rather than assume the shared mutation
 # covers it.
+#
+# RE-ANCHORED (amendment #6, 24GROUND-P66) -- identical re-point as G-ABSCAP-g's own mutant file: the old
+# target `if claimHasSelfReference {` no longer exists (amendment #6 replaced it with
+# `impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference)`); the re-anchor mutates that call
+# site's second argument instead, same intent, confirmed not to touch (n)-(q) (see G-ABSCAP-g's own file
+# for the full reasoning, not repeated here).
 set -eu
 f=cmd/scd/attribute.go
 
-n="$(grep -c 'if claimHasSelfReference {' "${f}")"
+n="$(grep -c 'if impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference) {' "${f}")"
 if [ "${n}" -ne 1 ]; then
-    echo "g-abscap-h-revert-impersonal-clause-scope: expected exactly one impersonal-branch guard line in" >&2
+    echo "g-abscap-h-revert-impersonal-clause-scope: expected exactly one impersonal-branch call site in" >&2
     echo "                                            ${f}; found ${n}. assertsAbsence has been reshaped" >&2
     echo "                                            -- re-author this mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/if claimHasSelfReference \{/if clauseHasSelfReference(clause) {/' "${f}"
+perl -0pi -e 's/if impersonalClauseAssertsSelfSilence\(clause, claimHasSelfReference\) \{/if impersonalClauseAssertsSelfSilence(clause, clauseHasSelfReference(clause)) {/' "${f}"
 
-if grep -qF 'if claimHasSelfReference {' "${f}"; then
-    echo "g-abscap-h-revert-impersonal-clause-scope: the claim-wide guard survived -- mutation did not" >&2
+if grep -qF 'if impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference) {' "${f}"; then
+    echo "g-abscap-h-revert-impersonal-clause-scope: the claim-wide argument survived -- mutation did not" >&2
     echo "                                            apply" >&2
     exit 1
 fi
-if [ "$(grep -c 'if clauseHasSelfReference(clause) {' "${f}")" -lt 2 ]; then
-    echo "g-abscap-h-revert-impersonal-clause-scope: expected a second clause-scoped guard line (the" >&2
-    echo "                                            active-transitive branch's own, unchanged, plus" >&2
-    echo "                                            this mutation's) -- mutation did not apply as" >&2
-    echo "                                            expected." >&2
+if ! grep -qF 'if impersonalClauseAssertsSelfSilence(clause, clauseHasSelfReference(clause)) {' "${f}"; then
+    echo "g-abscap-h-revert-impersonal-clause-scope: no clause-scoped call site found -- mutation did not" >&2
+    echo "                                            apply as expected." >&2
     exit 1
 fi
 exit 0

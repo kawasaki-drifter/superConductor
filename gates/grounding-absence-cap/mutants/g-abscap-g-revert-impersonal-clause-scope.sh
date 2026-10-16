@@ -13,29 +13,41 @@
 # product-code target with gates/grounding-absence-scope's own G-ABSSCO-g mutant and with this unit's own
 # sibling G-ABSCAP-h mutant -- one function, one fix, certified from three independent fixture angles, same
 # precedent as amendment #1's G-ABSCAP-f/G-ABSSCO-f pair sharing a target across sibling units.
+#
+# RE-ANCHORED (amendment #6, 24GROUND-P66, same discipline amendment #4's G-ABSCAP-j re-point used): the
+# ORIGINAL mutant targeted `if claimHasSelfReference {`, the impersonal branch's own call-site guard
+# before this amendment. Amendment #6's fix replaced that guard with
+# `impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference)` so the referent-aware branch (n)-(q)
+# could be inserted -- the literal line is gone (measured: `grep -c 'if claimHasSelfReference {'` is now
+# 0), so the mutant stopped applying. The INTENT is unchanged -- revert the claim-wide self-reference
+# lookup back down to a clause-scoped one -- so the re-anchor targets the new call site's SECOND ARGUMENT
+# instead of the old inline guard: passing `clauseHasSelfReference(clause)` (this clause alone) rather than
+# the pre-computed `claimHasSelfReference` (every clause, OR-ed) reproduces the identical defect for (g)/
+# (h)/(i), whose own fixtures have an EMPTY governed object (nothing follows the absence verb within the
+# clause, so `impersonalClauseAssertsSelfSilence` falls through to its second argument unconditionally) --
+# confirmed this does NOT touch (n)-(q), whose governed object is non-empty and whose return path never
+# reads this argument at all.
 set -eu
 f=cmd/scd/attribute.go
 
-n="$(grep -c 'if claimHasSelfReference {' "${f}")"
+n="$(grep -c 'if impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference) {' "${f}")"
 if [ "${n}" -ne 1 ]; then
-    echo "g-abscap-g-revert-impersonal-clause-scope: expected exactly one impersonal-branch guard line in" >&2
+    echo "g-abscap-g-revert-impersonal-clause-scope: expected exactly one impersonal-branch call site in" >&2
     echo "                                            ${f}; found ${n}. assertsAbsence has been reshaped" >&2
     echo "                                            -- re-author this mutant." >&2
     exit 1
 fi
 
-perl -0pi -e 's/if claimHasSelfReference \{/if clauseHasSelfReference(clause) {/' "${f}"
+perl -0pi -e 's/if impersonalClauseAssertsSelfSilence\(clause, claimHasSelfReference\) \{/if impersonalClauseAssertsSelfSilence(clause, clauseHasSelfReference(clause)) {/' "${f}"
 
-if grep -qF 'if claimHasSelfReference {' "${f}"; then
-    echo "g-abscap-g-revert-impersonal-clause-scope: the claim-wide guard survived -- mutation did not" >&2
+if grep -qF 'if impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference) {' "${f}"; then
+    echo "g-abscap-g-revert-impersonal-clause-scope: the claim-wide argument survived -- mutation did not" >&2
     echo "                                            apply" >&2
     exit 1
 fi
-if [ "$(grep -c 'if clauseHasSelfReference(clause) {' "${f}")" -lt 2 ]; then
-    echo "g-abscap-g-revert-impersonal-clause-scope: expected a second clause-scoped guard line (the" >&2
-    echo "                                            active-transitive branch's own, unchanged, plus" >&2
-    echo "                                            this mutation's) -- mutation did not apply as" >&2
-    echo "                                            expected." >&2
+if ! grep -qF 'if impersonalClauseAssertsSelfSilence(clause, clauseHasSelfReference(clause)) {' "${f}"; then
+    echo "g-abscap-g-revert-impersonal-clause-scope: no clause-scoped call site found -- mutation did not" >&2
+    echo "                                            apply as expected." >&2
     exit 1
 fi
 exit 0

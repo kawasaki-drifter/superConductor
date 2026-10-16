@@ -251,6 +251,39 @@ var threadFuseChunk = knowledge.Chunk{
 	InjectionTag: "",
 }
 
+// reportSectionAlphaChunkID/-Text and reportSectionBetaChunkID/-Text are `gates/report-section`'s own
+// two per-heading fixture chunks (`24REPORT-P3`, CONTRACT.md §3/§4). Neither is a member of
+// `fixtureCorpus` — each is reachable through `e.retrieve` ONLY under its own trigger term
+// ("reportsectionalpha"/"reportsectionbeta"), the `threadFuseChunk`/"harrow" idiom immediately above
+// exactly, so a genuinely per-heading retrieval loop is the only way either chunk ever reaches a
+// drafting turn's context: a single whole-report retrieval over `fixtureCorpus` alone can never see
+// them, and seeing one can never make the other appear too (RSC-1's own cross-contamination check).
+// Each claim's Text is byte-identical to its own chunk's Text (the `composeBaseClaimText`/
+// `fixture-known-1` idiom exactly), removing any lexical-veto ambiguity from a property this unit's
+// gate needs unconditionally true once the mechanism exists.
+const (
+	reportSectionAlphaChunkID = "report-section-alpha-1"
+	reportSectionAlphaText    = "REPORTSECTIONALPHA-8821: the appliance's Alpha-section fact, distinct from Beta's."
+	reportSectionBetaChunkID  = "report-section-beta-1"
+	reportSectionBetaText     = "REPORTSECTIONBETA-5533: the appliance's Beta-section fact, distinct from Alpha's."
+)
+
+var reportSectionAlphaChunk = knowledge.Chunk{
+	ID:           reportSectionAlphaChunkID,
+	DocID:        "fixture-doc-8",
+	Text:         reportSectionAlphaText,
+	Provenance:   "fixture-corpus",
+	InjectionTag: "",
+}
+
+var reportSectionBetaChunk = knowledge.Chunk{
+	ID:           reportSectionBetaChunkID,
+	DocID:        "fixture-doc-9",
+	Text:         reportSectionBetaText,
+	Provenance:   "fixture-corpus",
+	InjectionTag: "",
+}
+
 // scriptedModel is the deterministic agent.Model docs/08 §3 specifies: Turn returns a fixed Step for
 // any transcript. It proposes two MEASURED claims — one citing the corpus-KNOWN id (must survive
 // grounding as measured) and one citing a corpus-ABSENT id (must be downgraded to ungrounded by the
@@ -454,6 +487,22 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 		}
 	}
 
+	// G-RSC (24REPORT-P3, gates/report-section/CONTRACT.md §3, RSC-2): recognised by its own topic,
+	// "reportsectionempty" — this unit's own fixture probe for "a section whose retrieval/draft admits
+	// nothing must carry exactly one UNKNOWN line." Returns a genuinely EMPTY claim set, BEFORE the
+	// unconditional base claims below are ever constructed: those are proposed on every ordinary Turn
+	// call regardless of topic, so reaching them even once would always ground a citation and defeat
+	// the empty-section fixture. `draftOrRefuseEmptyDraft` (cmd/scd/verbs.go, A4) is what turns two real
+	// zero-claim attempts into the refusal claim `AssembleReport` then replaces with the literal Unknown
+	// sentinel (services/agent/report.go) — this branch supplies the zero, not the sentinel.
+	if gateAskedAbout(msgs, "reportsectionempty") {
+		b, err := json.Marshal(modelOutput{})
+		if err != nil {
+			return agent.Step{}, err
+		}
+		return agent.Step{Final: string(b)}, nil
+	}
+
 	out := modelOutput{Claims: []proposedClaim{
 		{
 			Text:      composeBaseClaimText,
@@ -496,6 +545,26 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 		out.Claims = append(out.Claims, proposedClaim{
 			Text:      templateJackLeakClaimText,
 			Citations: nil,
+			Class:     "measured",
+		})
+	}
+	// G-RSC (24REPORT-P3, gates/report-section/CONTRACT.md §3, RSC-1): fired only when THIS turn's own
+	// "Question: " text carries "reportsectionalpha" — the per-section query a correct per-heading
+	// composition loop builds from that heading's own name/description, never from the whole report's
+	// bare request. See reportSectionAlphaChunk's own doc comment for why this and the sibling branch
+	// below cannot both fire from one shared, un-sectioned retrieval+draft call.
+	if gateAskedAbout(msgs, "reportsectionalpha") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      reportSectionAlphaText,
+			Citations: []string{reportSectionAlphaChunkID},
+			Class:     "measured",
+		})
+	}
+	// G-RSC, RSC-1's other heading — the sibling of the branch immediately above.
+	if gateAskedAbout(msgs, "reportsectionbeta") {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      reportSectionBetaText,
+			Citations: []string{reportSectionBetaChunkID},
 			Class:     "measured",
 		})
 	}
@@ -1201,10 +1270,19 @@ func (s *server) wireVerbs() {
 	// "harrow", independent of T9's own "scalecheck seed" superset above. Combined into one map for
 	// chunksByID below (a plain lookup table — harmless that it also knows a chunk no turn ever cites).
 	threadFuseSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), threadFuseChunk)
-	allSupersets := append(append([]knowledge.Chunk{}, threadScaleSuperset...), threadFuseChunk)
+	// `gates/report-section`'s own two supersets (24REPORT-P3, CONTRACT §3) — `reportSectionAlphaChunk`/
+	// `reportSectionBetaChunk` reachable ONLY under their own trigger term, independent of T9/T10's
+	// supersets above, same reason (RSC-1's cross-contamination check needs each chunk unreachable by
+	// the OTHER heading's query).
+	reportSectionAlphaSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), reportSectionAlphaChunk)
+	reportSectionBetaSuperset := append(append([]knowledge.Chunk{}, fixtureCorpus...), reportSectionBetaChunk)
+	allSupersets := append(append(append(append([]knowledge.Chunk{}, threadScaleSuperset...), threadFuseChunk),
+		reportSectionAlphaChunk), reportSectionBetaChunk)
 	plainRetrieve := fixtureRetrieve(fixtureCorpus)
 	scaleSeededRetrieve := fixtureRetrieve(threadScaleSuperset)
 	fuseSeededRetrieve := fixtureRetrieve(threadFuseSuperset)
+	alphaSeededRetrieve := fixtureRetrieve(reportSectionAlphaSuperset)
+	betaSeededRetrieve := fixtureRetrieve(reportSectionBetaSuperset)
 	s.verbs = &verbEngine{
 		corpus: fixtureCorpus,
 		retrieve: func(query string, k int) []knowledge.Chunk { // 24RET-P1: query-aware over the fixture (same seam as prod)
@@ -1223,6 +1301,15 @@ func (s *server) wireVerbs() {
 				// true for a bare question that names it directly (turn 1) AND for a follow-up query
 				// fused with a thread's prior-turn text that named it (turn 2, only if the fix fuses).
 				return fuseSeededRetrieve(query, k)
+			case strings.Contains(q, "reportsectionalpha"):
+				// G-RSC, RSC-1 (24REPORT-P3): fired only when the ACTUAL query string carries this
+				// heading's own trigger term — true only for a per-section query a correct per-heading
+				// loop builds from THAT heading's own name/description, never for the whole report's
+				// bare request.
+				return alphaSeededRetrieve(query, k)
+			case strings.Contains(q, "reportsectionbeta"):
+				// G-RSC, RSC-1's sibling trigger — see the branch immediately above.
+				return betaSeededRetrieve(query, k)
 			default:
 				return plainRetrieve(query, k)
 			}

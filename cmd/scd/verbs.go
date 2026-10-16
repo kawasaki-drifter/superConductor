@@ -23,6 +23,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -247,6 +248,25 @@ type wireReport struct {
 	// Thread — L3.7, same field as wireAnswer's own: /v1/ask's dispatch can route a threaded turn to the
 	// report assembler (T8), and the SAME thread id must come back regardless of which assembler served it.
 	Thread string `json:"thread"`
+	// Template — 24REPORT-P2 (docs/07 §3 rev 5, gates/report-template/CONTRACT.md §2): provenance ONLY,
+	// present exactly when the REQUEST carried a `template` field, absent (nil, omitempty) otherwise. The
+	// text itself is NEVER re-served — only its name (echoed verbatim) and a SHA-256 digest of its own
+	// text, so a reader can see a shape was applied, and which, without the input being served back.
+	Template *wireTemplateProvenance `json:"template,omitempty"`
+	// Sections — 24REPORT-P3 (docs/07 §3 rev 5, gates/report-section/CONTRACT.md §2): one entry per
+	// template-outline heading, in template order, present only when a template parsed to a non-empty
+	// outline (omitempty — nil both when no template was given AND when one was given but had no ATX
+	// heading, §1's own scope: the safe regression half, not a default outline).
+	Sections []wireSection `json:"sections,omitempty"`
+}
+
+// wireTemplateProvenance is 24REPORT-P2's additive provenance stamp (docs/07 §3 rev 5): the attached
+// template's own name, verbatim, and the hex SHA-256 of its own text — never the text. See
+// templateProvenanceOf for how this is derived, and streamReport's own doc comment for the laundering
+// invariant this field's SIBLING (never splicing the text into any prompt-bound string) protects.
+type wireTemplateProvenance struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
 }
 
 // wireSpan is L3.8's span (gates/L3.8/CONTRACT.md §1): the rendered prose span, its factual/connective
@@ -673,7 +693,9 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	}
 	switch classifyAskKind(req.Question, priorKind) {
 	case envelope.Report:
-		s.verbs.streamReport(w, r, req.Question, tc, s.recordEnvelope, req.Documents)
+		// /v1/ask's own request shape carries no `template` field (docs/07 §3 rev 5, 24REPORT-P2's own
+		// scope: "ask is not in scope") — this dispatch path always passes nil, never a template.
+		s.verbs.streamReport(w, r, req.Question, tc, s.recordEnvelope, req.Documents, nil)
 		return
 	case envelope.Computation:
 		if s.compute != nil {
@@ -815,6 +837,11 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 		// Documents — see handleAsk's identical field; the wire shape is shared across both verbs
 		// (docs/07 §3 rev 5, gates/report-scoped-wire/CONTRACT.md §2).
 		Documents []string `json:"documents,omitempty"`
+		// Template — 24REPORT-P2/-P3 (docs/07 §3 rev 5, gates/report-template/CONTRACT.md §2,
+		// gates/report-section/CONTRACT.md §2): an attached document's extracted text, supplied by the
+		// app (the daemon never opens files from the request). A template SHAPES and never SOURCES — see
+		// streamReport's own doc comment for where its text is and is not allowed to go.
+		Template *reportTemplate `json:"template,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "report: malformed request body (docs/07 §3: {request})", http.StatusBadRequest)
@@ -841,7 +868,7 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 	// the /v1/ask dispatch path and needs SOME threadContext either way — a fresh one, every call, exactly
 	// as if every direct /v1/report request started its own never-continued thread (today's stateless
 	// behaviour for this door, unchanged in substance).
-	s.verbs.streamReport(w, r, req.Request, threadContext{id: genID()}, s.recordEnvelope, req.Documents)
+	s.verbs.streamReport(w, r, req.Request, threadContext{id: genID()}, s.recordEnvelope, req.Documents, req.Template)
 }
 
 // scopeError validates a request's `documents` field before any stream opens (RSW-5/RSW-7,
@@ -1065,6 +1092,128 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	})
 }
 
+// reportTemplate is the decoded `template` field on `/v1/report` (docs/07 §3 rev 5, `24REPORT-P2`):
+// an attached document's extracted text, supplied by the app — the daemon never opens files from the
+// request. THE OPERATOR'S OWN RULING (chat 2026-10-15, 11:51): "a template SHAPES and never SOURCES."
+// Concretely, enforced at exactly two sites: (1) templateProvenanceOf never touches Text beyond hashing
+// it — the response's `template` field carries Name verbatim and sha256(Text), NEVER Text itself
+// (gates/report-template, RTL-2/RTL-3); (2) parseOutline below extracts ONLY an ordered list of
+// (heading, description) pairs from Text — nothing else of Text ever reaches a drafting turn's prompt,
+// a retrieval query, or contextText (gates/report-template RTL-1, gates/report-section RSC-1-4). Every
+// per-section query streamReport builds is heading+description+request — words the template's AUTHOR
+// chose to put under a heading as a one-line outline cue, never the template's remaining body text.
+type reportTemplate struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+// templateProvenanceOf derives 24REPORT-P2's wire provenance stamp from a request's own template: the
+// name echoed verbatim, and the hex SHA-256 of the text — never the text itself (RTL-2). nil in, nil
+// out (RTL-3: an absent request field must not manufacture provenance from a zero value).
+func templateProvenanceOf(t *reportTemplate) *wireTemplateProvenance {
+	if t == nil {
+		return nil
+	}
+	sum := sha256.Sum256([]byte(t.Text))
+	return &wireTemplateProvenance{Name: t.Name, SHA256: hex.EncodeToString(sum[:])}
+}
+
+// reportOutlineHeadingRE is gates/report-section/CONTRACT.md §2's own frozen outline-extraction rule,
+// decided and frozen by the reviewer (not this builder, not learned from any implementation): an ATX
+// markdown heading line, one or more `#`, whitespace, then the heading text.
+var reportOutlineHeadingRE = regexp.MustCompile(`^#+\s+(.+)$`)
+
+// reportOutlineSection is one (heading, description) pair parsed from a template's text — CONTRACT §2's
+// frozen rule: a heading line starts a new section named by the trimmed heading text; every subsequent
+// non-heading line up to the next heading or EOF, trimmed and joined by a single space, is the
+// description (empty string if none).
+type reportOutlineSection struct {
+	Heading     string
+	Description string
+}
+
+// parseOutline implements gates/report-section/CONTRACT.md §2's frozen outline-extraction rule exactly:
+// ATX headings split the text into an ORDERED list of sections; a template whose text contains no
+// heading line yields zero sections (§5 residual 1 — handled identically to "no template" by the caller).
+// This is the ONLY use streamReport makes of a template's Text beyond templateProvenanceOf's hash above —
+// the headings/descriptions extracted here are the entire laundering surface, by construction.
+func parseOutline(text string) []reportOutlineSection {
+	var out []reportOutlineSection
+	var cur *reportOutlineSection
+	var desc []string
+	flush := func() {
+		if cur != nil {
+			cur.Description = strings.TrimSpace(strings.Join(desc, " "))
+			out = append(out, *cur)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if m := reportOutlineHeadingRE.FindStringSubmatch(strings.TrimRight(line, "\r")); m != nil {
+			flush()
+			heading := strings.TrimSpace(m[1])
+			cur = &reportOutlineSection{Heading: heading}
+			desc = nil
+			continue
+		}
+		if cur == nil {
+			continue // text before any heading belongs to no section (nothing named it yet)
+		}
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" {
+			desc = append(desc, trimmed)
+		}
+	}
+	flush()
+	return out
+}
+
+// wireSection is 24REPORT-P3's additive per-section composition shape (docs/07 §3 rev 5,
+// gates/report-section/CONTRACT.md §2): the SAME wireClaim/wireCitation shape `lines[]` already uses —
+// never a second citation shape.
+type wireSection struct {
+	Heading string      `json:"heading"`
+	Lines   []wireClaim `json:"lines"`
+}
+
+// draftSection runs ONE retrieval + ONE draft + attribution + AssembleReport for a single outline
+// heading, scoped to that heading's own query (gates/report-section/CONTRACT.md §2's frozen
+// construction: heading + " " + description + " " + request, used as BOTH the retrieval query and the
+// drafting turn's own `question` argument — no new parameter threaded through retrieveKnown/run/
+// attribute/AssembleReport, exactly the existing, whole-report call sequence, once per heading).
+//
+// An empty draft (RSC-2) reaches AssembleReport as a single refusal claim via draftOrRefuseEmptyDraft
+// (A4) exactly as the whole-report path already does — AssembleReport then replaces it with the literal
+// Unknown sentinel, the SAME mechanism, not a new one.
+func (e *verbEngine) draftSection(ctx context.Context, model agent.Model, entry router.Entry,
+	reportPromptWithRoster, request string, sec reportOutlineSection, docIDs []string,
+	sess router.Session) (wireSection, []grounding.Claim, []proposedClaim, []knowledge.Chunk, map[string]citationInfo, error) {
+	sectionQuery := sec.Heading + " " + sec.Description + " " + request
+
+	known, admitted, contextText, screened := e.retrieveKnown(sectionQuery, nil, docIDs)
+
+	claims, _, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
+		return e.run(ctx, model, reportPromptWithRoster, sectionQuery, contextText, "")
+	})
+	if err != nil {
+		return wireSection{}, nil, nil, nil, nil, err
+	}
+
+	proposed, _ := e.attribute(ctx, model, claims, admitted, contextText, sectionQuery, screened)
+
+	back := backingOf(admitted)
+	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
+		e.reportPrompt.Text, toClaims(proposed), known,
+		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
+		back)
+	if err != nil {
+		return wireSection{}, nil, nil, nil, nil, err
+	}
+
+	infoByID := citationInfoByChunkID(admitted)
+	return wireSection{Heading: sec.Heading, Lines: toWireClaims(rep.Lines, infoByID)},
+		rep.Lines, proposed, admitted, infoByID, nil
+}
+
 // streamReport runs the report pipeline. An ungroundable line surfaces as the literal UNKNOWN
 // (AssembleReport), never its drafted prose, never dropped (docs/00 §2).
 //
@@ -1072,7 +1221,13 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 // (*"every question, answer, citation set, computation and report"*), and a writer wired into one verb and
 // not the others records half of what the appliance did — with the omitted half invisible on the operator's
 // own audit surface (G-REC-a3 asks exactly this).
-func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, tc threadContext, record recordFunc, docIDs []string) {
+//
+// 24REPORT-P2/P3 (docs/07 §3 rev 5): `template` is read in exactly two ways — templateProvenanceOf hashes
+// Text for the response's own provenance stamp, and (when it parses to a non-empty outline) parseOutline
+// extracts headings/descriptions that drive a per-section retrieval+draft loop (draftSection). Text itself
+// NEVER reaches `request`/`contextText`/any prompt-bound string — the laundering invariant gates/
+// report-template freezes holds under this unit's real per-heading retrieval too (named residual 4 there).
+func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, tc threadContext, record recordFunc, docIDs []string, template *reportTemplate) {
 	ctx := r.Context()
 
 	// Bind before streaming — same reason as streamAnswer: a §2.3 refusal is a non-200, not a 200 stream.
@@ -1089,49 +1244,116 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		return
 	}
 
-	// L3.7 (CONTRACT §0): the report assembler's own content pipeline is untouched by this unit — no
-	// thread-chunk folding, no thread-questions prompt section, unlike streamAnswer's. T8 is a dispatch
-	// property only; `tc` is used below ONLY for this turn's own record linkage and terminal `thread` field.
-	known, admitted, contextText, screened := e.retrieveKnown(request, nil, docIDs)
-	sw.event("stage", wireStage{Stage: "retrieved"})
+	// 24REPORT-P3 (gates/report-section/CONTRACT.md §1/§5 residual 1): a template whose text carries no
+	// ATX heading parses to ZERO sections and is handled identically to "no template" — the per-section
+	// path below is taken only when an outline actually exists. This is the SAFE half of docs/07 §3 rev
+	// 5's "a template or default outline" sentence; the default-outline-with-no-template mechanism is
+	// deferred (named residual, not invented here).
+	var outline []reportOutlineSection
+	if template != nil {
+		outline = parseOutline(template.Text)
+	}
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
-	drafted, err := withLiveness(sw, func() (draftResult, error) {
-		claims, refused, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
-			return e.run(ctx, model, reportPromptWithRoster, request, contextText, "")
+
+	var (
+		wireSecs []wireSection
+		lines    []grounding.Claim
+		proposed []proposedClaim
+		admitted []knowledge.Chunk
+		infoByID map[string]citationInfo
+		rep      agent.Report
+	)
+
+	if len(outline) > 0 {
+		// RSC-1/2/3: one retrieval + one draft per heading, in template order, each scoped to that
+		// heading's own query (draftSection) — never one whole-report call replicated across headings.
+		sw.event("stage", wireStage{Stage: "retrieved"})
+		infoByID = map[string]citationInfo{}
+		for _, sec := range outline {
+			wsec, secLines, secProposed, secAdmitted, secInfo, err := e.draftSection(
+				ctx, model, entry, reportPromptWithRoster, request, sec, docIDs, sess)
+			if err != nil {
+				sw.event("error", map[string]string{"error": err.Error()})
+				return
+			}
+			wireSecs = append(wireSecs, wsec)
+			lines = append(lines, secLines...)
+			proposed = append(proposed, secProposed...)
+			admitted = append(admitted, secAdmitted...)
+			for id, info := range secInfo {
+				infoByID[id] = info
+			}
+		}
+		sw.event("stage", wireStage{Stage: "drafted"})
+		sw.event("stage", wireStage{Stage: "attributed"})
+
+		// The top-level envelope is still ONE record (docs/01 §4 — one entry per served report, not one
+		// per section): derive it from the flattened, in-order concatenation of every section's own
+		// emitted lines, through the SAME AssembleReport call the whole-report path uses, over claims
+		// already individually grounded by draftSection — AssembleReport's own grounding is idempotent on
+		// an already-cited-into-known claim (keptCitations re-checks membership, which still holds).
+		known := make(grounding.KnownSet, len(admitted))
+		for _, c := range admitted {
+			known[c.ID] = true
+		}
+		var err error
+		rep, err = agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
+			e.reportPrompt.Text, lines, known,
+			agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
+			backingOf(admitted))
+		if err != nil {
+			sw.event("error", map[string]string{"error": err.Error()})
+			return
+		}
+	} else {
+		// RSC-4 regression / today's unchanged path: no template, or a template with no parseable
+		// outline — exactly the single whole-report retrieval+draft that existed before this unit.
+		known, admittedChunks, contextText, screened := e.retrieveKnown(request, nil, docIDs)
+		admitted = admittedChunks
+		sw.event("stage", wireStage{Stage: "retrieved"})
+		drafted, err := withLiveness(sw, func() (draftResult, error) {
+			claims, refused, err := draftOrRefuseEmptyDraft(func() ([]proposedClaim, error) {
+				return e.run(ctx, model, reportPromptWithRoster, request, contextText, "")
+			})
+			return draftResult{claims: claims, refused: refused}, err
 		})
-		return draftResult{claims: claims, refused: refused}, err
-	})
-	proposed, refusedEmptyDraft := drafted.claims, drafted.refused
-	if err != nil {
-		sw.event("error", map[string]string{"error": err.Error()})
-		return
-	}
-	if refusedEmptyDraft {
-		// A4 (ops/CAMPAIGN-2026-09-10.md): never silent — see streamAnswer's own identical trace line.
-		log.Printf("scd: empty-draft-trace verb=report refusal_served=true")
-	}
-	sw.event("stage", wireStage{Stage: "drafted"})
+		refusedEmptyDraft := drafted.refused
+		proposed = drafted.claims
+		if err != nil {
+			sw.event("error", map[string]string{"error": err.Error()})
+			return
+		}
+		if refusedEmptyDraft {
+			// A4 (ops/CAMPAIGN-2026-09-10.md): never silent — see streamAnswer's own identical trace line.
+			log.Printf("scd: empty-draft-trace verb=report refusal_served=true")
+		}
+		sw.event("stage", wireStage{Stage: "drafted"})
 
-	// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
-	// 24RETR-P4 Phase 2: request passed through so attributeByArgmax's question-entity guard can run.
-	// 24PERF-P1's sharing mechanism is NOT wired here: AssembleReport builds its own, separate `backing`
-	// (gates/perf-entail-sharing/CONTRACT.md §"Holes" — this call site is a sibling defect, not this
-	// unit). Discarding the verdicts rather than threading them keeps that scope boundary explicit.
-	proposed, _ = e.attribute(ctx, model, proposed, admitted, contextText, request, screened)
-	sw.event("stage", wireStage{Stage: "attributed"})
+		// 24GROUND-P2 F1: attribute claims the answer turn left uncited (model asserts, product vetoes).
+		// 24RETR-P4 Phase 2: request passed through so attributeByArgmax's question-entity guard can run.
+		// 24PERF-P1's sharing mechanism is NOT wired here: AssembleReport builds its own, separate `backing`
+		// (gates/perf-entail-sharing/CONTRACT.md §"Holes" — this call site is a sibling defect, not this
+		// unit). Discarding the verdicts rather than threading them keeps that scope boundary explicit.
+		proposed, _ = e.attribute(ctx, model, proposed, admitted, contextText, request, screened)
+		sw.event("stage", wireStage{Stage: "attributed"})
 
-	// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
-	// (docs/00 §2), so it is not an addition to the answer path: it is the same argument at the sibling site.
-	back := backingOf(admitted)
-	rep, err := agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
-		e.reportPrompt.Text, toClaims(proposed), known,
-		agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
-		back)
-	if err != nil {
-		sw.event("error", map[string]string{"error": err.Error()})
-		return
+		// The backing — see streamAnswer. The report half is where an unsupported footnote costs the most
+		// (docs/00 §2), so it is not an addition to the answer path: it is the same argument at the sibling site.
+		back := backingOf(admitted)
+		var err2 error
+		rep, err2 = agent.AssembleReport(e.newID(), e.now(), entry.Name, sess.AttestedTier(),
+			e.reportPrompt.Text, toClaims(proposed), known,
+			agent.Artefact{Digest: sess.Model.Digest, Attestation: sess.Attestation()},
+			back)
+		if err2 != nil {
+			sw.event("error", map[string]string{"error": err2.Error()})
+			return
+		}
+		infoByID = citationInfoByChunkID(admitted)
+		lines = rep.Lines
 	}
+
 	// L3.7 (CONTRACT §0 exception 1): same record-linkage stamp as streamAnswer's — this is what lets a
 	// thread continue correctly even when /v1/ask dispatched it to the report assembler (T8).
 	rep.Envelope.Domain = threadDomain(tc, request, rep.Lines)
@@ -1162,7 +1384,6 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 
 	// B6's progress lane — see emitProgressLane's own doc; report and answer share one implementation so
 	// the two verbs cannot drift on what "post-attribution" or "no refused-claim text" means.
-	infoByID := citationInfoByChunkID(admitted)
 	emitProgressLane(sw, rep.Lines, admitted, infoByID, outcome, depth)
 
 	// NOT servedOnly here — this was the bug (measured this pass: gates/verbs-substance G-VSUB-c RED at
@@ -1175,8 +1396,18 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// Lines dropped that sentinel from the served array entirely, which is exactly the failure L3.4's
 	// own invariant forbids: "a line the corpus does not support... is KEPT (a half-filled report is
 	// honest; deleting the line hides a hole)" (report.go:26-27, docs/00 §2). Serve wireLines unfiltered.
+	//
+	// 24REPORT-P3: `wireLines` is always the FLATTENED, in-order concatenation of `rep.Lines` — both the
+	// per-section path (rep built from the concatenated `lines` slice above) and the whole-report path
+	// (rep.Lines IS the whole report's lines) already converge on that same shape, so one toWireClaims
+	// call here covers both (CONTRACT §2: "Lines (top-level) stays populated as today").
 	wireLines := toWireClaims(rep.Lines, infoByID)
 	refused, allRefused := partiality(wireLines)
+
+	// The backing for AssembleExplanation — the per-section path already merged every section's own
+	// `admitted` chunks above, so one backingOf call here covers both paths identically to the whole-
+	// report path's own (now-removed) local `back`.
+	back := backingOf(admitted)
 
 	// L3.8/X7 (gates/L3.8/CONTRACT.md §2): the report verb INHERITS the explainer form — the SAME
 	// AssembleExplanation call streamAnswer uses, over rep.Lines/proposed instead of ans.Claims/proposed.
@@ -1194,6 +1425,8 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 		Summary:       toWireSpans(explanation.Summary, infoByID),
 		Body:          toWireSpans(explanation.Body, infoByID),
 		Thread:        tc.id,
+		Sections:      wireSecs,
+		Template:      templateProvenanceOf(template),
 	})
 }
 

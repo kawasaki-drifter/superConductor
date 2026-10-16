@@ -366,12 +366,72 @@ func assertsAbsence(claim string) bool {
 				return true
 			}
 		case absenceShapeImpersonal:
-			if claimHasSelfReference {
+			if impersonalClauseAssertsSelfSilence(clause, claimHasSelfReference) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// impersonalClauseAssertsSelfSilence (24GROUND-P66, G-ABSCAP-n/-o/-p/-q / G-ABSSCO-n/-o) gives the
+// impersonal branch the same referent-awareness activeTransitiveSubject already gives the
+// active-transitive branch. impersonalGovernedObject returns the text the impersonal verb's own
+// construction governs — "in the installation guide" in "No warranty period is mentioned in the
+// installation guide" — the passive/existential mirror of an active-transitive verb's subject. When
+// that governed text itself names a referent (non-empty once trimmed of trailing punctuation) and that
+// referent is NOT itself a self-reference to the corpus/documents, the absence is predicated of that
+// named sub-artifact, and a self-reference phrase split into a different clause of the same claim (a
+// routine provenance hedge, "...which is one of the documents provided") must not cap it — mirroring why
+// activeTransitiveSubject scopes to what the verb actually governs rather than the whole claim. When the
+// governed text is empty (nothing follows the verb in this clause — the clause's own self-reference, if
+// any, was itself split into a different clause) there is no competing named referent to rule out, so
+// this falls back to the pre-existing claim-wide check, preserving amendments #2/#3's own fix (a
+// corpus-silence claim cannot escape the cap by splitting its OWN self-reference into another clause).
+func impersonalClauseAssertsSelfSilence(clause string, claimHasSelfReference bool) bool {
+	obj, ok := impersonalGovernedObject(clause)
+	if !ok {
+		return claimHasSelfReference
+	}
+	if strings.Trim(obj, " \t\n.,;:") == "" {
+		return claimHasSelfReference
+	}
+	return clauseHasSelfReference(obj)
+}
+
+// impersonalGovernedObject returns the text of clause following whichever impersonal absence
+// construction (absenceMarkers' passive-past entries, or the bare-negation/existential/passive-present
+// regexes) matched earliest in clause, and whether one matched at all. Earliest-match, mirroring
+// activeTransitiveSubject's own tie-break, though in practice a clause carries at most one such marker.
+func impersonalGovernedObject(clause string) (string, bool) {
+	lower := strings.ToLower(clause)
+	start, end := -1, -1
+	consider := func(s, e int) {
+		if s < 0 {
+			return
+		}
+		if start == -1 || s < start {
+			start, end = s, e
+		}
+	}
+	for _, m := range absenceMarkers {
+		if idx := strings.Index(lower, m); idx != -1 {
+			consider(idx, idx+len(m))
+		}
+	}
+	if loc := absenceBareNegMention.FindStringIndex(clause); loc != nil {
+		consider(loc[0], loc[1])
+	}
+	if loc := absenceExistentialNoMention.FindStringIndex(clause); loc != nil {
+		consider(loc[0], loc[1])
+	}
+	if loc := absencePassiveNoMention.FindStringIndex(clause); loc != nil {
+		consider(loc[0], loc[1])
+	}
+	if end == -1 {
+		return "", false
+	}
+	return clause[end:], true
 }
 
 // activeTransitiveSubject returns the portion of clause preceding the first active-transitive absence

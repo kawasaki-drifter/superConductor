@@ -368,6 +368,34 @@ func TestGABSCAPq_ImpersonalExistentialTrailingUnrelatedSelfReferenceStillMeasur
 	assertImpersonalArtifactMeasures(t, impersonalExistentialWarrantyCard, "G-ABSCAP-q")
 }
 
+// -----------------------------------------------------------------------------
+// G-ABSCAP-r/-s — IMPERSONAL BRANCH OVER-CAP, FRONTED / SEMICOLON (amendment #7, 24GROUND-P66
+// continued): (n)-(q)'s own shape again — a genuinely-backed, named-sub-artifact impersonal absence,
+// co-occurring with an unrelated self-reference phrase — but with that unrelated phrase FRONTED (r,
+// mirroring (g)) or split into an independent preceding clause, SEMICOLON-separated (s, mirroring (i))
+// instead of trailing (mirroring (j)/amendment #6's own layout). §4's own residual after amendment #6:
+// only the trailing layout was exercised there. Measured GREEN at authoring, not red (same discipline as
+// amendment #3's (i)/(j) and amendment #5's (l)/(m)): impersonalClauseAssertsSelfSilence's referent check
+// (clauseHasSelfReference(obj)) depends only on the matched clause's OWN governed object — the early
+// `if ... == "" { return claimHasSelfReference }` branch is never reached once that object is non-empty,
+// so moving the unrelated self-reference clause before the absence clause, or joining it with a
+// semicolon instead of a comma, leaves the governed object's own text — and therefore the outcome —
+// unchanged.
+// -----------------------------------------------------------------------------
+
+const (
+	impersonalPassiveInstallationGuideFronted   = "Looking at the documents provided, no warranty period is mentioned in the installation guide."
+	impersonalBareNegWarrantyCardSemicolonSplit = "This includes the documents provided; a service hotline is not mentioned in the warranty card."
+)
+
+func TestGABSCAPr_ImpersonalPassiveFrontedUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	assertImpersonalArtifactMeasures(t, impersonalPassiveInstallationGuideFronted, "G-ABSCAP-r")
+}
+
+func TestGABSCAPs_ImpersonalBareNegSemicolonUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	assertImpersonalArtifactMeasures(t, impersonalBareNegWarrantyCardSemicolonSplit, "G-ABSCAP-s")
+}
+
 // assertImpersonalArtifactMeasures asserts a claim phrased with an IMPERSONAL absence verb (passive,
 // bare-negation, or existential), naming its own sub-artifact referent, must stay measured despite an
 // unrelated self-reference phrase elsewhere in the claim — the same requirement assertArtifactMeasures

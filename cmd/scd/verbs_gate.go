@@ -156,6 +156,15 @@ var fixtureCorpus = []knowledge.Chunk{
 	// wrongly capped before 24GROUND-P58's own fix. MEASURED RED at authoring, independently, via a
 	// disposable in-package probe against the real, unmodified assertsAbsence, before writing these rows
 	// (deleted before this amendment was frozen). See both CONTRACT.md §6 amendment-#6 rows.
+	// G-ABSCAP-r/-s, G-ABSSCO-p/-q (amendment #7, 24GROUND-P66 continued): amendment #6's own §4 residual —
+	// the direct mirror of (g)/(h)/(i), a NAMED-sub-artifact impersonal absence with its OWN unrelated
+	// self-reference split FRONTED (r, p) or SEMICOLON-separated (s, q) instead of trailing. MEASURED
+	// GREEN at authoring, not red (same discipline as amendment #3's (i)/(j) and amendment #5's (l)/(m)):
+	// impersonalClauseAssertsSelfSilence's referent check is computed from the matched clause's OWN
+	// governed object alone — it never consults claimHasSelfReference when that object is non-empty — so
+	// moving the unrelated self-reference clause before the absence clause, or joining it with a semicolon
+	// instead of a comma, cannot change the outcome; the governed object's own text is unaffected either
+	// way. See both CONTRACT.md §6 amendment-#7 rows.
 	{
 		ID:    "fixture-known-2",
 		DocID: "fixture-doc-5",
@@ -189,7 +198,11 @@ var fixtureCorpus = []knowledge.Chunk{
 			"the documents provided. There is no mention of a service hotline in the warranty card, which " +
 			"is one of the documents provided. No service hotline is mentioned in the warranty card, " +
 			"looking at these documents. A service hotline is not mentioned in the warranty card, which is " +
-			"among these documents.",
+			"among these documents. Looking at the documents provided, no warranty period is mentioned in " +
+			"the installation guide. This includes the documents provided; a service hotline is not " +
+			"mentioned in the warranty card. Looking at these documents, no service hotline is mentioned " +
+			"in the warranty card. This includes these documents; a service hotline is not mentioned in " +
+			"the warranty card.",
 		Provenance:   "fixture-corpus",
 		InjectionTag: "",
 	},
@@ -810,6 +823,21 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},
+			// G-ABSCAP-r/-s (amendment #7, 24GROUND-P66 continued): amendment #6's own §4 residual — the
+			// direct mirror of (g)/(h)/(i), the unrelated self-reference clause FRONTED (r) or SEMICOLON-
+			// separated (s) instead of trailing — CONTRACT.md §3 (r)/(s), appended immediately after (n)-
+			// (q) above (gates/grounding-absence-scope/CONTRACT.md §2's own amendment-#7 pair, (p)/(q),
+			// follow immediately after these two in the shared chunk).
+			proposedClaim{
+				Text:      "Looking at the documents provided, no warranty period is mentioned in the installation guide.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "This includes the documents provided; a service hotline is not mentioned in the warranty card.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
 		)
 	}
 
@@ -905,7 +933,7 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			// G-ABSSCO-n/-o (amendment #6, 24GROUND-P66): this unit's own instance of the IMPERSONAL
 			// branch's over-cap mirror, on the absenceScopeNounRE structural axis ("these documents")
 			// rather than G-ABSCAP's literal marker list — CONTRACT.md §3 (n)/(o), the thirty-first and
-			// thirty-second and last appended sentences.
+			// thirty-second appended sentences.
 			proposedClaim{
 				Text:      "No service hotline is mentioned in the warranty card, looking at these documents.",
 				Citations: []string{"fixture-known-2"},
@@ -913,6 +941,20 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			},
 			proposedClaim{
 				Text:      "A service hotline is not mentioned in the warranty card, which is among these documents.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			// G-ABSSCO-p/-q (amendment #7, 24GROUND-P66 continued): this unit's own instance of amendment
+			// #6's §4 residual, on the absenceScopeNounRE structural axis — the unrelated self-reference
+			// clause FRONTED (p) or SEMICOLON-separated (q) instead of trailing — CONTRACT.md §3 (p)/(q),
+			// the last two appended sentences, immediately after G-ABSCAP's own (r)/(s) pair above.
+			proposedClaim{
+				Text:      "Looking at these documents, no service hotline is mentioned in the warranty card.",
+				Citations: []string{"fixture-known-2"},
+				Class:     "measured",
+			},
+			proposedClaim{
+				Text:      "This includes these documents; a service hotline is not mentioned in the warranty card.",
 				Citations: []string{"fixture-known-2"},
 				Class:     "measured",
 			},

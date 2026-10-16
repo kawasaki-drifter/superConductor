@@ -329,6 +329,26 @@ func TestGABSSCOo_ImpersonalBareNegTrailingUnrelatedSelfReferenceStillMeasures(t
 	assertImpersonalArtifactMeasures(t, scopeImpersonalBareNegWarrantyCard, "G-ABSSCO-o")
 }
 
+// -----------------------------------------------------------------------------
+// G-ABSSCO-p/-q — THE IMPERSONAL BRANCH'S OWN OVER-CAP MIRROR, FRONTED / SEMICOLON (amendment #7,
+// 24GROUND-P66 continued): this unit's own instance of `gates/grounding-absence-cap`'s (r)/(s), on the
+// `absenceScopeNounRE` structural mechanism ("these documents") rather than the literal marker list. See
+// that unit's own comment for the full reasoning; not restated here.
+// -----------------------------------------------------------------------------
+
+const (
+	scopeImpersonalPassiveWarrantyCardFronted   = "Looking at these documents, no service hotline is mentioned in the warranty card."
+	scopeImpersonalBareNegWarrantyCardSemicolon = "This includes these documents; a service hotline is not mentioned in the warranty card."
+)
+
+func TestGABSSCOp_ImpersonalPassiveFrontedUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	assertImpersonalArtifactMeasures(t, scopeImpersonalPassiveWarrantyCardFronted, "G-ABSSCO-p")
+}
+
+func TestGABSSCOq_ImpersonalBareNegSemicolonUnrelatedSelfReferenceStillMeasures(t *testing.T) {
+	assertImpersonalArtifactMeasures(t, scopeImpersonalBareNegWarrantyCardSemicolon, "G-ABSSCO-q")
+}
+
 // assertImpersonalArtifactMeasures mirrors gates/grounding-absence-cap's own helper of the same name: a
 // claim phrased with an IMPERSONAL absence verb, naming its own sub-artifact referent, must stay measured
 // despite an unrelated self-reference phrase elsewhere in the claim.

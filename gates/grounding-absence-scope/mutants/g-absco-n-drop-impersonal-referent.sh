@@ -11,6 +11,10 @@
 # 24GROUND-P66 on this unit's structural-regex axis, for both impersonal verb shapes (n: passive, o: bare
 # negation).
 #
+# RE-POINTED, not re-authored, for amendment #7 (24GROUND-P66 continued): (p)/(q) exercise the SAME line
+# as (n)/(o), with the unrelated self-reference clause fronted (p) or semicolon-separated (q) instead of
+# trailing -- see gates/grounding-absence-cap's own (r)/(s) comment for the full reasoning.
+#
 # (a)-(m) stay green under this mutant for the identical reasons G-ABSCAP-n's own file gives: (a)-(c)'s
 # governed object IS a self-reference (agrees with claim-wide on a single-clause claim); (g)/(h)/(i) have
 # an EMPTY governed object, so this mutant's line is never reached for them -- their own certification is

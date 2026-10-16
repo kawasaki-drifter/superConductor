@@ -13,6 +13,12 @@
 # installation guide, o: passive/warranty card, p: bare negation, q: existential), since all four share
 # this one function.
 #
+# RE-POINTED, not re-authored, for amendment #7 (24GROUND-P66 continued): (r)/(s) exercise the SAME
+# governed-object return line as (n)-(q), only with the unrelated self-reference clause fronted (r) or
+# semicolon-separated (s) instead of trailing -- clause ORDER and delimiter choice cannot change which
+# line computes the outcome, so one mutation reddens all six rows. Same discipline as (k)'s own .gate
+# file being widened to k|l|m rather than a fresh mutant being authored per arrangement.
+#
 # (a)-(m) stay green under this mutant: (a)-(c)'s own governed object ("in the provided corpus") IS a
 # self-reference, so clauseHasSelfReference(obj) and claimHasSelfReference agree for them (single-clause
 # claims, no cross-clause split); (g)/(h)/(i) have an EMPTY governed object (nothing follows the absence

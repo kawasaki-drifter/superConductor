@@ -157,6 +157,14 @@ func (b *ArtefactBinding) VerifyOnDisk(name, pinnedDigest string) error {
 // manifest NAME, not a fact about the bytes it will generate from. See `router.Session.AttestedTier` —
 // this call is why the appliance refuses a DIVERGENT peer, and its depth is why the appliance does not
 // claim T1 on an agreeing one.
+//
+// THE EXPECTED IDENTITY IS SHAPE-DEPENDENT (24CODE-P67, `gates/artefact-manifest-wrap` AMW-1/AMW-2/AMW-3).
+// Ollama >= 0.40 writes an additional manifest layer wrapping the original registry manifest, and
+// `/api/tags` reports THAT layer's own digest for the tag instead of the manifest file's hash. So the
+// comparand is the wrapped layer's digest when the on-disk manifest names one, and the manifest-file pin
+// otherwise — never both accepted at once (AMW-2: that would admit any digest once a wrapped layer
+// exists, which defeats this check for every artefact pulled under the new shape rather than repairing it
+// for them).
 func (b *ArtefactBinding) EstablishAtEngine(name, pinnedDigest string) error {
 	held, err := b.heldByEngine(name)
 	if err != nil {
@@ -168,15 +176,30 @@ func (b *ArtefactBinding) EstablishAtEngine(name, pinnedDigest string) error {
 	// IS the identity of the bytes on disk. That ordering is `router.Serve`'s and is stated there; it is not
 	// re-asserted here, because the two halves no longer share a call frame and a comment claiming a
 	// neighbour it does not have is the shape this file already struck once.
+	wrapped, wrappedOK, err := b.store.WrappedManifestLayerDigest(name)
+	if err != nil {
+		return err
+	}
+	expected := pinnedDigest
+	if wrappedOK {
+		expected = wrapped
+	}
+
 	// heldByEngine normalises the engine's answer into the same form. Bare hex to bare hex, no
 	// normalise-to-accept-both (`23STORE-F4`'s law, one object along).
-	if held != pinnedDigest {
+	if held != expected {
+		wrapNote := ""
+		if wrappedOK {
+			wrapNote = fmt.Sprintf(" — the on-disk manifest wraps an Ollama >= 0.40 registry-manifest layer "+
+				"whose own digest, %s, is what the engine is expected to report under that shape, not the "+
+				"manifest file's hash", wrapped)
+		}
 		return fmt.Errorf("inference: the artefact this appliance VERIFIED is not the artefact the engine "+
 			"ANSWERS with. Tag %q resolves in the store at %s to manifest sha256 %s, which is what the signed "+
-			"loadout pins and what §2.3 hash-verified; the engine at %s reports it holds %s under that same "+
+			"loadout pins and what §2.3 hash-verified%s; the engine at %s reports it holds %s under that same "+
 			"tag. Refusing before the first token: the tier is bound to the weights, not to the name "+
-			"(docs/00 §3, docs/01 §2.3, 24LOADOUT-P4)",
-			name, b.store.root, pinnedDigest, b.root, held)
+			"(docs/00 §3, docs/01 §2.3, 24LOADOUT-P4, 24CODE-P67)",
+			name, b.store.root, pinnedDigest, wrapNote, b.root, held)
 	}
 	return nil
 }

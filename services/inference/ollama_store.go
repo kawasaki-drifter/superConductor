@@ -95,6 +95,13 @@ type ollamaManifest struct {
 	} `json:"layers"`
 }
 
+// wrappedManifestLayerMediaType is the layer Ollama >= 0.40 writes in addition to the weights/config
+// blobs: the original registry manifest, wrapped as an ordinary content-addressed layer (24CODE-P67,
+// `gates/artefact-manifest-wrap` AMW-1). `/api/tags` reports THIS layer's own digest for the tag under
+// that engine version, not the manifest FILE's hash — see artefact_binding.go EstablishAtEngine, the
+// one place that distinction matters.
+const wrappedManifestLayerMediaType = "application/vnd.docker.distribution.manifest.v2+json"
+
 // LoadoutPin (23STORE-F5) is the operator's ATTESTATION of an artefact's identity: the bare
 // lowercase-hex sha256 of the manifest file, exactly as scripts/provision-loadout.sh emits
 // (hexdigest()) and router.Serve compares (Entry.Digest). It is the ONLY thing VerifyArtefact
@@ -314,10 +321,16 @@ func isHex(s string) bool {
 // this is format-agnostic (it does NOT ask which layer is "the weights" — that would reintroduce
 // the mediaType branch 23STORE-F1 exists to kill). No branch on engine or mediaType decides which
 // blobs count: every named blob is in the set.
-func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err error) {
+//
+// wrappedDigest is the bare lowercase hex digest of the ONE layer, if any, whose mediaType is
+// wrappedManifestLayerMediaType — "" when the manifest names none (24CODE-P67). It is read out of
+// the same parse pass rather than a second file read, keeping loadManifest the single resolution
+// path 23STORE-F1 names; the wrapped layer is still an ordinary entry in blobs too (OllamaStore has
+// no mediaType branch for verification — it is verified exactly like any other layer).
+func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, wrappedDigest string, err error) {
 	path, err := s.manifestPath(tag)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	// BOUNDED BEFORE IT IS ATTEMPTED (OPEN-FINDINGS 24COST-P2, gates/bounded-read/CONTRACT.md §1 site 3).
 	// MEASURED by the prover: `PANIC: makeslice: cap out of range` over a manifest of 1 PiB apparent size and
@@ -341,28 +354,31 @@ func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err
 	// operator-named artefacts on the boot path that BR-9 keeps that way.
 	raw, err = artefact.ReadWholeNoFollow(path, artefact.ControlFileMax)
 	if err != nil {
-		return nil, nil, fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, path, err)
+		return nil, nil, "", fmt.Errorf("inference: no Ollama manifest for %q (looked in %s): %w", tag, path, err)
 	}
 	var m ollamaManifest
 	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, nil, fmt.Errorf("inference: Ollama manifest for %q is not JSON: %w", tag, err)
+		return nil, nil, "", fmt.Errorf("inference: Ollama manifest for %q is not JSON: %w", tag, err)
 	}
 	if m.Config.Digest != "" {
 		if err := validateDigest(m.Config.Digest); err != nil {
-			return nil, nil, fmt.Errorf("inference: Ollama manifest for %q: %w", tag, err)
+			return nil, nil, "", fmt.Errorf("inference: Ollama manifest for %q: %w", tag, err)
 		}
 		blobs = append(blobs, BlobRef{Digest: m.Config.Digest})
 	}
 	for _, l := range m.Layers {
 		if err := validateDigest(l.Digest); err != nil {
-			return nil, nil, fmt.Errorf("inference: Ollama manifest for %q: %w", tag, err)
+			return nil, nil, "", fmt.Errorf("inference: Ollama manifest for %q: %w", tag, err)
 		}
 		blobs = append(blobs, BlobRef{Digest: l.Digest})
+		if l.MediaType == wrappedManifestLayerMediaType {
+			wrappedDigest = strings.ToLower(strings.TrimPrefix(l.Digest, "sha256:"))
+		}
 	}
 	if len(blobs) == 0 {
-		return nil, nil, fmt.Errorf("inference: Ollama manifest for %q names zero blobs — a partial/weightless artefact, not loadable (docs/04 #6)", tag)
+		return nil, nil, "", fmt.Errorf("inference: Ollama manifest for %q names zero blobs — a partial/weightless artefact, not loadable (docs/04 #6)", tag)
 	}
-	return raw, blobs, nil
+	return raw, blobs, wrappedDigest, nil
 }
 
 // Resolve returns the artefact identity for a tag. CHEAP: it parses the manifest and records the
@@ -370,11 +386,25 @@ func (s *OllamaStore) loadManifest(tag string) (raw []byte, blobs []BlobRef, err
 // contents (that is VerifyArtefact, a load-time act). Fails closed if the manifest is absent or
 // unparseable.
 func (s *OllamaStore) Resolve(tag string) (Artefact, error) {
-	raw, blobs, err := s.loadManifest(tag)
+	raw, blobs, _, err := s.loadManifest(tag)
 	if err != nil {
 		return Artefact{}, err
 	}
 	return Artefact{ManifestDigest: ManifestDigest("sha256:" + hashBytes(raw)), Blobs: blobs}, nil
+}
+
+// WrappedManifestLayerDigest returns the bare lowercase hex digest of the tag's wrapped
+// registry-manifest layer (wrappedManifestLayerMediaType), and ok=true, when the manifest names one;
+// ok=false when it does not (the shape every rostered model is pulled under today). This is
+// `services/inference`'s own half of 24CODE-P67: the identity a >= 0.40 engine reports for the tag is
+// this layer's digest, not the manifest file's hash, so EstablishAtEngine asks for it by tag rather
+// than assuming the old shape unconditionally.
+func (s *OllamaStore) WrappedManifestLayerDigest(tag string) (digest string, ok bool, err error) {
+	_, _, wrapped, err := s.loadManifest(tag)
+	if err != nil {
+		return "", false, err
+	}
+	return wrapped, wrapped != "", nil
 }
 
 // VerifyArtefact is the LOAD-TIME act (docs/01 §2.3 — "verification is a load-time act, never an
@@ -386,7 +416,7 @@ func (s *OllamaStore) Resolve(tag string) (Artefact, error) {
 // ONE path: GGUF's single model layer is the degenerate case of "every named blob"; there is no
 // branch on engine or format that decides WHETHER, or WHICH blobs, to verify.
 func (s *OllamaStore) VerifyArtefact(tag string, pin LoadoutPin) error {
-	raw, blobs, err := s.loadManifest(tag)
+	raw, blobs, _, err := s.loadManifest(tag)
 	if err != nil {
 		return err
 	}
@@ -566,7 +596,7 @@ func parseTag(tag string) (registry, namespace, name, version string) {
 // deliberately keeps Available==true over a present-but-corrupt blob — so this draws the line at
 // content PRESENCE (size), never content CORRECTNESS (hash).
 func (s *OllamaStore) Available(tag string) bool {
-	_, blobs, err := s.loadManifest(tag)
+	_, blobs, _, err := s.loadManifest(tag)
 	if err != nil {
 		return false
 	}
@@ -595,7 +625,7 @@ func (s *OllamaStore) Available(tag string) bool {
 // "verification is a load-time act"), which hashes every named blob's contents. Serve verifies the
 // tag→manifest binding; VerifyArtefact verifies the manifest→blobs binding. The caller closes the reader.
 func (s *OllamaStore) Open(tag string) (io.ReadCloser, error) {
-	raw, _, err := s.loadManifest(tag)
+	raw, _, _, err := s.loadManifest(tag)
 	if err != nil {
 		return nil, err
 	}

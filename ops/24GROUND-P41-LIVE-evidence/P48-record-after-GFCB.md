@@ -314,3 +314,30 @@ L22A2 dog-handler sentences admit at last) and 3 of 3 refusals kept. Record **19
 "so"/purpose-noun shapes recur across groups. `gates/L3.8` X10d/X10i red as before. Remaining 27 refusals are
 dominated by the "may"/"can"/"could" frames (17–28) and the adjunct-scope rows (43–66). v1 bar for the record set
 is 41 of 46; the distance is now 22 rows, down from 33 at the start of the week.
+
+## Addendum, 03:25 on 16 Oct BST: after `24GROUND-P65` amendment #4 (`dd244dfbd`) and the `24GROUND-P66` impersonal-branch fix (`a6744b890`)
+
+Two veto changes since the 18:30 addendum, both replayed, both **held at the 18:30 numbers**:
+
+- `dd244dfbd` (`24GROUND-P65` amendment #4, `cmd/scd/attribute.go` — active-transitive subject scope) replayed at
+  `f32dfca42` on 15 Oct 20:25: original set 13 of 13 / 3 of 3; record 19 of 46 supported admitted, 8 of 8 unsupported
+  refused (214 of 343); candidate 11 of 38 (rows 01, 07, 08, 12, 13, 15, 23, 34, 42, 60, 62), 0 of 14 controls.
+- `a6744b890` (`24GROUND-P66`, builder — the impersonal branch now scopes axis 2 to the clause's own "in <X>"
+  referent when it names one, `impersonalReferent`, G-ABSCAP-n/o/p/q + G-ABSSCO-n/o green; the arc-1 attempt was
+  parked as `ops/conductor/parked/24GROUND-P66-impersonal-referent-builder-arc1.patch`, `6a9e27df5`, and is superseded
+  by this commit) replayed at `5a0eea704` on 16 Oct 03:08–03:10: **identical** — 13 of 13 / 3 of 3; 19 of 46 / 8 of 8;
+  214 of 343, installed-admits-main-refuses 0; candidate 11 of 38, the same eleven rows; 0 of 14 controls (all 14
+  `refuse-c`). The fix closes the over-cap the prover measured without moving any row of either replay set — the
+  shapes it corrects are not in these sets.
+
+Still red on both runs: `gates/L3.8` X10d (`TestGL38X10d_RefusalAccountingUnaffectedByComposition`); X10i was not
+among the reported failures on the 16 Oct run. Also recorded since the last addendum: `24TEST-P2` (five `api/grounding`
+unit fixtures RED at HEAD, pre-existing, now hitting the adjunct guard — a fixture re-anchor or a guard-order question,
+the builder's to measure); amendments #5 (`9501547e9`, G-ABSCAP-l/-m) and #6 (`c772397f2`, G-ABSCAP-n/o/p/q) gated.
+Remaining 27 record refusals unchanged: the "may"/"can"/"could" frames (17–28) and the adjunct-scope rows (43–66);
+distance to the record bar (41 of 46) stays 22.
+
+Method note: the first 16 Oct replay attempt (02:47) was a false read — the development clone had lost its `origin`
+remote, every script exited at the fetch, and the scorer re-read the 20:25 files. Caught by the 'fatal' lines in the
+logs and the file mtimes; remote re-added (pointing at the main repository, which was not touched) and the replays
+re-run. Replay logs now carry a REPLAYS-DONE time, and the check compares it against the output files' mtimes.

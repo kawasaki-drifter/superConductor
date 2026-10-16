@@ -183,20 +183,22 @@ func (s *server) wireVerbs() {
 	})
 
 	s.verbs = &verbEngine{
-		corpus:        s.provisionedCorpus(),
-		retrieve:      s.queryAwareRetrieve, // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
-		chunksByID:    s.threadChunksByID,   // 24THREAD-P1: targeted, uncapped re-fetch for thread citations
-		provider:      provider,
-		rtr:           rtr,
-		class:         "unclassified",
-		askPrompt:     ask,
-		reportPrompt:  report,
-		composePrompt: compose,
-		now:           time.Now,
-		newID:         genID,
-		guard:         contentGuard,
-		path:          guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:      s.opAccessEngaged,
+		corpus:         s.provisionedCorpus(),
+		retrieve:       s.queryAwareRetrieve,       // 24RET-P1: dense+BM25→RRF→trim over the real store, per query
+		retrieveScoped: s.queryAwareRetrieveScoped, // 24REPORT-P1: the same funnel, restricted to `documents`
+		knownDocIDs:    s.missionDocIDs,            // 24REPORT-P1: validates a scope request before any stream opens
+		chunksByID:     s.threadChunksByID,         // 24THREAD-P1: targeted, uncapped re-fetch for thread citations
+		provider:       provider,
+		rtr:            rtr,
+		class:          "unclassified",
+		askPrompt:      ask,
+		reportPrompt:   report,
+		composePrompt:  compose,
+		now:            time.Now,
+		newID:          genID,
+		guard:          contentGuard,
+		path:           guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:       s.opAccessEngaged,
 	}
 }
 
@@ -245,12 +247,33 @@ const wideK = 75
 // mission funnel; each citation's wireCitation.Store (self-knowledge corpus arc, step 3; Phase B / B2)
 // still discloses which store backs which claim once either funnel is allowed to run.
 func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
-	chunks := s.retrieveFunnel(s.store.Load(), query, k, storeMission)
+	chunks := s.retrieveFunnel(s.store.Load(), query, k, storeMission, nil)
 	if s.selfStore != nil && grounding.QuestionMatchesAnyDocIdentity(query, s.applianceDocIDs) {
-		selfChunks := s.retrieveFunnel(s.selfStore, query, k, storeAppliance)
+		selfChunks := s.retrieveFunnel(s.selfStore, query, k, storeAppliance, nil)
 		chunks = append(chunks, selfChunks...)
 	}
 	return chunks
+}
+
+// queryAwareRetrieveScoped is the MISSION-store-only, document-scoped sibling of queryAwareRetrieve
+// (24REPORT-P1, gates/report-scoped-wire/CONTRACT.md §1 residual 1): the appliance self-knowledge store
+// is a NAMED RESIDUAL, not wired here — it stays reachable only via queryAwareRetrieve's own
+// question-content opt-in, unchanged, never through `documents`.
+func (s *server) queryAwareRetrieveScoped(query string, k int, docIDs []string) []knowledge.Chunk {
+	return s.retrieveFunnel(s.store.Load(), query, k, storeMission, docIDs)
+}
+
+// missionDocIDs is the mission store's distinct document-id identity set (CONTRACT §2's knownDocIDs
+// seam) — the mission store's own DistinctDocIDs (A3), queried fresh per call so a newly-ingested
+// document is validatable without a restart. A read error degrades to "no id is known" (fail closed,
+// CONTRACT §2's own nil-knownDocIDs rule), never to "every id is known."
+func (s *server) missionDocIDs() []string {
+	ids, err := s.store.Load().DistinctDocIDs(context.Background())
+	if err != nil {
+		log.Printf("scd: missionDocIDs: %v", err)
+		return nil
+	}
+	return ids
 }
 
 // retrieveFunnel runs the two-arm funnel against ONE store and tags every returned chunk with which
@@ -262,10 +285,18 @@ func (s *server) queryAwareRetrieve(query string, k int) []knowledge.Chunk {
 // still ground whatever they can, and an ask that would have grounded on BM25 alone before this arc must
 // not start failing now because the NEW arm had a bad moment. RerankAndTrim's own degrade-to-fused-order
 // posture (services/knowledge/rerank.go) is the same principle one stage later.
-func (s *server) retrieveFunnel(store *knowledge.Store, query string, k int, tag string) []knowledge.Chunk {
+//
+// docIDs is 24REPORT-P1's additive scoping seam (gates/report-scoped-wire/CONTRACT.md §2): nil/empty is
+// byte-identical to today (RSW-6) — RetrieveQuery.DocIDs treats that as unscoped (G-RSR's own RSR-3). A
+// non-empty docIDs restricts BOTH arms' candidate sets BEFORE fusion: the BM25 arm via the same
+// RetrieveQuery field either way, the dense arm via RetrieveDenseScoped instead of RetrieveDense — the
+// two are NOT interchangeable on an empty scope (RetrieveDenseScoped treats that as "scoped to nothing"
+// and returns zero rows, never "unscoped"), so the dense arm branches explicitly rather than passing
+// docIDs through a single call.
+func (s *server) retrieveFunnel(store *knowledge.Store, query string, k int, tag string, docIDs []string) []knowledge.Chunk {
 	ctx := context.Background()
 
-	bm25Chunks, err := store.Retrieve(ctx, knowledge.RetrieveQuery{Text: query, TopK: wideK})
+	bm25Chunks, err := store.Retrieve(ctx, knowledge.RetrieveQuery{Text: query, TopK: wideK, DocIDs: docIDs})
 	if err != nil {
 		log.Printf("scd: queryAwareRetrieve (bm25, %s): %v", tag, err)
 		bm25Chunks = nil
@@ -276,6 +307,11 @@ func (s *server) retrieveFunnel(store *knowledge.Store, query string, k int, tag
 		queryVec, everr := s.embedder.Embed(ctx, query)
 		if everr != nil {
 			log.Printf("scd: queryAwareRetrieve (embed query, %s): %v", tag, everr)
+		} else if len(docIDs) > 0 {
+			if denseChunks, err = store.RetrieveDenseScoped(ctx, queryVec, wideK, docIDs); err != nil {
+				log.Printf("scd: queryAwareRetrieve (dense scoped, %s): %v", tag, err)
+				denseChunks = nil
+			}
 		} else if denseChunks, err = store.RetrieveDense(ctx, queryVec, wideK); err != nil {
 			log.Printf("scd: queryAwareRetrieve (dense, %s): %v", tag, err)
 			denseChunks = nil

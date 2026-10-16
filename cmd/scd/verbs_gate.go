@@ -1145,18 +1145,20 @@ func (s *server) wireVerbs() {
 				return plainRetrieve(query, k)
 			}
 		},
-		chunksByID:    fixtureChunksByID(allSupersets),
-		provider:      scriptedProvider{},
-		rtr:           rtr,
-		class:         "unclassified",
-		askPrompt:     ask,
-		reportPrompt:  report,
-		composePrompt: compose,
-		now:           time.Now,
-		newID:         genID,
-		guard:         fixtureGuard(),
-		path:          guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
-		opAccess:      s.gateOpAccess,
+		retrieveScoped: fixtureRetrieveScoped(plainRetrieve), // 24REPORT-P1: CONTRACT §3's recommended shape
+		knownDocIDs:    fixtureDistinctDocIDs(fixtureCorpus), // 24REPORT-P1: fixtureCorpus's own distinct DocIDs
+		chunksByID:     fixtureChunksByID(allSupersets),
+		provider:       scriptedProvider{},
+		rtr:            rtr,
+		class:          "unclassified",
+		askPrompt:      ask,
+		reportPrompt:   report,
+		composePrompt:  compose,
+		now:            time.Now,
+		newID:          genID,
+		guard:          fixtureGuard(),
+		path:           guard.PathOperatorFacing, // Ask/Report are operator-facing (docs/01 §6)
+		opAccess:       s.gateOpAccess,
 	}
 }
 
@@ -1258,6 +1260,43 @@ func fixtureRetrieve(corpus []knowledge.Chunk) func(string, int) []knowledge.Chu
 		}
 		return out
 	}
+}
+
+// fixtureRetrieveScoped is the gate-side stand-in for the production scoped funnel (24REPORT-P1,
+// gates/report-scoped-wire/CONTRACT.md §3's own recommended shape): plainRetrieve(query, k), then a
+// Go-side filter by DocID — correct HERE because the fixture corpus is five rows, not wideK; the scale
+// property (restricting the candidate set BEFORE fusion, not after) is services/knowledge's own (G-RSR),
+// already proven, not re-proven by this fixture.
+func fixtureRetrieveScoped(plainRetrieve func(string, int) []knowledge.Chunk) func(string, int, []string) []knowledge.Chunk {
+	return func(query string, k int, docIDs []string) []knowledge.Chunk {
+		scope := make(map[string]bool, len(docIDs))
+		for _, id := range docIDs {
+			scope[id] = true
+		}
+		var out []knowledge.Chunk
+		for _, c := range plainRetrieve(query, k) {
+			if scope[c.DocID] {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+}
+
+// fixtureDistinctDocIDs is the gate-side stand-in for the mission store's DistinctDocIDs (24REPORT-P1):
+// corpus's own distinct DocID values, computed once at wiring time — fixtureCorpus never changes at
+// runtime, so unlike the production seam (queried fresh per call for a newly-ingested document) this can
+// be a closure over a fixed slice.
+func fixtureDistinctDocIDs(corpus []knowledge.Chunk) func() []string {
+	seen := make(map[string]bool, len(corpus))
+	var ids []string
+	for _, c := range corpus {
+		if c.DocID != "" && !seen[c.DocID] {
+			seen[c.DocID] = true
+			ids = append(ids, c.DocID)
+		}
+	}
+	return func() []string { return ids }
 }
 
 // fixtureChunksByID is the gate-side stand-in for `knowledge.Store.ChunksByID` (`24THREAD-P1`): a

@@ -54,6 +54,21 @@ type verbEngine struct {
 	// kept-set for THIS query — never the whole snapshot — so /v1/ask grounds against query-relevant chunks.
 	// If nil (older wiring), retrieveKnown falls back to the query-blind snapshot fusion (a bug, 24RET-P1).
 	retrieve func(query string, k int) []knowledge.Chunk
+	// retrieveScoped is the DOCUMENT-SCOPED sibling of retrieve (24REPORT-P1, gates/report-scoped-wire/
+	// CONTRACT.md §2): restricts the funnel's candidate set to docIDs BEFORE fusion, reusing G-RSR's own
+	// frozen services/knowledge seam (RetrieveQuery.DocIDs, RetrieveDenseScoped). Called INSTEAD of
+	// retrieve, never alongside it (retrieveKnown below) — a request naming a non-empty `documents` field
+	// restricts, it never widens. Production wires it to the mission store only (§1 residual 1: the
+	// appliance self-knowledge store is not threaded through `documents`); //go:build gate wires a fixture
+	// closure. nil ⇒ no scoped seam is wired — a request naming `documents` must then REFUSE (RSW-7),
+	// never silently fall through to retrieve's unscoped set.
+	retrieveScoped func(query string, k int, docIDs []string) []knowledge.Chunk
+	// knownDocIDs is the fixed document-id identity set a scope request is validated against before any
+	// stream opens (RSW-5: an unknown id is a 4xx naming it, never a silently widened scope). Production
+	// wires it to the mission store's DistinctDocIDs (already built, A3); //go:build gate wires the
+	// fixture corpus's own distinct DocID values. nil ⇒ validation unavailable — read as "no id is known"
+	// (fail closed), never as "every id is known."
+	knownDocIDs func() []string
 	// chunksByID is the TARGETED, uncapped by-id lookup seam `threadChunks` (`24THREAD-P1`) uses to
 	// re-fetch a thread's prior cited chunks — independent of `corpus`'s own boot-time/fixture snapshot,
 	// which a re-fetch limited to a map over `corpus` would silently lose once a cited id sorts past
@@ -597,6 +612,10 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		// behaviour, byte-for-byte unchanged); a non-empty value continues the named thread, or starts a
 		// fresh one under that SAME id if this mission's record does not recognise it (never an error).
 		Thread string `json:"thread,omitempty"`
+		// Documents — 24REPORT-P1 (gates/report-scoped-wire/CONTRACT.md §2, docs/07 §3 rev 5): optional
+		// library doc_ids. Present and non-empty ⇒ the retrieval funnel's candidate set is restricted to
+		// these documents BEFORE fusion. Absent or empty ⇒ the whole corpus, unchanged (RSW-6).
+		Documents []string `json:"documents,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "ask: malformed request body (docs/07 §3: {question})", http.StatusBadRequest)
@@ -626,6 +645,13 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 			http.StatusBadRequest)
 		return
 	}
+	// RSW-5/RSW-7 (gates/report-scoped-wire/CONTRACT.md §2): a scoped request is validated BEFORE any
+	// stream opens — an unknown id or an unwired scoped seam is a refusal-to-serve, never a degraded-but-
+	// served answer and never a silently widened scope.
+	if status, msg := s.verbs.scopeError(req.Documents); status != 0 {
+		http.Error(w, msg, status)
+		return
+	}
 	// H-L57-2 ("Ask is one door"): the ENDPOINT used to be the verb — this is the dispatch DECISION P12
 	// requires, routing an unambiguous document/calculation request to the assembler it actually asked for
 	// while leaving both direct doors (/v1/report, /v1/compute) and both assemblers completely untouched
@@ -647,7 +673,7 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	}
 	switch classifyAskKind(req.Question, priorKind) {
 	case envelope.Report:
-		s.verbs.streamReport(w, r, req.Question, tc, s.recordEnvelope)
+		s.verbs.streamReport(w, r, req.Question, tc, s.recordEnvelope, req.Documents)
 		return
 	case envelope.Computation:
 		if s.compute != nil {
@@ -658,7 +684,7 @@ func (s *server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		// governs ask's contract, and this appliance was in fact asked a question): default conservatively
 		// to the answer path rather than surface a 501 for a verb the caller never named.
 	}
-	s.verbs.streamAnswer(w, r, req.Question, tc, s.recordEnvelope)
+	s.verbs.streamAnswer(w, r, req.Question, tc, s.recordEnvelope, req.Documents)
 }
 
 // classifyAskKind is H-L57-2's dispatch decision (docs/design/L5.7-unified-shell.md P12): a plain-language
@@ -786,6 +812,9 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Request string `json:"request"`
+		// Documents — see handleAsk's identical field; the wire shape is shared across both verbs
+		// (docs/07 §3 rev 5, gates/report-scoped-wire/CONTRACT.md §2).
+		Documents []string `json:"documents,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "report: malformed request body (docs/07 §3: {request})", http.StatusBadRequest)
@@ -801,13 +830,50 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 			http.StatusBadRequest)
 		return
 	}
+	// RSW-5/RSW-7 — see handleAsk's identical validation, called before any stream opens here too.
+	if status, msg := s.verbs.scopeError(req.Documents); status != 0 {
+		http.Error(w, msg, status)
+		return
+	}
 	// L3.7: the direct /v1/report door gains no thread FIELD (CONTRACT §0 — "Does not own: /v1/report's
 	// or /v1/compute's own request/response shape as direct doors"; ops/conductor/prepared-diffs/
 	// L3.7-docs07-thread-field.md's own "What this does not decide"), but streamReport is shared code with
 	// the /v1/ask dispatch path and needs SOME threadContext either way — a fresh one, every call, exactly
 	// as if every direct /v1/report request started its own never-continued thread (today's stateless
 	// behaviour for this door, unchanged in substance).
-	s.verbs.streamReport(w, r, req.Request, threadContext{id: genID()}, s.recordEnvelope)
+	s.verbs.streamReport(w, r, req.Request, threadContext{id: genID()}, s.recordEnvelope, req.Documents)
+}
+
+// scopeError validates a request's `documents` field before any stream opens (RSW-5/RSW-7,
+// gates/report-scoped-wire/CONTRACT.md §2): status == 0 means the request may proceed. An unknown id is a
+// 4xx naming it (docs/07 §3: "the scope is never silently widened"); a scope named with no retrieveScoped
+// seam wired, or no knownDocIDs seam to validate against, is a 5xx — the request was coherent, but this
+// engine has nothing to answer it with, which is never the caller's fault to be told about as a bad
+// request. nil knownDocIDs is read as "no id is known" (fail closed), never as "every id is known."
+func (e *verbEngine) scopeError(docIDs []string) (status int, msg string) {
+	if len(docIDs) == 0 {
+		return 0, ""
+	}
+	if e.retrieveScoped == nil {
+		return http.StatusInternalServerError,
+			"ask: `documents` was requested but this engine has no scoped-retrieval seam wired"
+	}
+	if e.knownDocIDs == nil {
+		return http.StatusInternalServerError,
+			"ask: `documents` was requested but this engine has no known-document-id seam to validate against"
+	}
+	known := make(map[string]bool, len(e.knownDocIDs()))
+	for _, id := range e.knownDocIDs() {
+		known[id] = true
+	}
+	for _, id := range docIDs {
+		if !known[id] {
+			return http.StatusBadRequest, fmt.Sprintf(
+				"ask: unknown document id %q in `documents` (docs/07 §3: an unknown id is refused, never silently widened)",
+				id)
+		}
+	}
+	return 0, ""
 }
 
 // streamAnswer runs the answer pipeline and streams it. The assembled answer of record is content-screened
@@ -835,7 +901,7 @@ func (s *server) handleReport(w http.ResponseWriter, r *http.Request) {
 // flag: if the append fails, nothing was served, so there is no un-recorded answer to explain afterwards.
 // Serving un-recorded is the 24REC-P4 state re-entering through a failure path — an operator can re-ask a
 // question, and cannot re-create an audit trail.
-func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string, tc threadContext, record recordFunc) {
+func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, question string, tc threadContext, record recordFunc, docIDs []string) {
 	ctx := r.Context()
 
 	// Resolve + artefact-verify + bind the model BEFORE opening the stream. A router REFUSAL (the §2.3
@@ -861,7 +927,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 	// L3.7: the thread's own prior turns' CITED chunks are re-fetched BY ID (CONTRACT §0 exception 2 —
 	// never prior answer prose) and unioned into the SAME set-level admission pass as the ordinarily-
 	// retrieved chunks, so coreference through a thread is re-grounded exactly like any other evidence.
-	known, admitted, contextText, screened := e.retrieveKnown(threadFusedRetrievalQuery(question, tc.turns), e.threadChunks(tc.turns))
+	known, admitted, contextText, screened := e.retrieveKnown(threadFusedRetrievalQuery(question, tc.turns), e.threadChunks(tc.turns), docIDs)
 	sw.event("stage", wireStage{Stage: "retrieved"}) // B6: no claim/corpus content, safe to emit now
 	// Roster injection: the model knows what it is and which tier answers this question.
 	// Ten words of context; the model can cite it if the operator asks directly.
@@ -1006,7 +1072,7 @@ func (e *verbEngine) streamAnswer(w http.ResponseWriter, r *http.Request, questi
 // (*"every question, answer, citation set, computation and report"*), and a writer wired into one verb and
 // not the others records half of what the appliance did — with the omitted half invisible on the operator's
 // own audit surface (G-REC-a3 asks exactly this).
-func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, tc threadContext, record recordFunc) {
+func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, request string, tc threadContext, record recordFunc, docIDs []string) {
 	ctx := r.Context()
 
 	// Bind before streaming — same reason as streamAnswer: a §2.3 refusal is a non-200, not a 200 stream.
@@ -1026,7 +1092,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 	// L3.7 (CONTRACT §0): the report assembler's own content pipeline is untouched by this unit — no
 	// thread-chunk folding, no thread-questions prompt section, unlike streamAnswer's. T8 is a dispatch
 	// property only; `tc` is used below ONLY for this turn's own record linkage and terminal `thread` field.
-	known, admitted, contextText, screened := e.retrieveKnown(request, nil)
+	known, admitted, contextText, screened := e.retrieveKnown(request, nil, docIDs)
 	sw.event("stage", wireStage{Stage: "retrieved"})
 	reportPromptWithRoster := e.reportPrompt.Text + "\n\nActive model: " + string(entry.Name) +
 		" (tier " + string(entry.Tier) + ", capability " + string(entry.Capability) + ")"
@@ -1156,7 +1222,7 @@ func (e *verbEngine) streamReport(w http.ResponseWriter, r *http.Request, reques
 // forged system directive BEFORE the genuine Spotlight header. This loop no longer renders a context
 // line; a function a gate can reach does, because the rule was unreachable from any exam while it was
 // inline in an unexported method of package main.
-func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk) (grounding.KnownSet, []knowledge.Chunk, string, grounding.KnownSet) {
+func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk, docIDs []string) (grounding.KnownSet, []knowledge.Chunk, string, grounding.KnownSet) {
 	// 24RET-P1: run the QUERY-AWARE funnel. The seam returns the kept-set ranked for THIS query
 	// (store.Retrieve dense+BM25→RRF→trim in prod). Only if no seam is wired do we fall back to the
 	// query-blind snapshot fusion — the bug 24RET-P1 records; production always wires the seam.
@@ -1165,10 +1231,19 @@ func (e *verbEngine) retrieveKnown(query string, extra []knowledge.Chunk) (groun
 	// retrieves wide, fuses, and RERANKS before this cut, so "how many survive" is the reranker's call
 	// at a wider bound (5-8) rather than the deterministic-fusion-only path's frozen 5
 	// (gates/L2.5/CONTRACT.md's Trim/FinalMax, untouched, still governs the else branch below).
+	//
+	// 24REPORT-P1 (gates/report-scoped-wire/CONTRACT.md §2, RSW-1…4): a non-empty docIDs calls
+	// retrieveScoped INSTEAD of retrieve — never both, never a union. The caller (handleAsk/handleReport,
+	// via scopeError) has already refused a request naming docIDs with no retrieveScoped seam wired
+	// before any stream opened (RSW-7), so reaching here with docIDs non-empty always means
+	// e.retrieveScoped is non-nil.
 	var kept []knowledge.Chunk
-	if e.retrieve != nil {
+	switch {
+	case len(docIDs) > 0:
+		kept = e.retrieveScoped(query, knowledge.RerankedMax, docIDs)
+	case e.retrieve != nil:
 		kept = e.retrieve(query, knowledge.RerankedMax)
-	} else {
+	default:
 		byID := make(map[string]knowledge.Chunk, len(e.corpus))
 		cands := make([]knowledge.Candidate, 0, len(e.corpus))
 		for _, c := range e.corpus {

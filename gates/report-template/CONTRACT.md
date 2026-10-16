@@ -21,6 +21,14 @@ is silently ignored by `json.Decode` (unknown keys are dropped, not rejected). `
 (`verbs.go:1075`) takes no template parameter. `wireReport` (`verbs.go:236-250`) has no `Template` field.
 This unit freezes all three additions.
 
+**Measured at authoring, not assumed (`go test -tags gate -v ./gates/report-template/...` against this
+unit's own commit):** `RTL-2` is RED today — the response can never carry provenance that does not
+exist. `RTL-1` and `RTL-3` are CONTROLS today, not red — a `template` field that is wholly ignored
+trivially cannot leak into the draft (RTL-1) and trivially carries no provenance (RTL-3). Both become
+real, acceptance-mutant-certified properties once the builder wires the field (§6, mutants 1-2 for
+RTL-1, mutant 4 for RTL-3) — the same posture `gates/report-scoped-wire/CONTRACT.md` §2's own `RSW-6`
+had (a regression property, green today because the field does nothing, certified by its mutant later).
+
 ## §1 Scope of THIS unit — the laundering guarantee and the provenance stamp, not §3's composition
 
 `24REPORT-P3` (per-section composition, outline-driven retrieval) is a SEPARATE unit, ungated here. This

@@ -10,9 +10,11 @@
 // Written against committed docs without reading any fix: today `handleReport`'s decode struct
 // (cmd/scd/verbs.go:813-818) has no `template` field at all (confirmed by reading), so a request
 // carrying one is silently dropped by json.Decode, and `wireReport` (verbs.go:236-250) has no `Template`
-// field. RTL-2/RTL-3 are RED by construction at HEAD — the response can never carry provenance that does
-// not exist. RTL-1 is a control today (template is wholly ignored, so it trivially cannot leak) but
-// becomes a real, acceptance-mutant-certified property once the builder wires the field (CONTRACT §6).
+// field. MEASURED, not assumed, at authoring: RTL-2 is RED at HEAD (the response can never carry
+// provenance that does not exist). RTL-1 and RTL-3 are CONTROLS today — a template that is wholly
+// ignored trivially cannot leak (RTL-1) and trivially carries no provenance (RTL-3) — and both become
+// real, acceptance-mutant-certified properties once the builder wires the field (CONTRACT §6, mutants
+// 1-2 for RTL-1, mutant 4 for RTL-3).
 //
 // It boots the app daemon from a CLEAN CLONE of HEAD via `just run` with SCD_BUILD_TAGS=gate (the
 // gates/report-scoped-wire idiom exactly) and observes the EFFECT on the real terminal envelope over the

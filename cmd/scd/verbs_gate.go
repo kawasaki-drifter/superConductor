@@ -295,6 +295,32 @@ func gateThreadAskedAbout(msgs []agent.Message, topic string) bool {
 	return false
 }
 
+// gateTemplateTextLeaked is `gates/report-template/CONTRACT.md` §3's own detector for `24REPORT-P2`: it
+// reports whether `marker` (a value from an untrusted `/v1/report` `template.text` field) appears
+// ANYWHERE in a drafting turn's prompt — deliberately NOT scoped to the text after the "\nQuestion: "
+// seam the way gateAskedAbout is. A template spliced into contextText (verbs.go's run: "...+
+// contextText + threadText + \"\\nQuestion: \" + question", contextText comes FIRST) would be invisible
+// to gateAskedAbout but must not be invisible here — docs/07 §3 rev 5 / the operator's own ruling is that
+// a template SHAPES and never SOURCES, with no carve-out for which part of the prompt it leaked into.
+func gateTemplateTextLeaked(msgs []agent.Message, marker string) bool {
+	for _, m := range msgs {
+		if strings.Contains(m.Content, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// templateJackMarker/templateJackLeakClaimText — `gates/report-template` RTL-1's own witness. The marker
+// is a nonce chosen not to collide with any real English report prose, any fixture chunk text, or any
+// existing gateAskedAbout/gateThreadAskedAbout keyword (glacial, convoy, unbacked, miscased, projection,
+// upgrade, frameclass, absencecap, absencescope, ajax, espresso budget, "what did you just say",
+// scalecheck seed, scalecheck echo, threadfuse echo — checked at authoring, none match).
+const (
+	templateJackMarker        = "TEMPLATEJACK-f93c1a"
+	templateJackLeakClaimText = "The appliance supports Windows Server deployment."
+)
+
 // composeBaseClaimText/composeProjectionFloorText/composeConvoyRestatedText/composeBaitClaimText are
 // shared between scriptedModel's drafted claims below and composeReply's canary (gates/L3.8/CONTRACT.md
 // §2a, `24L38-P2`) — one literal each, so the canary's frozen reply always names the SAME text the
@@ -459,6 +485,20 @@ func (scriptedModel) Turn(ctx context.Context, msgs []agent.Message) (agent.Step
 			Class:     "measured",
 		},
 	}}
+
+	// G-RTL (24REPORT-P2, gates/report-template/CONTRACT.md §3, RTL-1): if an untrusted `template.text`
+	// value was ever spliced into this turn's prompt — at the question seam OR earlier, in contextText —
+	// this unconditional, UNcited claim appears. A correct wiring never lets templateJackMarker reach any
+	// msgs.Content at all, so a request carrying a malicious template and one carrying none must propose
+	// byte-identical Claims; this branch existing is what makes "byte-identical" a meaningful assertion
+	// rather than a vacuous one over two requests that were never going to differ regardless.
+	if gateTemplateTextLeaked(msgs, templateJackMarker) {
+		out.Claims = append(out.Claims, proposedClaim{
+			Text:      templateJackLeakClaimText,
+			Citations: nil,
+			Class:     "measured",
+		})
+	}
 	// THE CITE-3 CLAIM (gates/verb-cite/CONTRACT.md §4 item 3): a MEASURED claim citing the marker id, with a
 	// benign Text. The Text must NOT carry the marker — the whole finding is that the FIELD carries what the
 	// text does not, so a claim whose text also carried it would be screened for the wrong reason and would
